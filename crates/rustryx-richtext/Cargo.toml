@@ -1,0 +1,32 @@
+[package]
+name = "rustryx-richtext"
+description = "Rustryx's rich text for GPUI (upstream @astryxdesign/richtext): a document engine, RichTextEditor, its toolbar and auto-link plugin, RichTextView, and the lossless Markdown round trip"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+rustryx-markdown.workspace = true
+rustryx-components.workspace = true
+rustryx-i18n.workspace = true
+rustryx-icons.workspace = true
+rustryx-primitives.workspace = true
+rustryx-syntax.workspace = true
+rustryx-theme.workspace = true
+gpui.workspace = true
+regex.workspace = true
+fancy-regex.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+unicode-segmentation.workspace = true
+unicode-linebreak.workspace = true
+web-time.workspace = true
+# WHATWG URL parsing for the link rules (upstream `new URL`), the version
+# rustryx-markdown already uses.
+url.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+rustryx-themes = { workspace = true, features = ["neutral"] }

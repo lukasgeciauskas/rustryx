@@ -23,6 +23,8 @@ pub use rustryx_icons as icons;
 pub use rustryx_lab as lab;
 pub use rustryx_markdown as markdown;
 pub use rustryx_primitives as primitives;
+#[cfg(feature = "richtext")]
+pub use rustryx_richtext as richtext;
 pub use rustryx_syntax as syntax;
 pub use rustryx_theme as theme;
 #[cfg(any(

@@ -27,10 +27,14 @@ impl Entry {
     /// categories are hooks), and not a sub-part of another component.
     /// What `rustryx parity` counts in its package: core's top-level components, and
     /// every component of the charts and lab packages (a lab part of a core component,
-    /// such as Chat's, included).
+    /// such as Chat's, included), and every richtext entry (its toolbar and auto-link
+    /// plugin have no category upstream).
     pub fn is_ported_unit(&self) -> bool {
         if self.package == "core" {
             return self.is_component();
+        }
+        if self.package == "richtext" {
+            return !self.name().starts_with("use");
         }
         matches!(self.package.as_str(), "charts" | "lab")
             && self

@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-11-27, after M13 (Charts & lab)._
+_Last updated: 2026-11-28, during M14 (Rich text): stage 1 done._
 
 ## State
 
@@ -13,7 +13,7 @@ _Last updated: 2026-11-27, after M13 (Charts & lab)._
   support (a first-class platform), M12 and M13. Details and dates are in
   [`PLAN.md`](PLAN.md); each milestone's notes list what was pulled forward,
   invented or carried.
-- **Parity:** core 110/110, charts 6/6, lab 47/47 (`cargo run -q -p rustryx-cli -- parity`,
+- **Parity:** core 110/110, charts 6/6, lab 47/47, richtext 0/4 (`cargo run -q -p rustryx-cli -- parity`,
   which counts each package).
 - **Last commits on `main`:** M13's stages: `rustryx-charts` (the d3 subset, `Chart` and its
   chrome, every mark including the WebGL ones) and `rustryx-lab` (all 47 lab components,
@@ -240,13 +240,13 @@ time:
 - **ICU4X differs from browsers' ICU** in places (CLDR versions, no interval patterns,
   data defects such as Portuguese month-year); KNOWN_ISSUES lists what remains.
 
-## Next: M14 Rich text
+## Next: M14 Rich text, stages 2 and 3
 
-M13 (Charts & lab) is done: `rustryx-charts` ports `@astryxdesign/charts` and
-`rustryx-lab` all 47 lab components, with a native media engine (Media Foundation,
-AVFoundation, the browser's media elements) for MediaPlayer and Lightbox video. M14 builds
-the rich-text package (`../Astryx/packages/richtext`: RichTextEditor, its toolbar and
-auto-link plugin, RichTextView) on the editing engine: a document model, the editor, the
-toolbar, and a lossless Markdown round trip (`AST-062`, `AST-064`, `AST-106`). The CLI
-already lists the richtext entries (`rustryx component RichTextEditor --package richtext`);
-add a `richtext` package count to `rustryx parity` with the crate.
+Stage 1 is done: `rustryx-richtext`'s headless layers (`lexical`, the Lexical 0.52 engine;
+`markdown`, the lossless Markdown round trip and plugins; `surface`, the drawing layer that
+matches core Markdown, with the rich paragraph's geometry) and `link_utils`, each checked
+against upstream under Node. Stage 2 builds RichTextEditor and RichTextView on them with
+every internal plugin and a Rich text gallery page; stage 3 the toolbar with its link
+popover and the auto-link plugin, and closes M14. The Node harnesses that produce the golden
+files are committed: `node crates/rustryx-richtext/tests/lexical/harness/build.cjs` and
+`node crates/rustryx-richtext/tests/markdown/gen/build.cjs`.

@@ -12,8 +12,7 @@ mod tests;
 
 pub use item::ListItem;
 pub use list::{List, ListEdge, ListStyle};
-#[allow(unused_imports)]
-pub(crate) use list::{ListMarker, ListTask, list_marker_scope};
+pub use list::{ListMarker, ListTask, list_marker_scope};
 
 use crate::doc::{ComponentDoc, PropMapping, RustApi};
 

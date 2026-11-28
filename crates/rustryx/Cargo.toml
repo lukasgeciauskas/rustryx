@@ -27,6 +27,8 @@ json-themes = ["rustryx-theme/json"]
 charts = ["dep:rustryx-charts"]
 # The lab components (upstream `@astryxdesign/lab`).
 lab = ["dep:rustryx-lab", "charts"]
+# Rich text (upstream `@astryxdesign/richtext`).
+richtext = ["dep:rustryx-richtext"]
 
 [dependencies]
 gpui.workspace = true
@@ -41,3 +43,4 @@ rustryx-icons.workspace = true
 rustryx-components.workspace = true
 rustryx-charts = { workspace = true, optional = true }
 rustryx-lab = { workspace = true, optional = true }
+rustryx-richtext = { workspace = true, optional = true }

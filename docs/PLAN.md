@@ -1167,7 +1167,36 @@ The remaining primitives:
     on Linux. Lightbox plays video in place, `hasAutoPlay` included (carried from M10).
   - M13 done (2026-11-27): core 110/110, charts 6/6, lab 47/47.
 - **M14 Rich text:** a document model + editor on the engine, toolbar, lossless Markdown round
-  trip (AST-062/064/106).
+  trip (AST-062/064/106), in `rustryx-richtext` (the facade's `richtext` feature).
+  - Stages, each closed with tests, a gallery check, docs, the gate, a commit and CI:
+    1. The headless layers: the document engine (`lexical`, the parts of Lexical 0.52
+       upstream uses), the Markdown layer (`markdown`: @lexical/markdown and upstream's
+       lossless source layer, plugins, serializers) and the drawing layer (`surface`: the
+       display tree drawn as core Markdown draws it, the rich paragraph with its geometry,
+       the editor theme, block direction, code tokens) with the link rules.
+    2. RichTextEditor and RichTextView on those layers, with every internal plugin, and a
+       Rich text gallery page.
+    3. RichTextEditorToolbar with its link popover, RichTextEditorAutoLinkPlugin, and the
+       close.
+  - Stage 1 (done): `rustryx-richtext`'s headless layers. `lexical`: the model, the exact
+    editor-state JSON, the update cycle (transforms to a fixpoint, text normalization,
+    listeners, NodeState), selection and its editing operations, commands with priorities,
+    history, clipboard, HTML export and import (a small HTML parser), and the rich-text,
+    list, link, code, table and horizontal-rule packages, each compared with Lexical under
+    Node step by step (1,200 random editing sessions, about 20,000 steps, the JSON, HTML
+    export, copy and paste sets). `markdown`: @lexical/markdown 0.52 (import, export,
+    shortcuts, transformer types and the standard set), every upstream Markdown module
+    (character references on rustryx-markdown's decoder, code fences, lists, quotes,
+    tables, task lists, thematic breaks, space runs, the lossless source layer of AST-062)
+    and Markdown plugins (AST-064 on rustryx-markdown's plugin protocol), identical to
+    upstream under Node on 1,928 documents with 10 scripted edits each and 298 typing
+    sequences; every upstream Markdown test ported. `surface`: the display tree and
+    `DocumentSurface`, whose block tops, heights and line counts equal core Markdown's at
+    phone and desktop widths, in both densities and right to left (AST-061 FR2-FR9); the
+    rich paragraph and its geometry for the editor; `editorTheme`, the direction rules,
+    code line tokens and text semantics; `link_utils` (sanitizeUrl, validateUrl, the
+    matchers, toLinkHref) checked under Node on thousands of inputs. `rustryx parity` counts
+    the richtext package.
 - **M15 RTL, high contrast, polish:** RTL mirroring, Windows high contrast and macOS's
   Increase Contrast, reduced-motion audit (reading the system's Reduce Motion setting
   natively: Windows' client-area animation setting, macOS's

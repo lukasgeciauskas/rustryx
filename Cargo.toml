@@ -13,6 +13,7 @@ members = [
     "crates/rustryx-markdown",
     "crates/rustryx-charts",
     "crates/rustryx-lab",
+    "crates/rustryx-richtext",
     "apps/gallery",
     "apps/cli",
     "examples/consumer",
@@ -49,6 +50,7 @@ rustryx-syntax = { path = "crates/rustryx-syntax" }
 rustryx-markdown = { path = "crates/rustryx-markdown" }
 rustryx-charts = { path = "crates/rustryx-charts" }
 rustryx-lab = { path = "crates/rustryx-lab" }
+rustryx-richtext = { path = "crates/rustryx-richtext" }
 
 # The accessibility tree types GPUI uses; keep it at GPUI's version.
 accesskit = "0.24.1"
@@ -93,6 +95,9 @@ regex = "1"
 # CodeBlock's grammars need lookaround and backreferences, which `regex` lacks.
 fancy-regex = "0.14"
 wasm-bindgen = "0.2.120"
+# WHATWG URL parsing (upstream `new URL(..)`): Markdown's heading-link base check and
+# richtext's link rules.
+url = "2.5"
 
 # Zed's workspace patches two crates that GPUI depends on. Patches only apply
 # at the root of a workspace, so we mirror them here, and consuming apps must

@@ -473,6 +473,46 @@
   upstream's rate and angle. The 3D examples have their own gallery page, since debug
   builds draw their thousands of shapes slowly.
 
+- **Rich text's engine is Lexical's logic without a DOM (M14).** `rustryx_richtext::lexical`
+  matches Lexical 0.52 step by step under Node, with these differences:
+  - Offsets are UTF-8 bytes (converters to UTF-16 exist). Lexical can split a surrogate pair
+    (Delete beside a tab); a Rust string cannot hold half of one.
+  - An update commits at the end of the outermost editor call, or once per
+    `Editor::batch`, where Lexical commits on a microtask. Mutation listeners are worked out
+    from the dirty sets.
+  - Moving the selection by character and word follows graphemes and Unicode word bounds
+    (a browser's `Selection.modify`); moves by line ask the view's layout.
+  - Pasted HTML is read by a small HTML parser: `<style>` rules are not turned into inline
+    styles, the select, frameset and foreign-content modes are not parsed, and only the
+    common named entities are known. CSS values are normalized for the common cases.
+- **Rich text's Markdown layer (M14).** It matches upstream byte for byte on the conformance
+  corpus and on generated documents. A custom transformer's match offsets are UTF-8 bytes;
+  a shortcut tag ending in a non-ASCII character is not supported; a character reference
+  past U+10FFFF stays as written, where JavaScript throws. Each export regenerates every
+  group's canonical Markdown, where upstream caches it per node (the output is the same).
+  The crate links GPUI even though its `lexical` and `markdown` modules never touch it:
+  they run headless, without a window, but a build without GPUI is not offered.
+- **Rich text's drawing (M14).** The surface draws a document as core Markdown does, block
+  for block, with these differences:
+  - GPUI has no paragraph-level bidirectional reordering: a paragraph's pieces sit left to
+    right in logical order, and the platform shaper reorders a right-to-left run only inside
+    its own piece, so carets and hit testing inside such a run are approximate. Alignment
+    and insets follow each block's direction (AST-061 FR6).
+  - Deletion, emphasis and strong cannot nest for assistive technology (GPUI's synthetic
+    text children are leaves); AccessKit has no role for subscript or superscript, which go
+    in the description; code text is not exposed, as in core CodeBlock.
+  - Struck text keeps the primary color (upstream's editor theme); a highlight uses the
+    browser's default yellow on black and sub- and superscript the browser's default size
+    and shift, since no token exists; underline and strikethrough together draw both.
+  - Writer-set column widths are exact only when every column has one: core Table's
+    composed grid has no per-column track widths, so a set column among unset ones is a
+    minimum width.
+  - A numbered item that reads against its list gets no counter column of its own
+    (AST-061 FR11).
+  - The link rules parse with the `url` crate, which applies IDNA's bidi rule as the WHATWG
+    standard says: a host label of Arabic-Indic digits alone (`١٢٣.com`) is refused, where
+    Node accepts it.
+
 ## Tooling
 
 - **True hot-patching needs our patched dx.** `cargo xtask dev --hot-patch` patches

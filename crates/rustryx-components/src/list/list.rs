@@ -80,7 +80,7 @@ impl ListStyle {
 /// (upstream `ListMarker`, set by Markdown's nested lists).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[allow(dead_code)]
-pub(crate) enum ListMarker {
+pub enum ListMarker {
     Disc,
     Circle,
     Square,
@@ -93,7 +93,7 @@ pub(crate) enum ListMarker {
 /// labelled checkbox in the marker's place.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[allow(dead_code)]
-pub(crate) struct ListTask {
+pub struct ListTask {
     pub checked: bool,
     pub label: SharedString,
 }
@@ -119,7 +119,7 @@ pub(crate) struct ListContext {
 /// Rows inside it draw this marker or task box (upstream
 /// `ListMarkerScope`).
 #[allow(dead_code)]
-pub(crate) fn list_marker_scope(
+pub fn list_marker_scope(
     marker: ListMarker,
     task: Option<ListTask>,
     child: impl IntoElement,

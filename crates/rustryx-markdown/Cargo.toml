@@ -14,4 +14,4 @@ regex.workspace = true
 # NFKC for heading-links slugs (upstream `normalize('NFKC')`).
 icu_normalizer.workspace = true
 # Upstream's `new URL(base, …)` check of a heading-links permalink base.
-url = "2.5"
+url.workspace = true

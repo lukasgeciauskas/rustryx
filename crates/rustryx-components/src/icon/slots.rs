@@ -67,7 +67,7 @@ pub fn clear_component_icon(slot: &'static str, cx: &mut App) {
 
 /// The icon a component draws in `slot` and `state`: the theme's, else its
 /// `fallback`; `None` when the theme hides it (upstream `useComponentIcon`).
-pub(crate) fn component_icon(
+pub fn component_icon(
     slot: &str,
     state: &str,
     fallback: IconSource,

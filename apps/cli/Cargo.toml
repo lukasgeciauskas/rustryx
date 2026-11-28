@@ -15,6 +15,7 @@ path = "src/main.rs"
 rustryx-components.workspace = true
 rustryx-charts.workspace = true
 rustryx-lab.workspace = true
+rustryx-richtext.workspace = true
 rustryx-theme.workspace = true
 rustryx-themes = { workspace = true, features = ["all"] }
 serde_json.workspace = true

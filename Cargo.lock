@@ -5027,6 +5027,7 @@ dependencies = [
  "rustryx-lab",
  "rustryx-markdown",
  "rustryx-primitives",
+ "rustryx-richtext",
  "rustryx-syntax",
  "rustryx-theme",
  "rustryx-themes",
@@ -5063,6 +5064,7 @@ dependencies = [
  "rustryx-charts",
  "rustryx-components",
  "rustryx-lab",
+ "rustryx-richtext",
  "rustryx-theme",
  "rustryx-themes",
  "serde_json",
@@ -5217,6 +5219,29 @@ dependencies = [
  "web-time",
  "windows 0.62.2",
  "windows-core 0.62.2",
+]
+
+[[package]]
+name = "rustryx-richtext"
+version = "0.1.0"
+dependencies = [
+ "fancy-regex",
+ "gpui",
+ "regex",
+ "rustryx-components",
+ "rustryx-i18n",
+ "rustryx-icons",
+ "rustryx-markdown",
+ "rustryx-primitives",
+ "rustryx-syntax",
+ "rustryx-theme",
+ "rustryx-themes",
+ "serde",
+ "serde_json",
+ "unicode-linebreak",
+ "unicode-segmentation",
+ "url",
+ "web-time",
 ]
 
 [[package]]

@@ -175,7 +175,7 @@ impl ParentElement for Heading {
 
 impl Heading {
     /// The styled root, before content; see `Text::root`.
-    pub(crate) fn root(&self, theme: &ResolvedTheme) -> Div {
+    pub fn root(&self, theme: &ResolvedTheme) -> Div {
         let t = theme.tokens();
         let style = match self.display_type {
             Some(DisplayType::Display1) => &t.text.display_1,

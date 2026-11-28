@@ -12,11 +12,12 @@ use crate::manifest::{self, Entry};
 type Result = std::result::Result<(), String>;
 
 /// Each package's registry of ported components.
-fn registries() -> [(&'static str, &'static [ComponentDoc]); 3] {
+fn registries() -> [(&'static str, &'static [ComponentDoc]); 4] {
     [
         ("core", doc::REGISTRY),
         ("charts", rustryx_charts::doc::REGISTRY),
         ("lab", rustryx_lab::doc::REGISTRY),
+        ("richtext", rustryx_richtext::doc::REGISTRY),
     ]
 }
 
@@ -379,7 +380,7 @@ pub fn registry_problems() -> Vec<String> {
 }
 
 pub fn parity(missing: bool) -> Result {
-    for package in ["core", "charts", "lab"] {
+    for package in ["core", "charts", "lab", "richtext"] {
         let components: Vec<&Entry> = manifest::entries()
             .iter()
             .filter(|e| e.package == package && e.is_ported_unit())
