@@ -48,7 +48,7 @@ pub use context_menu::{
     CREATE_CONTEXT_MENU_DOC, ContextMenu, ContextMenuHandle, ContextMenuOptions,
     USE_CONTEXT_MENU_DOC, create_context_menu, use_context_menu,
 };
-pub(crate) use context_menu::{ContextSpec, InvokeFn, with_context_menu};
+pub use context_menu::{ContextSpec, InvokeFn, with_context_menu};
 pub(crate) use context_menu::{context_menu_button, with_row_menu};
 pub use dialog::{
     AutoFocus, Dialog, DialogController, DialogHeader, DialogPosition, DialogPurpose, DialogVariant,

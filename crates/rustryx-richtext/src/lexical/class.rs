@@ -22,6 +22,27 @@ use super::state::AnyStateConfig;
 /// A JSON object, in key order.
 pub type JsonMap = Map<String, Value>;
 
+/// What an importDOM conversion makes of one DOM element: its nodes (Lexical's
+/// DOMConversionOutput.node). The element's children are converted after and
+/// appended to the last node when that is an element (a decorator drops them).
+pub type DomConversionFn =
+    Rc<dyn Fn(&mut Cx, &super::dom::Document, super::dom::DomId) -> Vec<NodeKey>>;
+
+/// A conversion a node class offers for one DOM element (Lexical's
+/// DOMConversion): the conversion of the highest priority among the
+/// registered classes claims the element.
+#[derive(Clone)]
+pub struct DomConversion {
+    /// 0 to 4. The built-in conversions are 0, but for a link's anchor and
+    /// a code block's div (1) and a Google Docs title span (3); a custom
+    /// conversion wins over them only with a higher priority.
+    pub priority: u8,
+    pub conversion: DomConversionFn,
+    /// The element's content is the node's rendering, not more document (a
+    /// forChild that returns null): its children's nodes are dropped.
+    pub drops_children: bool,
+}
+
 /// A node transform: runs on a dirty node of its type during the update's
 /// transform phase (Lexical's registerNodeTransform and $transform).
 pub type Transform = Rc<dyn Fn(&mut Cx, NodeKey)>;
@@ -244,6 +265,17 @@ pub trait NodeClass: 'static {
 
     /// Sets the inline format of an InlineFormattable decorator.
     fn set_inline_format(&self, _cx: &mut Cx, _key: NodeKey, _format: u32) {}
+
+    /// static importDOM(): the conversion this class offers for a DOM element
+    /// (the DOMConversionMap entry for its tag, already applied to the
+    /// element), or None.
+    fn import_dom(
+        &self,
+        _doc: &super::dom::Document,
+        _node: super::dom::DomId,
+    ) -> Option<DomConversion> {
+        None
+    }
 
     /// DecoratorNode.decorate(editor, config): what a view draws for a
     /// decorator of this class. A view downcasts it to its own element type

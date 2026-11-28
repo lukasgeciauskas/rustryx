@@ -154,11 +154,11 @@ mod tests;
 
 pub use caret::{CaretDirection, CaretRange, PointCaret, RootMode};
 pub use class::{
-    CustomData, ExtractDestination, JsonMap, NodeBase, NodeClass, NodeRegistration,
-    RegisteredState, Transform, default_nodes,
+    CustomData, DomConversion, DomConversionFn, ExtractDestination, JsonMap, NodeBase, NodeClass,
+    NodeRegistration, RegisteredState, Transform, default_nodes,
 };
 pub use commands::*;
-pub use cx::{Cx, DirtyElements, DirtyType, KeySet, LinkAttributes};
+pub use cx::{Cx, DirtyElements, DirtyType, KeySet, LinkAttributes, NodeVersion};
 pub use editor::{
     Editor, EditorConfig, EditorError, MutationPayload, NodeMutation, Unregister,
     UpdateListenerPayload, UpdateOptions, merge_register,

@@ -78,7 +78,7 @@ pub fn generate_nodes_from_markdown_string(
     } else {
         normalize_markdown(markdown, should_merge_adjacent_lines)
     };
-    let container = cx.create_paragraph_node();
+    let container = cx.create_artificial_node();
     import_markdown_nodes(
         cx,
         &sanitized,

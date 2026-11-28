@@ -872,8 +872,10 @@ impl Cx {
         }
         let mut current = None;
         let mut post = None;
+        let mut drop_children = false;
         if let Some(conv) = self.convert_dom_node(doc, id) {
             post = conv.after;
+            drop_children = conv.drop_children;
             if let Some(&last) = conv.nodes.last() {
                 let mut node = last;
                 for (_, f) in &for_child {
@@ -909,6 +911,9 @@ impl Cx {
                 for_child.clone(),
                 current,
             ));
+        }
+        if drop_children {
+            child_nodes.clear();
         }
         if let Some(p) = post {
             child_nodes = self.run_import_after(p, child_nodes);
@@ -968,11 +973,7 @@ impl Cx {
                     let wrapper = if paragraphs {
                         self.create_paragraph_node()
                     } else {
-                        let a = self.create_custom_node(
-                            std::rc::Rc::new(ArtificialClass),
-                            Box::new(ArtificialData),
-                            "",
-                        );
+                        let a = self.create_artificial_node();
                         artificial.push(a);
                         a
                     };
@@ -1131,15 +1132,85 @@ impl Cx {
         result
     }
 
+    /// getConversionFunction's custom half: the custom classes' importDOM
+    /// conversion of the highest priority for the DOM node (classes in type
+    /// name order; the first wins a tie).
+    fn custom_dom_conversion(
+        &self,
+        doc: &Document,
+        id: DomId,
+    ) -> Option<super::class::DomConversion> {
+        if !doc.is_element(id) {
+            return None;
+        }
+        let mut classes: Vec<(String, std::rc::Rc<dyn super::class::NodeClass>)> = self
+            .editor
+            .inner
+            .types
+            .iter()
+            .filter_map(|(name, r)| r.class.clone().map(|c| (name.clone(), c)))
+            .collect();
+        classes.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut best: Option<super::class::DomConversion> = None;
+        for (_, class) in classes {
+            if let Some(c) = class.import_dom(doc, id)
+                && best.as_ref().is_none_or(|b| b.priority < c.priority)
+            {
+                best = Some(c);
+            }
+        }
+        best
+    }
+
+    /// The priority of the built-in conversion Lexical's nodes give the DOM
+    /// node's tag.
+    fn builtin_dom_priority(doc: &Document, id: DomId) -> u8 {
+        match doc.node_name(id) {
+            "a" | "div" => 1,
+            "span" if is_google_docs_title(doc, id) => 3,
+            _ => 0,
+        }
+    }
+
     /// The conversion of the highest priority the registered nodes' importDOM
-    /// maps give the DOM node, run.
+    /// maps give the DOM node, run ($createNodesFromDOM's
+    /// getConversionFunction).
     fn convert_dom_node(&mut self, doc: &Document, id: DomId) -> Option<Conversion> {
+        let custom = self.custom_dom_conversion(doc, id);
+        if let Some(c) = &custom
+            && c.priority > Self::builtin_dom_priority(doc, id)
+        {
+            let nodes = (c.conversion)(self, doc, id);
+            return Some(Conversion {
+                nodes,
+                after: None,
+                for_child: None,
+                drop_children: c.drops_children,
+            });
+        }
+        let builtin = self.convert_builtin_dom_node(doc, id);
+        if builtin.is_none()
+            && let Some(c) = custom
+        {
+            let nodes = (c.conversion)(self, doc, id);
+            return Some(Conversion {
+                nodes,
+                after: None,
+                for_child: None,
+                drop_children: c.drops_children,
+            });
+        }
+        builtin
+    }
+
+    fn convert_builtin_dom_node(&mut self, doc: &Document, id: DomId) -> Option<Conversion> {
         let name = doc.node_name(id).to_string();
         let conv = |nodes: Vec<NodeKey>| {
             Some(Conversion {
                 nodes,
                 after: None,
                 for_child: None,
+                drop_children: false,
             })
         };
         match name.as_str() {
@@ -1162,6 +1233,7 @@ impl Cx {
                     nodes: Vec::new(),
                     after: None,
                     for_child: Some(f),
+                    drop_children: false,
                 })
             }
             "code" => {
@@ -1173,6 +1245,7 @@ impl Cx {
                     nodes: Vec::new(),
                     after: None,
                     for_child: Some(StyleFormat::from_style(doc, id, Some(TextFormatType::Code))),
+                    drop_children: false,
                 })
             }
             "em" | "i" | "mark" | "s" | "strong" | "sub" | "sup" | "u" => {
@@ -1189,6 +1262,7 @@ impl Cx {
                     nodes: Vec::new(),
                     after: None,
                     for_child: Some(StyleFormat::from_style(doc, id, Some(ty))),
+                    drop_children: false,
                 })
             }
             "span" => {
@@ -1200,6 +1274,7 @@ impl Cx {
                     nodes: Vec::new(),
                     after: None,
                     for_child: Some(StyleFormat::from_style(doc, id, None)),
+                    drop_children: false,
                 })
             }
             "p" => {
@@ -1255,6 +1330,7 @@ impl Cx {
                     nodes: vec![list],
                     after: Some(ImportAfter::ListChildren(list)),
                     for_child: None,
+                    drop_children: false,
                 })
             }
             "li" => self.convert_list_item_element(doc, id),
@@ -1301,6 +1377,7 @@ impl Cx {
                     nodes: vec![row],
                     after: Some(ImportAfter::Descendants(NodeType::TableCell)),
                     for_child: None,
+                    drop_children: false,
                 })
             }
             "td" | "th" => {
@@ -1382,6 +1459,7 @@ impl Cx {
             nodes: vec![c],
             after: None,
             for_child: None,
+            drop_children: false,
         })
     }
 
@@ -1392,6 +1470,7 @@ impl Cx {
                     nodes: Vec::new(),
                     after: None,
                     for_child: None,
+                    drop_children: false,
                 });
             }
             let li = cx.create_list_item_node(Some(doc.has_attr(input, "checked")));
@@ -1399,6 +1478,7 @@ impl Cx {
                 nodes: vec![li],
                 after: Some(ImportAfter::ListItemFormat(li)),
                 for_child: None,
+                drop_children: false,
             })
         };
         if doc.has_class(id, "task-list-item") {
@@ -1430,6 +1510,7 @@ impl Cx {
             nodes: vec![li],
             after: Some(ImportAfter::ListItemFormat(li)),
             for_child: None,
+            drop_children: false,
         })
     }
 
@@ -1474,6 +1555,7 @@ impl Cx {
             nodes: vec![t],
             after: Some(ImportAfter::Descendants(NodeType::TableRow)),
             for_child: None,
+            drop_children: false,
         })
     }
 
@@ -1533,6 +1615,7 @@ impl Cx {
             nodes: vec![cell],
             after: Some(ImportAfter::TableCell(fmt)),
             for_child: None,
+            drop_children: false,
         })
     }
 
@@ -1571,6 +1654,19 @@ impl Cx {
     }
 }
 
+impl Cx {
+    /// $createArtificialNode__DO_NOT_USE: an element of type "artificial",
+    /// Lexical's temporary wrapper (the HTML import wraps inline runs in one,
+    /// then unwraps it).
+    pub fn create_artificial_node(&mut self) -> NodeKey {
+        self.create_custom_node(
+            std::rc::Rc::new(ArtificialClass),
+            Box::new(ArtificialData),
+            "",
+        )
+    }
+}
+
 /// ArtificialNode__DO_NOT_USE: the temporary wrapper of an inline run
 /// inside a block, unwrapped when the import ends.
 struct ArtificialClass;
@@ -1595,6 +1691,8 @@ struct Conversion {
     nodes: Vec<NodeKey>,
     after: Option<ImportAfter>,
     for_child: Option<StyleFormat>,
+    /// A forChild that returns null: the children's nodes are dropped.
+    drop_children: bool,
 }
 
 /// The after steps of the conversions.

@@ -22,7 +22,7 @@ use crate::field::{Field, InputStatus, StatusPlacement};
 
 /// A direct child's place in the group row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct GroupPlace {
+pub struct GroupPlace {
     pub first: bool,
     pub last: bool,
 }

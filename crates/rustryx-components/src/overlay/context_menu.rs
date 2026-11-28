@@ -41,7 +41,7 @@ use crate::text::{Heading, HeadingLevel};
 type OpenFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type EntriesFn = Rc<dyn Fn(&mut Window, &mut App) -> Vec<MenuEntry>>;
 /// Custom menu content.
-pub(crate) type ContentFn = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+pub type ContentFn = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
 /// A context menu's state between frames.
 pub(crate) struct ContextState {
@@ -281,10 +281,10 @@ impl RenderOnce for ContextMenu {
 
 /// Called as a context menu is invoked, before it opens: with the pointer's
 /// position, or `None` from the keyboard.
-pub(crate) type InvokeFn = Rc<dyn Fn(Option<Point<Pixels>>, &mut Window, &mut App)>;
+pub type InvokeFn = Rc<dyn Fn(Option<Point<Pixels>>, &mut Window, &mut App)>;
 
 /// What [`with_context_menu`] opens.
-pub(crate) struct ContextSpec {
+pub struct ContextSpec {
     pub id: ElementId,
     pub entries: Vec<MenuEntry>,
     /// Custom content in place of the rows (upstream `createContextMenu`'s `render`).
@@ -302,7 +302,7 @@ pub(crate) struct ContextSpec {
 /// Gives `area` a context menu: its invocations (the right press, Shift+F10
 /// and the Menu key, a long press) and, while open, the menu. The area
 /// should be `relative`.
-pub(crate) fn with_context_menu(
+pub fn with_context_menu(
     mut area: Stateful<Div>,
     spec: ContextSpec,
     window: &mut Window,

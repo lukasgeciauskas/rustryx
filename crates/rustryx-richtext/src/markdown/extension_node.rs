@@ -156,6 +156,32 @@ impl NodeClass for RichTextExtensionNodeClass {
         data_of(cx, key).is_none_or(|d| d.facts.display == ExtensionDisplayKind::Inline)
     }
 
+    /// importDOM: a span or div carrying the node's facts in
+    /// data-markdown-extension, at priority 4; its content is the node's
+    /// drawing, so its children are dropped (convertExtensionElement).
+    fn import_dom(
+        &self,
+        doc: &crate::lexical::dom::Document,
+        node: crate::lexical::dom::DomId,
+    ) -> Option<crate::lexical::DomConversion> {
+        if !matches!(doc.node_name(node), "span" | "div") || !doc.has_attr(node, FACTS_ATTRIBUTE) {
+            return None;
+        }
+        Some(crate::lexical::DomConversion {
+            priority: 4,
+            conversion: Rc::new(|cx, doc, node| {
+                let Some((facts, format)) = doc
+                    .attr(node, FACTS_ATTRIBUTE)
+                    .and_then(facts_from_attribute)
+                else {
+                    return Vec::new();
+                };
+                vec![create_rich_text_extension_node(cx, facts, format)]
+            }),
+            drops_children: true,
+        })
+    }
+
     fn text_content(&self, cx: &Cx, key: NodeKey) -> Option<String> {
         Some(
             data_of(cx, key)

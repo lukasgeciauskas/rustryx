@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-11-28, during M14 (Rich text): stage 1 done._
+_Last updated: 2026-11-28, during M14 (Rich text): stages 1 and 2 done._
 
 ## State
 
@@ -13,7 +13,7 @@ _Last updated: 2026-11-28, during M14 (Rich text): stage 1 done._
   support (a first-class platform), M12 and M13. Details and dates are in
   [`PLAN.md`](PLAN.md); each milestone's notes list what was pulled forward,
   invented or carried.
-- **Parity:** core 110/110, charts 6/6, lab 47/47, richtext 0/4 (`cargo run -q -p rustryx-cli -- parity`,
+- **Parity:** core 110/110, charts 6/6, lab 47/47, richtext 2/4 (`cargo run -q -p rustryx-cli -- parity`,
   which counts each package).
 - **Last commits on `main`:** M13's stages: `rustryx-charts` (the d3 subset, `Chart` and its
   chrome, every mark including the WebGL ones) and `rustryx-lab` (all 47 lab components,
@@ -240,13 +240,14 @@ time:
 - **ICU4X differs from browsers' ICU** in places (CLDR versions, no interval patterns,
   data defects such as Portuguese month-year); KNOWN_ISSUES lists what remains.
 
-## Next: M14 Rich text, stages 2 and 3
+## Next: M14 Rich text, stage 3
 
-Stage 1 is done: `rustryx-richtext`'s headless layers (`lexical`, the Lexical 0.52 engine;
-`markdown`, the lossless Markdown round trip and plugins; `surface`, the drawing layer that
-matches core Markdown, with the rich paragraph's geometry) and `link_utils`, each checked
-against upstream under Node. Stage 2 builds RichTextEditor and RichTextView on them with
-every internal plugin and a Rich text gallery page; stage 3 the toolbar with its link
-popover and the auto-link plugin, and closes M14. The Node harnesses that produce the golden
-files are committed: `node crates/rustryx-richtext/tests/lexical/harness/build.cjs` and
-`node crates/rustryx-richtext/tests/markdown/gen/build.cjs`.
+Stages 1 and 2 are done: `rustryx-richtext`'s headless layers (`lexical`, the Lexical 0.52
+engine; `markdown`, the lossless Markdown round trip and plugins; `surface`, the drawing
+layer that matches core Markdown) and `link_utils`, then RichTextEditor and RichTextView with
+every internal plugin and a Rich text gallery page. Stage 3 builds the toolbar with its link
+popover and the auto-link plugin, finishes what stage 2 carried (PLAN lists it) and closes
+M14. The Node harnesses that produce the golden files are committed:
+`node crates/rustryx-richtext/tests/lexical/harness/build.cjs`,
+`node crates/rustryx-richtext/tests/markdown/gen/build.cjs` and
+`node crates/rustryx-richtext/tests/editor_gen/build.cjs`.

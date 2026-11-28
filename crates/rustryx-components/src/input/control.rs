@@ -20,7 +20,7 @@ use crate::icon::{Icon, IconColor, IconSize};
 use crate::motion::transition;
 
 /// The state a control box draws.
-pub(crate) struct Chrome {
+pub struct Chrome {
     pub id: ElementId,
     /// The theming target: `text-input`, `text-area`, `number-input`.
     pub target: &'static str,
@@ -91,7 +91,7 @@ pub(crate) fn row_height(size: ElementSize, t: &Tokens, rem: Pixels) -> Pixels {
 /// The control box: border, surface, padding and the status, focus, hover
 /// and disabled looks. `part` is the theme with the target's token
 /// re-definitions, which apply to the box itself as CSS custom properties do.
-pub(crate) fn control_box(
+pub fn control_box(
     chrome: &Chrome,
     part: &ResolvedTheme,
     window: &mut Window,
@@ -185,7 +185,7 @@ pub(crate) fn control_box(
 
 /// The trailing status glyph of a control (FR9), upstream
 /// `useInputStatusIcon`.
-pub(crate) fn status_icon(status: StatusType, part: &ResolvedTheme) -> Icon {
+pub fn status_icon(status: StatusType, part: &ResolvedTheme) -> Icon {
     let color = match status {
         StatusType::Error => IconColor::Error,
         StatusType::Warning => IconColor::Warning,
@@ -204,7 +204,7 @@ pub(crate) fn status_icon(status: StatusType, part: &ResolvedTheme) -> Icon {
 /// A field's accessible description, in upstream's order (ORD3): its own
 /// description, the status message (an error without one still says it is
 /// invalid), and the reason it is disabled.
-pub(crate) fn described_by(
+pub fn described_by(
     description: Option<&SharedString>,
     status: Option<&InputStatus>,
     disabled_reason: Option<&SharedString>,
@@ -229,7 +229,7 @@ pub(crate) fn described_by(
 /// The status glyph a control shows: under `tooltip` placement with a
 /// message, a focusable button whose tooltip carries the message (upstream
 /// `useInputStatusIcon`, FR9); otherwise a plain icon.
-pub(crate) fn status_indicator(
+pub fn status_indicator(
     id: &gpui::ElementId,
     status: StatusType,
     placement: crate::field::StatusPlacement,

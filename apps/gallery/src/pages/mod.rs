@@ -40,6 +40,7 @@ pub enum Page {
     Charts,
     Lab,
     ThreeD,
+    RichText,
 }
 
 impl Page {
@@ -73,6 +74,7 @@ impl Page {
         Page::Charts,
         Page::Lab,
         Page::ThreeD,
+        Page::RichText,
     ];
 
     pub fn title(self) -> &'static str {
@@ -106,6 +108,7 @@ impl Page {
             Page::Charts => "Charts",
             Page::Lab => "Lab",
             Page::ThreeD => "3D",
+            Page::RichText => "Rich text",
         }
     }
 
@@ -192,6 +195,7 @@ impl Page {
             // The 3D charts turn by themselves and draw thousands of shapes: their own
             // page keeps the Lab page still.
             Page::ThreeD => rustryx::lab::three_d::examples::examples(window, cx),
+            Page::RichText => rustryx::richtext::examples::examples(window, cx),
             Page::Dates => gpui::div()
                 .flex()
                 .flex_col()

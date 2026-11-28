@@ -1197,6 +1197,26 @@ The remaining primitives:
     code line tokens and text semantics; `link_utils` (sanitizeUrl, validateUrl, the
     matchers, toLinkHref) checked under Node on thousands of inputs. `rustryx parity` counts
     the richtext package.
+  - Stage 2 (done): RichTextEditor (every prop, the imperative handle, the toolbar slot's
+    context, the `plugins` extension point of AST-106 FR10 as the `RichTextPlugin` trait,
+    TextArea's field chrome) and RichTextView, on an editing surface that reconciles the
+    engine's state to the display tree every frame and draws the caret and the selection
+    across blocks; pointer selection through the paragraph registry, the engine's keydown
+    mapping with each platform's bindings, IME, the clipboard (text plus the engine's Lexical
+    JSON and HTML between editors), the text field context menu, spell checking and the
+    on-screen keyboard rules; every internal plugin (block direction, code backspace, paste,
+    syntax and Tab, the Tab focus escape, select-all scope, image source caret, list item
+    shortcuts, Markdown extensions, table paste and column floor, task checkboxes, disabled
+    links, char count, on-change) and the DOM-driven parts of Lexical's table handlers. The
+    engine gained a custom-node importDOM hook, an artificial node, node versions and a
+    decorate hook. Upstream's CodeTab and ListItemShortcuts plugins were replayed under Node
+    (700 random cases). A Rich text gallery page.
+    - Carried to stage 3: drawing block indent and alignment, the table cell selection ring
+      on the cell box, PageUp and PageDown, drag granularity after a double or triple click,
+      sideways caret scrolling in a wide table, core Table's tab stop inside the editor,
+      toggles in lists mixing task and plain items, per-column table widths, FR11's
+      counter column for an item reading against its list, the canonical Markdown cache,
+      and the history's clock in tests.
 - **M15 RTL, high contrast, polish:** RTL mirroring, Windows high contrast and macOS's
   Increase Contrast, reduced-motion audit (reading the system's Reduce Motion setting
   natively: Windows' client-area animation setting, macOS's

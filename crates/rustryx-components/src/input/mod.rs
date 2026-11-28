@@ -2,7 +2,7 @@
 //! FormLayout and FileInput to follow (M4). The editing itself is
 //! `rustryx_primitives::editing`; this module is the Astryx chrome around it.
 
-pub(crate) mod control;
+pub mod control;
 pub mod examples;
 pub(crate) mod field_menu;
 pub(crate) mod file_input;

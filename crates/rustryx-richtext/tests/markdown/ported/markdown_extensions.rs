@@ -529,7 +529,6 @@ fn copy_as_html_carrying_their_facts() {
 /// The import half of the HTML round trip needs an importDOM hook for
 /// custom nodes in the engine's HTML reader (reported as an engine gap).
 #[test]
-#[ignore = "the engine's HTML reader has no importDOM hook for custom node types yet"]
 fn come_back_as_the_same_nodes_with_the_same_source_from_the_html_they_copy_as() {
     let source = import_with_plugins(
         "Hi @{ada}, *see @{grace}*.\n\n:::note\nBody **bold**\n:::\n",

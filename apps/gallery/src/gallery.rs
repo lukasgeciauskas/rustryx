@@ -41,11 +41,12 @@ impl Gallery {
         scroll_y: f32,
     ) -> Self {
         let page = page
+            .map(|name| name.replace("%20", " "))
             .and_then(|name| {
                 Page::ALL
                     .iter()
                     .copied()
-                    .find(|p| p.title().eq_ignore_ascii_case(name))
+                    .find(|p| p.title().eq_ignore_ascii_case(&name))
             })
             .unwrap_or(Page::Tokens);
         let sections = page.sections();

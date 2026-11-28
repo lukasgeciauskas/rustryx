@@ -4,7 +4,23 @@
 //! and auto-link plugin, and RichTextView.
 
 pub mod doc;
+pub mod editor;
+pub mod examples;
 pub mod lexical;
 pub mod link_utils;
 pub mod markdown;
+pub mod rich_text_editor;
+pub mod rich_text_view;
 pub mod surface;
+
+pub use rich_text_editor::{
+    RichTextEditor, RichTextEditorContext, RichTextEditorHandle, RichTextEditorRef, RichTextPlugin,
+    use_rich_text_editor,
+};
+pub use rich_text_view::RichTextView;
+
+/// Sets up rich text: the editing keys of rich text surfaces. Call once, after
+/// `rustryx::init` binds the text fields' keys (the facade calls it).
+pub fn init(cx: &mut gpui::App) {
+    editor::init(cx);
+}

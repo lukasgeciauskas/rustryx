@@ -513,6 +513,15 @@
     standard says: a host label of Arabic-Indic digits alone (`١٢٣.com`) is refused, where
     Node accepts it.
 
+- **RichTextEditor in GPUI (M14).**
+  - The editor is named and described by text (`aria_label`, `aria_description`): GPUI
+    has no `aria-labelledby` or `aria-describedby`.
+  - The clipboard carries plain text plus the engine's Lexical JSON and HTML as GPUI
+    clipboard metadata, so copy and paste between editors keep their structure; HTML that
+    another app put on the clipboard cannot be read, so a paste from a browser or a word
+    processor lands as plain text.
+  - The input method sees the paragraph that holds the selection, not the whole document.
+
 ## Tooling
 
 - **True hot-patching needs our patched dx.** `cargo xtask dev --hot-patch` patches

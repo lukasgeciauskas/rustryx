@@ -50,6 +50,8 @@ pub fn init(cx: &mut gpui::App) {
     rustryx_theme::init(cx);
     rustryx_primitives::focus::init(cx);
     rustryx_primitives::editing::init(cx);
+    #[cfg(feature = "richtext")]
+    rustryx_richtext::init(cx);
 }
 
 /// The types most apps use.

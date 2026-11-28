@@ -234,6 +234,17 @@ impl Cx {
         self.state.nodes.get(key)
     }
 
+    /// The identity of the stored version of a node (a JavaScript node
+    /// object's, as a WeakMap key): it changes whenever the node is cloned for
+    /// writing, and a version a state still holds is never mistaken for
+    /// another.
+    pub fn node_version(&self, key: NodeKey) -> Option<NodeVersion> {
+        self.state
+            .nodes
+            .get_rc(key)
+            .map(|rc| NodeVersion(std::rc::Rc::downgrade(rc)))
+    }
+
     /// The node with this key (getLatest); panics when it does not exist.
     pub fn node(&self, key: NodeKey) -> &Node {
         match self.state.nodes.get(key) {
@@ -652,4 +663,32 @@ pub fn state_text_content(state: &EditorState) -> String {
     let editor = super::editor::null_editor();
     let cx = Cx::new_read(editor, state.clone());
     cx.get_text_content(NodeKey::ROOT)
+}
+
+/// A stored node version's identity ([Cx::node_version]): equal for the same
+/// version, unequal once the node was cloned for writing. It keeps no node
+/// alive, and compares by the version's allocation, which it holds on to, so
+/// two versions never share one.
+#[derive(Clone, Debug)]
+pub struct NodeVersion(std::rc::Weak<super::node::Node>);
+
+impl NodeVersion {
+    /// Whether a state still holds this version.
+    pub fn is_alive(&self) -> bool {
+        self.0.strong_count() > 0
+    }
+}
+
+impl PartialEq for NodeVersion {
+    fn eq(&self, other: &Self) -> bool {
+        std::rc::Weak::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for NodeVersion {}
+
+impl std::hash::Hash for NodeVersion {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        (self.0.as_ptr() as usize).hash(state);
+    }
 }
