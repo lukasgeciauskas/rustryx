@@ -228,8 +228,21 @@ pub fn render_theme(
                 }
             }
         };
+        let contrast = match when["contrast"].as_str() {
+            None => "None",
+            Some("more") => "Some(ContrastCondition::More)",
+            Some("less") => "Some(ContrastCondition::Less)",
+            Some("no-preference") => "Some(ContrastCondition::NoPreference)",
+            Some(other) => bail!("{name}: adaptation contrast {other}"),
+        };
+        let motion = match when["motion"].as_str() {
+            None => "None",
+            Some("reduce") => "Some(MotionCondition::Reduce)",
+            Some("no-preference") => "Some(MotionCondition::NoPreference)",
+            Some(other) => bail!("{name}: adaptation motion {other}"),
+        };
         adaptations.push(format!(
-            "Adaptation {{ pointer: {pointer}, width_below: {}, width_at_least: {}, light: {}, dark: {} }}",
+            "Adaptation {{ pointer: {pointer}, width_below: {}, width_at_least: {}, contrast: {contrast}, motion: {motion}, light: {}, dark: {} }}",
             width("below")?,
             width("from")?,
             token_list(rule["tokens"]["light"].as_object().context("adaptation tokens")?)?,
@@ -238,7 +251,7 @@ pub fn render_theme(
     }
     writeln!(
         out,
-        "/// The {name} theme's adaptations to width and pointer.\npub const ADAPTATIONS: &[Adaptation] = &[{}];\n",
+        "/// The {name} theme's adaptations to width, pointer, contrast and motion.\npub const ADAPTATIONS: &[Adaptation] = &[{}];\n",
         adaptations.join(",\n")
     )?;
 

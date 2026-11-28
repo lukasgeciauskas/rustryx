@@ -375,10 +375,6 @@
   (`generateThemeRules`, `generateThemeCSS`) has no counterpart: GPUI reads typed values.
   `define_theme` registers nothing without an `App`; `define_theme_in` defines and
   registers, as upstream's `defineTheme` does.
-- **Adaptation rules on contrast or reduced motion apply nowhere yet (M12).** The typed
-  theme has no environment reading for them until M15 reads the system's contrast and
-  Reduce Motion settings, so such a rule (no shipped theme has one) is left out rather
-  than applied everywhere.
 - **MediaTheme's `auto` reads the surface it is given (M12).** Upstream measures the
   painted surface; GPUI cannot read a parent's paint, so `MediaTheme::surface(color)`
   names it (usually the token the parent paints), and without one `auto` takes its
@@ -536,6 +532,17 @@
   - The dashboards draw recharts' charts with rustryx-charts: recharts' tick and domain
     rules are ported and checked, but horizontal bars (the funnel, a Gantt row) and the
     donut are drawn directly, and tooltip content sits in the chart's own tooltip box.
+
+- **The system's settings (M15).** `rustryx_primitives::system` reads reduced motion,
+  contrast, forced colors and reduced transparency from each platform, again whenever a
+  window becomes active and on the platform's change notifications.
+  - Linux reads the desktop portal's contrast through `gdbus`, gsettings, GTK's
+    `settings.ini` and KDE's animation factor: it reports no forced colors, contrast is
+    `more` or no preference, and changes apply when a window becomes active.
+  - Forced colors map the platform's palette to CSS's system colors as Chromium does;
+    `SelectedItem` and `AccentColor` take `Highlight`, and `Mark` is Chromium's fixed yellow.
+  - GPUI's own reduce-motion flag follows the system, so GPUI's animated GIF and SVG
+    elements hold still under Reduce Motion, where browsers keep GIFs playing.
 
 ## Tooling
 

@@ -301,6 +301,12 @@ impl Theme {
                 },
                 width_below: width("below"),
                 width_at_least: width("from"),
+                contrast: when["contrast"]
+                    .as_str()
+                    .and_then(ContrastCondition::from_css_name),
+                motion: when["motion"]
+                    .as_str()
+                    .and_then(MotionCondition::from_css_name),
                 light: token_list(&rule["tokens"]["light"])?,
                 dark: token_list(&rule["tokens"]["dark"])?,
             });

@@ -148,19 +148,25 @@ pub struct ResolvedTheme {
     pub theme: Arc<Theme>,
     pub appearance: Appearance,
     text_size: TextSizeCategory,
+    /// The environment the adaptations were resolved for.
+    environment: AdaptationEnvironment,
     motion_tempo: f64,
     tokens: Arc<Tokens>,
 }
 
-/// The tempo `theme`'s motion plays at in `appearance` for the window's width and
-/// pointer: the last `--_astryx-motion-tempo` its applying adaptations write, else its
-/// root [`Theme::motion_tempo`] (upstream `themeTempo`, which reads the property where
-/// the element is), as upstream writes the property at the theme's root and in its
+/// The tempo `theme`'s motion plays at in `appearance` in `environment`: the last
+/// `--_astryx-motion-tempo` its applying adaptations write, else its root
+/// [`Theme::motion_tempo`] (upstream `themeTempo`, which reads the property where the
+/// element is), as upstream writes the property at the theme's root and in its
 /// adaptation rules.
-fn theme_motion_tempo(theme: &Theme, appearance: Appearance, width: f32, pointer: Pointer) -> f64 {
+fn theme_motion_tempo(
+    theme: &Theme,
+    appearance: Appearance,
+    environment: &AdaptationEnvironment,
+) -> f64 {
     let mut tempo = Some(theme.motion_tempo);
     for adaptation in theme.adaptations.iter() {
-        if !adaptation.applies(width, pointer) {
+        if !adaptation.applies(environment) {
             continue;
         }
         let overrides = match appearance {
@@ -178,21 +184,21 @@ fn theme_motion_tempo(theme: &Theme, appearance: Appearance, width: f32, pointer
     rustryx_primitives::motion::theme_tempo(tempo)
 }
 
-/// `theme`'s tokens in `appearance`: the adaptations that hold for the window's
-/// width and pointer, then a surface's overrides, then the font sizes at the
-/// reader's text size `category`, as upstream scales the sizes a theme's root, its
-/// adaptation rules and its media surfaces write.
+/// `theme`'s tokens in `appearance`: the adaptations that hold in `environment` (the
+/// window's width and pointer, the reader's contrast and motion preferences), then a
+/// surface's overrides, then the font sizes at the reader's text size `category`, as
+/// upstream scales the sizes a theme's root, its adaptation rules and its media
+/// surfaces write.
 fn resolve_tokens(
     theme: &Theme,
     appearance: Appearance,
-    width: f32,
-    pointer: Pointer,
+    environment: &AdaptationEnvironment,
     surface: Option<&SurfaceOverride>,
     category: TextSizeCategory,
 ) -> Tokens {
     let mut tokens = theme.tokens(appearance).clone();
     for adaptation in theme.adaptations.iter() {
-        if adaptation.applies(width, pointer) {
+        if adaptation.applies(environment) {
             let overrides = match appearance {
                 Appearance::Light => &adaptation.light,
                 Appearance::Dark => &adaptation.dark,
@@ -212,8 +218,8 @@ fn resolve_tokens(
 
 impl ResolvedTheme {
     /// Resolves `theme` in `appearance`, applying the adaptations that hold
-    /// for the window's width and pointer, at the default text size (Large: the
-    /// theme's own font sizes).
+    /// for the window's width and pointer with no contrast preference and full motion,
+    /// at the default text size (Large: the theme's own font sizes).
     pub fn new(theme: Arc<Theme>, appearance: Appearance, width: f32, pointer: Pointer) -> Self {
         Self::at_text_size(theme, appearance, width, pointer, TextSizeCategory::L)
     }
@@ -230,14 +236,34 @@ impl ResolvedTheme {
         pointer: Pointer,
         category: TextSizeCategory,
     ) -> Self {
-        let tokens = resolve_tokens(&theme, appearance, width, pointer, None, category);
+        let environment = AdaptationEnvironment::new(width, pointer);
+        Self::in_environment(theme, appearance, environment, category)
+    }
+
+    /// Resolves `theme` in `appearance`, applying the adaptations that hold in
+    /// `environment` (the window's width and pointer, and the reader's contrast and
+    /// reduced-motion preferences: [`environment`](crate::environment) reads them for a
+    /// window), at the reader's text size `category`.
+    pub fn in_environment(
+        theme: Arc<Theme>,
+        appearance: Appearance,
+        environment: AdaptationEnvironment,
+        category: TextSizeCategory,
+    ) -> Self {
+        let tokens = resolve_tokens(&theme, appearance, &environment, None, category);
         ResolvedTheme {
-            motion_tempo: theme_motion_tempo(&theme, appearance, width, pointer),
+            motion_tempo: theme_motion_tempo(&theme, appearance, &environment),
             theme,
             appearance,
             text_size: category,
+            environment,
             tokens: Arc::new(tokens),
         }
+    }
+
+    /// The environment the adaptations were resolved for.
+    pub fn environment(&self) -> AdaptationEnvironment {
+        self.environment
     }
 
     pub fn tokens(&self) -> &Tokens {
@@ -269,6 +295,7 @@ impl ResolvedTheme {
             theme: self.theme.clone(),
             appearance: self.appearance,
             text_size: self.text_size,
+            environment: self.environment,
             motion_tempo: self.motion_tempo,
             tokens: Arc::new(tokens),
         }
@@ -276,14 +303,19 @@ impl ResolvedTheme {
 
     /// The theme as content on an inverted surface (`MediaTheme`): the
     /// surface's appearance plus the theme's `onDark`/`onLight` overrides, at
-    /// this theme's text size (the surface's font sizes scale too).
+    /// this theme's text size (the surface's font sizes scale too), for a window
+    /// `width` wide with `pointer` and this theme's contrast and motion preferences.
     pub fn on_surface(&self, appearance: Appearance, width: f32, pointer: Pointer) -> Self {
         let surface = self.theme.surface(appearance);
+        let environment = AdaptationEnvironment {
+            width,
+            pointer,
+            ..self.environment
+        };
         let tokens = resolve_tokens(
             &self.theme,
             appearance,
-            width,
-            pointer,
+            &environment,
             surface,
             self.text_size,
         );
@@ -291,7 +323,8 @@ impl ResolvedTheme {
             theme: self.theme.clone(),
             appearance,
             text_size: self.text_size,
-            motion_tempo: theme_motion_tempo(&self.theme, appearance, width, pointer),
+            environment,
+            motion_tempo: theme_motion_tempo(&self.theme, appearance, &environment),
             tokens: Arc::new(tokens),
         }
     }
@@ -433,7 +466,7 @@ fn definite(length: AbsoluteLength) -> DefiniteLength {
 struct ThemeState {
     theme: Arc<Theme>,
     mode: ThemeMode,
-    cache: RefCell<HashMap<(Appearance, u32, bool), ResolvedTheme>>,
+    cache: RefCell<HashMap<CacheKey, ResolvedTheme>>,
     registered_fonts: RefCell<HashSet<String>>,
     /// The reader's text size category the app set, which wins over the system's.
     app_text_size: Option<TextSizeCategory>,
@@ -620,6 +653,37 @@ fn log_font_error(theme: &str, error: &anyhow::Error) {
     eprintln!("rustryx: failed to load the {theme} theme's fonts: {error:#}");
 }
 
+/// What a theme's adaptations read for `window`: its viewport width, the primary
+/// pointer (upstream `pointer: 'coarse'` adaptations hold under a finger, as the
+/// browser's `(pointer: coarse)` does), and the reader's contrast and reduced-motion
+/// preferences ([`rustryx_primitives::system`]: the app's overrides, else the
+/// system's).
+pub fn environment(window: &Window, cx: &App) -> AdaptationEnvironment {
+    let pointer = if rustryx_primitives::modality::coarse_primary_pointer_now(window, cx) {
+        Pointer::Coarse
+    } else {
+        Pointer::Fine
+    };
+    AdaptationEnvironment {
+        width: f32::from(window.viewport_size().width),
+        pointer,
+        contrast: rustryx_primitives::system::prefers_contrast(cx),
+        reduced_motion: rustryx_primitives::system::prefers_reduced_motion(cx),
+    }
+}
+
+/// What a resolved app theme is cached by: the appearance, which adaptations hold, and
+/// the environment's discrete parts (a surface or a provider resolves at another width
+/// with the same pointer and preferences).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct CacheKey {
+    appearance: Appearance,
+    adaptations: u32,
+    coarse: bool,
+    contrast: ContrastPreference,
+    reduced_motion: bool,
+}
+
 /// The theme a component draws with during render: the nearest [`scope`],
 /// else the app's theme in its mode for this window.
 pub fn current(window: &Window, cx: &App) -> ResolvedTheme {
@@ -628,32 +692,31 @@ pub fn current(window: &Window, cx: &App) -> ResolvedTheme {
     }
     let state = state(cx);
     state.follow_focus(window);
+    rustryx_primitives::system::note_window_activation(window, cx);
     let appearance = state.mode.resolve(window);
-    let width = f32::from(window.viewport_size().width);
-    // Upstream `pointer: 'coarse'` adaptations hold under a finger (a coarse primary
-    // pointer), as the browser's `(pointer: coarse)` media query does.
-    let pointer = if rustryx_primitives::modality::coarse_primary_pointer_now(window, cx) {
-        Pointer::Coarse
-    } else {
-        Pointer::Fine
-    };
+    let environment = environment(window, cx);
     // Adaptations only change at their breakpoints; key the cache on which
     // ones hold, not on the exact width.
     let mut mask = 0u32;
     for (i, adaptation) in state.theme.adaptations.iter().enumerate().take(32) {
-        if adaptation.applies(width, pointer) {
+        if adaptation.applies(&environment) {
             mask |= 1 << i;
         }
     }
-    let key = (appearance, mask, pointer == Pointer::Coarse);
+    let key = CacheKey {
+        appearance,
+        adaptations: mask,
+        coarse: environment.pointer == Pointer::Coarse,
+        contrast: environment.contrast,
+        reduced_motion: environment.reduced_motion,
+    };
     if let Some(hit) = state.cache.borrow().get(&key) {
         return hit.clone();
     }
-    let resolved = ResolvedTheme::at_text_size(
+    let resolved = ResolvedTheme::in_environment(
         state.theme.clone(),
         appearance,
-        width,
-        pointer,
+        environment,
         state.text_size(),
     );
     state.cache.borrow_mut().insert(key, resolved.clone());

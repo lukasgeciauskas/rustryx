@@ -2993,11 +2993,13 @@ pub const COMPONENTS: &[ComponentRule] = &[
     },
 ];
 
-/// The stone theme's adaptations to width and pointer.
+/// The stone theme's adaptations to width, pointer, contrast and motion.
 pub const ADAPTATIONS: &[Adaptation] = &[Adaptation {
     pointer: Some(Pointer::Coarse),
     width_below: Some(1024.0),
     width_at_least: None,
+    contrast: None,
+    motion: None,
     light: Cow::Borrowed(&[
         (
             Cow::Borrowed("--font-family-body"),

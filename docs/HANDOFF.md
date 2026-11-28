@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-11-28, during M15: stage 1 (page templates, part one) done._
+_Last updated: 2026-11-28, during M15: stages 1 (page templates, part one) and 2 (the system's settings) done._
 
 ## State
 
@@ -35,7 +35,6 @@ _Last updated: 2026-11-28, during M15: stage 1 (page templates, part one) done._
 |---|---|
 | Backdrop blur (Lightbox, scrims, ChatLayout's frosted dock) | Fork patch R2 |
 | A media engine on Linux (MediaPlayer and Lightbox video report "can't be played" there) | The owner's approval of a GStreamer dependency |
-| Theme adaptation rules conditioned on contrast or reduced motion (none ships) | M15's reading of the system's settings |
 | Native date and time pickers on Linux (`Native` shows the Astryx surface there; GPUI has no toolkit on Linux) | Fork patch R16 built and checked on Linux (a GTK picker) |
 
 ## The owner's standing instructions

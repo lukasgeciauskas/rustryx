@@ -25,9 +25,8 @@
 //! - Adaptations: one per resolved rule ([`DefinedTheme::adaptation_rules`]),
 //!   in order: its pointer, its width edges at the theme's width points (at
 //!   least `from`, below `below`), and the tokens it writes typed in each mode,
-//!   `var()`s read against the theme's tokens with the rule's own on top. The
-//!   typed [`Adaptation`] holds no contrast or reduced-motion condition, so a
-//!   rule with one is left out rather than applied everywhere.
+//!   `var()`s read against the theme's tokens with the rule's own on top, and its
+//!   contrast and reduced-motion conditions.
 //! - Width points: the theme's effective ones
 //!   ([`DefinedTheme::adaptations`]), the defaults for none.
 //!
@@ -56,8 +55,8 @@ use super::theme_tokens::resolve_theme_tokens;
 use super::token_values::ResolvedThemeMode;
 use crate::Theme;
 use crate::types::{
-    Adaptation, Appearance, ComponentRule, Declaration, Pointer, RuleState, StyleProp,
-    SurfaceOverride, TokenValue,
+    Adaptation, Appearance, ComponentRule, ContrastCondition, Declaration, MotionCondition,
+    Pointer, RuleState, StyleProp, SurfaceOverride, TokenValue,
 };
 
 /// The modes, light then dark, as the export lists them.
@@ -355,18 +354,14 @@ fn component_rule(rule: ExportedRule) -> Option<ComponentRule> {
 
 /// A resolved rule as the typed [`Adaptation`] the export's JSON reads into
 /// (the export writes `when`, `query` and the rule's tokens converted in each
-/// mode against `{...raw[mode], ...rule.tokens}`), or `None` for a rule with a
-/// contrast or reduced-motion condition, which an [`Adaptation`] cannot hold.
-/// A width edge is the theme's point of that name, `points`.
+/// mode against `{...raw[mode], ...rule.tokens}`). A width edge is the theme's point
+/// of that name, `points`.
 fn adaptation(
     rule: &ResolvedThemeAdaptationRule,
     raw: &[CssMap; 2],
     points: Option<&WidthBreakpoints>,
-) -> Option<Adaptation> {
+) -> Adaptation {
     let when = &rule.when;
-    if when.contrast.is_some() || when.motion.is_some() {
-        return None;
-    }
     let width = |name: Option<&String>| name.and_then(|name| points?.get(name)).map(|px| px as f32);
     let range = when.width.as_ref();
     let tokens = |index: usize, mode: ResolvedThemeMode| {
@@ -395,7 +390,7 @@ fn adaptation(
         }
         Cow::Owned(list)
     };
-    Some(Adaptation {
+    Adaptation {
         pointer: match when.pointer.as_deref() {
             Some("coarse") => Some(Pointer::Coarse),
             Some("fine") => Some(Pointer::Fine),
@@ -403,9 +398,17 @@ fn adaptation(
         },
         width_below: width(range.and_then(|range| range.below.as_ref())),
         width_at_least: width(range.and_then(|range| range.from.as_ref())),
+        contrast: when
+            .contrast
+            .as_deref()
+            .and_then(ContrastCondition::from_css_name),
+        motion: when
+            .motion
+            .as_deref()
+            .and_then(MotionCondition::from_css_name),
         light: tokens(0, ResolvedThemeMode::Light),
         dark: tokens(1, ResolvedThemeMode::Dark),
-    })
+    }
 }
 
 /// A theme's width points as the typed theme holds them.
@@ -536,7 +539,7 @@ pub fn to_theme(theme: Option<&DefinedTheme>) -> Theme {
             .adaptation_rules
             .iter()
             .flatten()
-            .filter_map(|rule| adaptation(rule, &raw, points))
+            .map(|rule| adaptation(rule, &raw, points))
             .collect(),
     );
     if let Some(points) = points {
@@ -793,7 +796,7 @@ mod tests {
     }
 
     #[test]
-    fn adaptations_carry_their_pointer_width_edges_and_tokens_typed_per_mode() {
+    fn adaptations_carry_their_conditions_and_tokens_typed_per_mode() {
         use super::super::adaptations::{
             ThemeAdaptationCondition, ThemeAdaptationRule, ThemeAdaptationValue,
             ThemeAdaptationWidthCondition, ThemeAdaptations,
@@ -847,13 +850,21 @@ mod tests {
                             ("--color-border", "var(--color-accent)"),
                         ],
                     ),
-                    // The typed adaptation has no contrast condition.
+                    // Contrast and motion conditions are kept.
                     writes(
                         ThemeAdaptationCondition {
                             contrast: Some("more".into()),
                             ..ThemeAdaptationCondition::default()
                         },
                         &[("--color-border", "#000000")],
+                    ),
+                    writes(
+                        ThemeAdaptationCondition {
+                            motion: Some("reduce".into()),
+                            contrast: Some("no-preference".into()),
+                            ..condition(Some("fine"), None, None)
+                        },
+                        &[("--color-border", "#FFFFFF")],
                     ),
                 ]),
             }),
@@ -873,9 +884,12 @@ mod tests {
                         .collect::<Vec<_>>()
                 };
                 (
-                    adaptation.pointer,
-                    adaptation.width_below,
-                    adaptation.width_at_least,
+                    (
+                        adaptation.pointer,
+                        adaptation.width_below,
+                        adaptation.width_at_least,
+                    ),
+                    (adaptation.contrast, adaptation.motion),
                     tokens(&adaptation.light),
                     tokens(&adaptation.dark),
                 )
@@ -885,16 +899,14 @@ mod tests {
             described,
             [
                 (
-                    Some(Pointer::Coarse),
-                    Some(1024.0),
-                    None,
+                    (Some(Pointer::Coarse), Some(1024.0), None),
+                    (None, None),
                     vec!["--color-border: #112233".to_string()],
                     vec!["--color-border: #445566".to_string()],
                 ),
                 (
-                    None,
-                    None,
-                    Some(800.0),
+                    (None, None, Some(800.0)),
+                    (None, None),
                     vec![
                         "--color-accent: #ABCDEF".to_string(),
                         "--color-border: #ABCDEF".to_string()
@@ -903,6 +915,21 @@ mod tests {
                         "--color-accent: #ABCDEF".to_string(),
                         "--color-border: #ABCDEF".to_string()
                     ],
+                ),
+                (
+                    (None, None, None),
+                    (Some(crate::types::ContrastCondition::More), None),
+                    vec!["--color-border: #000000".to_string()],
+                    vec!["--color-border: #000000".to_string()],
+                ),
+                (
+                    (Some(Pointer::Fine), None, None),
+                    (
+                        Some(crate::types::ContrastCondition::NoPreference),
+                        Some(crate::types::MotionCondition::Reduce)
+                    ),
+                    vec!["--color-border: #FFFFFF".to_string()],
+                    vec!["--color-border: #FFFFFF".to_string()],
                 ),
             ]
         );

@@ -3783,7 +3783,7 @@ pub const COMPONENTS: &[ComponentRule] = &[
     },
 ];
 
-/// The gothic theme's adaptations to width and pointer.
+/// The gothic theme's adaptations to width, pointer, contrast and motion.
 pub const ADAPTATIONS: &[Adaptation] = &[];
 
 /// The gothic theme's named width points.

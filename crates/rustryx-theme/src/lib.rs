@@ -23,8 +23,8 @@ pub mod generated {
 pub use generated::tokens::*;
 pub use styled::ThemeStyled;
 pub use theme::{
-    ResolvedTheme, Theme, ThemeMode, ThemeScope, active, apply_style, current, init, prepare,
-    register_fonts, scope, set_mode, set_theme, with_tokens,
+    ResolvedTheme, Theme, ThemeMode, ThemeScope, active, apply_style, current, environment, init,
+    prepare, register_fonts, scope, set_mode, set_theme, with_tokens,
 };
 pub use types::*;
 

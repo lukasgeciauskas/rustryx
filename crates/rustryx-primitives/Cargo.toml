@@ -25,14 +25,18 @@ wasm-bindgen.workspace = true
 js-sys = "0.3"
 
 [target.'cfg(windows)'.dependencies]
-windows.workspace = true
+# The system's accessibility settings (`system`): SystemParametersInfoW's contrast
+# theme, GetSysColor, the transparency setting in the registry and the hidden window
+# that hears setting changes.
+windows = { workspace = true, features = ["Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_UI_Accessibility"] }
 windows-core.workspace = true
 
-# NSSpellChecker and NSHapticFeedbackManager.
+# NSSpellChecker and NSHapticFeedbackManager; NSWorkspace's accessibility display
+# options (`system`).
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true
-objc2-app-kit.workspace = true
-objc2-foundation.workspace = true
+objc2-app-kit = { workspace = true, features = ["NSAccessibility", "NSWorkspace"] }
+objc2-foundation = { workspace = true, features = ["NSNotification"] }
 objc2-core-foundation.workspace = true
 objc2-core-video.workspace = true
 

@@ -1658,7 +1658,7 @@ pub const COMPONENTS: &[ComponentRule] = &[
     },
 ];
 
-/// The matcha theme's adaptations to width and pointer.
+/// The matcha theme's adaptations to width, pointer, contrast and motion.
 pub const ADAPTATIONS: &[Adaptation] = &[];
 
 /// The matcha theme's named width points.

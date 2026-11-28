@@ -4,8 +4,9 @@
 //! component rules, surfaces, adaptations and width points of its compiled
 //! twin, which is generated from upstream's own resolved output.
 //!
-//! Adaptations are compared in order, each by its pointer, its width edges and
-//! its tokens in both modes, since a later matching rule wins.
+//! Adaptations are compared in order, each by its pointer, its width edges, its
+//! contrast and motion conditions and its tokens in both modes, since a later
+//! matching rule wins.
 //!
 //! Rules are compared by what selects them (target, conditions, state) and in
 //! order, since a later rule wins: the definition files keep upstream's key
@@ -108,8 +109,12 @@ fn adaptation(adaptation: &Adaptation) -> [String; 3] {
     };
     [
         format!(
-            "pointer {:?}, width below {:?}, at least {:?}",
-            adaptation.pointer, adaptation.width_below, adaptation.width_at_least
+            "pointer {:?}, width below {:?}, at least {:?}, contrast {:?}, motion {:?}",
+            adaptation.pointer,
+            adaptation.width_below,
+            adaptation.width_at_least,
+            adaptation.contrast,
+            adaptation.motion
         ),
         tokens(&adaptation.light),
         tokens(&adaptation.dark),

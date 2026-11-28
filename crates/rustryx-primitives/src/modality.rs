@@ -222,23 +222,6 @@ pub fn is_typing_target_focused(window: &Window) -> bool {
         .any(|context| context.contains(TYPING_TARGET))
 }
 
-#[derive(Default)]
-struct MotionPreference {
-    reduced: bool,
-}
-
-impl Global for MotionPreference {}
-
-/// Asks components to drop motion: press scale, entrance transforms and
-/// non-essential animation, as `prefers-reduced-motion: reduce` does
-/// upstream. Apps set it from the platform's setting or their own.
-pub fn set_reduced_motion(reduced: bool, cx: &mut App) {
-    cx.set_global(MotionPreference { reduced });
-    cx.refresh_windows();
-}
-
-/// Whether motion should be reduced.
-pub fn prefers_reduced_motion(cx: &App) -> bool {
-    cx.try_global::<MotionPreference>()
-        .is_some_and(|preference| preference.reduced)
-}
+/// Whether motion should be reduced, and the app's override of it: the system
+/// settings module's (re-exported here, where they have always been found).
+pub use crate::system::{prefers_reduced_motion, set_reduced_motion};

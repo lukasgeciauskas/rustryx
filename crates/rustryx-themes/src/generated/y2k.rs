@@ -3912,7 +3912,7 @@ pub const COMPONENTS: &[ComponentRule] = &[
     },
 ];
 
-/// The y2k theme's adaptations to width and pointer.
+/// The y2k theme's adaptations to width, pointer, contrast and motion.
 pub const ADAPTATIONS: &[Adaptation] = &[];
 
 /// The y2k theme's named width points.

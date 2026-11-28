@@ -1276,6 +1276,22 @@ The remaining primitives:
       SelectorOptionData has no element icons; NumberInput has no natural width; HoverCard
       can't target a table row; rustryx-charts has no dashed line series. And the AI Chat
       Conversation template redraws on every frame while idle.
+  - Stage 2 (done): `rustryx_primitives::system`: reduced motion, contrast (more, less,
+    custom), forced colors with the CSS system color palette, and reduced transparency, read
+    natively (Windows' `SPI_GETCLIENTAREAANIMATION`, `SPI_GETHIGHCONTRAST` and `GetSysColor`
+    mapped as Chromium maps them, with a hidden window hearing `WM_SETTINGCHANGE`; macOS's
+    NSWorkspace accessibility flags and their change notification; the browser's
+    `matchMedia` and computed system colors; Linux's portal, gsettings, GTK and KDE
+    settings), re-read on window activation, with app overrides and test setters; GPUI's
+    reduce-motion flag follows it. Theme adaptations gain contrast and motion conditions,
+    resolved against the environment wherever adaptations apply, generated, and checked
+    against upstream's `defineTheme` under Node (400 random themes, 68,336 environment
+    checks). Skeleton's and VideoPlayer's `prefers-contrast` rules. The gallery's Contrast,
+    Motion and Forced colors controls (`GALLERY_CONTRAST`, `GALLERY_MOTION`,
+    `GALLERY_FORCED_COLORS`), kept across `cargo xtask dev` relaunches.
+    - Carried to stage 4: each component's `forced-colors` rules (until then forced colors
+      change only the gallery's shell) and the reduced-motion audit, on `forced_colors(cx)`
+      and `prefers_reduced_motion(cx)`.
 
 ## Verification
 - On every milestone, on Windows:

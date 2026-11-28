@@ -199,7 +199,7 @@ fn status_layer(
             )
             .into_any_element()
     } else if !state.has_started || state.is_ended {
-        let frosted = frosted(&t);
+        let frosted = frosted(&t, cx);
         center()
             .child(
                 div().p(t.spacing.s2).rounded_full().bg(frosted).child(
@@ -222,11 +222,37 @@ fn status_layer(
     )
 }
 
-/// Upstream `FROSTED_SURFACE`: the surface color at 80%. GPUI draws no backdrop
-/// blur, so the frosted surface is the tint alone.
-fn frosted(t: &rustryx_theme::Tokens) -> Hsla {
+/// Upstream `FROSTED_SURFACE`: the surface color at 80%, at 95% under
+/// `prefers-contrast: more` (`FROSTED_SURFACE_HIGH_CONTRAST`), and solid under
+/// `prefers-reduced-transparency: reduce`, which upstream lists last so it wins. GPUI
+/// draws no backdrop blur, so the frosted surface is the tint alone.
+fn frosted(t: &rustryx_theme::Tokens, cx: &App) -> Hsla {
+    frosted_surface(
+        t,
+        rustryx_primitives::system::prefers_contrast(cx),
+        rustryx_primitives::system::prefers_reduced_transparency(cx),
+    )
+}
+
+/// [`frosted`] for a contrast preference and a reduced-transparency answer.
+fn frosted_surface(
+    t: &rustryx_theme::Tokens,
+    contrast: rustryx_primitives::system::ContrastPreference,
+    reduced_transparency: bool,
+) -> Hsla {
     let c = t.color.background_surface;
-    Hsla { a: c.a * 0.8, ..c }
+    if reduced_transparency {
+        return c;
+    }
+    let share = if contrast == rustryx_primitives::system::ContrastPreference::More {
+        0.95
+    } else {
+        0.8
+    };
+    Hsla {
+        a: c.a * share,
+        ..c
+    }
 }
 
 /// Upstream `VideoControlBar`: the frosted bar of controls inset over the video.
@@ -326,7 +352,7 @@ fn control_bar(
         .gap(gap)
         .p(padding)
         .rounded(t.radius.container)
-        .bg(frosted(&t))
+        .bg(frosted(&t, cx))
         .text_color(t.color.text_primary)
         .opacity(shown_amount);
     if shown {
@@ -648,5 +674,29 @@ impl RenderOnce for VideoPlayer {
             markers: self.markers,
             width,
         })
+    }
+}
+
+#[cfg(test)]
+mod frosted_tests {
+    use super::*;
+    use rustryx_primitives::system::ContrastPreference;
+
+    #[test]
+    fn the_frosted_surface_follows_contrast_and_transparency() {
+        let t = rustryx_theme::Theme::default().dark;
+        let surface = t.color.background_surface;
+        let alpha = |contrast, reduced| frosted_surface(&t, contrast, reduced).a / surface.a;
+        assert!((alpha(ContrastPreference::NoPreference, false) - 0.8).abs() < 1e-6);
+        assert!((alpha(ContrastPreference::More, false) - 0.95).abs() < 1e-6);
+        // Only `more` raises it.
+        assert!((alpha(ContrastPreference::Less, false) - 0.8).abs() < 1e-6);
+        assert!((alpha(ContrastPreference::Custom, false) - 0.8).abs() < 1e-6);
+        // Reduced transparency is listed last upstream, so it wins over contrast.
+        assert_eq!(frosted_surface(&t, ContrastPreference::More, true), surface);
+        assert_eq!(
+            frosted_surface(&t, ContrastPreference::NoPreference, true),
+            surface
+        );
     }
 }

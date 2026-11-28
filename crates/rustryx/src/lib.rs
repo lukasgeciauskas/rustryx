@@ -43,10 +43,13 @@ pub use rustryx_themes as themes;
 /// [`Assets::with_fallback`].
 pub type Assets<A = ()> = rustryx_icons::IconAssets<A>;
 
-/// Sets up Rustryx: core's default theme in system mode, Tab/Shift+Tab focus
-/// traversal, and the editing keys of text fields. Call once, before opening
-/// windows.
+/// Sets up Rustryx: core's default theme in system mode, the system's accessibility
+/// settings (Reduce Motion, the contrast preference, forced colors and reduced
+/// transparency, read now and followed as they change:
+/// [`rustryx_primitives::system`]), Tab/Shift+Tab focus traversal, and the editing keys
+/// of text fields. Call once, before opening windows.
 pub fn init(cx: &mut gpui::App) {
+    rustryx_primitives::system::init(cx);
     rustryx_theme::init(cx);
     rustryx_primitives::focus::init(cx);
     rustryx_primitives::editing::init(cx);

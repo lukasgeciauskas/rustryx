@@ -12,6 +12,7 @@ use gpui::{
     prelude::*, px, relative,
 };
 use rustryx_i18n::current as i18n;
+use rustryx_primitives::system::{ContrastPreference, prefers_contrast};
 use rustryx_primitives::{prefers_reduced_motion, provide};
 use rustryx_theme::{ThemeStyled, Tokens, current};
 
@@ -316,6 +317,17 @@ pub fn skeleton_opacity(since: Option<Duration>, period: Duration) -> f32 {
     0.25 + 0.075 * step as f32
 }
 
+/// The placeholder's fill: `--color-skeleton`, mixed 30% toward the primary text color
+/// under `prefers-contrast: more` so it stands out from the surface (upstream
+/// `color-mix(in srgb, var(--color-skeleton), var(--color-text-primary) 30%)`).
+fn skeleton_fill(t: &Tokens, contrast: ContrastPreference) -> Hsla {
+    if contrast == ContrastPreference::More {
+        rustryx_theme::color::mix_srgb(t.color.skeleton, t.color.text_primary, 0.3)
+    } else {
+        t.color.skeleton
+    }
+}
+
 /// A pulsing placeholder in the shape of content that is loading, upstream
 /// `Skeleton`.
 #[derive(IntoElement)]
@@ -381,7 +393,7 @@ impl RenderOnce for Skeleton {
         let mut el = div()
             .w(self.width)
             .h(self.height)
-            .bg(t.color.skeleton)
+            .bg(skeleton_fill(t, prefers_contrast(cx)))
             .rounded(self.radius.token(t))
             .opacity(opacity);
         theme.refine(el.style(), "skeleton", &[], None);
@@ -745,6 +757,30 @@ mod tests {
         // `alternate`: the second cycle runs backward.
         assert!((at(1050) - 0.925).abs() < 1e-6);
         assert!((at(1950) - 0.25).abs() < 1e-6);
+    }
+
+    #[test]
+    fn skeleton_mixes_toward_the_text_under_more_contrast() {
+        let t = rustryx_theme::Theme::default().light;
+        assert_eq!(
+            skeleton_fill(&t, ContrastPreference::NoPreference),
+            t.color.skeleton
+        );
+        // Less and custom contrast keep the plain fill; only `more` mixes.
+        assert_eq!(
+            skeleton_fill(&t, ContrastPreference::Less),
+            t.color.skeleton
+        );
+        assert_eq!(
+            skeleton_fill(&t, ContrastPreference::Custom),
+            t.color.skeleton
+        );
+        let more = skeleton_fill(&t, ContrastPreference::More);
+        assert_eq!(
+            more,
+            rustryx_theme::color::mix_srgb(t.color.skeleton, t.color.text_primary, 0.3)
+        );
+        assert_ne!(more, t.color.skeleton);
     }
 
     #[test]

@@ -31,7 +31,10 @@ fn run() {
             // place. Otherwise GALLERY_THEME, GALLERY_MODE, GALLERY_PAGE,
             // GALLERY_SECTION (on the Lab and 3D pages) and GALLERY_SCROLL (pixels
             // down the page) pick the start, for screenshots; the default is neutral
-            // in system mode.
+            // in system mode. GALLERY_CONTRAST (more, less), GALLERY_MOTION (reduce,
+            // no-preference) and GALLERY_FORCED_COLORS (off, on, night-sky, aquatic,
+            // desert, dusk) simulate the reader's settings; unset, each follows the
+            // system.
             let state = DevState::load();
             let wanted = state
                 .as_ref()
@@ -56,6 +59,24 @@ fn run() {
                 Some("dark") => rustryx::theme::set_mode(rustryx::theme::ThemeMode::Dark, cx),
                 _ => {}
             }
+            let saved = |field: fn(&dev_state::DevState) -> &String| {
+                state
+                    .as_ref()
+                    .map(|s| field(s).clone())
+                    .filter(|v| !v.is_empty())
+            };
+            gallery::apply_accessibility_start(
+                saved(|s| &s.contrast)
+                    .or_else(|| env("GALLERY_CONTRAST"))
+                    .as_deref(),
+                saved(|s| &s.motion)
+                    .or_else(|| env("GALLERY_MOTION"))
+                    .as_deref(),
+                saved(|s| &s.forced)
+                    .or_else(|| env("GALLERY_FORCED_COLORS"))
+                    .as_deref(),
+                cx,
+            );
 
             let bounds = match state.as_ref().and_then(|s| s.bounds) {
                 Some([x, y, w, h]) => Bounds::new(point(px(x), px(y)), size(px(w), px(h))),
@@ -98,7 +119,9 @@ fn env(name: &str) -> Option<String> {
         std::env::var(name).ok()
     }
     // In the browser the start state comes from the query instead:
-    // `?page=dates&theme=butter&mode=light&scroll=400`, or `?page=lab&section=schedule`.
+    // `?page=dates&theme=butter&mode=light&scroll=400`, or `?page=lab&section=schedule`;
+    // `&contrast=more&motion=reduce&forced_colors=night-sky` simulate the reader's
+    // settings.
     #[cfg(target_family = "wasm")]
     {
         let key = name.trim_start_matches("GALLERY_").to_ascii_lowercase();

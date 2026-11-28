@@ -9,6 +9,7 @@ use std::fmt;
 use std::time::Duration;
 
 pub use gpui::{AbsoluteLength, BoxShadow, Edges, FontWeight, Hsla, Point, hsla, px, rems};
+pub use rustryx_primitives::system::ContrastPreference;
 
 /// A `cubic-bezier(x1, y1, x2, y2)` easing curve.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -379,23 +380,136 @@ impl Default for WidthBreakpoints {
     }
 }
 
-/// Token overrides that apply at some window widths or pointer kinds.
+/// The contrast preference an adaptation applies under: upstream's `contrast`
+/// condition, `(prefers-contrast: ..)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContrastCondition {
+    /// `more`.
+    More,
+    /// `less`.
+    Less,
+    /// `no-preference`.
+    NoPreference,
+}
+
+impl ContrastCondition {
+    /// Whether a reader with this `preference` matches, as the browser matches
+    /// `(prefers-contrast: ..)`: each value only itself, so a `custom` preference (a forced
+    /// palette that is neither high nor low) matches none of the three.
+    pub fn matches(self, preference: ContrastPreference) -> bool {
+        matches!(
+            (self, preference),
+            (ContrastCondition::More, ContrastPreference::More)
+                | (ContrastCondition::Less, ContrastPreference::Less)
+                | (
+                    ContrastCondition::NoPreference,
+                    ContrastPreference::NoPreference
+                )
+        )
+    }
+
+    /// The condition upstream's keyword names: `more`, `less` or `no-preference`.
+    pub fn from_css_name(name: &str) -> Option<Self> {
+        match name {
+            "more" => Some(ContrastCondition::More),
+            "less" => Some(ContrastCondition::Less),
+            "no-preference" => Some(ContrastCondition::NoPreference),
+            _ => None,
+        }
+    }
+}
+
+/// The reduced-motion preference an adaptation applies under: upstream's `motion`
+/// condition, `(prefers-reduced-motion: ..)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MotionCondition {
+    /// `reduce`.
+    Reduce,
+    /// `no-preference`.
+    NoPreference,
+}
+
+impl MotionCondition {
+    /// Whether a reader who prefers `reduced` motion matches.
+    pub fn matches(self, reduced: bool) -> bool {
+        match self {
+            MotionCondition::Reduce => reduced,
+            MotionCondition::NoPreference => !reduced,
+        }
+    }
+
+    /// The condition upstream's keyword names: `reduce` or `no-preference`.
+    pub fn from_css_name(name: &str) -> Option<Self> {
+        match name {
+            "reduce" => Some(MotionCondition::Reduce),
+            "no-preference" => Some(MotionCondition::NoPreference),
+            _ => None,
+        }
+    }
+}
+
+/// What an adaptation's condition reads: the window's width, the primary pointer, and
+/// the reader's contrast and reduced-motion preferences
+/// ([`rustryx_primitives::system`]). Upstream's media features, `(width ..)`,
+/// `(pointer: ..)`, `(prefers-contrast: ..)` and `(prefers-reduced-motion: ..)`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AdaptationEnvironment {
+    /// The viewport width in pixels.
+    pub width: f32,
+    /// The primary pointer.
+    pub pointer: Pointer,
+    /// The contrast preference.
+    pub contrast: ContrastPreference,
+    /// Whether motion should be reduced.
+    pub reduced_motion: bool,
+}
+
+impl AdaptationEnvironment {
+    /// A window `width` wide with `pointer`, no contrast preference and full motion.
+    pub fn new(width: f32, pointer: Pointer) -> Self {
+        AdaptationEnvironment {
+            width,
+            pointer,
+            contrast: ContrastPreference::NoPreference,
+            reduced_motion: false,
+        }
+    }
+}
+
+/// Token overrides that apply while their condition holds: upstream's adaptation
+/// rules, each field the condition sets ANDed.
 #[derive(Clone, Debug)]
 pub struct Adaptation {
+    /// The primary pointer it applies under, if it names one.
     pub pointer: Option<Pointer>,
     /// Applies when the window is narrower than this many pixels.
     pub width_below: Option<f32>,
     /// Applies when the window is at least this many pixels wide.
     pub width_at_least: Option<f32>,
+    /// The contrast preference it applies under, if it names one.
+    pub contrast: Option<ContrastCondition>,
+    /// The reduced-motion preference it applies under, if it names one.
+    pub motion: Option<MotionCondition>,
+    /// The tokens it writes in light mode.
     pub light: Cow<'static, [(Cow<'static, str>, TokenValue)]>,
+    /// The tokens it writes in dark mode.
     pub dark: Cow<'static, [(Cow<'static, str>, TokenValue)]>,
 }
 
 impl Adaptation {
-    pub fn applies(&self, width: f32, pointer: Pointer) -> bool {
-        self.pointer.is_none_or(|p| p == pointer)
+    /// Whether every condition the adaptation sets holds in `environment`, as upstream's
+    /// media query for it matches (`conditionMatchesEnvironment`).
+    pub fn applies(&self, environment: &AdaptationEnvironment) -> bool {
+        let width = environment.width;
+        self.pointer.is_none_or(|p| p == environment.pointer)
             && self.width_below.is_none_or(|w| width < w)
             && self.width_at_least.is_none_or(|w| width >= w)
+            && self
+                .contrast
+                .is_none_or(|c| c.matches(environment.contrast))
+            && self
+                .motion
+                .is_none_or(|m| m.matches(environment.reduced_motion))
     }
 }
 

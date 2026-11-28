@@ -150,11 +150,13 @@ impl RenderOnce for ThemeProvider {
             ThemeMode::System => rustryx_theme::current(window, cx).appearance,
         };
         let theme = prepared(&self.theme, cx);
-        let (width, pointer) = environment(window, cx);
-        // At the reader's text size, as the app's own theme draws.
+        // In the window's environment (its width and pointer, and the reader's contrast
+        // and motion preferences) and at the reader's text size, as the app's own theme
+        // draws.
+        let environment = rustryx_theme::environment(window, cx);
         let category = rustryx_theme::authoring::dynamic_type::text_size_category(cx);
         rustryx_theme::scope(
-            ResolvedTheme::at_text_size(theme, appearance, width, pointer, category),
+            ResolvedTheme::in_environment(theme, appearance, environment, category),
             self.child,
         )
     }
