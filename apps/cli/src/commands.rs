@@ -401,6 +401,8 @@ pub fn parity(missing: bool) -> Result {
             }
         }
     }
+    let (ported, total) = crate::templates::counts();
+    println!("{ported}/{total} page templates ported");
     let problems = registry_problems();
     if problems.is_empty() {
         Ok(())

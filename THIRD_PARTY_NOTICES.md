@@ -14,6 +14,22 @@ themes map semantic names to, generated from lucide-react's icon data.
 ISC License, Copyright (c) 2026 Lucide Icons and Contributors; the license text
 is in that folder.
 
+## Template icons
+
+`apps/gallery/assets/template-icons/` holds the icon placeholders upstream's page
+templates use (`@astryxdesign/template-icons`), generated from its package: Heroicons,
+MIT License, Copyright (c) Tailwind Labs, Inc., and Lucide, ISC License, Copyright (c)
+2026 Lucide Icons and Contributors. Both license texts are in that folder.
+
+## Lexical
+
+`crates/rustryx-richtext` ports parts of [Lexical](https://github.com/facebook/lexical) 0.52
+(`lexical`, `@lexical/rich-text`, `@lexical/list`, `@lexical/link`, `@lexical/code`,
+`@lexical/table`, `@lexical/history`, `@lexical/selection`, `@lexical/utils`,
+`@lexical/clipboard`, `@lexical/html`, `@lexical/markdown` and the auto-link logic of
+`@lexical/react`), MIT License, Copyright (c) Meta Platforms, Inc. and affiliates. Files
+ported from it say so at the top.
+
 ## Fonts
 
 Theme fonts are unmodified static TTF files as served by Google Fonts. Each

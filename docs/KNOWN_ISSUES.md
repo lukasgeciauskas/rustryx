@@ -523,6 +523,20 @@
   browser's `type=url` suggestions), the heading glyphs draw without tabular figures, and the
   numbered-list glyph's digits are text over the icon rather than part of its path.
 
+- **Page templates in the gallery (M15).** Each template draws in a 760 px frame that
+  stands in for the browser window upstream's previews run in, and its media queries read
+  the frame's width; the gallery's page column is about 1016 px wide, so templates with
+  rules at 1024 px show their narrow layouts there.
+  - Upstream's template photos (about 120 MB of PNGs on its docs site) are not bundled:
+    `TemplateImage` draws `template-assets/<name>` when an app serves it and otherwise a
+    muted box naming what the photo shows.
+  - GPUI has no sticky positioning, so rails upstream keeps in view (the product and
+    course details' side columns, the documentation outlines, the checkout summaries)
+    scroll with the page.
+  - The dashboards draw recharts' charts with rustryx-charts: recharts' tick and domain
+    rules are ported and checked, but horizontal bars (the funnel, a Gantt row) and the
+    donut are drawn directly, and tooltip content sits in the chart's own tooltip box.
+
 ## Tooling
 
 - **True hot-patching needs our patched dx.** `cargo xtask dev --hot-patch` patches

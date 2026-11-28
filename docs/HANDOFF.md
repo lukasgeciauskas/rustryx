@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-11-28, after M14 (Rich text)._
+_Last updated: 2026-11-28, during M15: stage 1 (page templates, part one) done._
 
 ## State
 
@@ -13,7 +13,7 @@ _Last updated: 2026-11-28, after M14 (Rich text)._
   support (a first-class platform), M12, M13 and M14. Details and dates are in
   [`PLAN.md`](PLAN.md); each milestone's notes list what was pulled forward,
   invented or carried.
-- **Parity:** core 110/110, charts 6/6, lab 47/47, richtext 4/4 (`cargo run -q -p rustryx-cli -- parity`,
+- **Parity:** core 110/110, charts 6/6, lab 47/47, richtext 4/4, page templates 47/58 (`cargo run -q -p rustryx-cli -- parity`,
   which counts each package).
 - **Last commits on `main`:** M14's stages: `rustryx-richtext`'s headless layers (the Lexical
   engine, the lossless Markdown round trip, the drawing layer), RichTextEditor and

@@ -41,6 +41,7 @@ pub enum Page {
     Lab,
     ThreeD,
     RichText,
+    Templates,
 }
 
 impl Page {
@@ -75,6 +76,7 @@ impl Page {
         Page::Lab,
         Page::ThreeD,
         Page::RichText,
+        Page::Templates,
     ];
 
     pub fn title(self) -> &'static str {
@@ -109,6 +111,7 @@ impl Page {
             Page::Lab => "Lab",
             Page::ThreeD => "3D",
             Page::RichText => "Rich text",
+            Page::Templates => "Templates",
         }
     }
 
@@ -118,6 +121,7 @@ impl Page {
         match self {
             Page::Lab => rustryx::lab::examples::SECTIONS,
             Page::ThreeD => rustryx::lab::three_d::examples::SECTIONS,
+            Page::Templates => crate::templates::SECTIONS,
             _ => &[],
         }
     }
@@ -196,6 +200,7 @@ impl Page {
             // page keeps the Lab page still.
             Page::ThreeD => rustryx::lab::three_d::examples::examples(window, cx),
             Page::RichText => rustryx::richtext::examples::examples(window, cx),
+            Page::Templates => crate::templates::render(window, cx),
             Page::Dates => gpui::div()
                 .flex()
                 .flex_col()

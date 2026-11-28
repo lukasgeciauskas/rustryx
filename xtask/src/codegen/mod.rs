@@ -14,6 +14,8 @@
 //!   emoji set.
 //! - `crates/rustryx-lab/src/svg_icon/generated/icons.rs`: SVGIcon's and WeightedSVGIcon's
 //!   starter icons.
+//! - `apps/gallery/src/templates/generated/icons.rs`: the page templates' icon placeholders
+//!   (`@astryxdesign/template-icons`).
 //! - `docs/theme-overrides-todo.md`: overrides that need a hand port.
 //!
 //! `--check` writes nothing and fails when any file differs from what it
@@ -26,6 +28,7 @@ mod literal;
 mod locales;
 mod markdown;
 mod svg_icons;
+mod template_icons;
 mod themes;
 mod tokens;
 
@@ -197,6 +200,14 @@ fn generate(root: &Path) -> Result<Vec<(PathBuf, String)>> {
     files.push((
         PathBuf::from("crates/rustryx-lab/src/svg_icon/generated/icons.rs"),
         rustfmt(&format!("{HEADER}{}", svg_icons::render(&svg_icons)?))?,
+    ));
+    let template_icons = read_json(&spec.join("template-icons.json"))?;
+    files.push((
+        PathBuf::from("apps/gallery/src/templates/generated/icons.rs"),
+        rustfmt(&format!(
+            "{HEADER}{}",
+            template_icons::render(&template_icons)?
+        ))?,
     ));
     files.push((
         PathBuf::from("docs/theme-overrides-todo.md"),

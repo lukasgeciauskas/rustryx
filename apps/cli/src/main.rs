@@ -5,6 +5,7 @@
 
 mod commands;
 mod manifest;
+mod templates;
 
 use std::process::ExitCode;
 
@@ -18,6 +19,8 @@ USAGE
                                            CSS token, Rust field and value
   rustryx themes                           the themes compiled in
   rustryx docs [topic]                     guides: gpui, conventions, customization, effects, porting
+  rustryx template --list                  upstream's page templates (ported ones marked *)
+  rustryx template <name>                  a page template's doc and its Rust source
   rustryx parity [--missing]               how much of upstream is ported; fails on unmapped props
 ";
 
@@ -58,6 +61,11 @@ fn main() -> ExitCode {
         ),
         Some("themes") => commands::themes(),
         Some("docs") => commands::docs(positional.first().copied()),
+        Some("template") if flag("--list") => templates::list(),
+        Some("template") => match positional.first() {
+            Some(name) => templates::show(name),
+            None => Err("template needs a name, or --list".into()),
+        },
         Some("parity") => commands::parity(flag("--missing")),
         Some("help" | "--help" | "-h") | None => {
             print!("{HELP}");

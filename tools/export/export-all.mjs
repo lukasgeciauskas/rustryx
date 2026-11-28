@@ -3,8 +3,9 @@
 //
 //   node tools/export/export-all.mjs [path/to/Astryx] [--strict] [--no-fonts]
 //
-// Writes spec/ (themes, icons, manifest, locales, cldr.json, code/, markdown/, emoji.json, svg-icons.json, upstream.json), the icon SVGs in
-// crates/rustryx-icons/assets, and the theme fonts in crates/rustryx-themes/fonts.
+// Writes spec/ (themes, icons, manifest, locales, cldr.json, code/, markdown/, emoji.json, svg-icons.json, template-icons.json,
+// templates.json, upstream.json), the icon SVGs in crates/rustryx-icons/assets, the template icon SVGs in
+// apps/gallery/assets/template-icons, and the theme fonts in crates/rustryx-themes/fonts.
 // Then run `cargo xtask codegen`. See UPSTREAM.md.
 
 import fs from 'node:fs';
@@ -21,6 +22,7 @@ import {exportCode} from './export-code.mjs';
 import {exportMarkdown} from './export-markdown.mjs';
 import {exportEmoji} from './export-emoji.mjs';
 import {exportSvgIcons} from './export-svg-icons.mjs';
+import {exportTemplateIcons} from './export-template-icons.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2);
@@ -38,6 +40,7 @@ await exportCode(root, specDir, warnings);
 await exportMarkdown(root, specDir, warnings);
 await exportEmoji(root, specDir, warnings);
 await exportSvgIcons(root, specDir, warnings);
+await exportTemplateIcons(root, repoRoot, specDir, warnings);
 if (!args.includes('--no-fonts')) await exportFonts(root, repoRoot, specDir, warnings);
 
 const localesDir = path.join(specDir, 'locales');

@@ -1,0 +1,1363 @@
+{
+  "files": [
+    "16/solid/AdjustmentsHorizontalIcon.svg",
+    "16/solid/ArchiveBoxIcon.svg",
+    "16/solid/ArrowDownIcon.svg",
+    "16/solid/ArrowDownOnSquareIcon.svg",
+    "16/solid/ArrowDownTrayIcon.svg",
+    "16/solid/ArrowLeftIcon.svg",
+    "16/solid/ArrowPathIcon.svg",
+    "16/solid/ArrowRightIcon.svg",
+    "16/solid/ArrowTopRightOnSquareIcon.svg",
+    "16/solid/ArrowTrendingDownIcon.svg",
+    "16/solid/ArrowUpIcon.svg",
+    "16/solid/ArrowUturnLeftIcon.svg",
+    "16/solid/ArrowsPointingOutIcon.svg",
+    "16/solid/ArrowsRightLeftIcon.svg",
+    "16/solid/ArrowsUpDownIcon.svg",
+    "16/solid/AtSymbolIcon.svg",
+    "16/solid/BanknotesIcon.svg",
+    "16/solid/Bars3BottomLeftIcon.svg",
+    "16/solid/Bars3Icon.svg",
+    "16/solid/Bars4Icon.svg",
+    "16/solid/BeakerIcon.svg",
+    "16/solid/BellAlertIcon.svg",
+    "16/solid/BellIcon.svg",
+    "16/solid/BellSlashIcon.svg",
+    "16/solid/BoldIcon.svg",
+    "16/solid/BoltIcon.svg",
+    "16/solid/BookOpenIcon.svg",
+    "16/solid/BookmarkIcon.svg",
+    "16/solid/BriefcaseIcon.svg",
+    "16/solid/BuildingLibraryIcon.svg",
+    "16/solid/BuildingOffice2Icon.svg",
+    "16/solid/CalendarDaysIcon.svg",
+    "16/solid/CalendarIcon.svg",
+    "16/solid/ChartBarIcon.svg",
+    "16/solid/ChatBubbleLeftIcon.svg",
+    "16/solid/ChatBubbleLeftRightIcon.svg",
+    "16/solid/CheckBadgeIcon.svg",
+    "16/solid/CheckCircleIcon.svg",
+    "16/solid/CheckIcon.svg",
+    "16/solid/ChevronDownIcon.svg",
+    "16/solid/ChevronLeftIcon.svg",
+    "16/solid/ChevronRightIcon.svg",
+    "16/solid/ChevronUpIcon.svg",
+    "16/solid/CircleStackIcon.svg",
+    "16/solid/ClipboardDocumentCheckIcon.svg",
+    "16/solid/ClipboardDocumentIcon.svg",
+    "16/solid/ClipboardIcon.svg",
+    "16/solid/ClockIcon.svg",
+    "16/solid/CloudIcon.svg",
+    "16/solid/CodeBracketIcon.svg",
+    "16/solid/Cog6ToothIcon.svg",
+    "16/solid/CommandLineIcon.svg",
+    "16/solid/ComputerDesktopIcon.svg",
+    "16/solid/CpuChipIcon.svg",
+    "16/solid/CreditCardIcon.svg",
+    "16/solid/CubeIcon.svg",
+    "16/solid/CurrencyDollarIcon.svg",
+    "16/solid/CursorArrowRaysIcon.svg",
+    "16/solid/DevicePhoneMobileIcon.svg",
+    "16/solid/DeviceTabletIcon.svg",
+    "16/solid/DocumentDuplicateIcon.svg",
+    "16/solid/DocumentIcon.svg",
+    "16/solid/DocumentMagnifyingGlassIcon.svg",
+    "16/solid/DocumentTextIcon.svg",
+    "16/solid/EllipsisHorizontalIcon.svg",
+    "16/solid/EnvelopeIcon.svg",
+    "16/solid/ExclamationCircleIcon.svg",
+    "16/solid/ExclamationTriangleIcon.svg",
+    "16/solid/EyeIcon.svg",
+    "16/solid/EyeSlashIcon.svg",
+    "16/solid/FaceSmileIcon.svg",
+    "16/solid/FingerPrintIcon.svg",
+    "16/solid/FireIcon.svg",
+    "16/solid/FlagIcon.svg",
+    "16/solid/FolderArrowDownIcon.svg",
+    "16/solid/FolderIcon.svg",
+    "16/solid/FolderPlusIcon.svg",
+    "16/solid/FunnelIcon.svg",
+    "16/solid/GiftIcon.svg",
+    "16/solid/GlobeAltIcon.svg",
+    "16/solid/HandRaisedIcon.svg",
+    "16/solid/HandThumbDownIcon.svg",
+    "16/solid/HandThumbUpIcon.svg",
+    "16/solid/HashtagIcon.svg",
+    "16/solid/HeartIcon.svg",
+    "16/solid/HomeIcon.svg",
+    "16/solid/HomeModernIcon.svg",
+    "16/solid/InboxIcon.svg",
+    "16/solid/InformationCircleIcon.svg",
+    "16/solid/ItalicIcon.svg",
+    "16/solid/KeyIcon.svg",
+    "16/solid/LanguageIcon.svg",
+    "16/solid/LightBulbIcon.svg",
+    "16/solid/LinkIcon.svg",
+    "16/solid/ListBulletIcon.svg",
+    "16/solid/LockClosedIcon.svg",
+    "16/solid/MagnifyingGlassIcon.svg",
+    "16/solid/MapPinIcon.svg",
+    "16/solid/MegaphoneIcon.svg",
+    "16/solid/MicrophoneIcon.svg",
+    "16/solid/MinusIcon.svg",
+    "16/solid/MoonIcon.svg",
+    "16/solid/NewspaperIcon.svg",
+    "16/solid/NoSymbolIcon.svg",
+    "16/solid/PaintBrushIcon.svg",
+    "16/solid/PaperAirplaneIcon.svg",
+    "16/solid/PaperClipIcon.svg",
+    "16/solid/PencilIcon.svg",
+    "16/solid/PencilSquareIcon.svg",
+    "16/solid/PhotoIcon.svg",
+    "16/solid/PlayCircleIcon.svg",
+    "16/solid/PlayIcon.svg",
+    "16/solid/PlusCircleIcon.svg",
+    "16/solid/PlusIcon.svg",
+    "16/solid/PresentationChartLineIcon.svg",
+    "16/solid/PuzzlePieceIcon.svg",
+    "16/solid/QuestionMarkCircleIcon.svg",
+    "16/solid/ReceiptPercentIcon.svg",
+    "16/solid/RectangleStackIcon.svg",
+    "16/solid/RocketLaunchIcon.svg",
+    "16/solid/ScissorsIcon.svg",
+    "16/solid/ServerStackIcon.svg",
+    "16/solid/ShareIcon.svg",
+    "16/solid/ShieldCheckIcon.svg",
+    "16/solid/ShoppingBagIcon.svg",
+    "16/solid/ShoppingCartIcon.svg",
+    "16/solid/SignalIcon.svg",
+    "16/solid/SparklesIcon.svg",
+    "16/solid/SpeakerWaveIcon.svg",
+    "16/solid/Squares2X2Icon.svg",
+    "16/solid/SquaresPlusIcon.svg",
+    "16/solid/StarIcon.svg",
+    "16/solid/StopIcon.svg",
+    "16/solid/StrikethroughIcon.svg",
+    "16/solid/SunIcon.svg",
+    "16/solid/SwatchIcon.svg",
+    "16/solid/TableCellsIcon.svg",
+    "16/solid/TagIcon.svg",
+    "16/solid/TrashIcon.svg",
+    "16/solid/TruckIcon.svg",
+    "16/solid/UnderlineIcon.svg",
+    "16/solid/UserCircleIcon.svg",
+    "16/solid/UserGroupIcon.svg",
+    "16/solid/UserIcon.svg",
+    "16/solid/UserMinusIcon.svg",
+    "16/solid/UserPlusIcon.svg",
+    "16/solid/UsersIcon.svg",
+    "16/solid/ViewColumnsIcon.svg",
+    "16/solid/WalletIcon.svg",
+    "16/solid/WrenchScrewdriverIcon.svg",
+    "16/solid/XCircleIcon.svg",
+    "16/solid/XMarkIcon.svg",
+    "20/solid/AdjustmentsHorizontalIcon.svg",
+    "20/solid/ArchiveBoxIcon.svg",
+    "20/solid/ArrowDownIcon.svg",
+    "20/solid/ArrowDownOnSquareIcon.svg",
+    "20/solid/ArrowDownTrayIcon.svg",
+    "20/solid/ArrowLeftIcon.svg",
+    "20/solid/ArrowPathIcon.svg",
+    "20/solid/ArrowRightIcon.svg",
+    "20/solid/ArrowTopRightOnSquareIcon.svg",
+    "20/solid/ArrowTrendingDownIcon.svg",
+    "20/solid/ArrowUpIcon.svg",
+    "20/solid/ArrowUturnLeftIcon.svg",
+    "20/solid/ArrowsPointingOutIcon.svg",
+    "20/solid/ArrowsRightLeftIcon.svg",
+    "20/solid/ArrowsUpDownIcon.svg",
+    "20/solid/AtSymbolIcon.svg",
+    "20/solid/BanknotesIcon.svg",
+    "20/solid/Bars3BottomLeftIcon.svg",
+    "20/solid/Bars3Icon.svg",
+    "20/solid/Bars4Icon.svg",
+    "20/solid/BeakerIcon.svg",
+    "20/solid/BellAlertIcon.svg",
+    "20/solid/BellIcon.svg",
+    "20/solid/BellSlashIcon.svg",
+    "20/solid/BoldIcon.svg",
+    "20/solid/BoltIcon.svg",
+    "20/solid/BookOpenIcon.svg",
+    "20/solid/BookmarkIcon.svg",
+    "20/solid/BriefcaseIcon.svg",
+    "20/solid/BuildingLibraryIcon.svg",
+    "20/solid/BuildingOffice2Icon.svg",
+    "20/solid/CalendarDaysIcon.svg",
+    "20/solid/CalendarIcon.svg",
+    "20/solid/ChartBarIcon.svg",
+    "20/solid/ChatBubbleLeftIcon.svg",
+    "20/solid/ChatBubbleLeftRightIcon.svg",
+    "20/solid/CheckBadgeIcon.svg",
+    "20/solid/CheckCircleIcon.svg",
+    "20/solid/CheckIcon.svg",
+    "20/solid/ChevronDownIcon.svg",
+    "20/solid/ChevronLeftIcon.svg",
+    "20/solid/ChevronRightIcon.svg",
+    "20/solid/ChevronUpIcon.svg",
+    "20/solid/CircleStackIcon.svg",
+    "20/solid/ClipboardDocumentCheckIcon.svg",
+    "20/solid/ClipboardDocumentIcon.svg",
+    "20/solid/ClipboardIcon.svg",
+    "20/solid/ClockIcon.svg",
+    "20/solid/CloudIcon.svg",
+    "20/solid/CodeBracketIcon.svg",
+    "20/solid/Cog6ToothIcon.svg",
+    "20/solid/CommandLineIcon.svg",
+    "20/solid/ComputerDesktopIcon.svg",
+    "20/solid/CpuChipIcon.svg",
+    "20/solid/CreditCardIcon.svg",
+    "20/solid/CubeIcon.svg",
+    "20/solid/CurrencyDollarIcon.svg",
+    "20/solid/CursorArrowRaysIcon.svg",
+    "20/solid/DevicePhoneMobileIcon.svg",
+    "20/solid/DeviceTabletIcon.svg",
+    "20/solid/DocumentDuplicateIcon.svg",
+    "20/solid/DocumentIcon.svg",
+    "20/solid/DocumentMagnifyingGlassIcon.svg",
+    "20/solid/DocumentTextIcon.svg",
+    "20/solid/EllipsisHorizontalIcon.svg",
+    "20/solid/EnvelopeIcon.svg",
+    "20/solid/ExclamationCircleIcon.svg",
+    "20/solid/ExclamationTriangleIcon.svg",
+    "20/solid/EyeIcon.svg",
+    "20/solid/EyeSlashIcon.svg",
+    "20/solid/FaceSmileIcon.svg",
+    "20/solid/FingerPrintIcon.svg",
+    "20/solid/FireIcon.svg",
+    "20/solid/FlagIcon.svg",
+    "20/solid/FolderArrowDownIcon.svg",
+    "20/solid/FolderIcon.svg",
+    "20/solid/FolderPlusIcon.svg",
+    "20/solid/FunnelIcon.svg",
+    "20/solid/GiftIcon.svg",
+    "20/solid/GlobeAltIcon.svg",
+    "20/solid/HandRaisedIcon.svg",
+    "20/solid/HandThumbDownIcon.svg",
+    "20/solid/HandThumbUpIcon.svg",
+    "20/solid/HashtagIcon.svg",
+    "20/solid/HeartIcon.svg",
+    "20/solid/HomeIcon.svg",
+    "20/solid/HomeModernIcon.svg",
+    "20/solid/InboxIcon.svg",
+    "20/solid/InformationCircleIcon.svg",
+    "20/solid/ItalicIcon.svg",
+    "20/solid/KeyIcon.svg",
+    "20/solid/LanguageIcon.svg",
+    "20/solid/LightBulbIcon.svg",
+    "20/solid/LinkIcon.svg",
+    "20/solid/ListBulletIcon.svg",
+    "20/solid/LockClosedIcon.svg",
+    "20/solid/MagnifyingGlassIcon.svg",
+    "20/solid/MapPinIcon.svg",
+    "20/solid/MegaphoneIcon.svg",
+    "20/solid/MicrophoneIcon.svg",
+    "20/solid/MinusIcon.svg",
+    "20/solid/MoonIcon.svg",
+    "20/solid/NewspaperIcon.svg",
+    "20/solid/NoSymbolIcon.svg",
+    "20/solid/PaintBrushIcon.svg",
+    "20/solid/PaperAirplaneIcon.svg",
+    "20/solid/PaperClipIcon.svg",
+    "20/solid/PencilIcon.svg",
+    "20/solid/PencilSquareIcon.svg",
+    "20/solid/PhotoIcon.svg",
+    "20/solid/PlayCircleIcon.svg",
+    "20/solid/PlayIcon.svg",
+    "20/solid/PlusCircleIcon.svg",
+    "20/solid/PlusIcon.svg",
+    "20/solid/PresentationChartLineIcon.svg",
+    "20/solid/PuzzlePieceIcon.svg",
+    "20/solid/QuestionMarkCircleIcon.svg",
+    "20/solid/ReceiptPercentIcon.svg",
+    "20/solid/RectangleStackIcon.svg",
+    "20/solid/RocketLaunchIcon.svg",
+    "20/solid/ScissorsIcon.svg",
+    "20/solid/ServerStackIcon.svg",
+    "20/solid/ShareIcon.svg",
+    "20/solid/ShieldCheckIcon.svg",
+    "20/solid/ShoppingBagIcon.svg",
+    "20/solid/ShoppingCartIcon.svg",
+    "20/solid/SignalIcon.svg",
+    "20/solid/SparklesIcon.svg",
+    "20/solid/SpeakerWaveIcon.svg",
+    "20/solid/Squares2X2Icon.svg",
+    "20/solid/SquaresPlusIcon.svg",
+    "20/solid/StarIcon.svg",
+    "20/solid/StopIcon.svg",
+    "20/solid/StrikethroughIcon.svg",
+    "20/solid/SunIcon.svg",
+    "20/solid/SwatchIcon.svg",
+    "20/solid/TableCellsIcon.svg",
+    "20/solid/TagIcon.svg",
+    "20/solid/TrashIcon.svg",
+    "20/solid/TruckIcon.svg",
+    "20/solid/UnderlineIcon.svg",
+    "20/solid/UserCircleIcon.svg",
+    "20/solid/UserGroupIcon.svg",
+    "20/solid/UserIcon.svg",
+    "20/solid/UserMinusIcon.svg",
+    "20/solid/UserPlusIcon.svg",
+    "20/solid/UsersIcon.svg",
+    "20/solid/ViewColumnsIcon.svg",
+    "20/solid/WalletIcon.svg",
+    "20/solid/WrenchScrewdriverIcon.svg",
+    "20/solid/XCircleIcon.svg",
+    "20/solid/XMarkIcon.svg",
+    "24/outline/AdjustmentsHorizontalIcon.svg",
+    "24/outline/ArchiveBoxIcon.svg",
+    "24/outline/ArrowDownIcon.svg",
+    "24/outline/ArrowDownOnSquareIcon.svg",
+    "24/outline/ArrowDownTrayIcon.svg",
+    "24/outline/ArrowLeftIcon.svg",
+    "24/outline/ArrowPathIcon.svg",
+    "24/outline/ArrowRightIcon.svg",
+    "24/outline/ArrowTopRightOnSquareIcon.svg",
+    "24/outline/ArrowTrendingDownIcon.svg",
+    "24/outline/ArrowUpIcon.svg",
+    "24/outline/ArrowUturnLeftIcon.svg",
+    "24/outline/ArrowsPointingOutIcon.svg",
+    "24/outline/ArrowsRightLeftIcon.svg",
+    "24/outline/ArrowsUpDownIcon.svg",
+    "24/outline/AtSymbolIcon.svg",
+    "24/outline/BanknotesIcon.svg",
+    "24/outline/Bars3BottomLeftIcon.svg",
+    "24/outline/Bars3Icon.svg",
+    "24/outline/Bars4Icon.svg",
+    "24/outline/BeakerIcon.svg",
+    "24/outline/BellAlertIcon.svg",
+    "24/outline/BellIcon.svg",
+    "24/outline/BellSlashIcon.svg",
+    "24/outline/BoldIcon.svg",
+    "24/outline/BoltIcon.svg",
+    "24/outline/BookOpenIcon.svg",
+    "24/outline/BookmarkIcon.svg",
+    "24/outline/BriefcaseIcon.svg",
+    "24/outline/BuildingLibraryIcon.svg",
+    "24/outline/BuildingOffice2Icon.svg",
+    "24/outline/CalendarDaysIcon.svg",
+    "24/outline/CalendarIcon.svg",
+    "24/outline/ChartBarIcon.svg",
+    "24/outline/ChatBubbleLeftIcon.svg",
+    "24/outline/ChatBubbleLeftRightIcon.svg",
+    "24/outline/CheckBadgeIcon.svg",
+    "24/outline/CheckCircleIcon.svg",
+    "24/outline/CheckIcon.svg",
+    "24/outline/ChevronDownIcon.svg",
+    "24/outline/ChevronLeftIcon.svg",
+    "24/outline/ChevronRightIcon.svg",
+    "24/outline/ChevronUpIcon.svg",
+    "24/outline/CircleStackIcon.svg",
+    "24/outline/ClipboardDocumentCheckIcon.svg",
+    "24/outline/ClipboardDocumentIcon.svg",
+    "24/outline/ClipboardIcon.svg",
+    "24/outline/ClockIcon.svg",
+    "24/outline/CloudIcon.svg",
+    "24/outline/CodeBracketIcon.svg",
+    "24/outline/Cog6ToothIcon.svg",
+    "24/outline/CommandLineIcon.svg",
+    "24/outline/ComputerDesktopIcon.svg",
+    "24/outline/CpuChipIcon.svg",
+    "24/outline/CreditCardIcon.svg",
+    "24/outline/CubeIcon.svg",
+    "24/outline/CurrencyDollarIcon.svg",
+    "24/outline/CursorArrowRaysIcon.svg",
+    "24/outline/DevicePhoneMobileIcon.svg",
+    "24/outline/DeviceTabletIcon.svg",
+    "24/outline/DocumentDuplicateIcon.svg",
+    "24/outline/DocumentIcon.svg",
+    "24/outline/DocumentMagnifyingGlassIcon.svg",
+    "24/outline/DocumentTextIcon.svg",
+    "24/outline/EllipsisHorizontalIcon.svg",
+    "24/outline/EnvelopeIcon.svg",
+    "24/outline/ExclamationCircleIcon.svg",
+    "24/outline/ExclamationTriangleIcon.svg",
+    "24/outline/EyeIcon.svg",
+    "24/outline/EyeSlashIcon.svg",
+    "24/outline/FaceSmileIcon.svg",
+    "24/outline/FingerPrintIcon.svg",
+    "24/outline/FireIcon.svg",
+    "24/outline/FlagIcon.svg",
+    "24/outline/FolderArrowDownIcon.svg",
+    "24/outline/FolderIcon.svg",
+    "24/outline/FolderPlusIcon.svg",
+    "24/outline/FunnelIcon.svg",
+    "24/outline/GiftIcon.svg",
+    "24/outline/GlobeAltIcon.svg",
+    "24/outline/HandRaisedIcon.svg",
+    "24/outline/HandThumbDownIcon.svg",
+    "24/outline/HandThumbUpIcon.svg",
+    "24/outline/HashtagIcon.svg",
+    "24/outline/HeartIcon.svg",
+    "24/outline/HomeIcon.svg",
+    "24/outline/HomeModernIcon.svg",
+    "24/outline/InboxIcon.svg",
+    "24/outline/InformationCircleIcon.svg",
+    "24/outline/ItalicIcon.svg",
+    "24/outline/KeyIcon.svg",
+    "24/outline/LanguageIcon.svg",
+    "24/outline/LightBulbIcon.svg",
+    "24/outline/LinkIcon.svg",
+    "24/outline/ListBulletIcon.svg",
+    "24/outline/LockClosedIcon.svg",
+    "24/outline/MagnifyingGlassIcon.svg",
+    "24/outline/MapPinIcon.svg",
+    "24/outline/MegaphoneIcon.svg",
+    "24/outline/MicrophoneIcon.svg",
+    "24/outline/MinusIcon.svg",
+    "24/outline/MoonIcon.svg",
+    "24/outline/NewspaperIcon.svg",
+    "24/outline/NoSymbolIcon.svg",
+    "24/outline/PaintBrushIcon.svg",
+    "24/outline/PaperAirplaneIcon.svg",
+    "24/outline/PaperClipIcon.svg",
+    "24/outline/PencilIcon.svg",
+    "24/outline/PencilSquareIcon.svg",
+    "24/outline/PhotoIcon.svg",
+    "24/outline/PlayCircleIcon.svg",
+    "24/outline/PlayIcon.svg",
+    "24/outline/PlusCircleIcon.svg",
+    "24/outline/PlusIcon.svg",
+    "24/outline/PresentationChartLineIcon.svg",
+    "24/outline/PuzzlePieceIcon.svg",
+    "24/outline/QuestionMarkCircleIcon.svg",
+    "24/outline/ReceiptPercentIcon.svg",
+    "24/outline/RectangleStackIcon.svg",
+    "24/outline/RocketLaunchIcon.svg",
+    "24/outline/ScissorsIcon.svg",
+    "24/outline/ServerStackIcon.svg",
+    "24/outline/ShareIcon.svg",
+    "24/outline/ShieldCheckIcon.svg",
+    "24/outline/ShoppingBagIcon.svg",
+    "24/outline/ShoppingCartIcon.svg",
+    "24/outline/SignalIcon.svg",
+    "24/outline/SparklesIcon.svg",
+    "24/outline/SpeakerWaveIcon.svg",
+    "24/outline/Squares2X2Icon.svg",
+    "24/outline/SquaresPlusIcon.svg",
+    "24/outline/StarIcon.svg",
+    "24/outline/StopIcon.svg",
+    "24/outline/StrikethroughIcon.svg",
+    "24/outline/SunIcon.svg",
+    "24/outline/SwatchIcon.svg",
+    "24/outline/TableCellsIcon.svg",
+    "24/outline/TagIcon.svg",
+    "24/outline/TrashIcon.svg",
+    "24/outline/TruckIcon.svg",
+    "24/outline/UnderlineIcon.svg",
+    "24/outline/UserCircleIcon.svg",
+    "24/outline/UserGroupIcon.svg",
+    "24/outline/UserIcon.svg",
+    "24/outline/UserMinusIcon.svg",
+    "24/outline/UserPlusIcon.svg",
+    "24/outline/UsersIcon.svg",
+    "24/outline/ViewColumnsIcon.svg",
+    "24/outline/WalletIcon.svg",
+    "24/outline/WrenchScrewdriverIcon.svg",
+    "24/outline/XCircleIcon.svg",
+    "24/outline/XMarkIcon.svg",
+    "24/solid/AdjustmentsHorizontalIcon.svg",
+    "24/solid/ArchiveBoxIcon.svg",
+    "24/solid/ArrowDownIcon.svg",
+    "24/solid/ArrowDownOnSquareIcon.svg",
+    "24/solid/ArrowDownTrayIcon.svg",
+    "24/solid/ArrowLeftIcon.svg",
+    "24/solid/ArrowPathIcon.svg",
+    "24/solid/ArrowRightIcon.svg",
+    "24/solid/ArrowTopRightOnSquareIcon.svg",
+    "24/solid/ArrowTrendingDownIcon.svg",
+    "24/solid/ArrowUpIcon.svg",
+    "24/solid/ArrowUturnLeftIcon.svg",
+    "24/solid/ArrowsPointingOutIcon.svg",
+    "24/solid/ArrowsRightLeftIcon.svg",
+    "24/solid/ArrowsUpDownIcon.svg",
+    "24/solid/AtSymbolIcon.svg",
+    "24/solid/BanknotesIcon.svg",
+    "24/solid/Bars3BottomLeftIcon.svg",
+    "24/solid/Bars3Icon.svg",
+    "24/solid/Bars4Icon.svg",
+    "24/solid/BeakerIcon.svg",
+    "24/solid/BellAlertIcon.svg",
+    "24/solid/BellIcon.svg",
+    "24/solid/BellSlashIcon.svg",
+    "24/solid/BoldIcon.svg",
+    "24/solid/BoltIcon.svg",
+    "24/solid/BookOpenIcon.svg",
+    "24/solid/BookmarkIcon.svg",
+    "24/solid/BriefcaseIcon.svg",
+    "24/solid/BuildingLibraryIcon.svg",
+    "24/solid/BuildingOffice2Icon.svg",
+    "24/solid/CalendarDaysIcon.svg",
+    "24/solid/CalendarIcon.svg",
+    "24/solid/ChartBarIcon.svg",
+    "24/solid/ChatBubbleLeftIcon.svg",
+    "24/solid/ChatBubbleLeftRightIcon.svg",
+    "24/solid/CheckBadgeIcon.svg",
+    "24/solid/CheckCircleIcon.svg",
+    "24/solid/CheckIcon.svg",
+    "24/solid/ChevronDownIcon.svg",
+    "24/solid/ChevronLeftIcon.svg",
+    "24/solid/ChevronRightIcon.svg",
+    "24/solid/ChevronUpIcon.svg",
+    "24/solid/CircleStackIcon.svg",
+    "24/solid/ClipboardDocumentCheckIcon.svg",
+    "24/solid/ClipboardDocumentIcon.svg",
+    "24/solid/ClipboardIcon.svg",
+    "24/solid/ClockIcon.svg",
+    "24/solid/CloudIcon.svg",
+    "24/solid/CodeBracketIcon.svg",
+    "24/solid/Cog6ToothIcon.svg",
+    "24/solid/CommandLineIcon.svg",
+    "24/solid/ComputerDesktopIcon.svg",
+    "24/solid/CpuChipIcon.svg",
+    "24/solid/CreditCardIcon.svg",
+    "24/solid/CubeIcon.svg",
+    "24/solid/CurrencyDollarIcon.svg",
+    "24/solid/CursorArrowRaysIcon.svg",
+    "24/solid/DevicePhoneMobileIcon.svg",
+    "24/solid/DeviceTabletIcon.svg",
+    "24/solid/DocumentDuplicateIcon.svg",
+    "24/solid/DocumentIcon.svg",
+    "24/solid/DocumentMagnifyingGlassIcon.svg",
+    "24/solid/DocumentTextIcon.svg",
+    "24/solid/EllipsisHorizontalIcon.svg",
+    "24/solid/EnvelopeIcon.svg",
+    "24/solid/ExclamationCircleIcon.svg",
+    "24/solid/ExclamationTriangleIcon.svg",
+    "24/solid/EyeIcon.svg",
+    "24/solid/EyeSlashIcon.svg",
+    "24/solid/FaceSmileIcon.svg",
+    "24/solid/FingerPrintIcon.svg",
+    "24/solid/FireIcon.svg",
+    "24/solid/FlagIcon.svg",
+    "24/solid/FolderArrowDownIcon.svg",
+    "24/solid/FolderIcon.svg",
+    "24/solid/FolderPlusIcon.svg",
+    "24/solid/FunnelIcon.svg",
+    "24/solid/GiftIcon.svg",
+    "24/solid/GlobeAltIcon.svg",
+    "24/solid/HandRaisedIcon.svg",
+    "24/solid/HandThumbDownIcon.svg",
+    "24/solid/HandThumbUpIcon.svg",
+    "24/solid/HashtagIcon.svg",
+    "24/solid/HeartIcon.svg",
+    "24/solid/HomeIcon.svg",
+    "24/solid/HomeModernIcon.svg",
+    "24/solid/InboxIcon.svg",
+    "24/solid/InformationCircleIcon.svg",
+    "24/solid/ItalicIcon.svg",
+    "24/solid/KeyIcon.svg",
+    "24/solid/LanguageIcon.svg",
+    "24/solid/LightBulbIcon.svg",
+    "24/solid/LinkIcon.svg",
+    "24/solid/ListBulletIcon.svg",
+    "24/solid/LockClosedIcon.svg",
+    "24/solid/MagnifyingGlassIcon.svg",
+    "24/solid/MapPinIcon.svg",
+    "24/solid/MegaphoneIcon.svg",
+    "24/solid/MicrophoneIcon.svg",
+    "24/solid/MinusIcon.svg",
+    "24/solid/MoonIcon.svg",
+    "24/solid/NewspaperIcon.svg",
+    "24/solid/NoSymbolIcon.svg",
+    "24/solid/PaintBrushIcon.svg",
+    "24/solid/PaperAirplaneIcon.svg",
+    "24/solid/PaperClipIcon.svg",
+    "24/solid/PencilIcon.svg",
+    "24/solid/PencilSquareIcon.svg",
+    "24/solid/PhotoIcon.svg",
+    "24/solid/PlayCircleIcon.svg",
+    "24/solid/PlayIcon.svg",
+    "24/solid/PlusCircleIcon.svg",
+    "24/solid/PlusIcon.svg",
+    "24/solid/PresentationChartLineIcon.svg",
+    "24/solid/PuzzlePieceIcon.svg",
+    "24/solid/QuestionMarkCircleIcon.svg",
+    "24/solid/ReceiptPercentIcon.svg",
+    "24/solid/RectangleStackIcon.svg",
+    "24/solid/RocketLaunchIcon.svg",
+    "24/solid/ScissorsIcon.svg",
+    "24/solid/ServerStackIcon.svg",
+    "24/solid/ShareIcon.svg",
+    "24/solid/ShieldCheckIcon.svg",
+    "24/solid/ShoppingBagIcon.svg",
+    "24/solid/ShoppingCartIcon.svg",
+    "24/solid/SignalIcon.svg",
+    "24/solid/SparklesIcon.svg",
+    "24/solid/SpeakerWaveIcon.svg",
+    "24/solid/Squares2X2Icon.svg",
+    "24/solid/SquaresPlusIcon.svg",
+    "24/solid/StarIcon.svg",
+    "24/solid/StopIcon.svg",
+    "24/solid/StrikethroughIcon.svg",
+    "24/solid/SunIcon.svg",
+    "24/solid/SwatchIcon.svg",
+    "24/solid/TableCellsIcon.svg",
+    "24/solid/TagIcon.svg",
+    "24/solid/TrashIcon.svg",
+    "24/solid/TruckIcon.svg",
+    "24/solid/UnderlineIcon.svg",
+    "24/solid/UserCircleIcon.svg",
+    "24/solid/UserGroupIcon.svg",
+    "24/solid/UserIcon.svg",
+    "24/solid/UserMinusIcon.svg",
+    "24/solid/UserPlusIcon.svg",
+    "24/solid/UsersIcon.svg",
+    "24/solid/ViewColumnsIcon.svg",
+    "24/solid/WalletIcon.svg",
+    "24/solid/WrenchScrewdriverIcon.svg",
+    "24/solid/XCircleIcon.svg",
+    "24/solid/XMarkIcon.svg",
+    "lucide/Aperture.svg",
+    "lucide/ArrowDownToLine.svg",
+    "lucide/ArrowUpToLine.svg",
+    "lucide/AudioLines.svg",
+    "lucide/Banknote.svg",
+    "lucide/Baseline.svg",
+    "lucide/BookOpen.svg",
+    "lucide/Bookmark.svg",
+    "lucide/BookmarkPlus.svg",
+    "lucide/Box.svg",
+    "lucide/Calendar.svg",
+    "lucide/CaseLower.svg",
+    "lucide/CaseSensitive.svg",
+    "lucide/CaseUpper.svg",
+    "lucide/ChartColumn.svg",
+    "lucide/ChevronDown.svg",
+    "lucide/CircleCheck.svg",
+    "lucide/CircleX.svg",
+    "lucide/Code.svg",
+    "lucide/Columns3.svg",
+    "lucide/Columns3Cog.svg",
+    "lucide/Contrast.svg",
+    "lucide/Cpu.svg",
+    "lucide/CreditCard.svg",
+    "lucide/Download.svg",
+    "lucide/Eye.svg",
+    "lucide/File.svg",
+    "lucide/FileText.svg",
+    "lucide/FoldVertical.svg",
+    "lucide/Folder.svg",
+    "lucide/Frame.svg",
+    "lucide/GitBranch.svg",
+    "lucide/GitFork.svg",
+    "lucide/Grip.svg",
+    "lucide/GripVertical.svg",
+    "lucide/Group.svg",
+    "lucide/Image.svg",
+    "lucide/Italic.svg",
+    "lucide/LayoutGrid.svg",
+    "lucide/List.svg",
+    "lucide/Lock.svg",
+    "lucide/LockOpen.svg",
+    "lucide/MapPin.svg",
+    "lucide/Menu.svg",
+    "lucide/Mic.svg",
+    "lucide/Minus.svg",
+    "lucide/Newspaper.svg",
+    "lucide/PanelBottom.svg",
+    "lucide/PanelLeft.svg",
+    "lucide/PanelLeftRightDashed.svg",
+    "lucide/PanelRight.svg",
+    "lucide/PanelTopBottomDashed.svg",
+    "lucide/Pencil.svg",
+    "lucide/Pin.svg",
+    "lucide/Plus.svg",
+    "lucide/Redo2.svg",
+    "lucide/RotateCcw.svg",
+    "lucide/RotateCw.svg",
+    "lucide/Scale.svg",
+    "lucide/Scan.svg",
+    "lucide/Search.svg",
+    "lucide/ShieldCheck.svg",
+    "lucide/ShoppingBag.svg",
+    "lucide/SlidersHorizontal.svg",
+    "lucide/Smartphone.svg",
+    "lucide/Sparkles.svg",
+    "lucide/SquareRoundCorner.svg",
+    "lucide/SquareSquare.svg",
+    "lucide/Star.svg",
+    "lucide/Strikethrough.svg",
+    "lucide/Table.svg",
+    "lucide/Table2.svg",
+    "lucide/Tag.svg",
+    "lucide/TextAlignCenter.svg",
+    "lucide/TextAlignEnd.svg",
+    "lucide/TextAlignJustify.svg",
+    "lucide/TextAlignStart.svg",
+    "lucide/TriangleRight.svg",
+    "lucide/TrianglesCenterlineDashedHorizontal.svg",
+    "lucide/TrianglesCenterlineDashedVertical.svg",
+    "lucide/Type.svg",
+    "lucide/Underline.svg",
+    "lucide/Undo2.svg",
+    "lucide/User.svg",
+    "lucide/UserPlus.svg",
+    "lucide/Video.svg",
+    "lucide/Wallet.svg",
+    "lucide/X.svg",
+    "lucide/Zap.svg"
+  ],
+  "looks": {
+    "16/solid": "@heroicons/react/16/solid",
+    "20/solid": "@heroicons/react/20/solid",
+    "24/outline": "@heroicons/react/24/outline",
+    "24/solid": "@heroicons/react/24/solid",
+    "lucide": "lucide-react"
+  },
+  "meanings": {
+    "activity": {
+      "heroicons": "PresentationChartLineIcon"
+    },
+    "add": {
+      "heroicons": "PlusIcon",
+      "lucide": "Plus"
+    },
+    "adjustments": {
+      "heroicons": "AdjustmentsHorizontalIcon",
+      "lucide": "SlidersHorizontal"
+    },
+    "alert": {
+      "fallback": "warning",
+      "heroicons": "ExclamationCircleIcon"
+    },
+    "alignBottom": {
+      "lucide": "ArrowDownToLine"
+    },
+    "alignCenter": {
+      "lucide": "TextAlignCenter"
+    },
+    "alignEnd": {
+      "lucide": "TextAlignEnd"
+    },
+    "alignJustify": {
+      "lucide": "TextAlignJustify"
+    },
+    "alignMiddle": {
+      "lucide": "FoldVertical"
+    },
+    "alignStart": {
+      "lucide": "TextAlignStart"
+    },
+    "alignTop": {
+      "lucide": "ArrowUpToLine"
+    },
+    "angle": {
+      "lucide": "TriangleRight"
+    },
+    "announcement": {
+      "heroicons": "MegaphoneIcon"
+    },
+    "apps": {
+      "heroicons": "SquaresPlusIcon",
+      "lucide": "LayoutGrid"
+    },
+    "archive": {
+      "heroicons": "ArchiveBoxIcon"
+    },
+    "arrowDown": {
+      "heroicons": "ArrowDownIcon"
+    },
+    "arrowLeft": {
+      "heroicons": "ArrowLeftIcon"
+    },
+    "arrowRight": {
+      "heroicons": "ArrowRightIcon"
+    },
+    "arrowUp": {
+      "heroicons": "ArrowUpIcon"
+    },
+    "arrowsUpDown": {
+      "heroicons": "ArrowsUpDownIcon"
+    },
+    "article": {
+      "fallback": "document",
+      "heroicons": "NewspaperIcon",
+      "lucide": "Newspaper"
+    },
+    "attach": {
+      "heroicons": "PaperClipIcon"
+    },
+    "audio": {
+      "heroicons": "SpeakerWaveIcon",
+      "lucide": "AudioLines"
+    },
+    "bank": {
+      "heroicons": "BuildingLibraryIcon"
+    },
+    "block": {
+      "fallback": "error",
+      "heroicons": "NoSymbolIcon"
+    },
+    "bold": {
+      "heroicons": "BoldIcon"
+    },
+    "bolt": {
+      "heroicons": "BoltIcon",
+      "lucide": "Zap"
+    },
+    "book": {
+      "heroicons": "BookOpenIcon",
+      "lucide": "BookOpen"
+    },
+    "bookmark": {
+      "heroicons": "BookmarkIcon",
+      "lucide": "Bookmark"
+    },
+    "bookmarkAdd": {
+      "lucide": "BookmarkPlus"
+    },
+    "building": {
+      "heroicons": "BuildingOffice2Icon"
+    },
+    "calendar": {
+      "heroicons": "CalendarIcon",
+      "lucide": "Calendar"
+    },
+    "cart": {
+      "heroicons": "ShoppingCartIcon"
+    },
+    "channel": {
+      "fallback": "tag",
+      "heroicons": "HashtagIcon"
+    },
+    "chart": {
+      "heroicons": "ChartBarIcon",
+      "lucide": "ChartColumn"
+    },
+    "check": {
+      "heroicons": "CheckIcon"
+    },
+    "checklist": {
+      "fallback": "clipboard",
+      "heroicons": "ClipboardDocumentCheckIcon"
+    },
+    "chevronDown": {
+      "heroicons": "ChevronDownIcon",
+      "lucide": "ChevronDown"
+    },
+    "chevronLeft": {
+      "heroicons": "ChevronLeftIcon"
+    },
+    "chevronRight": {
+      "heroicons": "ChevronRightIcon"
+    },
+    "chevronUp": {
+      "heroicons": "ChevronUpIcon"
+    },
+    "click": {
+      "heroicons": "CursorArrowRaysIcon"
+    },
+    "clipboard": {
+      "heroicons": "ClipboardDocumentIcon"
+    },
+    "clock": {
+      "heroicons": "ClockIcon"
+    },
+    "close": {
+      "heroicons": "XMarkIcon",
+      "lucide": "X"
+    },
+    "cloud": {
+      "heroicons": "CloudIcon"
+    },
+    "code": {
+      "heroicons": "CodeBracketIcon",
+      "lucide": "Code"
+    },
+    "collection": {
+      "heroicons": "RectangleStackIcon"
+    },
+    "columnSettings": {
+      "fallback": "viewColumns",
+      "lucide": "Columns3Cog"
+    },
+    "compose": {
+      "heroicons": "PencilSquareIcon"
+    },
+    "contrast": {
+      "lucide": "Contrast"
+    },
+    "conversation": {
+      "heroicons": "ChatBubbleLeftRightIcon"
+    },
+    "copy": {
+      "heroicons": "DocumentDuplicateIcon"
+    },
+    "copyText": {
+      "fallback": "copy",
+      "heroicons": "ClipboardDocumentIcon"
+    },
+    "cornerRadius": {
+      "lucide": "SquareRoundCorner"
+    },
+    "cpu": {
+      "heroicons": "CpuChipIcon",
+      "lucide": "Cpu"
+    },
+    "create": {
+      "fallback": "add",
+      "heroicons": "PlusCircleIcon"
+    },
+    "creditCard": {
+      "heroicons": "CreditCardIcon",
+      "lucide": "CreditCard"
+    },
+    "currency": {
+      "fallback": "money",
+      "heroicons": "CurrencyDollarIcon"
+    },
+    "cut": {
+      "heroicons": "ScissorsIcon"
+    },
+    "database": {
+      "heroicons": "CircleStackIcon"
+    },
+    "delete": {
+      "heroicons": "TrashIcon"
+    },
+    "desktop": {
+      "heroicons": "ComputerDesktopIcon"
+    },
+    "discount": {
+      "heroicons": "ReceiptPercentIcon"
+    },
+    "document": {
+      "heroicons": "DocumentTextIcon",
+      "lucide": "FileText"
+    },
+    "documentSearch": {
+      "heroicons": "DocumentMagnifyingGlassIcon"
+    },
+    "download": {
+      "heroicons": "ArrowDownTrayIcon",
+      "lucide": "Download"
+    },
+    "drag": {
+      "lucide": "GripVertical"
+    },
+    "edit": {
+      "heroicons": "PencilIcon",
+      "lucide": "Pencil"
+    },
+    "emoji": {
+      "heroicons": "FaceSmileIcon"
+    },
+    "error": {
+      "heroicons": "XCircleIcon",
+      "lucide": "CircleX"
+    },
+    "expand": {
+      "heroicons": "ArrowsPointingOutIcon"
+    },
+    "experiment": {
+      "heroicons": "BeakerIcon"
+    },
+    "externalLink": {
+      "heroicons": "ArrowTopRightOnSquareIcon"
+    },
+    "eye": {
+      "heroicons": "EyeIcon",
+      "lucide": "Eye"
+    },
+    "eyeSlash": {
+      "heroicons": "EyeSlashIcon"
+    },
+    "file": {
+      "heroicons": "DocumentIcon",
+      "lucide": "File"
+    },
+    "fingerprint": {
+      "heroicons": "FingerPrintIcon"
+    },
+    "fire": {
+      "heroicons": "FireIcon"
+    },
+    "flag": {
+      "heroicons": "FlagIcon"
+    },
+    "flipHorizontal": {
+      "lucide": "TrianglesCenterlineDashedVertical"
+    },
+    "flipVertical": {
+      "lucide": "TrianglesCenterlineDashedHorizontal"
+    },
+    "folder": {
+      "heroicons": "FolderIcon",
+      "lucide": "Folder"
+    },
+    "folderAdd": {
+      "heroicons": "FolderPlusIcon"
+    },
+    "frame": {
+      "lucide": "Frame"
+    },
+    "funnel": {
+      "heroicons": "FunnelIcon"
+    },
+    "gift": {
+      "heroicons": "GiftIcon"
+    },
+    "gitBranch": {
+      "lucide": "GitBranch"
+    },
+    "gitFork": {
+      "lucide": "GitFork"
+    },
+    "globe": {
+      "heroicons": "GlobeAltIcon"
+    },
+    "gridView": {
+      "heroicons": "Squares2X2Icon"
+    },
+    "group": {
+      "lucide": "Group"
+    },
+    "groupRows": {
+      "fallback": "group",
+      "lucide": "Table2"
+    },
+    "halftone": {
+      "fallback": "drag",
+      "lucide": "Grip"
+    },
+    "heart": {
+      "heroicons": "HeartIcon"
+    },
+    "help": {
+      "fallback": "info",
+      "heroicons": "QuestionMarkCircleIcon"
+    },
+    "home": {
+      "heroicons": "HomeIcon"
+    },
+    "house": {
+      "fallback": "home",
+      "heroicons": "HomeModernIcon"
+    },
+    "image": {
+      "heroicons": "PhotoIcon",
+      "lucide": "Image"
+    },
+    "inbox": {
+      "heroicons": "InboxIcon"
+    },
+    "info": {
+      "heroicons": "InformationCircleIcon"
+    },
+    "integration": {
+      "heroicons": "PuzzlePieceIcon"
+    },
+    "italic": {
+      "heroicons": "ItalicIcon",
+      "lucide": "Italic"
+    },
+    "key": {
+      "heroicons": "KeyIcon"
+    },
+    "keyboard": {
+      "heroicons": "CommandLineIcon"
+    },
+    "language": {
+      "heroicons": "LanguageIcon"
+    },
+    "lightbulb": {
+      "heroicons": "LightBulbIcon"
+    },
+    "link": {
+      "heroicons": "LinkIcon"
+    },
+    "list": {
+      "heroicons": "ListBulletIcon",
+      "lucide": "List"
+    },
+    "listView": {
+      "fallback": "list",
+      "heroicons": "Bars4Icon"
+    },
+    "location": {
+      "heroicons": "MapPinIcon",
+      "lucide": "MapPin"
+    },
+    "lock": {
+      "heroicons": "LockClosedIcon",
+      "lucide": "Lock"
+    },
+    "lowercase": {
+      "lucide": "CaseLower"
+    },
+    "mail": {
+      "heroicons": "EnvelopeIcon"
+    },
+    "media": {
+      "fallback": "play",
+      "heroicons": "PlayCircleIcon"
+    },
+    "mention": {
+      "heroicons": "AtSymbolIcon"
+    },
+    "menu": {
+      "heroicons": "Bars3Icon",
+      "lucide": "Menu"
+    },
+    "message": {
+      "heroicons": "ChatBubbleLeftIcon"
+    },
+    "microphone": {
+      "heroicons": "MicrophoneIcon",
+      "lucide": "Mic"
+    },
+    "mobile": {
+      "heroicons": "DevicePhoneMobileIcon",
+      "lucide": "Smartphone"
+    },
+    "money": {
+      "heroicons": "BanknotesIcon",
+      "lucide": "Banknote"
+    },
+    "moon": {
+      "heroicons": "MoonIcon"
+    },
+    "moreHorizontal": {
+      "heroicons": "EllipsisHorizontalIcon"
+    },
+    "moveToFolder": {
+      "fallback": "folder",
+      "heroicons": "FolderArrowDownIcon"
+    },
+    "notification": {
+      "heroicons": "BellIcon"
+    },
+    "notificationActive": {
+      "heroicons": "BellAlertIcon"
+    },
+    "notificationOff": {
+      "heroicons": "BellSlashIcon"
+    },
+    "package": {
+      "heroicons": "CubeIcon",
+      "lucide": "Box"
+    },
+    "paddingHorizontal": {
+      "lucide": "PanelLeftRightDashed"
+    },
+    "paddingPerSide": {
+      "lucide": "SquareSquare"
+    },
+    "paddingVertical": {
+      "lucide": "PanelTopBottomDashed"
+    },
+    "paintBrush": {
+      "heroicons": "PaintBrushIcon"
+    },
+    "panelBottom": {
+      "lucide": "PanelBottom"
+    },
+    "panelLeft": {
+      "heroicons": "Bars3BottomLeftIcon",
+      "lucide": "PanelLeft"
+    },
+    "panelRight": {
+      "lucide": "PanelRight"
+    },
+    "paste": {
+      "fallback": "clipboard",
+      "heroicons": "ClipboardIcon"
+    },
+    "photoEffect": {
+      "lucide": "Aperture"
+    },
+    "pin": {
+      "lucide": "Pin"
+    },
+    "play": {
+      "heroicons": "PlayIcon"
+    },
+    "radiusPerCorner": {
+      "lucide": "Scan"
+    },
+    "raiseHand": {
+      "heroicons": "HandRaisedIcon"
+    },
+    "redo": {
+      "lucide": "Redo2"
+    },
+    "refresh": {
+      "heroicons": "ArrowPathIcon"
+    },
+    "remove": {
+      "heroicons": "MinusIcon",
+      "lucide": "Minus"
+    },
+    "review": {
+      "fallback": "info",
+      "heroicons": "CheckBadgeIcon"
+    },
+    "rocket": {
+      "heroicons": "RocketLaunchIcon"
+    },
+    "rotate": {
+      "lucide": "RotateCw"
+    },
+    "rotateCounterclockwise": {
+      "lucide": "RotateCcw"
+    },
+    "save": {
+      "heroicons": "ArrowDownOnSquareIcon"
+    },
+    "scale": {
+      "lucide": "Scale"
+    },
+    "schedule": {
+      "fallback": "calendar",
+      "heroicons": "CalendarDaysIcon"
+    },
+    "search": {
+      "heroicons": "MagnifyingGlassIcon",
+      "lucide": "Search"
+    },
+    "send": {
+      "heroicons": "PaperAirplaneIcon"
+    },
+    "server": {
+      "heroicons": "ServerStackIcon"
+    },
+    "settings": {
+      "heroicons": "Cog6ToothIcon"
+    },
+    "share": {
+      "heroicons": "ShareIcon"
+    },
+    "shield": {
+      "heroicons": "ShieldCheckIcon",
+      "lucide": "ShieldCheck"
+    },
+    "shipping": {
+      "heroicons": "TruckIcon"
+    },
+    "shoppingBag": {
+      "heroicons": "ShoppingBagIcon",
+      "lucide": "ShoppingBag"
+    },
+    "signal": {
+      "fallback": "activity",
+      "heroicons": "SignalIcon"
+    },
+    "sparkles": {
+      "heroicons": "SparklesIcon",
+      "lucide": "Sparkles"
+    },
+    "star": {
+      "heroicons": "StarIcon",
+      "lucide": "Star"
+    },
+    "stop": {
+      "heroicons": "StopIcon"
+    },
+    "strikethrough": {
+      "heroicons": "StrikethroughIcon",
+      "lucide": "Strikethrough"
+    },
+    "success": {
+      "heroicons": "CheckCircleIcon",
+      "lucide": "CircleCheck"
+    },
+    "sun": {
+      "heroicons": "SunIcon"
+    },
+    "swatch": {
+      "heroicons": "SwatchIcon"
+    },
+    "table": {
+      "heroicons": "TableCellsIcon",
+      "lucide": "Table"
+    },
+    "tablet": {
+      "heroicons": "DeviceTabletIcon"
+    },
+    "tag": {
+      "heroicons": "TagIcon",
+      "lucide": "Tag"
+    },
+    "team": {
+      "fallback": "users",
+      "heroicons": "UserGroupIcon"
+    },
+    "text": {
+      "lucide": "Type"
+    },
+    "textCase": {
+      "lucide": "CaseSensitive"
+    },
+    "textRegular": {
+      "lucide": "Baseline"
+    },
+    "thumbsDown": {
+      "heroicons": "HandThumbDownIcon"
+    },
+    "thumbsUp": {
+      "heroicons": "HandThumbUpIcon"
+    },
+    "transfer": {
+      "heroicons": "ArrowsRightLeftIcon"
+    },
+    "trendDown": {
+      "heroicons": "ArrowTrendingDownIcon"
+    },
+    "underline": {
+      "heroicons": "UnderlineIcon",
+      "lucide": "Underline"
+    },
+    "undo": {
+      "heroicons": "ArrowUturnLeftIcon",
+      "lucide": "Undo2"
+    },
+    "unlock": {
+      "lucide": "LockOpen"
+    },
+    "uppercase": {
+      "lucide": "CaseUpper"
+    },
+    "user": {
+      "heroicons": "UserIcon",
+      "lucide": "User"
+    },
+    "userAdd": {
+      "heroicons": "UserPlusIcon",
+      "lucide": "UserPlus"
+    },
+    "userCircle": {
+      "heroicons": "UserCircleIcon"
+    },
+    "userRemove": {
+      "heroicons": "UserMinusIcon"
+    },
+    "users": {
+      "heroicons": "UsersIcon"
+    },
+    "verified": {
+      "fallback": "success",
+      "heroicons": "CheckBadgeIcon"
+    },
+    "video": {
+      "lucide": "Video"
+    },
+    "viewColumns": {
+      "heroicons": "ViewColumnsIcon",
+      "lucide": "Columns3"
+    },
+    "wallet": {
+      "heroicons": "WalletIcon",
+      "lucide": "Wallet"
+    },
+    "warning": {
+      "heroicons": "ExclamationTriangleIcon"
+    },
+    "work": {
+      "heroicons": "BriefcaseIcon"
+    },
+    "wrench": {
+      "heroicons": "WrenchScrewdriverIcon"
+    }
+  }
+}

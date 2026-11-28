@@ -6,6 +6,7 @@ mod live_themes;
 #[cfg(all(windows, feature = "hot-reload"))]
 mod overflow_probe;
 mod pages;
+mod templates;
 
 use gpui::{App, Bounds, WindowBounds, WindowOptions, point, prelude::*, px, size};
 
@@ -15,7 +16,9 @@ fn run() {
     #[cfg(all(windows, feature = "hot-reload"))]
     overflow_probe::install();
     application()
-        .with_assets(rustryx::Assets::new())
+        .with_assets(rustryx::Assets::with_fallback(
+            templates::icons::TemplateIconAssets,
+        ))
         .run(|cx: &mut App| {
             rustryx::init(cx);
             let themes = gallery::available_themes();
