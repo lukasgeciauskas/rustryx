@@ -782,7 +782,18 @@ fn inserts_the_link_at_a_caret_from_the_shortcut_with_prompt_for_url(cx: &mut Te
 
 #[gpui::test]
 fn updates_the_link_around_a_caret_instead_of_splitting_it(cx: &mut TestAppContext) {
+    updates_the_link_around_a_caret(cx);
+}
+
+#[gpui::test]
+fn updates_the_link_around_a_caret_on_a_mac(cx: &mut TestAppContext) {
+    as_a_mac(cx);
+    updates_the_link_around_a_caret(cx);
+}
+
+fn updates_the_link_around_a_caret(cx: &mut TestAppContext) {
     let (cx, r) = editor_with(cx, RichTextEditorToolbar::new, None);
+    let keys = platform_keys(cx);
     focus(cx, &r);
     update(cx, &r, |cx| {
         let root = cx.get_root();
@@ -802,7 +813,7 @@ fn updates_the_link_around_a_caret_instead_of_splitting_it(cx: &mut TestAppConte
     );
     open_from_link_button(cx, &r);
     assert!(toolbar_state(cx).editing, "Edit link");
-    press(cx, "ctrl-a");
+    press(cx, &keys.shortcut("a"));
     press(cx, "backspace");
     type_into(cx, "https://new.example/");
     click_at(cx, "e-toolbar-link-form-apply-icon");
