@@ -31,9 +31,9 @@ use crate::markdown::extension_node::{
 use crate::markdown::task_list::{TaskState, get_task_state};
 use crate::surface::code::{CodeLineTokens, paint_language};
 use crate::surface::{
-    AtomicBlock, AtomicBox, Block, BoxRenderFn, CellAlign, CodeBlock, Document, Heading, Inline,
-    Link, List, ListItem, ListKind, NodeId, OBJECT, Paragraph, Quote, Rule, Table, TableCell,
-    TableRow, TextFormat, TextRun,
+    AtomicBlock, AtomicBox, Block, BlockAlign, BlockLayout, BoxRenderFn, CellAlign, CodeBlock,
+    Document, Heading, Inline, Link, List, ListItem, ListKind, NodeId, OBJECT, Paragraph, Quote,
+    Rule, Table, TableCell, TableRow, TextFormat, TextRun,
 };
 
 /// The display id of a node: its key, in the surface's terms.
@@ -385,6 +385,41 @@ fn ui_direction(d: Option<Direction>) -> Option<UiDirection> {
     })
 }
 
+/// An element's indent and alignment, as Lexical's reconciler draws them.
+fn layout_of(cx: &Cx, key: NodeKey) -> BlockLayout {
+    if !cx.node(key).is_element() {
+        return BlockLayout::default();
+    }
+    BlockLayout {
+        // The stored __indent, as the reconciler reads it. A list item's
+        // setIndent restructures the lists and never writes it (its getIndent
+        // is its nesting, which the nested list draws), so it is 0 there.
+        indent: if cx.node(key).node_type() == NodeType::ListItem {
+            0
+        } else {
+            cx.node(key).element().map_or(0, |e| e.indent)
+        },
+        align: match cx.get_format_type(key) {
+            ElementFormat::None => None,
+            ElementFormat::Left => Some(BlockAlign::Left),
+            ElementFormat::Center => Some(BlockAlign::Center),
+            ElementFormat::Right => Some(BlockAlign::Right),
+            ElementFormat::Justify => Some(BlockAlign::Justify),
+            ElementFormat::Start => Some(BlockAlign::Start),
+            ElementFormat::End => Some(BlockAlign::End),
+        },
+    }
+}
+
+/// The layout a container's own text takes: its alignment, which the text
+/// inherits; the indent is drawn on the container.
+fn inherited(cx: &Cx, parent: NodeKey) -> BlockLayout {
+    BlockLayout {
+        indent: 0,
+        align: layout_of(cx, parent).align,
+    }
+}
+
 impl Reconciler<'_> {
     fn here(&self) -> TextPos {
         TextPos {
@@ -414,6 +449,7 @@ impl Reconciler<'_> {
                 id,
                 inlines,
                 direction: None,
+                layout: inherited(self.cx, parent),
             }));
             let end = self.map.entries.len() - 1;
             positions.push(TextPos {
@@ -440,6 +476,7 @@ impl Reconciler<'_> {
                     id,
                     inlines,
                     direction: ui_direction(self.cx.get_direction(parent)),
+                    layout: inherited(self.cx, parent),
                 }));
                 i = j;
                 continue;
@@ -639,12 +676,14 @@ impl Reconciler<'_> {
                         level,
                         inlines,
                         direction,
+                        layout: layout_of(cx, key),
                     })];
                 }
                 vec![Block::Paragraph(Paragraph {
                     id,
                     inlines,
                     direction,
+                    layout: layout_of(cx, key),
                 })]
             }
             NodeType::Quote => {
@@ -653,6 +692,7 @@ impl Reconciler<'_> {
                     id: node_id(key),
                     blocks,
                     direction,
+                    layout: layout_of(cx, key),
                 })]
             }
             NodeType::List => vec![Block::List(self.list(key))],
@@ -671,6 +711,7 @@ impl Reconciler<'_> {
                         id,
                         inlines,
                         direction,
+                        layout: layout_of(cx, key),
                     })];
                 }
                 self.blocks_of(key, false)
@@ -706,6 +747,7 @@ impl Reconciler<'_> {
                         checked: None,
                         blocks: vec![nested],
                         direction: ui_direction(cx.get_direction(child)),
+                        layout: layout_of(cx, child),
                     }),
                 }
                 continue;
@@ -720,6 +762,7 @@ impl Reconciler<'_> {
                 checked,
                 blocks,
                 direction: ui_direction(cx.get_direction(child)),
+                layout: layout_of(cx, child),
             });
         }
         positions.push(self.end_pos());

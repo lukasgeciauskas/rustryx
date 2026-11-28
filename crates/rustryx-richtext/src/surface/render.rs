@@ -43,8 +43,8 @@ use rustryx_components::content::Blockquote;
 use rustryx_components::icon::{Icon, IconColor, IconSize, IconSource, component_icon};
 use rustryx_components::item::ItemDensity;
 use rustryx_components::list::{
-    List as CoreList, ListEdge, ListItem as CoreListItem, ListMarker, ListStyle, ListTask,
-    list_marker_scope,
+    List as CoreList, ListCounterGroup, ListEdge, ListItem as CoreListItem, ListMarker, ListStyle,
+    ListTask, ListTaskToggle, list_marker_scope,
 };
 use rustryx_components::syntax_theme::syntax_colors;
 use rustryx_components::table::{
@@ -52,8 +52,8 @@ use rustryx_components::table::{
     TableHeader, TableHeaderCell, TableRow as CoreRow, TableTextOverflow,
 };
 use rustryx_components::text::{Heading as CoreHeading, HeadingLevel};
-use rustryx_i18n::Direction;
-use rustryx_primitives::{ElementSize, Politeness, announce};
+use rustryx_i18n::{Direction, LogicalStyled as _};
+use rustryx_primitives::{ElementSize, Politeness, announce, provide};
 use rustryx_syntax::{CodeLanguage, TokenLine, language_key};
 use rustryx_theme::{ResolvedTheme, ThemeStyled as _};
 use web_time::Instant;
@@ -63,8 +63,8 @@ use super::direction::{DirectionScope, block_own_direction, inline_direction, it
 use super::paragraph::{Caret, LinkBehavior, LinkSpan, ParagraphRegistry, RichParagraph};
 use super::theme::{self, Density, SpacingKind};
 use super::tree::{
-    Block, CellAlign, CodeBlock, Document, Heading, Inline, List, ListItem, ListKind, NodeId,
-    Paragraph, Table,
+    Block, BlockLayout, CellAlign, CodeBlock, Document, Heading, Inline, List, ListItem, ListKind,
+    NodeId, Paragraph, Table,
 };
 
 /// What an editor draws in one paragraph: its selection, caret and IME
@@ -99,6 +99,7 @@ pub struct DocumentSurface {
     links: LinkBehavior,
     tasks_read_only: bool,
     semantics: bool,
+    table_tab_stops: bool,
     registry: Option<ParagraphRegistry>,
     decorations: Rc<HashMap<NodeId, Decoration>>,
     on_task_toggle: Option<TaskToggleFn>,
@@ -119,6 +120,7 @@ impl DocumentSurface {
             links: LinkBehavior::Navigate,
             tasks_read_only: true,
             semantics: true,
+            table_tab_stops: true,
             registry: None,
             decorations: Rc::new(HashMap::new()),
             on_task_toggle: None,
@@ -161,6 +163,14 @@ impl DocumentSurface {
     /// Whether the runs join the accessibility tree (on by default).
     pub fn semantics(mut self, on: bool) -> Self {
         self.semantics = on;
+        self
+    }
+
+    /// Whether a wide table's scroll region takes a tab stop (on by default,
+    /// as RichTextView's TableScrollRegionPlugin gives it one). An editable
+    /// surface turns it off: its caret scrolls a wide table.
+    pub fn table_tab_stops(mut self, on: bool) -> Self {
+        self.table_tab_stops = on;
         self
     }
 
@@ -225,6 +235,7 @@ struct Cx<'a> {
     links: LinkBehavior,
     tasks_read_only: bool,
     semantics: bool,
+    table_tab_stops: bool,
     registry: Option<&'a ParagraphRegistry>,
     decorations: &'a HashMap<NodeId, Decoration>,
     on_task_toggle: Option<&'a TaskToggleFn>,
@@ -319,6 +330,24 @@ fn aligned(direction: Direction) -> TextStyleRefinement {
         }),
         ..TextStyleRefinement::default()
     }
+}
+
+/// The text style of a block reading in `direction` with its own alignment
+/// (Lexical's text-align from the element's format).
+fn aligned_as(layout: BlockLayout, direction: Direction) -> TextStyleRefinement {
+    TextStyleRefinement {
+        text_align: Some(layout.text_align(direction)),
+        ..TextStyleRefinement::default()
+    }
+}
+
+/// A block's indent: Lexical's padding-inline-start, which replaces the
+/// block's own start padding.
+fn indented<E: Styled>(el: E, layout: BlockLayout, direction: Direction) -> E {
+    if layout.indent == 0 {
+        return el;
+    }
+    el.padding_start(direction, layout.indent_width())
 }
 
 /// A paragraph in a text style (core Markdown's `InlineSpan` around its flow).
@@ -446,7 +475,8 @@ fn render_block(
             });
             let mut el = cx.prose(Blockquote::new()).children(children);
             theme::target(el.style(), cx.theme, cx.density, "markdown-blockquote", &[]);
-            el.style().text.refine(&aligned(direction));
+            el.style().text.refine(&aligned_as(q.layout, direction));
+            let el = indented(el, q.layout, direction);
             cx.in_direction(direction, el.into_any_element(), app)
         }
         Block::List(list) => {
@@ -490,7 +520,10 @@ fn render_paragraph(
     let part = format!("{selector}-paragraph");
     let mut el = cx.prose(div().debug_selector(move || part.clone()));
     theme::target(el.style(), cx.theme, cx.density, "markdown-paragraph", &[]);
-    let el = el.child(span(aligned(direction), cx.paragraph(p.id, &p.inlines)));
+    let el = indented(el, p.layout, direction).child(span(
+        aligned_as(p.layout, direction),
+        cx.paragraph(p.id, &p.inlines),
+    ));
     cx.in_direction(direction, el.into_any_element(), app)
 }
 
@@ -498,7 +531,7 @@ fn render_heading(h: &Heading, scope: DirectionScope, cx: &Cx, app: &App) -> Any
     let direction = scope.prose(h.direction.or_else(|| inline_direction(&h.inlines)));
     let level = heading_level(h.level);
     let mut el = CoreHeading::new(level, "").root(cx.theme);
-    el.style().text.refine(&aligned(direction));
+    el.style().text.refine(&aligned_as(h.layout, direction));
     let level_name = ["1", "2", "3", "4", "5", "6"][level as usize - 1];
     theme::target(
         el.style(),
@@ -512,7 +545,7 @@ fn render_heading(h: &Heading, scope: DirectionScope, cx: &Cx, app: &App) -> Any
         .paragraph(h.id, &h.inlines)
         .heading_level(level as usize)
         .label(label);
-    let el = cx.prose(el).child(text);
+    let el = indented(cx.prose(el), h.layout, direction).child(text);
     cx.in_direction(direction, el.into_any_element(), app)
 }
 
@@ -543,7 +576,7 @@ fn item_content(
             let paragraph_direction =
                 inner.prose(p.direction.or_else(|| inline_direction(&p.inlines)));
             span(
-                aligned(paragraph_direction),
+                aligned_as(p.layout, paragraph_direction),
                 cx.paragraph(p.id, &p.inlines).role(None),
             )
         }
@@ -563,14 +596,18 @@ fn item_content(
             ))
             .into_any_element(),
     });
-    div()
-        .debug_selector(move || selector.clone())
-        .flex()
-        .flex_col()
-        .w_full()
-        .min_w_0()
-        .child(content)
-        .into_any_element()
+    indented(
+        div()
+            .debug_selector(move || selector.clone())
+            .flex()
+            .flex_col()
+            .w_full()
+            .min_w_0(),
+        item.layout,
+        direction,
+    )
+    .child(content)
+    .into_any_element()
 }
 
 /// The plain text of an item's first paragraph: its task box's name.
@@ -663,8 +700,28 @@ fn render_list(
     if ordered {
         el = el.start(list.start);
     }
+    // FR11: items that read against their list start on its other edge, with
+    // a counter column of their own, as wide as their own widest counter;
+    // the items that agree with the list share theirs.
+    let list_direction = scope.container();
+    let directions: Vec<Direction> = list
+        .items
+        .iter()
+        .map(|item| scope.prose(item_own_direction(item)))
+        .collect();
+    let groups = (ordered && directions.iter().any(|d| *d != list_direction)).then(|| {
+        let numbers = |against: bool| -> Rc<[i64]> {
+            directions
+                .iter()
+                .enumerate()
+                .filter(|(_, d)| (**d != list_direction) == against)
+                .map(|(i, _)| list.start + i as i64)
+                .collect()
+        };
+        (numbers(false), numbers(true))
+    });
     for (i, item) in list.items.iter().enumerate() {
-        let direction = scope.prose(item_own_direction(item));
+        let direction = directions[i];
         let label = item_content(
             item,
             format!("{selector}-item-{i}"),
@@ -679,12 +736,35 @@ fn render_list(
             label: item_name(item).unwrap_or_else(|| task_label.clone()),
         });
         let row = CoreListItem::new_element(cx.part("item", item.id), label);
+        // A task item among plain ones toggles as a checklist's does
+        // (TaskCheckboxPlugin), unless the surface is read-only.
+        let toggle = match (cx.on_task_toggle, task.is_some() && !cx.tasks_read_only) {
+            (Some(f), true) => {
+                let (f, id) = (f.clone(), item.id);
+                Some(ListTaskToggle(Rc::new(move |checked, window, cx| {
+                    f(id, checked, window, cx)
+                })))
+            }
+            _ => None,
+        };
+        let scoped = MarkerScope { marker, task, row }.into_any_element();
+        let scoped = match toggle {
+            Some(toggle) => provide(toggle, scoped).into_any_element(),
+            None => scoped,
+        };
+        let scoped = match &groups {
+            Some((with, against)) => {
+                let group = if direction == list_direction {
+                    with.clone()
+                } else {
+                    against.clone()
+                };
+                provide(ListCounterGroup(group), scoped).into_any_element()
+            }
+            None => scoped,
+        };
         // An item that reads against its list starts on the other edge (FR5).
-        let row = cx.in_direction(
-            direction,
-            MarkerScope { marker, task, row }.into_any_element(),
-            app,
-        );
+        let row = cx.in_direction(direction, scoped, app);
         el = el.child(row);
     }
     el.into_any_element()
@@ -1100,7 +1180,12 @@ fn render_table(
     };
     for (column, cell) in header.iter().flat_map(|h| h.cells.iter().enumerate()) {
         let content = cell_content(cell, window, app);
-        let mut el = TableHeaderCell::new().p(pad).child(content);
+        // The cell's box, for a cell selection's ring.
+        let mut el = TableHeaderCell::new()
+            .p(pad)
+            .relative()
+            .child(content)
+            .children(cx.probe(cell.id));
         if set(column).is_none() {
             let floor = floors.get(column).copied().unwrap_or(4) as f32;
             el = el.min_w(cx.ch * floor + pad_px * 2.);
@@ -1120,7 +1205,11 @@ fn render_table(
         }
         for (column, cell) in row.cells.iter().enumerate() {
             let content = cell_content(cell, window, app);
-            let mut el = CoreCell::new().p(pad).child(content);
+            let mut el = CoreCell::new()
+                .p(pad)
+                .relative()
+                .child(content)
+                .children(cx.probe(cell.id));
             let style = sized(el.style().clone(), column);
             *el.style() = style;
             if let Some(a) = align(column) {
@@ -1130,9 +1219,27 @@ fn render_table(
         }
         body = body.child(row_el);
     }
+    // The region's scroll, kept by the surface so an editor can bring its
+    // caret into view sideways.
+    let scroll = window
+        .use_keyed_state(
+            ElementId::Name(format!("{selector}-table-scroll").into()),
+            app,
+            |_, _| gpui::ScrollHandle::new(),
+        )
+        .read(app)
+        .clone();
+    if let Some(registry) = cx.registry {
+        registry.insert_table_scroll(table.id, scroll.clone());
+    }
     let mut table_el = CoreTable::composed(ElementId::Name(format!("{selector}-table").into()))
         .dividers(TableDividers::Grid)
         .text_overflow(TableTextOverflow::Wrap)
+        .scroll_handle(scroll)
+        .scroll_tab_stop(cx.table_tab_stops)
+        // A set column's track is its width (with its cells' padding); the
+        // unset ones share the rest (AST-106 DEC-3).
+        .column_widths((0..columns).map(|c| set(c).map(|w| w + pad_px * 2.)))
         .border(t.border.width)
         .border_color(t.color.border);
     if header.is_some() {
@@ -1191,6 +1298,7 @@ impl RenderOnce for DocumentSurface {
             links: self.links,
             tasks_read_only: self.tasks_read_only,
             semantics: self.semantics,
+            table_tab_stops: self.table_tab_stops,
             registry: self.registry.as_ref(),
             decorations: &self.decorations,
             on_task_toggle: self.on_task_toggle.as_ref(),

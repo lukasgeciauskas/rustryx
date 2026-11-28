@@ -50,7 +50,11 @@ pub(crate) fn editor_with(md: &str, transformers: Vec<Transformer>) -> H {
     let state = editor.parse_editor_state_str(&json).expect("state parses");
     editor.set_editor_state(state, Some(crate::lexical::HISTORY_MERGE_TAG));
     let layout = Rc::new(ViewLayout::new(ParagraphRegistry::new()));
-    let mut regs = crate::rich_text_editor::register_engine(&editor, layout);
+    let mut regs = crate::rich_text_editor::register_engine(
+        &editor,
+        layout,
+        crate::lexical::history::default_clock(),
+    );
     regs.push(register_markdown_shortcuts(&editor, &transformers));
     regs.push(super::list_item_shortcuts::register_list_item_shortcuts(
         &editor,

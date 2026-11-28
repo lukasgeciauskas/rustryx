@@ -298,7 +298,8 @@ impl Cx {
             NodeType::Heading => {
                 Some(self.heading_insert_new_after(key, Some(selection), restore_selection))
             }
-            NodeType::ListItem | NodeType::Link => {
+            // AutoLinkNode inherits LinkNode.insertNewAfter ($copyNode).
+            NodeType::ListItem | NodeType::Link | NodeType::AutoLink => {
                 let new = self.copy_node(key);
                 self.insert_after_with(key, new, restore_selection);
                 Some(new)

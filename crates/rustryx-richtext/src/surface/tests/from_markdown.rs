@@ -80,11 +80,13 @@ fn block(node: &ast::Block, ids: &Ids) -> Block {
             level: h.depth,
             inlines: phrasing(&h.children, TextFormat::empty(), ids),
             direction: None,
+            layout: Default::default(),
         }),
         ast::Block::Paragraph(p) => Block::Paragraph(Paragraph {
             id: ids.next(),
             inlines: phrasing(&p.children, TextFormat::empty(), ids),
             direction: None,
+            layout: Default::default(),
         }),
         ast::Block::Code(c) => Block::Code(CodeBlock {
             id: ids.next(),
@@ -96,6 +98,7 @@ fn block(node: &ast::Block, ids: &Ids) -> Block {
             id: ids.next(),
             blocks: q.children.iter().map(|b| block(b, ids)).collect(),
             direction: None,
+            layout: Default::default(),
         }),
         ast::Block::List(l) => Block::List(List {
             id: ids.next(),
@@ -113,6 +116,7 @@ fn block(node: &ast::Block, ids: &Ids) -> Block {
                     checked: item.checked,
                     blocks: item.children.iter().map(|b| block(b, ids)).collect(),
                     direction: None,
+                    layout: Default::default(),
                 })
                 .collect(),
         }),
@@ -145,6 +149,7 @@ fn block(node: &ast::Block, ids: &Ids) -> Block {
                                 id: ids.next(),
                                 inlines: phrasing(&cell.children, TextFormat::empty(), ids),
                                 direction: None,
+                                layout: Default::default(),
                             })],
                         })
                         .collect(),
@@ -160,11 +165,13 @@ fn block(node: &ast::Block, ids: &Ids) -> Block {
                 TextFormat::empty(),
             )],
             direction: None,
+            layout: Default::default(),
         }),
         ast::Block::Image(_) | ast::Block::Extension(_) => Block::Paragraph(Paragraph {
             id: ids.next(),
             inlines: Vec::new(),
             direction: None,
+            layout: Default::default(),
         }),
     }
 }

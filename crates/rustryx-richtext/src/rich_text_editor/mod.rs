@@ -38,7 +38,7 @@ use crate::editor::{
     ReconcileOptions, RichTextEditorState, SelectionLook, SurfaceSettings, SurfaceStyle,
     editing_surface,
 };
-use crate::lexical::history::{create_empty_history_state, default_clock, register_history};
+use crate::lexical::history::{Clock, create_empty_history_state, register_history};
 use crate::lexical::link::register_link;
 use crate::lexical::list::register_list;
 use crate::lexical::rich_text::{
@@ -361,11 +361,26 @@ fn create_editor(
     editor
 }
 
+/// The history's clock (upstream's Date.now): the executor's, which is the
+/// platform's monotonic clock in an app and the stepped test clock under
+/// GPUI's test platform, so tests can step the merge window.
+pub(crate) fn executor_clock(executor: &gpui::BackgroundExecutor) -> Clock {
+    let executor = executor.clone();
+    let origin = executor.now();
+    Rc::new(move || {
+        executor
+            .now()
+            .saturating_duration_since(origin)
+            .as_secs_f64()
+            * 1000.0
+    })
+}
+
 /// The plugins every editor registers once, in upstream's order.
-fn register_core(state: &mut RichTextEditorState) {
+fn register_core(state: &mut RichTextEditorState, clock: Clock) {
     let editor = state.editor().clone();
     let layout = state.layout.clone();
-    let mut regs = register_engine(&editor, layout);
+    let mut regs = register_engine(&editor, layout, clock);
     let changes = state.changes.clone();
     regs.push(plugins::on_change::register_on_change(
         &editor,
@@ -387,18 +402,14 @@ fn register_core(state: &mut RichTextEditorState) {
 pub(crate) fn register_engine(
     editor: &Editor,
     layout: Rc<crate::editor::ViewLayout>,
+    clock: Clock,
 ) -> Vec<Unregister> {
     let editor = editor.clone();
     let regs: Vec<Unregister> = vec![
         // HorizontalRuleExtension, a dependency of the editor's extension.
         register_horizontal_rule(&editor),
         register_rich_text(&editor),
-        register_history(
-            &editor,
-            create_empty_history_state(),
-            1000.,
-            default_clock(),
-        ),
+        register_history(&editor, create_empty_history_state(), 1000., clock),
         register_list(&editor, false),
         register_link(&editor, None, None),
         register_table_plugin_with(&editor, false, false),
@@ -449,7 +460,7 @@ impl RenderOnce for RichTextEditor {
                     };
                     let state = cx.new(|cx| {
                         let mut s = RichTextEditorState::new(editor.clone(), options, window, cx);
-                        register_core(&mut s);
+                        register_core(&mut s, executor_clock(cx.background_executor()));
                         s
                     });
                     let count = Rc::new(Cell::new(char_count::rendered_length(&editor)));
@@ -609,9 +620,16 @@ impl RenderOnce for RichTextEditor {
             .read(cx)
             .clone();
         let status = self.status.as_ref().map(|s| s.status);
+        // Upstream's themeProps('rich-text-editor', {size, status}): the target
+        // matches on those two alone (the box's own styles take disabled and
+        // read-only), so control_box refines no target of its own.
+        let mut theme_props = vec![("size", size.as_str())];
+        if let Some(status) = status {
+            theme_props.push(("status", status.as_str()));
+        }
         let chrome = Chrome {
             id: ElementId::Name(format!("{}-control", self.id).into()),
-            target: "rich-text-editor",
+            target: "",
             variant: None,
             size,
             status,
@@ -623,7 +641,7 @@ impl RenderOnce for RichTextEditor {
             place: None,
             dir,
         };
-        let part_override = theme.for_part("rich-text-editor", &chrome.props());
+        let part_override = theme.for_part("rich-text-editor", &theme_props);
         let part = part_override.clone().unwrap_or_else(|| theme.clone());
         let t = part.tokens().clone();
         let rem = window.rem_size();
@@ -783,7 +801,30 @@ impl RenderOnce for RichTextEditor {
             editable,
             id: self.id.clone(),
         };
-        let mut wrapper = control_box(&chrome, &part, window, cx)
+        let focused = chrome.focused;
+        let mut wrapper = control_box(&chrome, &part, window, cx);
+        part.refine(wrapper.style(), "rich-text-editor", &theme_props, None);
+        // The status hover shadow only while neither disabled nor read-only
+        // (upstream's inputStatusHoverShadowStyles); a read-only editor keeps
+        // the base field's hover ring.
+        if self.read_only && !self.disabled && status.is_some() && !focused {
+            let ring = gpui::BoxShadow {
+                color: rustryx_theme::color::mix_srgb(
+                    gpui::Hsla::transparent_black(),
+                    t.color.border_emphasized,
+                    0.3,
+                ),
+                offset: gpui::point(gpui::px(0.), gpui::px(0.)),
+                blur_radius: gpui::px(0.),
+                spread_radius: gpui::px(2.),
+                inset: true,
+            };
+            wrapper = wrapper.hover(move |mut s| {
+                s.box_shadow = Some(vec![ring.clone()]);
+                s
+            });
+        }
+        let mut wrapper = wrapper
             .track_focus(&wrapper_focus)
             .flex_col()
             .items_stretch()

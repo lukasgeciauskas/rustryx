@@ -46,8 +46,10 @@ pub struct Disclosure {
 }
 
 impl Disclosure {
-    /// A popup that only reports its state and toggles.
-    pub(crate) fn new(expanded: bool, popup: HasPopup, toggle: Option<ToggleFn>) -> Self {
+    /// A popup that only reports its state and toggles: what a popup drawn
+    /// elsewhere provides around its trigger (RichTextEditorToolbar's link
+    /// popover, which renders beside the toolbar that holds its button).
+    pub fn new(expanded: bool, popup: HasPopup, toggle: Option<ToggleFn>) -> Self {
         Disclosure {
             expanded,
             popup,

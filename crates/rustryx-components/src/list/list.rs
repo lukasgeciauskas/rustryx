@@ -14,6 +14,8 @@
 //! - Numbered rows share one marker column as wide as the widest number,
 //!   less the rows' inset it may hang into.
 
+use std::rc::Rc;
+
 use gpui::{
     AnyElement, App, ElementId, IntoElement, ParentElement, Pixels, RenderOnce, Role, SharedString,
     StyleRefinement, Styled, Window, div, prelude::*, px,
@@ -88,6 +90,51 @@ pub enum ListMarker {
     LowerAlpha,
     LowerRoman,
 }
+
+/// The numbers a numbered row's marker column is measured from. Provided
+/// around a row, it replaces the list's shared column with one as wide as the
+/// widest of these: rows that read against their list start on the other
+/// edge and share a column of their own (AST-061 FR11).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListCounterGroup(pub Rc<[i64]>);
+
+/// A numbered marker column as wide as the widest of `numbers`, less the
+/// inset a number may hang into (at least the 16px marker space).
+pub(crate) fn number_column_width(
+    numbers: impl Iterator<Item = i64>,
+    density: ItemDensity,
+    window: &mut Window,
+    cx: &App,
+) -> Pixels {
+    let theme = current(window, cx);
+    let t = theme.tokens();
+    let rem = window.rem_size();
+    let (inset, _) = row_inset(&theme, density, rem);
+    let size = t.text.body.size.to_pixels(rem);
+    let mut style = window.text_style();
+    style.font_size = t.text.body.size;
+    let widest = numbers
+        .map(|n| {
+            let text = counter_text(n, ListMarker::Decimal);
+            let run = style.to_run(text.len());
+            window
+                .text_system()
+                .shape_line(text.into(), size, &[run], None)
+                .width
+        })
+        .fold(px(0.), Pixels::max);
+    t.spacing.s4.to_pixels(rem).max(widest - inset)
+}
+
+/// Provided around a task row, makes its checkbox take the pointer and the
+/// keyboard and report the next state (an editable rich text editor's
+/// TaskCheckboxPlugin, whose task items sit in lists of plain items too).
+/// Without it the row's checkbox is read-only.
+#[derive(Clone)]
+pub struct ListTaskToggle(pub TaskToggleFn);
+
+/// Told a task row's next checked state.
+pub type TaskToggleFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
 /// A task row's state (upstream `ListTaskMarker`): a read-only,
 /// labelled checkbox in the marker's place.
@@ -392,21 +439,12 @@ impl RenderOnce for List {
         // Numbered rows share a column as wide as the widest number, less
         // the inset a number may hang into.
         let number_column = (self.list_style == ListStyle::Decimal).then(|| {
-            let (inset, _) = row_inset(&theme, self.density, rem);
-            let size = t.text.body.size.to_pixels(rem);
-            let mut style = window.text_style();
-            style.font_size = t.text.body.size;
-            let widest = (0..count as i64)
-                .map(|i| {
-                    let text = counter_text(self.start + i, ListMarker::Decimal);
-                    let run = style.to_run(text.len());
-                    window
-                        .text_system()
-                        .shape_line(text.into(), size, &[run], None)
-                        .width
-                })
-                .fold(px(0.), Pixels::max);
-            t.spacing.s4.to_pixels(rem).max(widest - inset)
+            number_column_width(
+                (0..count as i64).map(|i| self.start + i),
+                self.density,
+                window,
+                cx,
+            )
         });
 
         let bleed = edge == ListEdge::Bleed;

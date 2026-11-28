@@ -40,7 +40,9 @@ use super::lexical_markdown::{ExportCx, MdNode, Transformer, convert_from_markdo
 use super::list_indentation::normalize_list_indentation;
 use super::space_runs::convert_to_markdown_keeping_time_linear;
 use super::util::NodeKinds;
-use crate::lexical::{Cx, Editor, NodeKey, StateConfig, TextFormatType, UpdateOptions};
+use crate::lexical::{
+    Cx, Editor, NodeKey, NodeVersion, StateConfig, TextFormatType, UpdateOptions,
+};
 
 /// The whitespace and content one chunk of Markdown source was split into.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -728,17 +730,93 @@ fn extension_placeholders(cx: &Cx, nodes: &[NodeKey], text: &str) -> Placeholder
     (placeholders, sources)
 }
 
+/// One group's canonical Markdown, kept by the version of its first node.
+struct CanonicalEntry {
+    descendants: Vec<NodeVersion>,
+    transformers: Vec<Transformer>,
+    markdown: String,
+    hash: String,
+}
+
+thread_local! {
+    /// Upstream canonicalCache: canonical Markdown per run of nodes, keyed by
+    /// the run's first node. A node keeps its version across editor states
+    /// until it changes, so a run whose every descendant is the same version
+    /// as last time is unchanged and costs a walk instead of an export.
+    static CANONICAL_CACHE: std::cell::RefCell<HashMap<NodeVersion, CanonicalEntry>> =
+        std::cell::RefCell::new(HashMap::new());
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many canonical exports ran (not answered from the cache).
+    pub(crate) static CANONICAL_EXPORTS: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Upstream $canonicalMarkdown: the group's canonical Markdown and its hash,
+/// from the cache while the group is unchanged.
 fn canonical_markdown(
     cx: &Cx,
     nodes: &[NodeKey],
     transformers: &[Transformer],
 ) -> (String, String) {
     let descendants = descendants_of(cx, nodes);
+    let versions: Option<Vec<NodeVersion>> =
+        descendants.iter().map(|n| cx.node_version(*n)).collect();
+    let key = nodes.first().and_then(|n| cx.node_version(*n));
+    if let (Some(key), Some(versions)) = (&key, &versions) {
+        let hit = CANONICAL_CACHE.with(|cache| {
+            cache.borrow().get(key).and_then(|entry| {
+                (entry.transformers.len() == transformers.len()
+                    && entry
+                        .transformers
+                        .iter()
+                        .zip(transformers)
+                        .all(|(a, b)| a.ptr_eq(b))
+                    && entry.descendants == *versions)
+                    .then(|| (entry.markdown.clone(), entry.hash.clone()))
+            })
+        });
+        if let Some(hit) = hit {
+            return hit;
+        }
+    }
+    let (markdown, hash) = export_canonical(cx, nodes, &descendants, transformers);
+    if let (Some(key), Some(versions)) = (key, versions) {
+        CANONICAL_CACHE.with(|cache| {
+            let mut cache = cache.borrow_mut();
+            // A WeakMap forgets an entry with its node: drop the versions no
+            // state holds any more.
+            if cache.len() >= 256 {
+                cache.retain(|k, _| k.is_alive());
+            }
+            cache.insert(
+                key,
+                CanonicalEntry {
+                    descendants: versions,
+                    transformers: transformers.to_vec(),
+                    markdown: markdown.clone(),
+                    hash: hash.clone(),
+                },
+            );
+        });
+    }
+    (markdown, hash)
+}
+
+fn export_canonical(
+    cx: &Cx,
+    nodes: &[NodeKey],
+    descendants: &[NodeKey],
+    transformers: &[Transformer],
+) -> (String, String) {
+    #[cfg(test)]
+    CANONICAL_EXPORTS.with(|c| c.set(c.get() + 1));
     let text: String = descendants
         .iter()
         .map(|n| cx.get_text_content(*n))
         .collect();
-    let (placeholders, sources) = extension_placeholders(cx, &descendants, &text);
+    let (placeholders, sources) = extension_placeholders(cx, descendants, &text);
     let ecx = ExportCx::new(cx);
     let children: Vec<MdNode> = if placeholders.is_empty() {
         nodes.iter().map(|n| MdNode::Node(*n)).collect()
@@ -1028,4 +1106,58 @@ pub fn export_markdown_keeping_source(cx: &Cx, transformers: &[Transformer]) -> 
     }
     output.push_str(&js_text(document.as_ref().and_then(|d| d.get("trailing"))));
     output
+}
+
+#[cfg(test)]
+mod canonical_cache_tests {
+    use super::*;
+    use crate::lexical::{EditorConfig, NodeType};
+    use crate::markdown::serializers::{
+        MarkdownSerializerOptions, markdown_to_editor_state_json, rich_text_default_nodes,
+    };
+    use crate::markdown::table::default_transformers;
+
+    fn exports() -> usize {
+        CANONICAL_EXPORTS.with(|c| c.get())
+    }
+
+    /// Upstream canonicalCache: an unchanged tree exports with a lookup per
+    /// group; a changed group alone is exported again.
+    #[test]
+    fn an_unchanged_group_exports_from_the_cache() {
+        let markdown = "# Title\n\nFirst *para*graph.\n\n- one\n- two\n\nLast.\n";
+        let json =
+            markdown_to_editor_state_json(markdown, &MarkdownSerializerOptions::default()).unwrap();
+        let editor = Editor::new(EditorConfig {
+            nodes: rich_text_default_nodes(),
+            ..EditorConfig::default()
+        });
+        let state = editor.parse_editor_state_str(&json).unwrap();
+        editor.set_editor_state(state, None);
+        let transformers = default_transformers();
+        let before = exports();
+        let first = editor.read(|cx| export_markdown_keeping_source(cx, &transformers));
+        assert_eq!(first, markdown);
+        let computed = exports() - before;
+        assert!(computed >= 4, "each group once: {computed}");
+        let before = exports();
+        let second = editor.read(|cx| export_markdown_keeping_source(cx, &transformers));
+        assert_eq!(second, first);
+        assert_eq!(exports() - before, 0, "an unchanged tree is all lookups");
+        // Change the last paragraph: only its group is exported again.
+        editor.update(|cx| {
+            let root = cx.get_root();
+            let last = cx.get_last_child(root).unwrap();
+            assert_eq!(cx.node(last).node_type(), NodeType::Paragraph);
+            let t = cx.get_first_child(last).unwrap();
+            cx.set_text_content(t, "Last!");
+        });
+        let before = exports();
+        let third = editor.read(|cx| export_markdown_keeping_source(cx, &transformers));
+        assert!(
+            third.ends_with("Last!\n") || third.ends_with("Last!"),
+            "{third}"
+        );
+        assert_eq!(exports() - before, 1, "the changed group alone");
+    }
 }

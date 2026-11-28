@@ -67,6 +67,9 @@ pub struct Table<T: TableRecord> {
     row_count: Option<usize>,
     empty: EmptyChoice,
     label: Option<SharedString>,
+    column_widths: Vec<Option<Pixels>>,
+    scroll_tab_stop: bool,
+    scroll_handle: Option<ScrollHandle>,
     children: SmallVec<[AnyElement; 3]>,
     style: StyleRefinement,
 }
@@ -99,6 +102,9 @@ impl<T: TableRecord> Table<T> {
             row_count: None,
             empty: EmptyChoice::Default,
             label: None,
+            column_widths: Vec::new(),
+            scroll_tab_stop: true,
+            scroll_handle: None,
             children: SmallVec::new(),
             style: StyleRefinement::default(),
         }
@@ -237,6 +243,30 @@ impl<T: TableRecord> Table<T> {
         self.label = Some(label.into());
         self
     }
+
+    /// A composed table's column widths, in order: a set column's track is
+    /// exactly that wide (its cells' padding included), an unset one keeps
+    /// the table's own track. Columns past the list keep the table's track.
+    pub fn column_widths(mut self, widths: impl IntoIterator<Item = Option<Pixels>>) -> Self {
+        self.column_widths = widths.into_iter().collect();
+        self
+    }
+
+    /// Whether the scroll region takes a tab stop while it scrolls (on by
+    /// default). A table inside an editable surface turns it off: the caret
+    /// scrolls it there, and a stop would break the surface's Tab.
+    pub fn scroll_tab_stop(mut self, tab_stop: bool) -> Self {
+        self.scroll_tab_stop = tab_stop;
+        self
+    }
+
+    /// The scroll region's handle, so its owner can read and set the sideways
+    /// scroll (an editor revealing its caret); the table keeps its own
+    /// without.
+    pub fn scroll_handle(mut self, handle: ScrollHandle) -> Self {
+        self.scroll_handle = Some(handle);
+        self
+    }
 }
 
 impl<T: TableRecord> Styled for Table<T> {
@@ -302,7 +332,12 @@ impl<T: TableRecord> RenderOnce for Table<T> {
         );
         let (scroll, focus) = {
             let r = region.read(cx);
-            (r.scroll.clone(), r.focus.clone())
+            (
+                self.scroll_handle
+                    .clone()
+                    .unwrap_or_else(|| r.scroll.clone()),
+                r.focus.clone(),
+            )
         };
         let plugins: Vec<Rc<dyn TablePlugin<T>>> = order_plugins(&self.plugins);
         let label = self.label.clone();
@@ -345,9 +380,24 @@ impl<T: TableRecord> RenderOnce for Table<T> {
             let mut table = div()
                 .id(ElementId::Name(format!("{name}-table").into()))
                 .grid()
-                .grid_auto_columns(tracks)
+                .grid_auto_columns(tracks.clone())
                 .w_full()
                 .role(Role::Table);
+            if self.column_widths.iter().any(Option::is_some) {
+                let own = tracks.first().cloned().unwrap_or(GridTrack::Auto);
+                table = table.grid_template_columns(self.column_widths.iter().map(|w| match w {
+                    Some(w) => GridTrack::Length(gpui::AbsoluteLength::Pixels(*w)),
+                    None => own.clone(),
+                }));
+                // The set columns' total is the grid's least width, so a
+                // table wider than its region scrolls there.
+                let least = self
+                    .column_widths
+                    .iter()
+                    .flatten()
+                    .fold(px(0.), |a, w| a + *w);
+                table = table.min_w(least);
+            }
             if let Some(label) = &label {
                 table = table.aria_label(label.clone());
             }
@@ -380,8 +430,8 @@ impl<T: TableRecord> RenderOnce for Table<T> {
         // rows scroll in the region itself (a block viewport), sized by the
         // table's parent.
         let block = render_context.block_viewport;
-        let scrollable =
-            scroll.max_offset().x > px(0.) || (block && scroll.max_offset().y > px(0.));
+        let scrollable = self.scroll_tab_stop
+            && (scroll.max_offset().x > px(0.) || (block && scroll.max_offset().y > px(0.)));
         let region_name = label
             .clone()
             .unwrap_or_else(|| i18n.t("@astryx.table.label"));

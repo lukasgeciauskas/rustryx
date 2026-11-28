@@ -16,6 +16,24 @@ use rustryx_primitives::editing::{
 
 use crate::lexical::KeyEvent;
 
+gpui::actions!(
+    rustryx_rich_text,
+    [
+        /// PageUp: the caret up a page.
+        PageUp,
+        /// PageDown: the caret down a page.
+        PageDown,
+        /// Shift+PageUp: the selection up a page.
+        SelectPageUp,
+        /// Shift+PageDown: the selection down a page.
+        SelectPageDown,
+        /// macOS's PageUp: the view up a page, the caret where it is.
+        ScrollPageUp,
+        /// macOS's PageDown: the view down a page.
+        ScrollPageDown
+    ]
+);
+
 /// The key context of a focused rich text surface.
 pub const KEY_CONTEXT: &str = "RustryxRichText";
 
@@ -49,6 +67,24 @@ pub fn init(cx: &mut App) {
         ("ctrl-insert".into(), Box::new(Copy)),
         ("shift-insert".into(), Box::new(Paste)),
     ];
+    // The page keys move the caret on Windows and Linux; on macOS they scroll
+    // and Option with them moves it (macOS's pageUp: and pageDown:).
+    let page = if mac { "alt-" } else { "" };
+    keys.extend([
+        (format!("{page}pageup"), Box::new(PageUp) as Box<dyn Action>),
+        (format!("{page}pagedown"), Box::new(PageDown)),
+        (format!("{page}shift-pageup"), Box::new(SelectPageUp)),
+        (format!("{page}shift-pagedown"), Box::new(SelectPageDown)),
+    ]);
+    if mac {
+        keys.extend([
+            (
+                "pageup".to_string(),
+                Box::new(ScrollPageUp) as Box<dyn Action>,
+            ),
+            ("pagedown".into(), Box::new(ScrollPageDown)),
+        ]);
+    }
     if mac {
         keys.extend([
             ("cmd-left".to_string(), Box::new(Home) as Box<dyn Action>),

@@ -80,6 +80,64 @@ pub(crate) fn press(cx: &mut VisualTestContext, keys: &str) {
     cx.run_until_parked();
 }
 
+/// The platform's editing keys, as the editor binds them: Cmd for shortcuts,
+/// Option for word moves and Cmd with the arrows for line ends on macOS, Ctrl
+/// and Home and End elsewhere. Tests type these rather than Ctrl keys, so they
+/// hold on a Mac too (and on any host that reports one).
+pub(crate) struct PlatformKeys {
+    /// The shortcut modifier ("cmd" or "ctrl").
+    pub shortcut: &'static str,
+    /// The word-move modifier ("alt" or "ctrl").
+    pub word: &'static str,
+    /// The line's start.
+    pub line_start: &'static str,
+    /// The line's end.
+    pub line_end: &'static str,
+}
+
+impl PlatformKeys {
+    /// The shortcut modifier with key ("cmd-b", "ctrl-b").
+    pub fn shortcut(&self, key: &str) -> String {
+        format!("{}-{key}", self.shortcut)
+    }
+
+    /// Shift with the line's start ("cmd-shift-left", "shift-home").
+    pub fn select_to_line_start(&self) -> String {
+        match self.line_start {
+            "cmd-left" => "cmd-shift-left".into(),
+            other => format!("shift-{other}"),
+        }
+    }
+}
+
+pub(crate) fn platform_keys(cx: &mut VisualTestContext) -> PlatformKeys {
+    let mac = cx.update(|_, cx| cx.platform_info().os == gpui::OperatingSystem::Mac);
+    if mac {
+        PlatformKeys {
+            shortcut: "cmd",
+            word: "alt",
+            line_start: "cmd-left",
+            line_end: "cmd-right",
+        }
+    } else {
+        PlatformKeys {
+            shortcut: "ctrl",
+            word: "ctrl",
+            line_start: "home",
+            line_end: "end",
+        }
+    }
+}
+
+/// Reports a Mac, before the editor binds its keys (they follow the
+/// platform's conventions), so a test checks the macOS keys on any host.
+pub(crate) fn as_a_mac(cx: &mut TestAppContext) {
+    cx.set_platform_info(gpui::PlatformInfo {
+        os: gpui::OperatingSystem::Mac,
+        target: gpui::PlatformTarget::Native,
+    });
+}
+
 pub(crate) fn markdown(cx: &mut VisualTestContext, r: &RichTextEditorRef) -> String {
     let h = handle(r);
     cx.update(|_, cx| h.get_markdown(cx))
@@ -164,15 +222,26 @@ fn leaves_markdown_untransformed_when_given_an_empty_transformers_array(cx: &mut
     assert_eq!(text(cx, &r), "# T");
 }
 
-#[gpui::test]
-fn the_format_shortcut_bolds_the_selection(cx: &mut TestAppContext) {
+fn format_shortcut_bolds_the_selection(cx: &mut TestAppContext) {
     let (cx, r) = host(cx, |_| {
         RichTextEditor::new("e", "Notes").default_value(HELLO_STATE)
     });
+    let keys = platform_keys(cx);
     focus(cx, &r);
     press(cx, "shift-left shift-left shift-left shift-left shift-left");
-    press(cx, "ctrl-b");
+    press(cx, &keys.shortcut("b"));
     assert_eq!(markdown(cx, &r), "Hello **world**");
+}
+
+#[gpui::test]
+fn the_format_shortcut_bolds_the_selection(cx: &mut TestAppContext) {
+    format_shortcut_bolds_the_selection(cx);
+}
+
+#[gpui::test]
+fn the_format_shortcut_bolds_the_selection_on_a_mac(cx: &mut TestAppContext) {
+    as_a_mac(cx);
+    format_shortcut_bolds_the_selection(cx);
 }
 
 #[gpui::test]
@@ -402,19 +471,30 @@ fn re_arms_indentation_when_another_key_is_pressed_after_escape(cx: &mut TestApp
 // ---------------------------------------------------------------------------
 // The caret, the pointer and the clipboard
 
-#[gpui::test]
-fn arrow_keys_home_and_end_move_the_caret(cx: &mut TestAppContext) {
+fn arrow_keys_and_line_ends_move_the_caret(cx: &mut TestAppContext) {
     let (cx, r) = host(cx, |_| {
         RichTextEditor::new("e", "Notes").default_value(HELLO_STATE)
     });
+    let keys = platform_keys(cx);
     focus(cx, &r);
-    press(cx, "home");
+    press(cx, keys.line_start);
     type_text(cx, "a");
-    press(cx, "end");
+    press(cx, keys.line_end);
     type_text(cx, "z");
-    press(cx, "ctrl-left");
+    press(cx, &format!("{}-left", keys.word));
     type_text(cx, "^");
     assert_eq!(text(cx, &r), "aHello ^worldz");
+}
+
+#[gpui::test]
+fn arrow_keys_home_and_end_move_the_caret(cx: &mut TestAppContext) {
+    arrow_keys_and_line_ends_move_the_caret(cx);
+}
+
+#[gpui::test]
+fn arrow_keys_home_and_end_move_the_caret_on_a_mac(cx: &mut TestAppContext) {
+    as_a_mac(cx);
+    arrow_keys_and_line_ends_move_the_caret(cx);
 }
 
 #[gpui::test]
@@ -454,16 +534,16 @@ fn a_click_places_the_caret_and_a_double_click_selects_a_word(cx: &mut TestAppCo
     assert_eq!(text(cx, &r), "¡Hello world!");
 }
 
-#[gpui::test]
-fn copy_and_paste_carry_the_lexical_json_between_editors(cx: &mut TestAppContext) {
+fn copy_and_paste_carry_the_lexical_json(cx: &mut TestAppContext) {
     let (cx, r) = host(cx, |_| {
         RichTextEditor::new("e", "Notes").default_value(HELLO_STATE)
     });
+    let keys = platform_keys(cx);
     focus(cx, &r);
     press(cx, "shift-left shift-left shift-left shift-left shift-left");
-    press(cx, "ctrl-b");
-    press(cx, "shift-home");
-    press(cx, "ctrl-c");
+    press(cx, &keys.shortcut("b"));
+    press(cx, &keys.select_to_line_start());
+    press(cx, &keys.shortcut("c"));
     let item = cx.update(|_, cx| cx.read_from_clipboard()).expect("copied");
     assert_eq!(item.text().as_deref(), Some("Hello world"));
     let data = crate::editor::read_clipboard(&item);
@@ -471,9 +551,9 @@ fn copy_and_paste_carry_the_lexical_json_between_editors(cx: &mut TestAppContext
         !data.get_data(crate::editor::LEXICAL_MIME).is_empty(),
         "the editor's own JSON rides along"
     );
-    press(cx, "end");
+    press(cx, keys.line_end);
     press(cx, "enter");
-    press(cx, "ctrl-v");
+    press(cx, &keys.shortcut("v"));
     assert_eq!(
         markdown(cx, &r).trim_end(),
         "Hello **world**\n\nHello **world**"
@@ -481,16 +561,38 @@ fn copy_and_paste_carry_the_lexical_json_between_editors(cx: &mut TestAppContext
 }
 
 #[gpui::test]
-fn cut_removes_the_selection(cx: &mut TestAppContext) {
+fn copy_and_paste_carry_the_lexical_json_between_editors(cx: &mut TestAppContext) {
+    copy_and_paste_carry_the_lexical_json(cx);
+}
+
+#[gpui::test]
+fn copy_and_paste_carry_the_lexical_json_between_editors_on_a_mac(cx: &mut TestAppContext) {
+    as_a_mac(cx);
+    copy_and_paste_carry_the_lexical_json(cx);
+}
+
+fn cut_removes_the_selected_text(cx: &mut TestAppContext) {
     let (cx, r) = host(cx, |_| {
         RichTextEditor::new("e", "Notes").default_value(HELLO_STATE)
     });
+    let keys = platform_keys(cx);
     focus(cx, &r);
-    press(cx, "shift-home");
-    press(cx, "ctrl-x");
+    press(cx, &keys.select_to_line_start());
+    press(cx, &keys.shortcut("x"));
     assert_eq!(text(cx, &r), "");
     let item = cx.update(|_, cx| cx.read_from_clipboard()).expect("cut");
     assert_eq!(item.text().as_deref(), Some("Hello world"));
+}
+
+#[gpui::test]
+fn cut_removes_the_selection(cx: &mut TestAppContext) {
+    cut_removes_the_selected_text(cx);
+}
+
+#[gpui::test]
+fn cut_removes_the_selection_on_a_mac(cx: &mut TestAppContext) {
+    as_a_mac(cx);
+    cut_removes_the_selected_text(cx);
 }
 
 #[gpui::test]
@@ -559,8 +661,7 @@ fn renders_a_character_counter_and_announces_past_the_threshold(cx: &mut TestApp
     assert_eq!(polite, "1 character over the limit");
 }
 
-#[gpui::test]
-fn mod_enter_checks_the_task_holding_the_caret(cx: &mut TestAppContext) {
+fn mod_enter_checks_the_task(cx: &mut TestAppContext) {
     let json = crate::markdown::serializers::markdown_to_editor_state_json(
         "- [ ] Open task\n",
         &crate::markdown::serializers::MarkdownSerializerOptions::default(),
@@ -569,17 +670,26 @@ fn mod_enter_checks_the_task_holding_the_caret(cx: &mut TestAppContext) {
     let (cx, r) = host(cx, move |_| {
         RichTextEditor::new("e", "Notes").default_value(json.clone())
     });
+    let keys = platform_keys(cx);
     focus(cx, &r);
-    press(cx, "ctrl-enter");
+    press(cx, &keys.shortcut("enter"));
     assert_eq!(markdown(cx, &r).trim_end(), "- [x] Open task");
 }
 
 #[gpui::test]
+fn mod_enter_checks_the_task_holding_the_caret(cx: &mut TestAppContext) {
+    mod_enter_checks_the_task(cx);
+}
+
+#[gpui::test]
+fn mod_enter_checks_the_task_holding_the_caret_on_a_mac(cx: &mut TestAppContext) {
+    as_a_mac(cx);
+    mod_enter_checks_the_task(cx);
+}
+
+#[gpui::test]
 fn the_macos_bindings_use_cmd(cx: &mut TestAppContext) {
-    cx.set_platform_info(gpui::PlatformInfo {
-        os: gpui::OperatingSystem::Mac,
-        target: gpui::PlatformTarget::Native,
-    });
+    as_a_mac(cx);
     let (cx, r) = host(cx, |_| {
         RichTextEditor::new("e", "Notes").default_value(HELLO_STATE)
     });
@@ -646,4 +756,604 @@ fn ref_get_markdown_honors_a_custom_transformers_prop(cx: &mut TestAppContext) {
         type_text(cx, ch);
     }
     assert_eq!(markdown(cx, &r).trim_end(), "# T");
+}
+
+// ---------------------------------------------------------------------------
+// Indent and alignment (Lexical's setElementIndent and setElementFormat)
+
+fn first_block_geometry(
+    cx: &mut VisualTestContext,
+    r: &RichTextEditorRef,
+) -> (
+    gpui::Bounds<gpui::Pixels>,
+    crate::surface::ParagraphGeometry,
+) {
+    let h = handle(r);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let key = h
+            .get_editor(cx)
+            .read(|cx| cx.get_first_child(cx.get_root()).unwrap());
+        let geo = h
+            .state()
+            .read(cx)
+            .registry()
+            .get(crate::editor::node_id(key))
+            .expect("the paragraph is drawn");
+        (geo.bounds, geo)
+    })
+}
+
+#[gpui::test]
+fn draws_a_blocks_indent_and_alignment_as_lexicals_reconciler_does(cx: &mut TestAppContext) {
+    let (cx, r) = host(cx, |_| {
+        RichTextEditor::new("e", "Notes").default_value(HELLO_STATE)
+    });
+    let surface = cx.debug_bounds("e-surface").unwrap();
+    let (before, _) = first_block_geometry(cx, &r);
+    focus(cx, &r);
+    press(cx, "home");
+    press(cx, "tab");
+    let h = handle(&r);
+    let indent = cx.update(|_, cx| {
+        h.get_editor(cx)
+            .read(|cx| cx.get_indent(cx.get_first_child(cx.get_root()).unwrap()))
+    });
+    assert_eq!(indent, 1, "Tab at a paragraph's start indents it");
+    let (after, _) = first_block_geometry(cx, &r);
+    assert_eq!(
+        after.left() - before.left(),
+        gpui::px(crate::surface::INDENT_UNIT),
+        "one level of padding-inline-start"
+    );
+    assert!(after.left() >= surface.left());
+    // FORMAT_ELEMENT_COMMAND: centered lines.
+    cx.update(|window, cx| {
+        h.dispatch(
+            &crate::lexical::FORMAT_ELEMENT_COMMAND,
+            &crate::lexical::ElementFormat::Center,
+            window,
+            cx,
+        )
+    });
+    let (bounds, geo) = first_block_geometry(cx, &r);
+    let line = geo.layout.lines()[0].width;
+    let offset = geo.layout.lines()[0].left;
+    assert!(
+        (offset - (bounds.size.width - line) / 2.).abs() < gpui::px(1.),
+        "centered: {offset:?} in {:?} for {line:?}",
+        bounds.size.width
+    );
+    cx.update(|window, cx| {
+        h.dispatch(
+            &crate::lexical::FORMAT_ELEMENT_COMMAND,
+            &crate::lexical::ElementFormat::Right,
+            window,
+            cx,
+        )
+    });
+    let (bounds, geo) = first_block_geometry(cx, &r);
+    assert!(
+        (geo.layout.lines()[0].left + geo.layout.lines()[0].width - bounds.size.width).abs()
+            < gpui::px(1.),
+        "right-aligned"
+    );
+}
+
+#[gpui::test]
+fn a_cell_selection_rings_the_whole_cell_box(cx: &mut TestAppContext) {
+    let (cx, r) = host(cx, |_| RichTextEditor::new("e", "Notes"));
+    focus(cx, &r);
+    let h = handle(&r);
+    let slot = Rc::new(std::cell::Cell::new((
+        crate::lexical::NodeKey::ROOT,
+        crate::lexical::NodeKey::ROOT,
+    )));
+    let s = slot.clone();
+    {
+        cx.update(|window, cx| {
+            h.update(
+                move |cx| {
+                    let root = cx.get_root();
+                    cx.clear(root);
+                    let table = cx.create_table_node();
+                    let row = cx.create_table_row_node(None);
+                    let mut cells = Vec::new();
+                    for lines in [1, 3] {
+                        let cell = cx.create_table_cell_node(0, 1, None);
+                        let p = cx.create_paragraph_node();
+                        for i in 0..lines {
+                            if i > 0 {
+                                let br = cx.create_line_break_node();
+                                cx.append(p, &[br]);
+                            }
+                            let t = cx.create_text_node("x");
+                            cx.append(p, &[t]);
+                        }
+                        cx.append(cell, &[p]);
+                        cells.push(cell);
+                    }
+                    cx.append(row, &cells);
+                    cx.append(table, &[row]);
+                    let after = cx.create_paragraph_node();
+                    cx.append(root, &[table, after]);
+                    let mut ts = crate::lexical::TableSelection::new();
+                    ts.set(table, cells[0], cells[1]);
+                    cx.set_selection(Some(crate::lexical::Selection::Table(ts)));
+                    s.set((cells[0], cells[1]));
+                },
+                window,
+                cx,
+            )
+        });
+    }
+    let (short, tall) = slot.get();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let (a, b) = cx.update(|_, cx| {
+        let reg = h.state().read(cx).registry().clone();
+        (
+            reg.block_bounds(crate::editor::node_id(short)),
+            reg.block_bounds(crate::editor::node_id(tall)),
+        )
+    });
+    let (a, b) = (a.expect("the cell's box"), b.expect("the cell's box"));
+    assert_eq!(a.size.height, b.size.height, "both cells span the row");
+    assert_eq!(a.top(), b.top());
+    assert!(a.right() <= b.left() + gpui::px(1.), "side by side");
+}
+
+// ---------------------------------------------------------------------------
+// History's merge window (HistoryPlugin's 1000 ms delay, on the executor's
+// clock)
+
+fn history_merges_by_time(cx: &mut TestAppContext) {
+    let (cx, r) = host(cx, |_| RichTextEditor::new("e", "Notes"));
+    let keys = platform_keys(cx);
+    focus(cx, &r);
+    type_text(cx, "a");
+    type_text(cx, "b");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(900));
+    type_text(cx, "c");
+    // Past the delay since the last change: a new undo step.
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(1001));
+    type_text(cx, "d");
+    type_text(cx, "e");
+    assert_eq!(text(cx, &r), "abcde");
+    press(cx, &keys.shortcut("z"));
+    assert_eq!(
+        text(cx, &r),
+        "abc",
+        "the typing after the pause is one step"
+    );
+    press(cx, &keys.shortcut("z"));
+    assert_eq!(text(cx, &r), "", "the typing inside the window is one step");
+    press(cx, &format!("{}-shift-z", keys.shortcut));
+    assert_eq!(text(cx, &r), "abc");
+}
+
+#[gpui::test]
+fn typing_inside_the_merge_window_undoes_as_one_step_and_a_pause_starts_another(
+    cx: &mut TestAppContext,
+) {
+    history_merges_by_time(cx);
+}
+
+#[gpui::test]
+fn the_merge_window_holds_on_a_mac(cx: &mut TestAppContext) {
+    as_a_mac(cx);
+    history_merges_by_time(cx);
+}
+
+// ---------------------------------------------------------------------------
+// PageUp and PageDown, drag granularity, wide tables, mixed task lists and
+// counter columns
+
+fn md_editor<'a>(
+    cx: &'a mut TestAppContext,
+    md: &str,
+) -> (&'a mut VisualTestContext, RichTextEditorRef) {
+    let json = crate::markdown::serializers::markdown_to_editor_state_json(
+        md,
+        &crate::markdown::serializers::MarkdownSerializerOptions::default(),
+    )
+    .unwrap();
+    host(cx, move |_| {
+        RichTextEditor::new("e", "Notes").default_value(json.clone())
+    })
+}
+
+fn caret_paragraph(cx: &mut VisualTestContext, r: &RichTextEditorRef) -> String {
+    let h = handle(r);
+    cx.update(|_, cx| {
+        h.get_editor(cx).read(|cx| match cx.get_selection() {
+            Some(crate::lexical::Selection::Range(s)) => {
+                let block = cx.get_top_level_element_or_throw(s.focus.key);
+                cx.get_text_content(block)
+            }
+            _ => String::new(),
+        })
+    })
+}
+
+fn pages(cx: &mut TestAppContext) {
+    let md: String = (0..120).map(|i| format!("Line {i}\n\n")).collect();
+    let (cx, r) = md_editor(cx, &md);
+    let keys = platform_keys(cx);
+    let page = if keys.shortcut == "cmd" { "alt-" } else { "" };
+    focus(cx, &r);
+    press(cx, &keys.shortcut("home").replace("cmd-home", "cmd-up"));
+    assert_eq!(caret_paragraph(cx, &r), "Line 0");
+    press(cx, &format!("{page}pagedown"));
+    let after_one: usize = caret_paragraph(cx, &r)["Line ".len()..].parse().unwrap();
+    assert!(after_one >= 5, "a page down: {after_one}");
+    press(cx, &format!("{page}pagedown"));
+    let after_two: usize = caret_paragraph(cx, &r)["Line ".len()..].parse().unwrap();
+    assert!(
+        after_two >= after_one * 2 - 1 && after_two <= after_one * 2 + 1,
+        "the same step again: {after_one} then {after_two}"
+    );
+    press(cx, &format!("{page}shift-pageup"));
+    let selected = {
+        let h = handle(&r);
+        cx.update(|_, cx| h.get_editor(cx).read(|cx| cx.selection_get_text_content()))
+    };
+    assert!(
+        selected.starts_with(&format!("Line {after_one}"))
+            || selected.contains(&format!("Line {}", after_one + 1)),
+        "Shift extends back a page: {selected:?}"
+    );
+    press(cx, &format!("{page}pageup"));
+    press(cx, &format!("{page}pageup"));
+    press(cx, &format!("{page}pageup"));
+    assert_eq!(
+        caret_paragraph(cx, &r),
+        "Line 0",
+        "it stops on the first line"
+    );
+}
+
+#[gpui::test]
+fn page_up_and_page_down_move_the_caret_by_a_page(cx: &mut TestAppContext) {
+    pages(cx);
+}
+
+#[gpui::test]
+fn option_page_up_and_page_down_move_the_caret_on_a_mac(cx: &mut TestAppContext) {
+    as_a_mac(cx);
+    pages(cx);
+}
+
+fn mouse(
+    cx: &mut VisualTestContext,
+    from: gpui::Point<gpui::Pixels>,
+    to: gpui::Point<gpui::Pixels>,
+    clicks: usize,
+) {
+    for n in 1..clicks {
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: gpui::MouseButton::Left,
+            position: from,
+            modifiers: gpui::Modifiers::none(),
+            click_count: n,
+            first_mouse: false,
+        });
+        cx.simulate_event(gpui::MouseUpEvent {
+            button: gpui::MouseButton::Left,
+            position: from,
+            modifiers: gpui::Modifiers::none(),
+            click_count: n,
+        });
+    }
+    cx.simulate_event(gpui::MouseDownEvent {
+        button: gpui::MouseButton::Left,
+        position: from,
+        modifiers: gpui::Modifiers::none(),
+        click_count: clicks,
+        first_mouse: false,
+    });
+    cx.simulate_event(gpui::MouseMoveEvent {
+        position: to,
+        pressed_button: Some(gpui::MouseButton::Left),
+        modifiers: gpui::Modifiers::none(),
+    });
+    cx.simulate_event(gpui::MouseUpEvent {
+        button: gpui::MouseButton::Left,
+        position: to,
+        modifiers: gpui::Modifiers::none(),
+        click_count: clicks,
+    });
+    cx.run_until_parked();
+}
+
+fn point_at(
+    cx: &mut VisualTestContext,
+    r: &RichTextEditorRef,
+    block: usize,
+    offset: usize,
+) -> gpui::Point<gpui::Pixels> {
+    let h = handle(r);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let key = h
+            .get_editor(cx)
+            .read(|cx| cx.get_children(cx.get_root())[block]);
+        let geo = h
+            .state()
+            .read(cx)
+            .registry()
+            .get(crate::editor::node_id(key))
+            .unwrap();
+        geo.caret_bounds(offset, crate::surface::Affinity::Downstream)
+            .center()
+    })
+}
+
+fn selected_text_of(cx: &mut VisualTestContext, r: &RichTextEditorRef) -> String {
+    let h = handle(r);
+    cx.update(|_, cx| h.get_editor(cx).read(|cx| cx.selection_get_text_content()))
+}
+
+#[gpui::test]
+fn a_drag_after_a_double_click_extends_by_words(cx: &mut TestAppContext) {
+    let (cx, r) = md_editor(cx, "alpha beta gamma delta\n");
+    focus(cx, &r);
+    let from = point_at(cx, &r, 0, "alpha be".len());
+    let to = point_at(cx, &r, 0, "alpha beta ga".len());
+    mouse(cx, from, to, 2);
+    assert_eq!(selected_text_of(cx, &r), "beta gamma");
+    // Backward: the pressed word's end anchors it.
+    let to = point_at(cx, &r, 0, "al".len());
+    mouse(cx, from, to, 2);
+    assert_eq!(selected_text_of(cx, &r), "alpha beta");
+}
+
+#[gpui::test]
+fn a_drag_after_a_triple_click_extends_by_paragraphs(cx: &mut TestAppContext) {
+    let (cx, r) = md_editor(cx, "one two\n\nthree four\n\nfive\n");
+    focus(cx, &r);
+    let from = point_at(cx, &r, 0, 2);
+    let to = point_at(cx, &r, 1, 2);
+    mouse(cx, from, to, 3);
+    let selected = selected_text_of(cx, &r);
+    assert!(
+        selected.starts_with("one two") && selected.ends_with("three four"),
+        "{selected:?}"
+    );
+}
+
+const WIDE_TABLE: &str = "| a | b |\n| --- | --- |\n| Supercalifragilisticexpialidocious-and-then-some-more-words-without-spaces-so-it-cannot-wrap-at-all-anywhere | x |\n";
+
+#[gpui::test]
+fn the_caret_scrolls_a_wide_table_sideways(cx: &mut TestAppContext) {
+    let (cx, r) = md_editor(cx, WIDE_TABLE);
+    focus(cx, &r);
+    let h = handle(&r);
+    // Wide columns, the caret at the end of the long cell.
+    cx.update(|window, cx| {
+        h.update(
+            |cx| {
+                let table = cx
+                    .dfs(None, None)
+                    .into_iter()
+                    .map(|d| d.node)
+                    .find(|k| cx.node(*k).node_type() == crate::lexical::NodeType::Table)
+                    .unwrap();
+                cx.table_set_col_widths(table, Some(vec![1200., 300.]));
+                let t = cx
+                    .dfs(None, None)
+                    .into_iter()
+                    .map(|d| d.node)
+                    .find(|k| {
+                        cx.node(*k)
+                            .text()
+                            .is_some_and(|t| t.text.starts_with("Super"))
+                    })
+                    .unwrap();
+                let len = cx.get_text_content(t).len();
+                cx.select(t, Some(len), Some(len));
+            },
+            window,
+            cx,
+        )
+    });
+    type_text(cx, "!");
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let offset = cx.update(|_, cx| {
+        let table = h.get_editor(cx).read(|cx| {
+            cx.dfs(None, None)
+                .into_iter()
+                .map(|d| d.node)
+                .find(|k| cx.node(*k).node_type() == crate::lexical::NodeType::Table)
+                .unwrap()
+        });
+        h.state()
+            .read(cx)
+            .registry()
+            .table_scroll(crate::editor::node_id(table))
+            .expect("the table's scroll region")
+    });
+    let (max, offset) = (offset.max_offset(), offset.offset());
+    assert!(
+        max.x > gpui::px(0.),
+        "the table is wider than its region: {max:?}"
+    );
+    assert!(offset.x < gpui::px(0.), "scrolled to the caret: {offset:?}");
+}
+
+struct TabHost {
+    after: gpui::FocusHandle,
+    r: RichTextEditorRef,
+    json: String,
+}
+
+impl Render for TabHost {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .p(px(20.))
+            .w(px(400.))
+            .child(
+                RichTextEditor::new("e", "Notes")
+                    .default_value(self.json.clone())
+                    .handle(&self.r),
+            )
+            .child(div().track_focus(&self.after).w(px(10.)).h(px(10.)))
+    }
+}
+
+#[gpui::test]
+fn a_wide_tables_scroll_region_takes_no_tab_stop_in_the_editor(cx: &mut TestAppContext) {
+    setup(cx);
+    let json = crate::markdown::serializers::markdown_to_editor_state_json(
+        WIDE_TABLE,
+        &crate::markdown::serializers::MarkdownSerializerOptions::default(),
+    )
+    .unwrap();
+    let r = RichTextEditorRef::new();
+    let r2 = r.clone();
+    let (view, cx) = cx.add_window_view(move |_, cx| TabHost {
+        after: cx.focus_handle().tab_stop(true),
+        r: r2,
+        json,
+    });
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    focus(cx, &r);
+    press(cx, "escape");
+    press(cx, "tab");
+    let after = cx.update(|_, cx| view.read(cx).after.clone());
+    assert!(
+        cx.update(|window, _| after.is_focused(window)),
+        "Tab goes from the editor to what follows it"
+    );
+}
+
+#[gpui::test]
+fn a_task_item_among_plain_items_toggles(cx: &mut TestAppContext) {
+    let (cx, r) = md_editor(cx, "- [ ] task\n- plain\n");
+    let h = handle(&r);
+    let item = cx.update(|_, cx| {
+        h.get_editor(cx).read(|cx| {
+            let list = cx.get_first_child(cx.get_root()).unwrap();
+            cx.get_first_child(list).unwrap()
+        })
+    });
+    let selector = format!(
+        "{}-task-box",
+        gpui::ElementId::NamedInteger(
+            "e-surface-document-item".into(),
+            crate::editor::node_id(item).0
+        )
+    );
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let b = cx
+        .debug_bounds(Box::leak(selector.clone().into_boxed_str()))
+        .unwrap_or_else(|| panic!("{selector}"));
+    cx.simulate_click(b.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(markdown(cx, &r).trim_end(), "- [x] task\n- plain");
+}
+
+fn cell_width(cx: &mut VisualTestContext, r: &RichTextEditorRef, column: usize) -> gpui::Pixels {
+    let h = handle(r);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let cell = h.get_editor(cx).read(|cx| {
+            let cells: Vec<_> = cx
+                .dfs(None, None)
+                .into_iter()
+                .map(|d| d.node)
+                .filter(|k| cx.node(*k).node_type() == crate::lexical::NodeType::TableCell)
+                .collect();
+            cells[column]
+        });
+        h.state()
+            .read(cx)
+            .registry()
+            .block_bounds(crate::editor::node_id(cell))
+            .unwrap()
+            .size
+            .width
+    })
+}
+
+#[gpui::test]
+fn a_set_column_among_unset_ones_gets_its_width(cx: &mut TestAppContext) {
+    let (cx, r) = md_editor(cx, "| a | b | c |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n");
+    let h = handle(&r);
+    cx.update(|window, cx| {
+        h.update(
+            |cx| {
+                let table = cx
+                    .dfs(None, None)
+                    .into_iter()
+                    .map(|d| d.node)
+                    .find(|k| cx.node(*k).node_type() == crate::lexical::NodeType::Table)
+                    .unwrap();
+                cx.table_set_col_widths(table, Some(vec![200.]));
+            },
+            window,
+            cx,
+        )
+    });
+    let pad = cx.update(|window, cx| {
+        rustryx_theme::current(window, cx)
+            .tokens()
+            .spacing
+            .s2
+            .to_pixels(window.rem_size())
+    });
+    // The cell's box inside its track (the grid's divider takes a pixel).
+    let first = cell_width(cx, &r, 0);
+    assert!(
+        (first - (gpui::px(200.) + pad * 2.)).abs() <= gpui::px(1.5),
+        "the set column's width: {first:?}"
+    );
+    assert!(cell_width(cx, &r, 1) > gpui::px(0.));
+}
+
+fn first_text_left(cx: &mut VisualTestContext, r: &RichTextEditorRef, item: usize) -> gpui::Pixels {
+    let h = handle(r);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let entry = h.get_editor(cx).read(|cx| {
+            let list = cx.get_first_child(cx.get_root()).unwrap();
+            cx.get_children(list)[item]
+        });
+        let map = h.state().update(cx, |s, _| s.reconciled().map);
+        let id = map.entries.iter().find(|e| e.element == entry).unwrap().id;
+        h.state().read(cx).registry().get(id).unwrap().bounds.left()
+    })
+}
+
+#[gpui::test]
+fn fr11_an_item_reading_against_its_list_has_a_counter_column_of_its_own(cx: &mut TestAppContext) {
+    // A hundred items: "100." is wider than the 16 px marker space.
+    let all: String = (1..=100).map(|i| format!("{i}. item {i}\n")).collect();
+    let (cx_all, r_all) = md_editor(cx, &all);
+    let wide = first_text_left(cx_all, &r_all, 0);
+    let mut app = TestAppContext::single();
+    let mixed: String = (1..=100)
+        .map(|i| {
+            if i == 100 {
+                format!("{i}. \u{5e9}\u{5dc}\u{5d5}\u{5dd}\n")
+            } else {
+                format!("{i}. item {i}\n")
+            }
+        })
+        .collect();
+    let (cx_mixed, r_mixed) = md_editor(&mut app, &mixed);
+    let narrow = first_text_left(cx_mixed, &r_mixed, 0);
+    assert!(
+        narrow < wide,
+        "the items that read with the list measure their column from their own counters: {narrow:?} vs {wide:?}"
+    );
 }

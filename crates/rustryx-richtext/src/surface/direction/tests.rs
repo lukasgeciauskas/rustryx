@@ -232,6 +232,7 @@ fn a_quote_and_an_item_read_all_the_text_under_them() {
             para("hello"),
         ],
         direction: None,
+        layout: Default::default(),
     });
     assert_eq!(block_own_direction(&quote), Some(Rtl));
     // An item holding a neutral paragraph and a nested Hebrew list reads the list.
@@ -244,6 +245,7 @@ fn a_quote_and_an_item_read_all_the_text_under_them() {
             checked: None,
             blocks: vec![para("\u{05e9}\u{05dc}\u{05d5}\u{05dd}")],
             direction: None,
+            layout: Default::default(),
         }],
     });
     let item = ListItem {
@@ -251,6 +253,7 @@ fn a_quote_and_an_item_read_all_the_text_under_them() {
         checked: None,
         blocks: vec![para("123"), nested.clone()],
         direction: None,
+        layout: Default::default(),
     };
     assert_eq!(item_own_direction(&item), Some(Rtl));
     // A list is a container: it has no direction of its own.

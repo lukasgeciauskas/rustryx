@@ -5,20 +5,19 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-11-28, during M14 (Rich text): stages 1 and 2 done._
+_Last updated: 2026-11-28, after M14 (Rich text)._
 
 ## State
 
 - **Milestones done:** M0, M1, M1.5, M2, M3, M4, M5, M6, M7, M8, M9, M10, M11, macOS
-  support (a first-class platform), M12 and M13. Details and dates are in
+  support (a first-class platform), M12, M13 and M14. Details and dates are in
   [`PLAN.md`](PLAN.md); each milestone's notes list what was pulled forward,
   invented or carried.
-- **Parity:** core 110/110, charts 6/6, lab 47/47, richtext 2/4 (`cargo run -q -p rustryx-cli -- parity`,
+- **Parity:** core 110/110, charts 6/6, lab 47/47, richtext 4/4 (`cargo run -q -p rustryx-cli -- parity`,
   which counts each package).
-- **Last commits on `main`:** M13's stages: `rustryx-charts` (the d3 subset, `Chart` and its
-  chrome, every mark including the WebGL ones) and `rustryx-lab` (all 47 lab components,
-  with the Core parity they exposed and a native media engine in
-  `rustryx_primitives::media`). CI runs on
+- **Last commits on `main`:** M14's stages: `rustryx-richtext`'s headless layers (the Lexical
+  engine, the lossless Markdown round trip, the drawing layer), RichTextEditor and
+  RichTextView, then the toolbar, the auto-link plugin and the close. CI runs on
   ubuntu, windows, macos and wasm for each push; check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
@@ -240,14 +239,35 @@ time:
 - **ICU4X differs from browsers' ICU** in places (CLDR versions, no interval patterns,
   data defects such as Portuguese month-year); KNOWN_ISSUES lists what remains.
 
-## Next: M14 Rich text, stage 3
+## Lessons from M14
 
-Stages 1 and 2 are done: `rustryx-richtext`'s headless layers (`lexical`, the Lexical 0.52
-engine; `markdown`, the lossless Markdown round trip and plugins; `surface`, the drawing
-layer that matches core Markdown) and `link_utils`, then RichTextEditor and RichTextView with
-every internal plugin and a Rich text gallery page. Stage 3 builds the toolbar with its link
-popover and the auto-link plugin, finishes what stage 2 carried (PLAN lists it) and closes
-M14. The Node harnesses that produce the golden files are committed:
-`node crates/rustryx-richtext/tests/lexical/harness/build.cjs`,
-`node crates/rustryx-richtext/tests/markdown/gen/build.cjs` and
-`node crates/rustryx-richtext/tests/editor_gen/build.cjs`.
+- **Port the engine, not the DOM.** Lexical's logic ported headless (`rustryx_richtext::lexical`)
+  and replayed against Lexical under Node step by step (JSON and selection after every
+  step) caught every divergence early; the view only reconciles state to a display tree.
+  The harnesses are committed: `node crates/rustryx-richtext/tests/<lexical/harness |
+  markdown/gen | editor_gen | auto_link/gen>/build.cjs` rewrite the golden files.
+- **Split a crate between helpers by module, and snapshot by staging.** Helpers kept the
+  shared crate compiling by adding a module only once it type-checked. A stage was staged
+  (`git add` plus `git update-index --cacheinfo` blobs for shared files such as `lib.rs`
+  and the gallery's `pages/mod.rs`), committed, then checked in `../astryx-verify` with
+  `CARGO_TARGET_DIR=target/verify`; the worktree's `target` is a junction to that folder,
+  because `cargo xtask web` reads the wasm from the worktree's own `target`.
+- **Test keys per platform.** Editor tests type `secondary-` for shortcuts and read
+  `cx.platform_info()` for word and line moves; each has a twin that reports macOS, so
+  Windows runs catch what only the Mac job used to.
+- **A browser check without Claude in Chrome:** a small Node script drives headless Chrome
+  over the DevTools protocol (Node 24 has `WebSocket`): it collects console messages and
+  exceptions (look for `panicked at`), samples `requestAnimationFrame` intervals for a few
+  seconds, and saves a screenshot. Gallery URLs take `?page=<title>` (spaces as `%20`).
+
+## Next: M15 RTL, high contrast, polish
+
+M14 (Rich text) is done: `rustryx-richtext` ports `@astryxdesign/richtext` (RichTextEditor,
+RichTextEditorToolbar, RichTextEditorAutoLinkPlugin, RichTextView) on a headless port of
+Lexical, with the lossless Markdown round trip. M15: right-to-left mirroring everywhere,
+Windows high contrast and macOS Increase Contrast, the reduced-motion audit with the
+system's Reduce Motion read natively, theme adaptation rules conditioned on contrast or
+reduced motion, the 58 page templates (in progress: `apps/gallery/src/templates`, the
+template icons through `tools/export` and codegen, `rustryx template`), the theme
+showcase, rustdoc on every public item, the README, and what KNOWN_ISSUES and the table
+above carry.

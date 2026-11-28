@@ -35,9 +35,9 @@ pub use render::{Decoration, DocumentSurface, render_document, table_column_floo
 pub use semantics::{RunSemantics, SemanticTag, wrappers_of};
 pub use theme::{Density, PROSE_MEASURE};
 pub use tree::{
-    AtomicBlock, AtomicBox, Block, BoxRenderFn, CellAlign, CodeBlock, Document, Heading, Inline,
-    Link, List, ListItem, ListKind, NodeId, Paragraph, Quote, Rule, Table, TableCell, TableRow,
-    TextFormat, TextRun,
+    AtomicBlock, AtomicBox, Block, BlockAlign, BlockLayout, BoxRenderFn, CellAlign, CodeBlock,
+    Document, Heading, INDENT_UNIT, Inline, Link, List, ListItem, ListKind, NodeId, Paragraph,
+    Quote, Rule, Table, TableCell, TableRow, TextFormat, TextRun,
 };
 
 #[cfg(test)]

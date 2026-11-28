@@ -140,9 +140,8 @@
   blurs as it opens (its `onBlur` runs) and focus comes back when it closes. Its strings
   ("Cut", "Add to dictionary"...) are the port's own, not upstream's, and ship in
   English: an app translates the `@astryx.textField.*` keys with its catalogs.
-- **Lightbox has no backdrop blur, and plays no video.** GPUI has no backdrop blur (fork
-  patch R2; see `rustryx docs effects`), and video items open in the system player until
-  MediaPlayer's decoder (M13).
+- **Lightbox has no backdrop blur.** GPUI has no backdrop blur (fork patch R2; see
+  `rustryx docs effects`).
 - **A CommandPalette source has no identity across renders.** React compares the
   `searchSource` object; a Rust value built in `render` is new every frame. A source kept
   in an `Rc` (`CommandPalette::from_rc`) or named with `source_key` re-runs the open
@@ -488,8 +487,7 @@
 - **Rich text's Markdown layer (M14).** It matches upstream byte for byte on the conformance
   corpus and on generated documents. A custom transformer's match offsets are UTF-8 bytes;
   a shortcut tag ending in a non-ASCII character is not supported; a character reference
-  past U+10FFFF stays as written, where JavaScript throws. Each export regenerates every
-  group's canonical Markdown, where upstream caches it per node (the output is the same).
+  past U+10FFFF stays as written, where JavaScript throws.
   The crate links GPUI even though its `lexical` and `markdown` modules never touch it:
   they run headless, without a window, but a build without GPUI is not offered.
 - **Rich text's drawing (M14).** The surface draws a document as core Markdown does, block
@@ -504,11 +502,8 @@
   - Struck text keeps the primary color (upstream's editor theme); a highlight uses the
     browser's default yellow on black and sub- and superscript the browser's default size
     and shift, since no token exists; underline and strikethrough together draw both.
-  - Writer-set column widths are exact only when every column has one: core Table's
-    composed grid has no per-column track widths, so a set column among unset ones is a
-    minimum width.
-  - A numbered item that reads against its list gets no counter column of its own
-    (AST-061 FR11).
+  - Justified text (Lexical's `justify` alignment) is drawn start-aligned: the paragraph
+    layout has no justified lines.
   - The link rules parse with the `url` crate, which applies IDNA's bidi rule as the WHATWG
     standard says: a host label of Arabic-Indic digits alone (`١٢٣.com`) is refused, where
     Node accepts it.
@@ -521,6 +516,12 @@
     another app put on the clipboard cannot be read, so a paste from a browser or a word
     processor lands as plain text.
   - The input method sees the paragraph that holds the selection, not the whole document.
+  - On macOS, PageUp and PageDown scroll without moving the caret and Option+PageUp and
+    Option+PageDown move it, as the platform's text views do; elsewhere they move the
+    caret by a page as Chromium's editable regions do.
+- **RichTextEditorToolbar in GPUI (M14).** The link field offers no URL autocomplete (a
+  browser's `type=url` suggestions), the heading glyphs draw without tabular figures, and the
+  numbered-list glyph's digits are text over the icon rather than part of its path.
 
 ## Tooling
 

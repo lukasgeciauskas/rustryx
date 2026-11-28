@@ -207,6 +207,57 @@ impl Inline {
     }
 }
 
+/// A block's alignment: Lexical's element format (FORMAT_ELEMENT_COMMAND),
+/// which its reconciler draws as the block's text-align.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum BlockAlign {
+    Left,
+    Center,
+    Right,
+    /// Drawn at the block's start: the paragraph layout has no justified
+    /// lines.
+    Justify,
+    Start,
+    End,
+}
+
+/// Lexical's `--lexical-indent-base-value` default: one indent level's
+/// padding (upstream's editor theme sets no other).
+pub const INDENT_UNIT: f32 = 40.;
+
+/// What Lexical's reconciler draws from an element's own fields
+/// (setElementIndent, setElementFormat): its indent, a padding-inline-start
+/// of [INDENT_UNIT] per level, and its alignment.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct BlockLayout {
+    /// ElementNode.__indent.
+    pub indent: u32,
+    /// ElementNode.__format; `None` aligns to the block's direction.
+    pub align: Option<BlockAlign>,
+}
+
+impl BlockLayout {
+    /// The padding at the block's inline start.
+    pub fn indent_width(&self) -> Pixels {
+        gpui::px(self.indent as f32 * INDENT_UNIT)
+    }
+
+    /// The lines' alignment in a block reading in `direction`.
+    pub fn text_align(&self, direction: Direction) -> gpui::TextAlign {
+        let (start, end) = match direction {
+            Direction::Ltr => (gpui::TextAlign::Left, gpui::TextAlign::Right),
+            Direction::Rtl => (gpui::TextAlign::Right, gpui::TextAlign::Left),
+        };
+        match self.align {
+            Some(BlockAlign::Left) => gpui::TextAlign::Left,
+            Some(BlockAlign::Center) => gpui::TextAlign::Center,
+            Some(BlockAlign::Right) => gpui::TextAlign::Right,
+            Some(BlockAlign::End) => end,
+            Some(BlockAlign::Start | BlockAlign::Justify) | None => start,
+        }
+    }
+}
+
 /// A paragraph.
 #[derive(Clone, Debug)]
 pub struct Paragraph {
@@ -215,6 +266,8 @@ pub struct Paragraph {
     /// The direction stored on the node (BlockDirectionPlugin writes one); when
     /// `None` the surface reads its first strong character (FR6).
     pub direction: Option<Direction>,
+    /// Its indent and alignment.
+    pub layout: BlockLayout,
 }
 
 /// A heading, levels 1 to 6.
@@ -225,6 +278,8 @@ pub struct Heading {
     pub level: u8,
     pub inlines: Vec<Inline>,
     pub direction: Option<Direction>,
+    /// Its indent and alignment.
+    pub layout: BlockLayout,
 }
 
 /// A block quote holding blocks.
@@ -233,6 +288,8 @@ pub struct Quote {
     pub id: NodeId,
     pub blocks: Vec<Block>,
     pub direction: Option<Direction>,
+    /// Its indent (its text carries its alignment).
+    pub layout: BlockLayout,
 }
 
 /// What a list's markers are.
@@ -257,6 +314,8 @@ pub struct ListItem {
     pub checked: Option<bool>,
     pub blocks: Vec<Block>,
     pub direction: Option<Direction>,
+    /// Its indent (its text carries its alignment).
+    pub layout: BlockLayout,
 }
 
 /// A bulleted, numbered or check list.
@@ -379,6 +438,7 @@ impl Block {
             id: id.into(),
             inlines: inlines.into_iter().collect(),
             direction: None,
+            layout: BlockLayout::default(),
         })
     }
 
@@ -393,6 +453,7 @@ impl Block {
             level,
             inlines: inlines.into_iter().collect(),
             direction: None,
+            layout: BlockLayout::default(),
         })
     }
 }

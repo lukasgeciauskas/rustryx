@@ -122,6 +122,7 @@
 //! $getState and $setState. Values serialize under the node's "$" key as
 //! Lexical writes them, defaults left out.
 
+pub mod auto_link;
 pub mod behavior;
 pub mod caret;
 pub mod class;

@@ -1217,6 +1217,22 @@ The remaining primitives:
       toggles in lists mixing task and plain items, per-column table widths, FR11's
       counter column for an item reading against its list, the canonical Markdown cache,
       and the history's clock in tests.
+  - Stage 3 (done): RichTextEditorToolbar (every control, its icons through the theme's
+    `richtext:*` keys and the component-icon slots, undo and redo mirrored right to left)
+    with its link popover and LinkForm; RichTextEditorAutoLinkPlugin on a port of Lexical's
+    auto-link registration, identical to Lexical under Node in 612 sessions (31,055 steps);
+    and everything stage 2 carried: block indent and alignment drawn, the cell selection
+    ring on the cell box, PageUp and PageDown, word and paragraph drag granularity,
+    sideways caret scrolling in a wide table, core Table's `scroll_tab_stop`,
+    `column_widths` and `scroll_handle`, core List's task toggles and counter groups
+    (FR11), the canonical Markdown cache, and history on the executor's clock. Stage 2's
+    macOS CI failure (four editor tests typed Windows keys) is fixed, each such test with a
+    macOS twin run on every host.
+    - AST-106's document affordances (table sizing, typed menus, the caret-opened link
+      popover of DEC-4, images, math, collapsible headings and the rest) are admitted by the
+      spec but none ships upstream; the port has the same `plugins` extension point
+      (FR10) and, like upstream, ships none.
+  - M14 done (2026-11-28): core 110/110, charts 6/6, lab 47/47, richtext 4/4.
 - **M15 RTL, high contrast, polish:** RTL mirroring, Windows high contrast and macOS's
   Increase Contrast, reduced-motion audit (reading the system's Reduce Motion setting
   natively: Windows' client-area animation setting, macOS's

@@ -67,5 +67,42 @@ pub const RICH_TEXT_VIEW_DOC: ComponentDoc = ComponentDoc {
     example: EXAMPLE,
 };
 
+/// Upstream RichTextEditorToolbar.
+pub const RICH_TEXT_EDITOR_TOOLBAR_DOC: ComponentDoc = ComponentDoc {
+    name: "RichTextEditorToolbar",
+    rust_type: "rustryx::richtext::RichTextEditorToolbar",
+    props: &[
+        p(
+            "ref",
+            RustApi::Waived("GPUI elements have no refs; Styled reaches the Toolbar's root"),
+        ),
+        p("label", RustApi::Method("label")),
+        p("headingLevels", RustApi::Method("heading_levels")),
+        p("size", RustApi::Method("size")),
+        p("hasLink", RustApi::Method("link")),
+        p("promptForUrl", RustApi::Method("prompt_for_url")),
+        p("hasNewTabLinks", RustApi::Method("new_tab_links")),
+        p("endContent", RustApi::Method("end_content")),
+        p("xstyle", RustApi::Trait("Styled")),
+    ],
+    example: EXAMPLE,
+};
+
+/// Upstream RichTextEditorAutoLinkPlugin.
+pub const RICH_TEXT_EDITOR_AUTO_LINK_PLUGIN_DOC: ComponentDoc = ComponentDoc {
+    name: "RichTextEditorAutoLinkPlugin",
+    rust_type: "rustryx::richtext::RichTextEditorAutoLinkPlugin",
+    props: &[
+        p("matchers", RustApi::Method("matchers")),
+        p("onChange", RustApi::Method("on_change")),
+    ],
+    example: EXAMPLE,
+};
+
 /// Every ported richtext component's doc.
-pub const REGISTRY: &[ComponentDoc] = &[RICH_TEXT_EDITOR_DOC, RICH_TEXT_VIEW_DOC];
+pub const REGISTRY: &[ComponentDoc] = &[
+    RICH_TEXT_EDITOR_DOC,
+    RICH_TEXT_VIEW_DOC,
+    RICH_TEXT_EDITOR_TOOLBAR_DOC,
+    RICH_TEXT_EDITOR_AUTO_LINK_PLUGIN_DOC,
+];

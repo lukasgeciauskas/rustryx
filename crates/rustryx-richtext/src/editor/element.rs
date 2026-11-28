@@ -20,7 +20,9 @@ use rustryx_primitives::editing::{
 };
 
 use super::document::{EntryKind, LeafKind, key_of, node_id};
-use super::keys::KEY_CONTEXT;
+use super::keys::{
+    KEY_CONTEXT, PageDown, PageUp, ScrollPageDown, ScrollPageUp, SelectPageDown, SelectPageUp,
+};
 use super::state::{RichTextEditorState, SelectionLook, SelectionOverlay, can_show_placeholder};
 use crate::lexical::{Granularity, NodeType};
 use crate::markdown::task_list::{TaskState, set_task_state};
@@ -83,6 +85,9 @@ pub fn editing_surface(
     .decorations(decorations)
     .links(links)
     .tasks_read_only(!editable)
+    // The caret scrolls a wide table; a stop there would break Escape-then-Tab
+    // (upstream renders TableScrollRegionPlugin in RichTextView only).
+    .table_tab_stops(false)
     .code_languages(state.read(cx).options.code_languages.iter().cloned());
     if editable {
         let s = state.clone();
@@ -189,6 +194,18 @@ pub fn editing_surface(
         window,
         cx
     ));
+    el = on!(el, PageUp, |st, window, cx| st
+        .move_by_page(false, false, window, cx));
+    el = on!(el, PageDown, |st, window, cx| st
+        .move_by_page(true, false, window, cx));
+    el = on!(el, SelectPageUp, |st, window, cx| st
+        .move_by_page(false, true, window, cx));
+    el = on!(el, SelectPageDown, |st, window, cx| st
+        .move_by_page(true, true, window, cx));
+    el = on!(el, ScrollPageUp, |st, window, cx| st
+        .scroll_by_page(false, window, cx));
+    el = on!(el, ScrollPageDown, |st, window, cx| st
+        .scroll_by_page(true, window, cx));
     el = on!(el, Up, |st, window, cx| st
         .move_vertically(true, false, window, cx));
     el = on!(el, Down, |st, window, cx| st
@@ -370,20 +387,12 @@ fn paint_overlay(
             }
         }
     }
-    let pad = t.spacing.s2.to_pixels(rem);
     for cell in &overlay.cells {
-        let Some(range) = map.cells.get(cell) else {
-            continue;
-        };
-        let bounds = range
-            .clone()
-            .filter_map(|e| s.registry.get(map.entries[e].id))
-            .map(|g| g.bounds)
-            .reduce(|a, b| a.union(&b));
-        if let Some(b) = bounds {
-            // The ring sits inside the cell's box (an outline offset by its
-            // own width inward).
-            ring(b.dilate(pad), px(0.), window);
+        // The ring sits inside the cell's box (upstream's tableCellSelected:
+        // an outline offset inward by its own width), measured by the cell's
+        // probe.
+        if let Some(b) = s.registry.block_bounds(node_id(*cell)) {
+            ring(b, px(0.), window);
         }
     }
     // Misspelled words, once the surface has had focus.

@@ -12,7 +12,7 @@ mod tests;
 
 pub use item::ListItem;
 pub use list::{List, ListEdge, ListStyle};
-pub use list::{ListMarker, ListTask, list_marker_scope};
+pub use list::{ListCounterGroup, ListMarker, ListTask, ListTaskToggle, list_marker_scope};
 
 use crate::doc::{ComponentDoc, PropMapping, RustApi};
 

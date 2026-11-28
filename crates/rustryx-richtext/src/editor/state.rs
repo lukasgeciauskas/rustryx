@@ -525,6 +525,126 @@ impl RichTextEditorState {
         true
     }
 
+    /// PageUp and PageDown (and with Shift, extending): the caret moves by a
+    /// page of the nearest scroller (the window without one), at its goal x,
+    /// and the scroller scrolls by as much, as a browser's contenteditable
+    /// does (Chromium's step: the larger of 87.5% of the visible height and
+    /// the height less 40 px). Past the document's first or last line the
+    /// caret stops there.
+    pub(crate) fn move_by_page(
+        &mut self,
+        down: bool,
+        extend: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.page(down, Some(extend), window, cx)
+    }
+
+    /// macOS's PageUp and PageDown: the nearest scroller scrolls by a page,
+    /// the caret staying where it is.
+    pub(crate) fn scroll_by_page(
+        &mut self,
+        down: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.page(down, None, window, cx)
+    }
+
+    /// A page step; with Some(extend), the caret moves (extending or not).
+    fn page(
+        &mut self,
+        down: bool,
+        caret_move: Option<bool>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if caret_move.is_none() {
+            let scroller = self.scroller.borrow().clone();
+            let Some((handle, visible)) = scroller else {
+                return false;
+            };
+            let step = (visible.size.height * 0.875)
+                .max(visible.size.height - px(40.))
+                .max(px(1.));
+            let offset = handle.offset();
+            let max = handle.max_offset();
+            let y = if down {
+                offset.y - step
+            } else {
+                offset.y + step
+            };
+            handle.set_offset(point(offset.x, y.min(px(0.)).max(-max.y)));
+            cx.notify();
+            return true;
+        }
+        let extend = caret_move.unwrap_or(false);
+        if !self.editor.is_editable() {
+            return false;
+        }
+        let _ = self.reconciled();
+        let Some(caret) = self.caret_bounds() else {
+            return false;
+        };
+        let scroller = self.scroller.borrow().clone();
+        let visible = match &scroller {
+            Some((_, visible)) => visible.size.height,
+            None => window.viewport_size().height,
+        };
+        let step = (visible * 0.875).max(visible - px(40.)).max(px(1.));
+        let x = match self.layout.goal_x.get() {
+            Some(x) => x,
+            None => {
+                self.layout.goal_x.set(Some(caret.left()));
+                caret.left()
+            }
+        };
+        // The document's extent, so the target lands on its first or last line.
+        let all = self.registry.all();
+        let (top, bottom) = all
+            .iter()
+            .fold((None::<Pixels>, None::<Pixels>), |(t, b), (_, g)| {
+                (
+                    Some(t.map_or(g.bounds.top(), |t: Pixels| t.min(g.bounds.top()))),
+                    Some(b.map_or(g.bounds.bottom(), |b: Pixels| b.max(g.bounds.bottom()))),
+                )
+            });
+        let (Some(top), Some(bottom)) = (top, bottom) else {
+            return false;
+        };
+        let center = caret.center().y;
+        let target_y = if down { center + step } else { center - step }
+            .max(top + px(1.))
+            .min(bottom - px(1.));
+        let Some((Some(pos), _, affinity)) = self.hit(point(x, target_y)) else {
+            return false;
+        };
+        self.layout.affinity.set(affinity);
+        let map = self.map();
+        self.editor.update(move |cx| {
+            let focus = map.point_at(cx, pos);
+            match cx.get_selection().cloned() {
+                Some(Selection::Range(r)) if extend => set_range(cx, r.anchor, focus),
+                _ => set_range(cx, focus, focus),
+            }
+        });
+        if let Some((handle, _)) = scroller {
+            let offset = handle.offset();
+            let max = handle.max_offset();
+            let y = if down {
+                offset.y - step
+            } else {
+                offset.y + step
+            };
+            handle.set_offset(point(offset.x, y.min(px(0.)).max(-max.y)));
+        }
+        self.reveal.set(true);
+        self.touched(cx);
+        self.after_dispatch(window, cx);
+        true
+    }
+
     /// The document's start or end (Ctrl+Home, Cmd+Up).
     pub(crate) fn move_to_document_edge(
         &mut self,
@@ -765,6 +885,39 @@ impl RichTextEditorState {
         };
         self.layout.affinity.set(affinity);
         let cell = Self::cell_of(&map, pos.entry);
+        // After a double or triple click the drag extends by words or
+        // paragraphs (the browser's selection granularity): the selection
+        // covers the word (paragraph) pressed and the one under the pointer.
+        let granular = (drag.clicks >= 2).then(|| {
+            let range = |p: TextPos| -> (TextPos, TextPos) {
+                let entry = &map.entries[p.entry];
+                let r = if drag.clicks >= 3 {
+                    0..entry.len()
+                } else {
+                    self.registry
+                        .get(entry.id)
+                        .map(|g| g.layout.word_range(p.offset))
+                        .unwrap_or(p.offset..p.offset)
+                };
+                (
+                    TextPos {
+                        entry: p.entry,
+                        offset: r.start,
+                    },
+                    TextPos {
+                        entry: p.entry,
+                        offset: r.end,
+                    },
+                )
+            };
+            let (a_start, a_end) = range(drag.anchor);
+            let (p_start, p_end) = range(pos);
+            if p_start < a_start {
+                (a_end, p_start)
+            } else {
+                (a_start, p_end.max(a_end))
+            }
+        });
         let map2 = map.clone();
         self.editor.update(move |cx| {
             if let (Some(a), Some(b)) = (drag.cell, cell)
@@ -775,6 +928,12 @@ impl RichTextEditorState {
                 let mut ts = TableSelection::new();
                 ts.set(ta, a, b);
                 cx.set_selection(Some(Selection::Table(ts)));
+                return;
+            }
+            if let Some((anchor, focus)) = granular {
+                let anchor = map2.point_at(cx, anchor);
+                let focus = map2.point_at(cx, focus);
+                set_range(cx, anchor, focus);
                 return;
             }
             let anchor = map2.point_at(cx, drag.anchor);
@@ -986,9 +1145,9 @@ impl RichTextEditorState {
         let Some(caret) = self.caret_bounds().or_else(|| self.selection_bounds()) else {
             return;
         };
+        let margin = px(4.);
         let scroller = self.scroller.borrow().clone();
         if let Some((handle, visible)) = scroller {
-            let margin = px(4.);
             let offset = handle.offset();
             let dy = if caret.top() < visible.top() + margin {
                 caret.top() - visible.top() - margin
@@ -1001,6 +1160,32 @@ impl RichTextEditorState {
                 handle.set_offset(point(offset.x, offset.y - dy));
             }
         }
+        // A caret in a wide table scrolls the table's region sideways.
+        if let Some(handle) = self.caret_table_scroll() {
+            let visible = handle.bounds();
+            let offset = handle.offset();
+            let max = handle.max_offset();
+            let dx = if caret.left() < visible.left() + margin {
+                caret.left() - visible.left() - margin
+            } else if caret.right() > visible.right() - margin {
+                caret.right() - visible.right() + margin
+            } else {
+                px(0.)
+            };
+            if dx != px(0.) {
+                let x = (offset.x - dx).min(px(0.)).max(-max.x);
+                handle.set_offset(point(x, offset.y));
+            }
+        }
+    }
+
+    /// The scroll region of the table the caret is in, if any.
+    fn caret_table_scroll(&mut self) -> Option<ScrollHandle> {
+        let pos = self.focus_pos()?;
+        let map = self.map();
+        let cell = Self::cell_of(&map, pos.entry)?;
+        let table = self.editor.read(|cx| cx.find_table_node(cell))?;
+        self.registry.table_scroll(node_id(table))
     }
 
     /// The misspelled ranges in a paragraph's text, found with checker and

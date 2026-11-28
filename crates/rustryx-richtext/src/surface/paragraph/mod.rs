@@ -142,6 +142,7 @@ pub struct ParagraphRegistry(Rc<RefCell<RegistryInner>>);
 struct RegistryInner {
     paragraphs: HashMap<NodeId, ParagraphGeometry>,
     blocks: HashMap<NodeId, Bounds<Pixels>>,
+    scrolls: HashMap<NodeId, gpui::ScrollHandle>,
 }
 
 impl ParagraphRegistry {
@@ -165,6 +166,16 @@ impl ParagraphRegistry {
     /// Records a block's bounds.
     pub fn insert_block(&self, id: NodeId, bounds: Bounds<Pixels>) {
         self.0.borrow_mut().blocks.insert(id, bounds);
+    }
+
+    /// A table's sideways scroll region, from the last frame that drew it.
+    pub fn table_scroll(&self, id: NodeId) -> Option<gpui::ScrollHandle> {
+        self.0.borrow().scrolls.get(&id).cloned()
+    }
+
+    /// Records a table's scroll region.
+    pub fn insert_table_scroll(&self, id: NodeId, handle: gpui::ScrollHandle) {
+        self.0.borrow_mut().scrolls.insert(id, handle);
     }
 
     /// Every paragraph's geometry, top to bottom on screen.
@@ -230,6 +241,7 @@ impl ParagraphRegistry {
         let mut inner = self.0.borrow_mut();
         inner.paragraphs.clear();
         inner.blocks.clear();
+        inner.scrolls.clear();
     }
 
     fn insert(&self, id: NodeId, geometry: ParagraphGeometry) {

@@ -7,12 +7,13 @@ design system, built on [GPUI](https://github.com/zed-industries/zed/tree/main/c
 Zed's GPU-accelerated UI framework. It runs natively on Windows, macOS and Linux
 and in the browser (WebAssembly), with no React or web view.
 
-> **Status: in development.** Milestones M0 to M13 are done: the theme pipeline
+> **Status: in development.** Milestones M0 to M14 are done: the theme pipeline
 > and tooling, foundations, controls, the editing engine and fields, overlays,
 > collections, tables, dates, the shell and navigation, content (Markdown,
-> CodeBlock, Chat), motion and touch, theme authoring, charts and the lab. All of
-> upstream's 110 core components, 6 chart components and 47 lab components are
-> ported; rich text (M14) is next. See
+> CodeBlock, Chat), motion and touch, theme authoring, charts, the lab and rich
+> text. All of upstream's 110 core components, 6 chart components, 47 lab
+> components and 4 rich-text components are ported; right-to-left mirroring, high
+> contrast and the page templates (M15) are next. See
 > [`docs/PLAN.md`](docs/PLAN.md) for the full-parity roadmap,
 > [`docs/HANDOFF.md`](docs/HANDOFF.md) for the current state,
 > [`UPSTREAM.md`](UPSTREAM.md) for the synced upstream commit, and
@@ -34,6 +35,7 @@ and in the browser (WebAssembly), with no React or web view.
 | `rustryx-markdown` | Markdown: upstream's parser and its mdast-aligned AST |
 | `rustryx-charts` | Charts: scales, shapes, `Chart` and its marks |
 | `rustryx-lab` | The lab components (upstream's experimental package) |
+| `rustryx-richtext` | Rich text: a document engine, RichTextEditor and its toolbar, RichTextView, the lossless Markdown round trip |
 | `rustryx-cli` (`apps/cli`) | The `rustryx` CLI |
 
 ## Using Rustryx in your app

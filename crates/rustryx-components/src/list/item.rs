@@ -435,24 +435,32 @@ impl RenderOnce for ListItem {
         let first_line = t.text.body.size.to_pixels(rem) * t.text.body.leading;
         if let Some(kind) = marker_kind {
             let task = ctx.as_ref().and_then(|c| c.task.clone());
+            let toggle = use_context::<super::list::ListTaskToggle>(cx);
             let marker = match (task, kind) {
-                (Some(task), _) => div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .self_start()
-                    .h(first_line)
-                    .child(
-                        CheckboxInput::new(
-                            ElementId::Name(format!("{}-task", self.id).into()),
-                            task.label,
-                            task.checked,
-                        )
-                        .size(ChoiceSize::Sm)
-                        .label_hidden(true)
-                        .read_only(true),
+                (Some(task), _) => {
+                    let mut checkbox = CheckboxInput::new(
+                        ElementId::Name(format!("{}-task", self.id).into()),
+                        task.label,
+                        task.checked,
                     )
-                    .into_any_element(),
+                    .size(ChoiceSize::Sm)
+                    .label_hidden(true)
+                    .read_only(toggle.is_none());
+                    if let Some(toggle) = toggle {
+                        checkbox = checkbox
+                            .on_change(move |checked, window, cx| (toggle.0)(checked, window, cx));
+                    }
+                    let selector = format!("{}-task-box", self.id);
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .self_start()
+                        .h(first_line)
+                        .debug_selector(move || selector)
+                        .child(checkbox)
+                        .into_any_element()
+                }
                 (None, ListMarker::Disc | ListMarker::Circle | ListMarker::Square) => {
                     let dot = div().size(px(6.));
                     let dot = match kind {
@@ -475,10 +483,20 @@ impl RenderOnce for ListItem {
                         .into_any_element()
                 }
                 (None, kind) => {
-                    let width = ctx
-                        .as_ref()
-                        .and_then(|c| c.number_column)
-                        .unwrap_or_else(|| t.spacing.s4.to_pixels(rem));
+                    // A row in a counter group of its own measures its column
+                    // from its group (AST-061 FR11).
+                    let group = use_context::<super::list::ListCounterGroup>(cx);
+                    let width = match (group, ctx.as_ref()) {
+                        (Some(group), Some(c)) => Some(super::list::number_column_width(
+                            group.0.iter().copied(),
+                            c.density,
+                            window,
+                            cx,
+                        )),
+                        _ => None,
+                    }
+                    .or_else(|| ctx.as_ref().and_then(|c| c.number_column))
+                    .unwrap_or_else(|| t.spacing.s4.to_pixels(rem));
                     div()
                         .flex()
                         .flex_none()
