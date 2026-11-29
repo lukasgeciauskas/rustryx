@@ -5,8 +5,9 @@ a fork of Zed with renderer patches:
 
 - Repository: https://github.com/lukasgeciauskas/zed (public, so the patches
   can also go upstream as pull requests).
-- Branch: `rustryx`. It is Zed main plus our patches, one commit per feature.
-- Base: Zed `2b248e6`, 2026-11-24.
+- Branch: `astryx`. It is Zed main plus our patches, one commit per feature.
+- Base: Zed `06e8349`, 2026-11-29 (rebased from `2b248e6` in M18). Each rebase first tags the
+  old tip (`astryx-<date>`), so revisions apps pinned stay fetchable.
 
 Every app that uses Astryx pins the same fork revision as this workspace
 (see the README). Effects that need no renderer change (multi-stop and

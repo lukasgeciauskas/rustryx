@@ -1390,6 +1390,7 @@ impl RenderOnce for Selector {
                 } else {
                     empty_text.clone()
                 },
+                empty_popup: shown.is_empty() && !self.loading,
                 search_placeholder: search_placeholder.clone(),
                 required: required.required,
             };
@@ -1561,6 +1562,9 @@ struct ListCtx {
     size: ElementSize,
     sheet: bool,
     empty: SharedString,
+    /// No option shows and nothing loads: the popup is a group named as its listbox
+    /// is, holding the empty message, not a listbox (AR6).
+    empty_popup: bool,
     search_placeholder: SharedString,
     required: bool,
 }
@@ -1879,7 +1883,11 @@ impl Selector {
             .track_scroll(&scroll)
             .py(t.spacing.s1)
             .px(pad_x)
-            .role(Role::ListBox)
+            .role(if ctx.empty_popup {
+                Role::Group
+            } else {
+                Role::ListBox
+            })
             .aria_label(self.label.clone())
             .child(crate::gestures::scroller::scroll_begin(
                 ElementId::Name(format!("{}-listbox", self.id).into()),

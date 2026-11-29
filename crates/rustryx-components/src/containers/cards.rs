@@ -131,12 +131,15 @@ impl PressableCard {
 
         let mut el = div().relative().flex().flex_col();
         el = sizing.apply(el);
-        theme.refine(
-            el.style(),
-            self.theme_target,
-            &[("variant", variant.as_str())],
-            None,
-        );
+        // A SelectableCard's target also reflects its selection and its disabled state
+        // (upstream `themeProps('selectable-card', {variant, selected, disabled})`).
+        let mut target_props = vec![("variant", variant.as_str())];
+        if self.theme_target == "selectable-card" {
+            let selected = matches!(toggled, Some(Toggled::True));
+            target_props.push(("selected", if selected { "true" } else { "false" }));
+            target_props.push(("disabled", if self.disabled { "disabled" } else { "" }));
+        }
+        theme.refine(el.style(), self.theme_target, &target_props, None);
         let mut el = el
             .id(self.id)
             .group(group)
@@ -222,6 +225,10 @@ pub struct ClickableCard {
     on_click: Option<ClickFn>,
     href: Option<SharedString>,
     target: Option<SharedString>,
+    current: Option<gpui::AriaCurrent>,
+    description: Option<SharedString>,
+    expanded: Option<bool>,
+    pressed: Option<bool>,
 }
 
 impl ClickableCard {
@@ -235,10 +242,39 @@ impl ClickableCard {
             on_click: None,
             href: None,
             target: None,
+            current: None,
+            description: None,
+            expanded: None,
+            pressed: None,
         }
     }
 
     card_setters!();
+
+    /// Upstream `aria-current`, on the card's control (AR1).
+    pub fn aria_current(mut self, current: gpui::AriaCurrent) -> Self {
+        self.current = Some(current);
+        self
+    }
+
+    /// Upstream `aria-describedby`'s text: the control's description (AR1).
+    pub fn aria_description(mut self, description: impl Into<SharedString>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// Upstream `aria-expanded`, on the card's control (AR1).
+    pub fn expanded(mut self, expanded: bool) -> Self {
+        self.expanded = Some(expanded);
+        self
+    }
+
+    /// Upstream `aria-pressed`, on the card's control (AR1); a link card (`href`)
+    /// has no pressed state.
+    pub fn pressed(mut self, pressed: bool) -> Self {
+        self.pressed = Some(pressed);
+        self
+    }
 
     /// Upstream `onClick`: the card's surface was pressed.
     pub fn on_click(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
@@ -295,7 +331,7 @@ impl RenderOnce for ClickableCard {
                 handler.open(href, target.clone(), window, cx);
             }
         });
-        PressableCard {
+        let el = PressableCard {
             id: self.id,
             label: self.label,
             card: self.card,
@@ -304,7 +340,26 @@ impl RenderOnce for ClickableCard {
             theme_target: "clickable-card",
             focus: None,
         }
-        .render(role, None, Some(activate), window, cx)
+        .render(role, None, Some(activate), window, cx);
+        // ARIA given to the card reaches its control (AR1).
+        let mut el = el;
+        if let Some(current) = self.current {
+            el = el.aria_current(current);
+        }
+        if let Some(description) = self.description {
+            el = el.aria_description(description);
+        }
+        if let Some(expanded) = self.expanded {
+            el = el.aria_expanded(expanded);
+        }
+        if let Some(pressed) = self.pressed.filter(|_| role == Role::Button) {
+            el = el.aria_toggled(if pressed {
+                gpui::Toggled::True
+            } else {
+                gpui::Toggled::False
+            });
+        }
+        el
     }
 }
 

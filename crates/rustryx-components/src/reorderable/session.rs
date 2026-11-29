@@ -18,9 +18,10 @@
 //! the item itself, dimmed, follows the pointer, and its place keeps a copy of
 //! its text (the List's) or what an app gives; an accent line marks
 //! the candidate; and the scroller the collection sits in autoscrolls near its
-//! edges. Under shift feedback or a finger, a drop, a cancel and a reorder-mode
-//! move glide the rows into their new places; a mouse's drop behind the
-//! insertion line lands at once, as upstream's does.
+//! edges. A drop that moves its row glides the rows into their new places under
+//! every pointer, the dropped row riding above the rows it passes until it rests;
+//! under shift feedback or a finger, a cancel and a reorder-mode move glide too,
+//! and with a mouse they put the rows in place at once, as upstream's do.
 //!
 //! What picks an item up depends on the pointer, as upstream's: a mouse's press on
 //! the handle drags once it has travelled 4 px; a finger (and a pen where the primary
@@ -54,7 +55,10 @@ use super::model::{
     nearest_slot, row_and_column, shift_candidate, shift_offset, slot_centers,
 };
 use super::slide::{SlideMotion, Slides};
-use super::{FeedbackBehavior, ItemKey, ReorderMove, Reorderable, ReorderableLabels};
+use super::{
+    FeedbackBehavior, HandlePlacement, ItemKey, ReorderHandleSizes, ReorderMove, Reorderable,
+    ReorderableLabels,
+};
 use crate::content::Kbd;
 
 /// One item of the collection, as the last frame laid it out.
@@ -146,6 +150,8 @@ pub(crate) struct Session {
     scroll_into_view: Option<ItemKey>,
     handles: HashMap<ItemKey, FocusHandle>,
     autoscroll: Option<Task<()>>,
+    /// The handle the pointer is on.
+    hovered_handle: Option<ItemKey>,
     /// The rows' slides (FR9).
     pub(crate) slides: Slides,
 }
@@ -163,6 +169,8 @@ pub(crate) struct ReorderCx {
     pub preview_snapshot: Rc<RefCell<Option<ElementId>>>,
     /// The renderer keeps offscreen layers for snapshots.
     pub snapshots: bool,
+    /// The preview's backdrop, which a dropped row travels on: the surface.
+    pub surface: Hsla,
 }
 
 impl std::fmt::Debug for ReorderCx {
@@ -228,6 +236,7 @@ pub(crate) fn begin(
         preview: Rc::new(RefCell::new(None)),
         preview_snapshot: Rc::new(RefCell::new(None)),
         snapshots: window.supports_offscreen_layers(),
+        surface: current(window, cx).tokens().color.background_surface,
     }
 }
 
@@ -848,6 +857,8 @@ fn begin_drag(
     if session.read(cx).mode.is_some() {
         end_mode(session, window, cx);
     }
+    // A row grabbed again mid-glide: its preview rides above the rows now.
+    session.update(cx, |s, _| s.slides.end_travel());
     let labels = labels_of(session, cx);
     let m = Messages::new(&labels, cx);
     let options = session
@@ -951,7 +962,8 @@ fn begin_drag(
 
 /// Whether a landing glides the rows it moves: under shift feedback, whose drop settles
 /// into the open gap, or under the touch presentation (upstream's `uikit` presentation).
-/// A mouse's drop behind the insertion line lands at once, as upstream's does.
+/// With a mouse, a cancelled drag and reorder mode's moves put the rows in place at
+/// once; a drop that moves its row glides under every pointer (`drop_drag`).
 fn lands_gliding(session: &Entity<Session>, window: &Window, cx: &mut App) -> bool {
     let shift = session
         .read(cx)
@@ -984,11 +996,20 @@ fn drop_drag(session: &Entity<Session>, window: &mut Window, cx: &mut App) {
         .as_secs_f64()
         * 1000.;
     let v = d.tracker.velocity(Some(released));
-    let glides = lands_gliding(session, window, cx);
+    // A drop that moves its row glides under every pointer, the gesture's settle
+    // playing from the release's velocity as a finger's drop does; the dropped row
+    // rides above the rows it passes until it rests. Under Reduce Motion nothing
+    // travels.
+    let moved = d.position != d.dragged;
+    let glides = moved || lands_gliding(session, window, cx);
+    let travels = moved && !prefers_reduced_motion(cx);
     session.update(cx, |s, _| {
         s.slides.let_go_at(&d.key, at, (v.x, v.y));
         if glides {
             s.slides.land();
+        }
+        if travels {
+            s.slides.travel(&d.key);
         }
     });
     let labels = labels_of(session, cx);
@@ -1173,78 +1194,254 @@ pub(crate) fn drag_source(
 
 // ---- The handle ----------------------------------------------------------
 
-/// The handle's box and its three lines: 28px square, taking only the lines' 14px in
-/// its row (the negative block margins), reaching 8px into the row's end padding in
-/// `dir`. Forced
-/// colors keep its lines (upstream's `::before` with `forced-color-adjust: none` in
-/// `currentColor`): the button's text color, or HighlightText while `pressed`.
-pub(crate) fn grip_in(color: Hsla, dir: rustryx_i18n::Direction, pressed: bool) -> gpui::Div {
-    let forced = if pressed {
-        gpui::SystemColor::HighlightText
-    } else {
-        gpui::SystemColor::ButtonText
-    };
-    let bar = || {
-        div()
-            .w(px(20.))
-            .h(px(2.))
-            .rounded(px(1.))
-            .bg(color)
-            .forced_bg(forced)
-    };
-    div()
-        .relative()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(4.))
-        .flex_none()
-        .w(px(28.))
-        .h(px(28.))
-        .my(px(-7.))
-        .margin_end(dir, px(-8.))
-        .rounded(px(4.))
-        // Pressed, forced colors' Highlight fill as the first layer, under the lines
-        // (it paints only while forced colors are on; see `crate::status::forced_fill`).
-        .children(pressed.then(|| {
-            div()
-                .absolute()
-                .inset_0()
-                .rounded(px(4.))
-                .forced_color_adjust_none()
-                .forced_bg(gpui::SystemColor::Highlight)
-        }))
-        .child(bar())
-        .child(bar())
-        .child(bar())
+/// The component icon slot of a handle's grip (AST-103 DEC-8, List DD1).
+pub(crate) const GRIP_SLOT: &str = crate::icon::LIST_REORDER_HANDLE;
+
+/// A handle's grip (AST-103 DEC-8): the theme's `list-reorder-handle` icon, else the
+/// shared `drag` icon at the `sm` size, in the handle's color, decoration that assistive
+/// technology never reaches; `None` when the theme maps the slot to nothing (the handle
+/// keeps its name, its place, its target and its drag).
+pub(crate) fn grip_icon(cx: &App) -> Option<crate::icon::Icon> {
+    crate::icon::component_icon(
+        GRIP_SLOT,
+        "",
+        crate::icon::IconSource::Named("drag".into()),
+        cx,
+    )
+    .map(|source| crate::icon::Icon::new(source).size(crate::icon::IconSize::Sm))
+}
+
+/// Where a handle sits in its item and how it shows (upstream `ListReorderHandleProps`'
+/// `placement`, `isAlwaysVisible` and `isInRow`).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct HandleLayout {
+    pub placement: HandlePlacement,
+    /// It shows for every pointer, in a place of its own.
+    pub always_visible: bool,
+    /// Where it shows only on hover or focus, it keeps its place in its item: after a list
+    /// marker, or in a row that reaches its container's padding edge.
+    pub in_row: bool,
+    /// The item's own inline inset (upstream `--_item-inset-inline`): the handle stays
+    /// clear of the item's edge by its target's reach, less this.
+    pub inset: Pixels,
+    /// The reveal's opacity, for a handle that shows only on hover or focus.
+    pub reveal: Option<f32>,
+    /// A disabled item's handle dims itself to half (outside an Item's slots, which dim
+    /// their contents with a disabled row).
+    pub self_dims: bool,
+}
+
+impl HandleLayout {
+    /// It hangs outside its item's content, taking no space: where it shows only on
+    /// hover or focus and the primary pointer is fine.
+    pub(crate) fn hangs(&self, coarse: bool) -> bool {
+        !self.always_visible && !self.in_row && !coarse
+    }
+
+    /// The inline margins of the grip's box in its place (upstream's `endInRow` and
+    /// `startInRow`), start then end: it stays clear of its item's edge by its target's
+    /// reach (a finger's under a coarse pointer), less the item's inset. A handle that
+    /// hangs takes no place: its item positions its target outside the content
+    /// ([`hang_offset`]).
+    pub(crate) fn grip_margins(&self, sizes: ReorderHandleSizes, coarse: bool) -> (Pixels, Pixels) {
+        if self.hangs(coarse) {
+            return (px(0.), px(0.));
+        }
+        let guard = (sizes.reach(coarse) - self.inset).max(px(0.));
+        match self.placement {
+            HandlePlacement::Start => (guard, px(0.)),
+            HandlePlacement::End => (px(0.), guard),
+        }
+    }
+}
+
+/// How far a hanging handle's target reaches outside its item's content (upstream's
+/// `HANG` and the target's reach past it): its grip and its target's reach on both
+/// sides, so the target stops at the content and takes no space from it.
+pub(crate) fn hang_offset(sizes: ReorderHandleSizes) -> Pixels {
+    sizes.grip + sizes.target_reach * 2.
+}
+
+/// Where a List row's handle sits, and what the row does for it (upstream
+/// `reorderRowLayout`, the session's `rowLayout`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RowLayout {
+    pub placement: HandlePlacement,
+    pub always_visible: bool,
+    /// Where it shows only on hover or focus, the handle still sits in its row: after a
+    /// list marker, which it would cover, or in a row that reaches its container's
+    /// padding edge, where nothing keeps it.
+    pub in_row: bool,
+    /// At the row's end, with end content, the handle joins the end slot.
+    pub in_end_slot: bool,
+    pub room: RowRoom,
+}
+
+/// What a List row does for its handle, or for its neighbours' (upstream's `rowStyle`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RowRoom {
+    /// Nothing: a row with a handle that always shows, or one that stays put at the end.
+    None,
+    /// The row reveals its handle, which shows only on hover or focus.
+    Reveal,
+    /// A row that stays put keeps its neighbours' handle room after the list marker,
+    /// where the handles always take their place.
+    AfterMarker,
+    /// A row that stays put keeps the place its neighbours' handles take at their start,
+    /// while they take one, so the labels line up.
+    AtStart,
+}
+
+/// A List row's handle layout from what the row knows of itself: whether its list's rows
+/// reach their container's padding edge (`edge` `outset` or `bleed`), and whether it has
+/// a handle, a marker and end content.
+pub(crate) fn row_layout(
+    handle: super::ReorderHandleOptions,
+    reaches_padding: bool,
+    has_handle: bool,
+    has_marker: bool,
+    has_end_content: bool,
+) -> RowLayout {
+    let at_start = handle.is_at_start();
+    let always_visible = handle.is_always_visible(super::HandleRevealBehavior::Always);
+    let after_marker = at_start && has_marker;
+    RowLayout {
+        placement: handle.placement,
+        always_visible,
+        in_row: after_marker || reaches_padding,
+        in_end_slot: !at_start && always_visible && has_end_content,
+        room: if has_handle {
+            if always_visible {
+                RowRoom::None
+            } else {
+                RowRoom::Reveal
+            }
+        } else if after_marker {
+            RowRoom::AfterMarker
+        } else if at_start {
+            RowRoom::AtStart
+        } else {
+            RowRoom::None
+        },
+    }
+}
+
+/// Whether a reorderable List's handles take a place in their rows (upstream's
+/// `--_reorder-shown`): always, under a coarse pointer, or in rows that reach their
+/// container's padding edge; otherwise they hang outside them.
+pub(crate) fn handles_shown(
+    handle: super::ReorderHandleOptions,
+    reaches_padding: bool,
+    coarse: bool,
+) -> bool {
+    coarse || reaches_padding || handle.is_always_visible(super::HandleRevealBehavior::Always)
+}
+
+/// The edge where a reorderable List keeps room for handles that hang outside its rows
+/// (upstream `reorderListLayout`'s gutters): none where they sit in their rows, or at the
+/// start after the rows' markers.
+pub(crate) fn hanging_gutter(
+    handle: super::ReorderHandleOptions,
+    reaches_padding: bool,
+    has_markers: bool,
+    coarse: bool,
+) -> Option<HandlePlacement> {
+    let shown = handles_shown(handle, reaches_padding, coarse);
+    (!shown && !(handle.is_at_start() && has_markers)).then_some(handle.placement)
+}
+
+/// The room a row's handle takes in it (upstream's `ROW_ROOM`): its distance from the
+/// row's edge, its grip, and the row's gap after it.
+pub(crate) fn row_room(
+    sizes: ReorderHandleSizes,
+    inset: Pixels,
+    gap: Pixels,
+    coarse: bool,
+) -> Pixels {
+    (sizes.reach(coarse) - inset).max(px(0.)) + sizes.grip + gap
 }
 
 fn handle_id(rc: &ReorderCx, key: &ItemKey) -> String {
     format!("{}-reorder-{}", id_text(&rc.id), key_text(key))
 }
 
-/// A List row's handle: the grip, ending the row.
+/// Core List's handle (upstream `ListReorderHandle`): its grip alone, the theme's icon in
+/// a 1rem box, so a compact row stays compact, in the secondary icon color and with no
+/// hover fill (List DD1). An invisible square target of at least 24 px surrounds the
+/// grip: the focus ring's outer edge is its edge, and reorder mode fills it with rounded
+/// corners. Under a coarse pointer a finger's target grows toward 44 px, inside its list.
+/// It sits at `layout`'s edge, and where it shows only on hover or focus it hangs outside
+/// its item's content.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn handle(
     rc: &ReorderCx,
     key: &ItemKey,
     label: Option<SharedString>,
     position: usize,
     disabled: bool,
+    layout: HandleLayout,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
     let theme = current(window, cx);
     let t = theme.tokens();
+    let rem = window.rem_size();
+    let dir = rustryx_i18n::use_direction(cx);
+    let coarse = rustryx_primitives::coarse_primary_pointer(window, cx);
+    let sizes = ReorderHandleSizes::at(rem);
     let color = if disabled {
         t.color.icon_disabled
     } else {
         t.color.icon_secondary
     };
     let pressed = rc.session.read(cx).mode.as_ref() == Some(key);
-    let body = grip_in(color, rustryx_i18n::use_direction(cx), pressed)
-        .id(ElementId::Name(handle_id(rc, key).into()));
+    let reach = sizes.target_reach;
+    let (start, end) = layout.grip_margins(sizes, coarse);
+    // The target is the element: the grip's box and its reach on every side, which takes
+    // only the grip's box in its row (the negative margins).
+    let mut body = div()
+        .id(ElementId::Name(handle_id(rc, key).into()))
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(sizes.grip + reach * 2.)
+        .rounded(px(4.))
+        .text_color(color)
+        .children(grip_icon(cx));
+    if !layout.hangs(coarse) {
+        body = body
+            .my(-reach)
+            .margin_start(dir, start - reach)
+            .margin_end(dir, end - reach);
+    }
+    // Shown while its row is hovered or holds the focus, and always in reorder mode; a
+    // disabled row's handle outside the row's slots dims itself to half.
+    let mut opacity = if pressed {
+        1.
+    } else {
+        layout.reveal.unwrap_or(1.)
+    };
+    if disabled && layout.self_dims {
+        opacity *= 0.5;
+    }
+    if opacity < 1. {
+        body = body.opacity(opacity);
+    }
     handle_on(rc, key, label, position, disabled, body, window, cx)
+}
+
+/// The item `key`'s handle's focus: a Tab stop, kept across frames.
+pub(crate) fn handle_focus(rc: &ReorderCx, key: &ItemKey, cx: &mut App) -> FocusHandle {
+    match rc.session.read(cx).handles.get(key).cloned() {
+        Some(f) => f,
+        None => {
+            let f = cx.focus_handle().tab_stop(true);
+            rc.session
+                .update(cx, |s, _| s.handles.insert(key.clone(), f.clone()));
+            f
+        }
+    }
 }
 
 /// Makes `body` an item's handle (FR4): a drag target, and a toggle
@@ -1265,14 +1462,7 @@ pub(crate) fn handle_on(
     let t = theme.tokens();
     let rem = window.rem_size();
     let session = rc.session.clone();
-    let focus = match session.read(cx).handles.get(key).cloned() {
-        Some(f) => f,
-        None => {
-            let f = cx.focus_handle().tab_stop(true);
-            session.update(cx, |s, _| s.handles.insert(key.clone(), f.clone()));
-            f
-        }
-    };
+    let focus = handle_focus(rc, key, cx);
     let (in_mode, dragging, layout) = {
         let s = session.read(cx);
         (
@@ -1307,11 +1497,27 @@ pub(crate) fn handle_on(
         });
     }
     if in_mode {
-        // Pressed, as a pressed toggle: the system's highlight in forced colors.
+        // Reorder mode fills the target, as a pressed toggle button, with rounded
+        // corners: the system's highlight in forced colors.
         el = el
             .bg(t.color.overlay_pressed)
             .forced_color_adjust_none()
+            .forced_bg(gpui::SystemColor::Highlight)
             .forced_text_color(gpui::SystemColor::HighlightText);
+    }
+    // The pointer on the handle keeps it shown, even where it hangs outside its row.
+    {
+        let (session, key) = (session.clone(), key.clone());
+        el = el.on_hover(move |hovered, window, cx| {
+            session.update(cx, |s, _| {
+                if *hovered {
+                    s.hovered_handle = Some(key.clone());
+                } else if s.hovered_handle.as_ref() == Some(&key) {
+                    s.hovered_handle = None;
+                }
+            });
+            window.refresh();
+        });
     }
     if is_focus_visible(&focus, window) {
         el = el.child(crate::focus::focus_ring_inset(t, px(4.), rem));
@@ -1386,11 +1592,21 @@ pub(crate) fn handle_on(
             let (session, key) = (session.clone(), key.clone());
             std::rc::Rc::new(move |window, cx| toggle(&session, &key, window, cx))
         };
+        // It grows centred on the grip, but stays inside its list on the block axis, so a
+        // control right against the list's top or bottom edge keeps its taps
+        // (upstream `reorderHandleGrowth`).
+        let area_id = ElementId::Name(handle_id(rc, key).into());
+        let full = crate::gestures::touch_hit_area::noted_rect(
+            window,
+            crate::gestures::touch_hit_area::key_of(&area_id),
+        )
+        .zip(session.read(cx).list)
+        .map(|(own, list)| handle_growth(&own, list));
         let area = crate::gestures::touch_hit_area::hit_area_with(
-            &ElementId::Name(handle_id(rc, key).into()),
+            &area_id,
             true,
             Some(toggle_area),
-            None,
+            full,
             crate::gestures::touch_hit_area::HitLinks {
                 gestures: Some(&attachment),
                 press: None,
@@ -1425,6 +1641,32 @@ pub(crate) fn handle_on(
     )
     .light_dismiss(false)
     .into_any_element()
+}
+
+/// How far a finger's target grows past the handle's `target`: toward 44 px, centred on
+/// the grip, but inside its `list` on the block axis (upstream `reorderHandleGrowth`).
+pub(crate) fn handle_growth(
+    target: &rustryx_primitives::gestures::hit_area::HitRect,
+    list: Bounds<Pixels>,
+) -> rustryx_primitives::gestures::hit_area::HitInsets {
+    use rustryx_primitives::gestures::hit_area::{MIN_TOUCH_TARGET, growth};
+    let full = growth(target, MIN_TOUCH_TARGET);
+    let (top, bottom) = (f32::from(list.top()), f32::from(list.bottom()));
+    rustryx_primitives::gestures::hit_area::HitInsets {
+        top: full.top.min(target.top - top).max(0.),
+        bottom: full.bottom.min(bottom - target.bottom).max(0.),
+        ..full
+    }
+}
+
+/// Whether the item `key`'s handle shows now whatever the pointer does: its item is in
+/// reorder mode or dragged, or the pointer is on the handle (which may hang outside its
+/// row's box).
+pub(crate) fn handle_held_shown(rc: &ReorderCx, key: &ItemKey, cx: &App) -> bool {
+    let s = rc.session.read(cx);
+    s.mode.as_ref() == Some(key)
+        || s.hovered_handle.as_ref() == Some(key)
+        || s.drag.as_ref().is_some_and(|d| &d.key == key)
 }
 
 type PressFn = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -1815,6 +2057,7 @@ pub(crate) fn place_item(
     index: usize,
     element: AnyElement,
     copy: impl FnOnce() -> Option<AnyElement>,
+    inset: Pixels,
     cx: &App,
 ) -> AnyElement {
     if let Some((size, shift)) = drag_source(rc, key, cx) {
@@ -1851,5 +2094,24 @@ pub(crate) fn place_item(
         None if prefers_reduced_motion(cx) => SlideMotion::Jump,
         None => SlideMotion::Glide,
     };
-    s.slides.clone().place(key, target, motion, element, cx)
+    let slides = s.slides.clone();
+    // A dropped row rides above the rows it passes until its glide rests, on the
+    // preview's backdrop (a row with its own background keeps it).
+    let element =
+        if motion == SlideMotion::Glide && slides.travels(key, cx.background_executor().now()) {
+            let selector = format!("{}-reorder-travelling-{}", id_text(&rc.id), key_text(key));
+            super::slide::Raised {
+                child: Some(
+                    div()
+                        .debug_selector(move || selector)
+                        .bg(rc.surface)
+                        .child(element)
+                        .into_any_element(),
+                ),
+            }
+            .into_any_element()
+        } else {
+            element
+        };
+    slides.place(key, target, motion, f32::from(inset), element, cx)
 }

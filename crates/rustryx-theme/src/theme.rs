@@ -360,6 +360,26 @@ impl ResolvedTheme {
             .flat_map(move |rule| rule.declarations(appearance).iter())
     }
 
+    /// The declarations of the matching override rules for `target` that name `key`
+    /// among their conditions (a `size` rule for Text), in resting state, in theme order.
+    pub fn declarations_naming<'a>(
+        &'a self,
+        target: &'a str,
+        props: &'a [(&'a str, &'a str)],
+        key: &'a str,
+    ) -> impl Iterator<Item = &'a Declaration> + 'a {
+        let appearance = self.appearance;
+        self.theme
+            .components
+            .iter()
+            .filter(move |rule| {
+                rule.state.is_none()
+                    && rule.when.iter().any(|(prop, _)| prop == key)
+                    && rule.matches(target, props)
+            })
+            .flat_map(move |rule| rule.declarations(appearance).iter())
+    }
+
     /// The theme a component part's children draw with: this theme plus the
     /// token re-definitions its override rules make, if any.
     pub fn for_part(&self, target: &str, props: &[(&str, &str)]) -> Option<Self> {

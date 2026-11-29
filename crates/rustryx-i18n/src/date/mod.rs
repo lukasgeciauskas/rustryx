@@ -26,7 +26,7 @@ pub use calendar::{
 };
 pub use format::{
     DatePart, DateStyle, MAX_ABBREVIATED_HEADER_LENGTH, PartKind, SharedDateFormat, Width,
-    calendar_display_name, format_date, format_date_to_parts, format_day_number,
+    calendar_display_name, format_date, format_date_range, format_date_to_parts, format_day_number,
     format_shared_date, format_standalone_month_year, join_parts, week_field_name,
     weekday_header_names, weekday_names,
 };

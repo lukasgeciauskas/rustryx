@@ -9,7 +9,8 @@
 //!   PageDown with search); Enter and Space toggle; Escape and Tab close;
 //!   Delete clears a closed, clearable trigger. Opening never lands on a
 //!   disabled option (FR18).
-//! - Each change is announced (FR14). A `MultiSelectorController` opens,
+//! - Each change is announced (FR14). With no options to show the popup is a group,
+//!   named as the listbox is, holding the empty message (AR2). A `MultiSelectorController` opens,
 //!   closes and toggles it, and `render_trigger` hangs it off any control
 //!   (FR8).
 
@@ -68,6 +69,7 @@ pub const MULTI_SELECTOR_DOC: ComponentDoc = ComponentDoc {
         p("isOptional", RustApi::Method("optional")),
         p("isRequired", RustApi::Method("required")),
         p("isLoading", RustApi::Method("loading")),
+        p("labelTooltip", RustApi::Method("label_tooltip")),
         p("status", RustApi::Method("status")),
         p("statusVariant", RustApi::Method("status_placement")),
         p("renderOption", RustApi::Method("render_option")),
@@ -86,6 +88,7 @@ pub const MULTI_SELECTOR_DOC: ComponentDoc = ComponentDoc {
         p("onClick", RustApi::Method("on_click")),
         p("onFocus", RustApi::Method("on_focus")),
         p("onKeyDown", RustApi::Method("on_key_down")),
+        p("ref", RustApi::Waived("GPUI elements have no refs")),
         p("containerXstyle", RustApi::Trait("Styled")),
         p("containerClassName", RustApi::Trait("Styled")),
         p("containerStyle", RustApi::Trait("Styled")),

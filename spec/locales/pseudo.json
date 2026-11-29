@@ -842,6 +842,24 @@
   "@astryx.table.sort.priority": {
     "defaultMessage": "⟦Þříóříţý {rank, number} óƒ {total, number}⟧"
   },
+  "@astryx.tour.back": {
+    "defaultMessage": "⟦Ɓàçķ⟧"
+  },
+  "@astryx.tour.next": {
+    "defaultMessage": "⟦Ñéẋţ⟧"
+  },
+  "@astryx.tour.done": {
+    "defaultMessage": "⟦Ðóñé⟧"
+  },
+  "@astryx.tour.skip": {
+    "defaultMessage": "⟦Šķíþ⟧"
+  },
+  "@astryx.tour.close": {
+    "defaultMessage": "⟦Çłóšé ţóúř⟧"
+  },
+  "@astryx.tour.stepCount": {
+    "defaultMessage": "⟦{current, number} óƒ {total, number}⟧"
+  },
   "@astryx.toast.dismiss": {
     "defaultMessage": "⟦Ðíšɱíšš ñóţíƒíçàţíóñ⟧"
   },

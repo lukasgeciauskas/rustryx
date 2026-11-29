@@ -763,6 +763,53 @@ fn a_drill_in_submenu_replaces_the_rows_behind_a_back_row(cx: &mut TestAppContex
     );
 }
 
+// FR25 (upstream #12582): an open drilled level follows its row by id and renders from the
+// current items; when its row leaves them, the menu shows its parent level, and the row
+// coming back does not reopen it.
+#[gpui::test]
+fn fr25_a_drilled_level_follows_its_row_and_closes_when_it_leaves(cx: &mut TestAppContext) {
+    let log = Log::default();
+    let items: Rc<RefCell<Vec<(&'static str, &'static str)>>> =
+        Rc::new(RefCell::new(vec![("move", "Move to")]));
+    let cx = host(cx, &log, {
+        let (log, items) = (log.clone(), items.clone());
+        move || {
+            let mut menu = DropdownMenu::new("m").button_label("Actions");
+            for (id, label) in items.borrow().iter() {
+                menu = menu.entry(
+                    MenuItem::new(*id, *label)
+                        .submenu_presentation(SubmenuPresentation::DrillIn)
+                        .submenu([action("inbox", "Inbox", &log)]),
+                );
+            }
+            menu.into_any_element()
+        }
+    });
+    keyboard_open(cx);
+    press(cx, "enter");
+    assert!(shown(cx, "m-list-move-drill-back"));
+    // A row inserted above keeps the open level on its own row.
+    items.borrow_mut().insert(0, ("copy", "Copy to"));
+    settle(cx);
+    assert!(
+        shown(cx, "m-list-move-drill-back"),
+        "the level follows its row by id"
+    );
+    // Its row leaves: the parent level shows.
+    items.borrow_mut().retain(|(id, _)| *id != "move");
+    settle(cx);
+    assert!(!shown(cx, "m-list-move-drill-back"));
+    assert!(shown(cx, "m-list-copy"), "the parent level's rows show");
+    // It comes back: it stays closed.
+    items.borrow_mut().push(("move", "Move to"));
+    settle(cx);
+    assert!(
+        !shown(cx, "m-list-move-drill-back"),
+        "a returning row does not reopen it"
+    );
+    assert!(open(cx));
+}
+
 // --- The press model under a finger (upstream useMenuPress.test.tsx) ---------
 
 fn finger(cx: &mut VisualTestContext, id: u64, phase: gpui::TouchPhase, p: Point<Pixels>) {

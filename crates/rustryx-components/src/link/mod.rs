@@ -291,11 +291,15 @@ impl Link {
             .track_focus(&focus)
             .size_full()
             .role(role)
-            .aria_label(name);
+            .aria_label(name.clone());
         if self.disabled {
             proxy = proxy.aria_disabled(true);
         }
-        if let Some(description) = crate::overlay::tooltip_description(cx) {
+        // Its tooltip, or one around it, describes it unless the text repeats its name
+        // (FR10, Tooltip AR1).
+        if let Some(description) =
+            crate::overlay::tooltip_describes(self.tooltip.as_ref(), &name, false, cx)
+        {
             proxy = proxy.aria_description(description);
         }
         if let Some(activate) = activate.clone() {
@@ -463,8 +467,10 @@ impl RenderOnce for Link {
             LinkForm::Button => Role::Button,
         };
         let name = self.label.filter(|l| !l.is_empty()).unwrap_or(self.text);
+        let description =
+            crate::overlay::tooltip_describes(self.tooltip.as_ref(), &name, false, cx);
         let mut el = el.role(role).aria_label(name);
-        if let Some(description) = crate::overlay::tooltip_description(cx) {
+        if let Some(description) = description {
             el = el.aria_description(description);
         }
         crate::overlay::with_tooltip(&self.id, self.tooltip, true, el)

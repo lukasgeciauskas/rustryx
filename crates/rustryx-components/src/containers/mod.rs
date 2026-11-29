@@ -12,8 +12,9 @@ pub use cards::{
 };
 
 use gpui::{
-    AbsoluteLength, AnyElement, App, DefiniteLength, Div, Hsla, IntoElement, ParentElement, Pixels,
-    RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::*, px,
+    AbsoluteLength, AnyElement, App, DefiniteLength, Div, ElementId, Hsla, IntoElement,
+    ParentElement, Pixels, RenderOnce, SharedString, StyleRefinement, Styled, Window, div,
+    prelude::*, px,
 };
 use rustryx_i18n::{Direction, LogicalStyled, use_direction};
 use rustryx_theme::{ResolvedTheme, ThemeStyled, Tokens, current, scope};
@@ -420,14 +421,32 @@ impl RenderOnce for Section {
                 SectionSide::End => el.border_end(dir, one),
             };
         }
-        el = el.p(t.spacing.s4);
         el = self.size.apply(el);
-        theme.refine(
-            el.style(),
-            "section",
-            &[("variant", self.variant.as_str())],
-            None,
-        );
+        // Padding without a `padding` prop, per edge (upstream's section padding chain,
+        // `Layout/container.stylex.ts`): the theme's per-edge or per-axis section padding,
+        // then the nearest ancestor Section's explicit `padding` (not across a layer or a
+        // layout root), then the theme's section padding, then step 4.
+        el = el.p(t.spacing.s4);
+        let variant = [("variant", self.variant.as_str())];
+        let mut axes = Vec::new();
+        for declaration in theme.declarations("section", &variant, None) {
+            if let rustryx_theme::Declaration::Style(prop) = declaration {
+                match prop {
+                    rustryx_theme::StyleProp::PaddingInline(..)
+                    | rustryx_theme::StyleProp::PaddingBlock(..) => axes.push(prop.clone()),
+                    prop => rustryx_theme::apply_style(el.style(), prop),
+                }
+            }
+        }
+        if let Some(step) =
+            rustryx_primitives::context::use_layer_context::<SectionPaddingPropagated>(cx)
+                .and_then(|p| p.0)
+        {
+            el = el.p(step.token(t));
+        }
+        for prop in &axes {
+            rustryx_theme::apply_style(el.style(), prop);
+        }
         el = self.padding.apply(el, t, dir);
         // Inside a container it escapes the container's padding for an edge-to-edge
         // fill: the inline sides always, the top as the first child and the bottom
@@ -449,18 +468,33 @@ impl RenderOnce for Section {
         let padding = container_padding(el.style(), px(0.), rem, dir);
         // Its children lay out as its own, so one sized at 100% fills it (upstream's
         // children sit straight in the section's box).
-        el.child(crate::layout::padding_container(
+        let children = crate::layout::host_children_contents(
+            self.children,
             padding,
-            None,
-            crate::layout::host_children_contents(
-                self.children,
-                padding,
-                ContainerCorners::default(),
-            ),
-            cx,
+            ContainerCorners::default(),
+        );
+        // A Section with an explicit `padding` hands it to the Sections inside that have
+        // none (upstream `sectionPaddingPropagationStyles`).
+        let children = match self.padding.all {
+            Some(step) => rustryx_primitives::provide_in_layer(
+                SectionPaddingPropagated(Some(step)),
+                children,
+                cx,
+            )
+            .into_any_element(),
+            None => children.into_any_element(),
+        };
+        el.child(crate::layout::padding_container(
+            padding, None, children, cx,
         ))
     }
 }
+
+/// The explicit `padding` of the nearest Section above, which a Section without one
+/// takes ahead of the theme's section padding (upstream `--_section-padding-propagated`).
+/// It holds in its own layer only, and a layout root unsets it.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct SectionPaddingPropagated(pub Option<SpacingStep>);
 
 // ----------------------------------------------------------------------------
 // EmptyState
@@ -468,6 +502,8 @@ impl RenderOnce for Section {
 /// A placeholder for an area with no data, upstream `EmptyState`.
 #[derive(IntoElement)]
 pub struct EmptyState {
+    /// Where it was built: its announcement state is keyed by it.
+    source: &'static std::panic::Location<'static>,
     title: SharedString,
     description: Option<SharedString>,
     icon: Option<AnyElement>,
@@ -479,8 +515,10 @@ pub struct EmptyState {
 
 impl EmptyState {
     /// Upstream `title`.
+    #[track_caller]
     pub fn new(title: impl Into<SharedString>) -> Self {
         EmptyState {
+            source: std::panic::Location::caller(),
             title: title.into(),
             description: None,
             icon: None,
@@ -525,6 +563,31 @@ impl RenderOnce for EmptyState {
         let theme = current(window, cx);
         let t = theme.tokens();
         let compact = self.compact;
+        // Not a live region: its title and description are announced once when they appear
+        // or change after the window's first frame (AST-086 FR2), and not at all inside a
+        // live container, which speaks its own content (AST-086 FR4).
+        let text: SharedString = match &self.description {
+            Some(description) => format!("{} {description}", self.title).into(),
+            None => self.title.clone(),
+        };
+        let seen = window.use_keyed_state(ElementId::CodeLocation(*self.source), cx, |_, _| {
+            None::<SharedString>
+        });
+        let previous = seen.read(cx).clone();
+        if previous.as_ref() != Some(&text) {
+            seen.update(cx, |s, _| *s = Some(text.clone()));
+            let appears_later = previous.is_some() || rustryx_primitives::page_loaded(window, cx);
+            if appears_later && !rustryx_primitives::in_live_container(cx) {
+                window.defer(cx, move |window, cx| {
+                    rustryx_primitives::announce(
+                        text,
+                        rustryx_primitives::Politeness::Polite,
+                        window,
+                        cx,
+                    );
+                });
+            }
+        }
         let mut el = div()
             .flex()
             .flex_col()
@@ -764,5 +827,124 @@ mod bleed_tests {
         // with margins of minus the container padding gives.
         assert!((left - 50.).abs() < 0.5, "left {left}");
         assert!((width - 300.).abs() < 0.5, "width {width}");
+    }
+}
+
+#[cfg(test)]
+mod padding_propagation_tests {
+    use gpui::{
+        Context, InteractiveElement, IntoElement, ParentElement, Render, Styled, TestAppContext,
+        Window, div, px,
+    };
+
+    use super::Section;
+    use crate::layout::SpacingStep;
+
+    struct Root(Option<SpacingStep>);
+
+    impl Render for Root {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let outer = match self.0 {
+                Some(step) => Section::new().padding(step),
+                None => Section::new(),
+            };
+            outer.child(Section::new().child(div().debug_selector(|| "probe".into()).size(px(10.))))
+        }
+    }
+
+    fn probe_left(step: Option<SpacingStep>, cx: &mut TestAppContext) -> f32 {
+        let (_, cx) = cx.add_window_view(move |_, _| Root(step));
+        cx.run_until_parked();
+        f32::from(cx.debug_bounds("probe").expect("the probe draws").origin.x)
+    }
+
+    #[gpui::test]
+    fn a_section_without_padding_takes_its_ancestors_explicit_padding(cx: &mut TestAppContext) {
+        cx.update(rustryx_theme::init);
+        // The nested Section escapes its parent's padding, so its content starts at its
+        // own padding: the parent's explicit step 8 (32px) rather than the default 4.
+        let left = probe_left(Some(SpacingStep::S8), cx);
+        assert!((left - 32.).abs() < 0.5, "left {left}");
+    }
+
+    #[gpui::test]
+    fn a_section_without_padding_under_a_default_section_keeps_the_default(
+        cx: &mut TestAppContext,
+    ) {
+        cx.update(rustryx_theme::init);
+        let left = probe_left(None, cx);
+        assert!((left - 16.).abs() < 0.5, "left {left}");
+    }
+}
+
+#[cfg(test)]
+mod empty_state_announce_tests {
+    use gpui::{Context, IntoElement, ParentElement, Render, TestAppContext, Window, div};
+    use rustryx_primitives::{Politeness, announce::announcement, announcer};
+
+    use super::EmptyState;
+
+    struct Host {
+        later: bool,
+        live: bool,
+    }
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let later = self
+                .later
+                .then(|| EmptyState::new("No messages").description("All caught up"));
+            let content = div().child(EmptyState::new("Nothing yet")).children(later);
+            let content = if self.live {
+                rustryx_primitives::provide_live_container(content, cx).into_any_element()
+            } else {
+                content.into_any_element()
+            };
+            div().child(announcer()).child(content)
+        }
+    }
+
+    fn polite(cx: &mut gpui::VisualTestContext) -> String {
+        cx.update(|window, cx| announcement(Politeness::Polite, window, cx).to_string())
+    }
+
+    // AST-086 FR2: present at the first frame, it says nothing; appearing later, it is
+    // announced once.
+    #[gpui::test]
+    fn an_empty_state_that_appears_later_is_announced(cx: &mut TestAppContext) {
+        cx.update(rustryx_theme::init);
+        let (host, cx) = cx.add_window_view(|_, _| Host {
+            later: false,
+            live: false,
+        });
+        cx.run_until_parked();
+        assert_eq!(polite(cx), "");
+        host.update(cx, |h, cx| {
+            h.later = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        assert_eq!(polite(cx), "No messages All caught up");
+    }
+
+    // AST-086 FR4: inside a live container, the container speaks its content.
+    #[gpui::test]
+    fn an_empty_state_inside_a_live_container_says_nothing(cx: &mut TestAppContext) {
+        cx.update(rustryx_theme::init);
+        let (host, cx) = cx.add_window_view(|_, _| Host {
+            later: false,
+            live: true,
+        });
+        cx.run_until_parked();
+        host.update(cx, |h, cx| {
+            h.later = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        assert_eq!(polite(cx), "");
     }
 }

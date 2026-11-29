@@ -475,3 +475,283 @@ fn a_pointers_add_keeps_add_under_the_pointer(cx: &mut TestAppContext) {
         "{add:?} then {after:?}"
     );
 }
+
+// ---- The owner's handle option (AST-103 FR1's `handle`) ---------------------------
+
+fn handled(handle: rustryx_components::reorderable::ReorderHandleOptions) -> Options {
+    Options {
+        reorder: Some(create_reorderable(
+            ReorderableOptions::new(|_, _, _| {}).handle(handle),
+        )),
+        ..Options::default()
+    }
+}
+
+/// The opacity the element `selector` was last painted with.
+fn painted_opacity(r: &mut Rig<'_>, selector: &str) -> f32 {
+    r.cx.update(|window, _| {
+        window
+            .painted_elements()
+            .iter()
+            .find(|e| e.selector.as_deref() == Some(selector))
+            .map(|e| e.opacity)
+            .unwrap_or_else(|| panic!("{selector} was not painted"))
+    })
+}
+
+fn drawn_at(r: &mut Rig<'_>, selector: &str) -> gpui::Bounds<gpui::Pixels> {
+    r.settle();
+    r.cx.debug_bounds(Box::leak(selector.to_string().into_boxed_str()))
+        .unwrap_or_else(|| panic!("{selector} is drawn"))
+}
+
+#[gpui::test]
+fn fr1_list_input_handles_show_on_hover_or_focus_by_default(cx: &mut TestAppContext) {
+    use rustryx_components::reorderable::ReorderHandleOptions;
+    let mut r = rig(cx, three(), handled(ReorderHandleOptions::default()));
+    r.cx.update(|window, _| window.set_record_painted_elements(true));
+    r.settle();
+    assert_eq!(
+        painted_opacity(&mut r, "guests-records-reorder-a"),
+        0.,
+        "hidden at rest, in Remove's cell"
+    );
+    let row = drawn_at(&mut r, "guests-record-a");
+    r.cx.simulate_mouse_move(row.center(), None, Modifiers::none());
+    r.settle();
+    r.settle();
+    assert_eq!(painted_opacity(&mut r, "guests-records-reorder-a"), 1.);
+    // At the end, after Remove.
+    let remove = drawn_at(&mut r, "guests-remove-a");
+    assert!(drawn_at(&mut r, "guests-records-reorder-a").left() >= remove.right());
+}
+
+#[gpui::test]
+fn fr1_always_shows_the_handle_and_remove_beside_it_at_the_end(cx: &mut TestAppContext) {
+    use rustryx_components::reorderable::{HandleRevealBehavior, ReorderHandleOptions};
+    let mut r = rig(
+        cx,
+        three(),
+        handled(ReorderHandleOptions::default().reveal_behavior(HandleRevealBehavior::Always)),
+    );
+    r.cx.update(|window, _| window.set_record_painted_elements(true));
+    r.settle();
+    assert_eq!(painted_opacity(&mut r, "guests-records-reorder-a"), 1.);
+    assert_eq!(
+        painted_opacity(&mut r, "guests-remove-a"),
+        1.,
+        "the cell they share does not fade"
+    );
+}
+
+#[gpui::test]
+fn fr1_placement_start_starts_each_record_with_the_handle_before_its_first_field(
+    cx: &mut TestAppContext,
+) {
+    use rustryx_components::reorderable::{HandlePlacement, ReorderHandleOptions};
+    let mut r = rig(
+        cx,
+        three(),
+        handled(ReorderHandleOptions::default().placement(HandlePlacement::Start)),
+    );
+    r.cx.update(|window, _| window.set_record_painted_elements(true));
+    r.settle();
+    let handle = drawn_at(&mut r, "guests-records-reorder-a");
+    let record = drawn_at(&mut r, "guests-record-a");
+    let remove = drawn_at(&mut r, "guests-remove-a");
+    assert!(
+        handle.right() <= record.left() + px(1.),
+        "before the record"
+    );
+    assert!(handle.left() < remove.left());
+    // It fades with its record, and keeps its tab stop while hidden.
+    assert_eq!(painted_opacity(&mut r, "guests-records-reorder-a"), 0.);
+    r.cx.simulate_keystrokes("tab");
+    r.settle();
+    r.settle();
+    let focused = r.cx.update(|window, _| {
+        window
+            .painted_elements()
+            .iter()
+            .find(|e| e.selector.as_deref() == Some("guests-records-reorder-a"))
+            .map(|e| (e.focused, e.opacity))
+    });
+    assert_eq!(
+        focused,
+        Some((true, 1.)),
+        "Tab reaches it, and focus shows it"
+    );
+}
+
+#[gpui::test]
+fn fr1_a_hanging_start_handle_takes_no_track_and_the_group_keeps_its_room(cx: &mut TestAppContext) {
+    use rustryx_components::reorderable::{HandlePlacement, ReorderHandleOptions};
+    let mut r = rig(
+        cx,
+        three(),
+        handled(ReorderHandleOptions::default().placement(HandlePlacement::Start)),
+    );
+    let group = drawn_at(&mut r, "list-input");
+    let record = drawn_at(&mut r, "guests-record-a");
+    let handle = drawn_at(&mut r, "guests-records-reorder-a");
+    // Outside a container that publishes its padding, the records move in by the
+    // whole room: the grip and its target's reach on both sides.
+    assert_eq!(record.left() - group.left(), px(24.));
+    assert_eq!(
+        handle.left(),
+        group.left(),
+        "its target from the group's edge"
+    );
+    assert_eq!(handle.right(), record.left(), "to the first field");
+}
+
+#[gpui::test]
+fn fr1_a_start_handle_that_always_shows_has_a_track_and_the_label_lines_up_past_it(
+    cx: &mut TestAppContext,
+) {
+    use rustryx_components::reorderable::{
+        HandlePlacement, HandleRevealBehavior, ReorderHandleOptions,
+    };
+    let reorderable = create_reorderable(
+        ReorderableOptions::new(|_, _, _| {})
+            .is_reorderable(|k| *k != ItemKey::from("b"))
+            .handle(
+                ReorderHandleOptions::default()
+                    .placement(HandlePlacement::Start)
+                    .reveal_behavior(HandleRevealBehavior::Always),
+            ),
+    );
+    let mut r = rig(
+        cx,
+        three(),
+        Options {
+            reorder: Some(reorderable),
+            ..Options::default()
+        },
+    );
+    r.cx.update(|window, _| window.set_record_painted_elements(true));
+    let group = drawn_at(&mut r, "list-input");
+    let record = drawn_at(&mut r, "guests-record-a");
+    assert_eq!(record.left(), group.left(), "no room past the group");
+    let handle = drawn_at(&mut r, "guests-records-reorder-a");
+    assert_eq!(
+        handle.left(),
+        record.left(),
+        "its target from the record's start"
+    );
+    // A record without a handle keeps the track empty: its field lines up.
+    assert!(r.cx.debug_bounds("guests-records-reorder-b").is_none());
+    let label = r.cx.update(|window, _| {
+        window
+            .painted_elements()
+            .iter()
+            .find(|e| e.kind == "text" && e.text.as_deref() == Some("Name"))
+            .map(|e| e.bounds)
+    });
+    // The label sits past the track (the grip and its reach) and the cell's gap.
+    let label = label.expect("the column label");
+    assert_eq!(label.left(), record.left() + px(16. + 4. + 4.));
+    // So does a field of a record without a handle: its track stays empty.
+    let fields = |r: &mut Rig<'_>, key: &str| {
+        let record = drawn_at(r, &format!("guests-record-{key}"));
+        r.cx.update(|window, _| {
+            window
+                .painted_elements()
+                .iter()
+                .filter(|e| {
+                    e.kind == "div"
+                        && e.bounds.size.height == px(32.)
+                        && e.bounds.top() >= record.top()
+                        && e.bounds.bottom() <= record.bottom()
+                })
+                .map(|e| e.bounds.left())
+                .fold(px(f32::MAX), |a, b| a.min(b))
+        })
+    };
+    let (with, without) = (fields(&mut r, "a"), fields(&mut r, "b"));
+    assert!(with < px(10_000.), "a field was painted");
+    assert_eq!(with, without, "every first field starts in one column");
+}
+
+#[gpui::test]
+fn fr1_an_added_records_first_field_takes_the_focus_not_its_start_handle(cx: &mut TestAppContext) {
+    use rustryx_components::reorderable::{HandlePlacement, ReorderHandleOptions};
+    let mut r = rig(
+        cx,
+        three(),
+        handled(ReorderHandleOptions::default().placement(HandlePlacement::Start)),
+    );
+    r.click("guests-add");
+    assert_eq!(r.ids(), ["a", "b", "c", "new-1"]);
+    let handle_focused = r.cx.update(|window, _| {
+        window
+            .painted_elements()
+            .iter()
+            .any(|e| e.selector.as_deref() == Some("guests-records-reorder-new-1") && e.focused)
+    });
+    assert!(!handle_focused);
+}
+
+#[gpui::test]
+fn a_record_that_takes_the_first_place_glides_its_fields_from_where_they_were_shown(
+    cx: &mut TestAppContext,
+) {
+    use gpui::{MouseButton, point};
+    // The owner applies each move to the value, as an app does.
+    let owner: Rc<RefCell<Option<Entity<Vec<Guest>>>>> = Rc::default();
+    let o = owner.clone();
+    let reorderable = create_reorderable(ReorderableOptions::new(move |mv, _, cx| {
+        let ItemKey::Text(key) = &mv.key else {
+            return;
+        };
+        if let Some(value) = o.borrow().as_ref() {
+            value.update(cx, |v, cx| {
+                if let Some(from) = v.iter().position(|g| g.id == *key) {
+                    let moved = v.remove(from);
+                    v.insert(mv.to, moved);
+                    cx.notify();
+                }
+            });
+        }
+    }));
+    let mut r = rig(
+        cx,
+        three(),
+        Options {
+            reorder: Some(reorderable),
+            ..Options::default()
+        },
+    );
+    *owner.borrow_mut() = Some(r.value.clone());
+    let b = drawn_at(&mut r, "guests-record-b");
+    // The first record carries the column labels above its fields.
+    let label = r.cx.update(|window, cx| {
+        let theme = rustryx_theme::current(window, cx);
+        let t = theme.tokens();
+        let rem = window.rem_size();
+        t.text.label.size.to_pixels(rem) * t.text.label.leading + t.spacing.s0_5.to_pixels(rem)
+    });
+    let handle = drawn_at(&mut r, "guests-records-reorder-a").center();
+    r.cx.simulate_mouse_down(handle, MouseButton::Left, Modifiers::none());
+    let to = point(handle.x, b.bottom() - px(2.));
+    for i in 1..=6 {
+        let y = handle.y + (to.y - handle.y) * (i as f32 / 6.);
+        r.cx.simulate_mouse_move(
+            point(handle.x, y),
+            Some(MouseButton::Left),
+            Modifiers::none(),
+        );
+        r.cx.run_until_parked();
+    }
+    r.cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+    r.cx.run_until_parked();
+    assert_eq!(r.ids(), ["b", "a", "c"]);
+    let shown = r.cx.debug_bounds("guests-record-b").expect("drawn");
+    // b is first now, with the labels; its fields start where they were shown.
+    assert!(
+        (shown.top() + label - b.top()).abs() < px(1.),
+        "b's fields stay put: {:?} + {label:?} vs {:?}",
+        shown.top(),
+        b.top()
+    );
+}

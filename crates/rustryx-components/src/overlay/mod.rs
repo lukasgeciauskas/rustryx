@@ -86,7 +86,7 @@ pub use toast::{
     Toast, ToastCollision, ToastDismissReason, ToastHandle, ToastOptions, ToastPosition, ToastType,
     ToastViewport, show_toast,
 };
-pub(crate) use tooltip::tooltip_description;
+pub(crate) use tooltip::tooltip_describes;
 pub use tooltip::{FocusTrigger, Tooltip, TooltipContent, TooltipController, TouchTrigger};
 
 use gpui::{AnyElement, ElementId, IntoElement, SharedString};

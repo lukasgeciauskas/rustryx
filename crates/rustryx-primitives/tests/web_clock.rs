@@ -13,6 +13,11 @@ const ALLOWED: &[(&str, &str)] = &[
         "crates/rustryx-primitives/src/media/windows.rs",
         "Windows-only tests",
     ),
+    // GStreamer's smoke tests run on Linux only.
+    (
+        "crates/rustryx-primitives/src/media/linux.rs",
+        "Linux-only tests",
+    ),
     // A test's time budget, never built for the browser.
     (
         "crates/rustryx-theme/src/authoring/status_roles.rs",

@@ -250,6 +250,7 @@ fn copy_button(
         .variant(ButtonVariant::Ghost)
         .size(ElementSize::Sm)
         .tooltip(tooltip)
+        .tooltip_in_name()
         .on_click(move |_, window, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(value.to_string()));
             let now = cx.background_executor().now();

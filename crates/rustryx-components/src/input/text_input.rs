@@ -517,6 +517,7 @@ impl RenderOnce for TextInput {
                 .variant(ButtonVariant::Ghost)
                 .size(ElementSize::Sm)
                 .tooltip(i18n.t("@astryx.inputClearButton.tooltip"))
+                .tooltip_in_name()
                 .h(px(20.))
                 // FR5: commit '' through the change pipeline, then focus the field.
                 .on_click(move |_, window, cx| {

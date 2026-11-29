@@ -76,16 +76,35 @@ pub struct Headless {
 impl Headless {
     /// A headless app whose assets (icons, fonts, images) come from `assets`.
     pub fn new(assets: impl AssetSource) -> Self {
+        Self::with_renderer(assets, true)
+    }
+
+    /// A headless app that draws no pictures: layout, the element and accessibility
+    /// trees, input and scripts work as in [`Headless::new`], with no GPU or software
+    /// renderer started (`snapshot` returns nothing). It starts faster, and runs where
+    /// the platform's renderer cannot start (a GPU driver that fails, such as Mesa's
+    /// software Vulkan under WSL 1).
+    pub fn without_pictures(assets: impl AssetSource) -> Self {
+        Self::with_renderer(assets, false)
+    }
+
+    fn with_renderer(assets: impl AssetSource, pictures: bool) -> Self {
         let renderer_error = std::rc::Rc::new(std::cell::RefCell::new(None));
         let failed = renderer_error.clone();
         let cx = HeadlessAppContext::with_platform(
             gpui_platform::headless_text_system(),
             Arc::new(assets),
-            move || match gpui_platform::current_headless_renderer() {
-                Ok(renderer) => Ok(renderer),
-                Err(error) => {
-                    *failed.borrow_mut() = Some(format!("{error:#}"));
-                    Ok(None)
+            move || {
+                if !pictures {
+                    *failed.borrow_mut() = Some("this run draws no pictures".to_string());
+                    return Ok(None);
+                }
+                match gpui_platform::current_headless_renderer() {
+                    Ok(renderer) => Ok(renderer),
+                    Err(error) => {
+                        *failed.borrow_mut() = Some(format!("{error:#}"));
+                        Ok(None)
+                    }
                 }
             },
         );

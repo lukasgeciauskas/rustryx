@@ -27,6 +27,43 @@ const EXTRA_LOCALES = [
   'zh', 'zh-Hant',
 ];
 
+// Gregorian range forms (`Intl.DateTimeFormat.prototype.formatRangeToParts`) for
+// {year: 'numeric', month: 'short', day: 'numeric'}, which ICU4X cannot write (it has
+// no interval patterns): for each greatest difference (day, month, year) a list of
+// parts, each a field with the range end it comes from (`shared`, `startRange`,
+// `endRange`) and its sample text (in Latin digits, so a field's form shows: a numeric
+// or named month, a padded day), or a literal. The port writes each run of fields from
+// one end as a CLDR pattern with ICU4X.
+const RANGE_SAMPLES = {
+  d: ['2024-03-09', '2024-03-10'],
+  M: ['2024-03-09', '2024-04-10'],
+  y: ['2024-12-30', '2025-01-02'],
+};
+
+function dateRangeTemplates(tag) {
+  const format = new Intl.DateTimeFormat(tag, {
+    year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC', calendar: 'gregory',
+    numberingSystem: 'latn',
+  });
+  const medium = {};
+  for (const [difference, [start, end]] of Object.entries(RANGE_SAMPLES)) {
+    medium[difference] = format
+      .formatRangeToParts(new Date(start + 'T00:00:00Z'), new Date(end + 'T00:00:00Z'))
+      .map(part =>
+        part.type === 'literal'
+          ? ['literal', '', part.value]
+          : [part.type, part.source, part.value],
+      );
+  }
+  // One date alone, so the port can tell whether its own date parts take the same shape.
+  medium.single = format
+    .formatToParts(new Date(RANGE_SAMPLES.d[0] + 'T00:00:00Z'))
+    .map(part =>
+      part.type === 'literal' ? ['literal', '', part.value] : [part.type, 'shared', part.value],
+    );
+  return {medium};
+}
+
 async function importTs(file) {
   return import(pathToFileURL(file).href);
 }
@@ -52,6 +89,7 @@ export async function exportCldr(root, specDir, warnings) {
 
   const calendarNames = {};
   const weekOfYear = {};
+  const dateRanges = {};
   for (const tag of [...tags].sort()) {
     const calendars = new Intl.DisplayNames(tag, {type: 'calendar'});
     const resolved = new Intl.Locale(calendars.resolvedOptions().locale).language;
@@ -61,10 +99,12 @@ export async function exportCldr(root, specDir, warnings) {
     }
     calendarNames[tag] = Object.fromEntries(CALENDARS.map(id => [id, calendars.of(id) ?? id]));
     weekOfYear[tag] = new Intl.DisplayNames(tag, {type: 'dateTimeField'}).of('weekOfYear') ?? 'week';
+    dateRanges[tag] = dateRangeTemplates(tag);
   }
 
   const data = {
     calendarNames,
+    dateRanges,
     intl: `node ${process.version}, ICU ${process.versions.icu}, CLDR ${process.versions.cldr}`,
     standaloneMonthCapitalLanguages: [...standaloneMonthCapitalLanguages].sort(),
     weekdayHeaderNames: weekdayHeaderNamesByLocale,

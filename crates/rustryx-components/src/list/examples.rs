@@ -203,7 +203,10 @@ fn animated(window: &mut Window, cx: &mut App) -> AnyElement {
 /// reorder mode for the arrow keys; the button starts the mode from the app.
 fn reorderable(window: &mut Window, cx: &mut App) -> AnyElement {
     use crate::button::Button;
-    use crate::reorderable::{ItemKey, ReorderableOptions, create_reorderable};
+    use crate::reorderable::{
+        HandlePlacement, HandleRevealBehavior, ItemKey, ReorderHandleOptions, ReorderableOptions,
+        create_reorderable,
+    };
     let items = window.use_keyed_state("list-reorder-items", cx, |_, _| {
         vec!["Eggs", "Milk", "Bread", "Butter", "Jam"]
     });
@@ -220,6 +223,35 @@ fn reorderable(window: &mut Window, cx: &mut App) -> AnyElement {
         window.refresh();
     }));
     let start = object.clone();
+    // The handle option: at each row's start, shown while the row is hovered or holds
+    // the focus, hanging outside the rows' text (and always shown under a finger).
+    let chores = window.use_keyed_state("list-reorder-chores", cx, |_, _| {
+        vec![
+            "Water the plants",
+            "Fold the laundry",
+            "Take out the bins",
+            "Sweep the porch",
+        ]
+    });
+    let chores_order = chores.clone();
+    let adaptive = create_reorderable(
+        ReorderableOptions::new(move |m, window, cx| {
+            chores_order.update(cx, |items, _| {
+                if let ItemKey::Text(key) = &m.key
+                    && let Some(from) = items.iter().position(|i| *i == key.as_ref())
+                {
+                    let item = items.remove(from);
+                    items.insert(m.to, item);
+                }
+            });
+            window.refresh();
+        })
+        .handle(
+            ReorderHandleOptions::default()
+                .placement(HandlePlacement::Start)
+                .reveal_behavior(HandleRevealBehavior::Adaptive),
+        ),
+    );
     Stack::vertical()
         .gap(SpacingStep::S3)
         .child(
@@ -229,18 +261,35 @@ fn reorderable(window: &mut Window, cx: &mut App) -> AnyElement {
             ),
         )
         .child(
-            Card::new().w(px(320.)).child(
-                List::new("groceries")
-                    .label("Groceries")
-                    .dividers(true)
-                    .reorderable(object)
-                    .children(
-                        items
-                            .read(cx)
-                            .iter()
-                            .map(|name| ListItem::new(*name, *name).item_key(*name)),
+            Stack::horizontal()
+                .gap(SpacingStep::S4)
+                .child(
+                    Card::new().w(px(320.)).child(
+                        List::new("groceries")
+                            .label("Groceries")
+                            .dividers(true)
+                            .reorderable(object)
+                            .children(
+                                items
+                                    .read(cx)
+                                    .iter()
+                                    .map(|name| ListItem::new(*name, *name).item_key(*name)),
+                            ),
                     ),
-            ),
+                )
+                .child(
+                    Card::new().w(px(320.)).child(
+                        List::new("chores")
+                            .label("Chores")
+                            .dividers(true)
+                            .reorderable(adaptive)
+                            .children(chores.read(cx).iter().map(|name| {
+                                ListItem::new(*name, *name)
+                                    .item_key(*name)
+                                    .description("Start handle, shown on hover")
+                            })),
+                    ),
+                ),
         )
         .into_any_element()
 }

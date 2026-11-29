@@ -908,6 +908,9 @@ struct MenuState {
     submenu: Option<usize>,
     /// The row drilled into.
     drilled: Option<usize>,
+    /// Its item's id: a drilled level follows its row by id as the items change
+    /// (DropdownMenu FR25).
+    drilled_id: Option<SharedString>,
     /// Where focus enters the next nested level.
     focus_nested: Option<Initial>,
     /// A row (focus index) to focus next frame: after stepping back.
@@ -935,6 +938,7 @@ impl MenuState {
             generation: 0,
             submenu: None,
             drilled: None,
+            drilled_id: None,
             focus_nested: None,
             refocus: None,
             hover_opened_at: None,
@@ -955,6 +959,7 @@ impl MenuState {
         self.generation = generation;
         self.submenu = None;
         self.drilled = None;
+        self.drilled_id = None;
         self.focus_nested = None;
         self.refocus = None;
         self.pending = None;
@@ -1158,11 +1163,41 @@ impl RenderOnce for MenuList {
         }
         flatten(&self.entries, &mut rows);
 
-        // A drilled level replaces this one's rows.
-        if let Some(at) = state.read(cx).drilled
-            && let Some(Row::Action(item)) = rows.get(at)
-        {
-            return self.drilled(&state, at, item, &rows, window, cx);
+        // A drilled level replaces this one's rows. It follows its row by the row's id and
+        // renders from the current items; when its row leaves them or its items go empty,
+        // this level shows, and a row that comes back later does not reopen it (FR25).
+        if let Some(at) = state.read(cx).drilled {
+            let id = state.read(cx).drilled_id.clone();
+            let found = match &id {
+                Some(id) => rows
+                    .iter()
+                    .position(|r| matches!(r, Row::Action(item) if &item.id == id)),
+                None => Some(at),
+            }
+            .filter(
+                |&i| matches!(rows.get(i), Some(Row::Action(item)) if !item.submenu.is_empty()),
+            );
+            match found {
+                Some(i) => {
+                    if let Some(Row::Action(item)) = rows.get(i) {
+                        let item_id = item.id.clone();
+                        state.update(cx, |s, _| {
+                            s.drilled = Some(i);
+                            s.drilled_id = Some(item_id);
+                        });
+                        return self.drilled(&state, i, item, &rows, window, cx);
+                    }
+                }
+                None => {
+                    state.update(cx, |s, _| {
+                        s.drilled = None;
+                        s.drilled_id = None;
+                    });
+                    self.tree
+                        .root
+                        .update(cx, |r, _| r.drilled = r.drilled.saturating_sub(1));
+                }
+            }
         }
 
         let focusable: Vec<usize> = rows
@@ -2019,6 +2054,7 @@ impl MenuList {
         let back: MenuAction = Rc::new(move |window, cx| {
             back_state.update(cx, |s, _| {
                 s.drilled = None;
+                s.drilled_id = None;
                 s.refocus = Some(focus_index);
             });
             back_root.update(cx, |r, _| r.drilled = r.drilled.saturating_sub(1));

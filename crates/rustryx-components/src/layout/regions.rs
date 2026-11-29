@@ -127,6 +127,8 @@ pub(crate) fn layout_reset(child: impl IntoElement, cx: &App) -> AnyElement {
     let child = provide_in_layer(FrameSlot(None), child, cx).into_any_element();
     let child = provide_in_layer(KindSlot(None), child, cx).into_any_element();
     let child = provide_in_layer(PaddingSlot(None), child, cx).into_any_element();
+    let child = provide_in_layer(crate::containers::SectionPaddingPropagated(None), child, cx)
+        .into_any_element();
     provide_in_layer(LayoutDividerDefault(None), child, cx).into_any_element()
 }
 

@@ -65,6 +65,34 @@ pub fn render(spec: &Path) -> Result<String> {
             weeks[tag].as_str().unwrap_or("week")
         ));
     }
+    out.push_str("];\n\n/// Gregorian date range forms for {year, month: short, day} by locale tag, sorted\n/// by tag (`Intl.DateTimeFormat.formatRangeToParts`): one date alone, then the forms\n/// whose greatest difference is the day, the month and the year. A part is a field\n/// kind, the range end it comes from (0 shared, 1 start, 2 end) and its sample text in\n/// Latin digits, or a literal (`\"literal\"`, `\"\"` and its text).\npub const DATE_RANGE_MEDIUM: &[(&str, [&[(&str, &str, &str)]; 4])] = &[\n");
+    let ranges = data["dateRanges"].as_object().context("dateRanges")?;
+    let mut tags: Vec<&String> = ranges.keys().collect();
+    tags.sort();
+    for tag in tags {
+        let medium = &ranges[tag]["medium"];
+        let mut forms = Vec::new();
+        for key in ["single", "d", "M", "y"] {
+            let parts: Vec<String> = medium[key]
+                .as_array()
+                .with_context(|| format!("dateRanges.{tag}.medium.{key}"))?
+                .iter()
+                .map(|part| {
+                    let kind = part[0].as_str().unwrap_or_default();
+                    let source = match part[1].as_str().unwrap_or_default() {
+                        "" => "",
+                        "startRange" => "1",
+                        "endRange" => "2",
+                        _ => "0",
+                    };
+                    let text = part[2].as_str().unwrap_or_default();
+                    format!("({kind:?}, {source:?}, {text:?})")
+                })
+                .collect();
+            forms.push(format!("&[{}]", parts.join(", ")));
+        }
+        out.push_str(&format!("    ({tag:?}, [{}]),\n", forms.join(", ")));
+    }
     out.push_str("];\n");
     Ok(out)
 }

@@ -3,7 +3,8 @@
 //! row it moved from where it showed. Every glide plays the shared settle role
 //! (`springs.settle`, upstream `motion/uikit/reorder.ts`), retargeting from where the row
 //! shows at the speed it has. The offset is a translate applied at prepaint, so the
-//! layout is never read per frame and hit testing moves with the drawing. Under Reduce
+//! layout is never read per frame and hit testing moves with the drawing. A dropped row
+//! rides above the rows it passes until its glide rests ([`Raised`]). Under Reduce
 //! Motion nothing travels: with a coarse pointer a shifted row cross-fades into its new
 //! place, and otherwise rows take it at once.
 
@@ -118,6 +119,12 @@ pub(crate) struct Slide {
     release: Option<(f64, f64)>,
     /// Under Reduce Motion with a coarse pointer: when it cross-faded into its place.
     fade: Option<Instant>,
+    /// Where its content (its handle) starts inside it, this frame and the last: a row
+    /// whose own layout changes with its place (ListInput's first record carries the
+    /// column labels) glides by its content's travel, so the content starts where it
+    /// was shown (upstream's handle `insets`).
+    inset: f32,
+    last_inset: f32,
 }
 
 impl Slide {
@@ -152,6 +159,9 @@ pub(crate) struct Slides {
     /// The theme's motion tempo where the rows draw, read as they prepaint (1 until
     /// then).
     tempo: Rc<std::cell::Cell<Option<f64>>>,
+    /// The dropped row, while its glide runs: it rides above the rows it passes
+    /// (upstream's travelling mark).
+    travelling: Rc<RefCell<Option<ItemKey>>>,
 }
 
 impl Slides {
@@ -186,6 +196,37 @@ impl Slides {
         s.release = Some(velocity);
     }
 
+    /// The dropped row `key` travels: it rides above the rows it passes, on the
+    /// preview's backdrop, until its glide comes to rest.
+    pub(crate) fn travel(&self, key: &ItemKey) {
+        *self.travelling.borrow_mut() = Some(key.clone());
+    }
+
+    /// The travelling mark ends (a row grabbed again mid-glide: its preview rides above
+    /// the rows now).
+    pub(crate) fn end_travel(&self) {
+        self.travelling.borrow_mut().take();
+    }
+
+    /// Whether the row `key` travels this frame: it was dropped, and its landing waits or
+    /// its glide still runs. A glide at rest ends the mark.
+    pub(crate) fn travels(&self, key: &ItemKey, now: Instant) -> bool {
+        let mut travelling = self.travelling.borrow_mut();
+        if travelling.as_ref() != Some(key) {
+            return false;
+        }
+        let moving = self
+            .rows
+            .borrow()
+            .get(key)
+            .is_some_and(|s| s.borrow().is_moving(now));
+        if moving || self.landing.get() {
+            return true;
+        }
+        *travelling = None;
+        false
+    }
+
     /// Forgets rows no longer rendered.
     pub(crate) fn retain(&self, keys: &[ItemKey]) {
         self.rows.borrow_mut().retain(|k, _| keys.contains(k));
@@ -193,11 +234,13 @@ impl Slides {
 
     /// The row `key`, offset toward `target` (its shift while a drag passes it, else
     /// none), moving as `motion` says.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn place(
         &self,
         key: &ItemKey,
         target: (f32, f32),
         motion: SlideMotion,
+        inset: f32,
         element: AnyElement,
         cx: &App,
     ) -> AnyElement {
@@ -206,6 +249,7 @@ impl Slides {
         let slide = self.slide(key);
         let fade_opacity = {
             let mut s = slide.borrow_mut();
+            s.last_inset = std::mem::replace(&mut s.inset, inset);
             if s.target != target {
                 s.target = target;
                 match motion {
@@ -261,6 +305,64 @@ impl Slides {
     }
 }
 
+/// A row that rides above the rows it passes (upstream's travelling mark): laid out in
+/// its place, and drawn after the rest of the window, inside the clips it sits in.
+pub(crate) struct Raised {
+    pub child: Option<AnyElement>,
+}
+
+impl Element for Raised {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let child = self.child.as_mut().expect("a raised row's child");
+        (child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        _: &mut App,
+    ) {
+        if let Some(child) = self.child.take() {
+            let offset = window.element_offset();
+            let mask = window.content_mask();
+            window.defer_draw(child, offset, 1, Some(mask));
+        }
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        _: &mut Window,
+        _: &mut App,
+    ) {
+    }
+}
+
 /// A row drawn at its slide's offset, measured where it is laid out.
 struct SlideElement {
     slide: Rc<RefCell<Slide>>,
@@ -312,7 +414,8 @@ impl Element for SlideElement {
                 && let Some(last) = s.origin
                 && last != bounds.origin
             {
-                let moved = last - bounds.origin;
+                let mut moved = last - bounds.origin;
+                moved.y += px(s.last_inset - s.inset);
                 let target = s.target;
                 match s.release.take() {
                     Some((vx, vy)) => {

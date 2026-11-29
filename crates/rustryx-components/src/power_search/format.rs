@@ -5,7 +5,7 @@ use gpui::SharedString;
 use rustryx_i18n::{Arg, I18n, InstantFormat, TimeZoneChoice};
 use unicode_segmentation::UnicodeSegmentation;
 
-use super::model::{EnumItem, FilterValue, OperatorValue};
+use super::model::{DateTimeRange, DateTimeRangePart, EnumItem, FilterValue, OperatorValue};
 
 /// Upstream `truncateCharacters`: at most `max` user-perceived characters,
 /// the ellipsis included.
@@ -163,6 +163,27 @@ fn units(op: &OperatorValue) -> Option<&SharedString> {
     }
 }
 
+/// Upstream `formatDateRange`: each part's calendar day in the zone
+/// [`resolve_date_zone`] names, as the range editor reads it, in the locale's range form
+/// (the fields both days share once, one day alone when both fall on it). A `NOW` or
+/// `RELATIVE` part resolves to an instant first. There is no server render here, so the
+/// clock can always be read.
+pub fn format_date_range(range: &DateTimeRange, timezone_id: Option<&str>, t18: &I18n) -> String {
+    let now = web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or_default();
+    let zone = resolve_date_zone(timezone_id, true);
+    let day =
+        |part: &DateTimeRangePart| rustryx_i18n::datetime::day_of_instant(part.resolve(now), &zone);
+    rustryx_i18n::date::format_date_range(
+        day(&range.start),
+        day(&range.end),
+        t18.locale(),
+        t18.calendar_system(),
+    )
+}
+
 /// Upstream `formatFilterValue`: a value as the editor and the sheet's
 /// rows read it.
 pub fn format_filter_value(
@@ -225,9 +246,9 @@ pub fn format_filter_value(
             max_length,
         ),
         FilterValue::DateRelative(v) => relative_date_label(op, v, t18),
-        FilterValue::DateRange(_) => t18
-            .t("@astryx.powersearch.valueEditor.dateRange")
-            .to_string(),
+        FilterValue::DateRange(range) => {
+            truncate(&format_date_range(range, timezone_id, t18), max_length)
+        }
         FilterValue::Custom(v) => match op {
             OperatorValue::Custom { text, .. } => truncate(&text(v), max_length),
             _ => v.to_string(),
@@ -357,10 +378,10 @@ pub fn format_token_value(
         FilterValue::DateRelative(v) => {
             Some(truncate_token(&relative_date_label(op, v, t18), max_length))
         }
-        FilterValue::DateRange(_) => Some(
-            t18.t("@astryx.powersearch.valueEditor.dateRange")
-                .to_string(),
-        ),
+        FilterValue::DateRange(range) => Some(truncate_token(
+            &format_date_range(range, timezone_id, t18),
+            max_length,
+        )),
         FilterValue::Custom(v) => Some(match op {
             OperatorValue::Custom { text, .. } => truncate_token(&text(v), max_length),
             _ => v.to_string(),
@@ -387,6 +408,43 @@ mod tests {
         assert_eq!(truncate_characters("abcdef", 6, "…"), "abcdef");
         assert_eq!(truncate_characters("abcdefg", 6, "…"), "abcde…");
         assert_eq!(truncate_characters("👍🏽👍🏽👍🏽", 2, "…"), "👍🏽…");
+    }
+
+    // Upstream formatFilterValue.test.ts "a date range reads each part as its calendar day"
+    // (FR12, FR25).
+    #[test]
+    fn a_date_range_reads_each_part_as_its_calendar_day() {
+        let t = I18n::new("en");
+        let at = |s: i64| DateTimeRangePart::Absolute { unix_seconds: s };
+        let range = |a: i64, b: i64| DateTimeRange {
+            start: at(a),
+            end: at(b),
+        };
+        let read = |r: &DateTimeRange, zone: Option<&str>| {
+            format_date_range(r, zone, &t).replace(char::is_whitespace, " ")
+        };
+        // 2024-03-09 and 2024-03-10, 00:00 UTC.
+        assert_eq!(
+            read(&range(1_709_942_400, 1_710_028_800), None),
+            "Mar 9 – 10, 2024"
+        );
+        // 03:00 UTC on March 10 and 11 is the evening of March 9 and 10 in Los Angeles.
+        assert_eq!(
+            read(
+                &range(1_710_039_600, 1_710_126_000),
+                Some("America/Los_Angeles")
+            ),
+            "Mar 9 – 10, 2024"
+        );
+        // Across a year end, and one day once.
+        assert_eq!(
+            read(&range(1_735_516_800, 1_735_776_000), None),
+            "Dec 30, 2024 – Jan 2, 2025"
+        );
+        assert_eq!(
+            read(&range(1_709_942_400, 1_709_942_400), None),
+            "Mar 9, 2024"
+        );
     }
 
     #[test]

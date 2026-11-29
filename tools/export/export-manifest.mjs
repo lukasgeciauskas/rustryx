@@ -47,7 +47,8 @@ export async function exportManifest(root, specDir, warnings) {
         warnings.push(`manifest: ${path.relative(root, file)}: ${error.message}; left out`);
         continue;
       }
-      const docs = [module.docs].flat().filter(Boolean);
+      // A doc module exports `docs`, or only a default export (a hook's doc).
+      const docs = [module.docs ?? module.default].flat().filter(Boolean);
       const dense = [module.docsDense].flat().filter(Boolean);
       // A dense doc is usually a nameless overlay on the file's one doc.
       const denseFor = doc =>

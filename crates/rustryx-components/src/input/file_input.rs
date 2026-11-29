@@ -788,6 +788,7 @@ impl RenderOnce for FileInput {
             .variant(ButtonVariant::Ghost)
             .size(ElementSize::Sm)
             .tooltip(i18n.t("@astryx.inputClearButton.tooltip"))
+            .tooltip_in_name()
             .h(px(20.))
             .on_click(move |_, window, cx| {
                 state.update(cx, |s, _| s.validation_error = None);

@@ -376,6 +376,7 @@ pub struct MultiSelector {
     disabled_message: Option<SharedString>,
     label_hidden: bool,
     description: Option<SharedString>,
+    label_tooltip: Option<SharedString>,
     optional: bool,
     required: bool,
     loading: bool,
@@ -431,6 +432,7 @@ impl MultiSelector {
             disabled_message: None,
             label_hidden: false,
             description: None,
+            label_tooltip: None,
             optional: false,
             required: false,
             loading: false,
@@ -475,6 +477,10 @@ impl MultiSelector {
         ?empty_text: SharedString,
         /// Upstream `emptySearchText`.
         ?empty_search_text: SharedString,
+        /// Upstream `labelTooltip`: an info icon at the end of the label with this
+        /// tooltip. No effect inside an InputGroup (set the group's `label_tooltip`) or
+        /// with `render_trigger`, where MultiSelector renders no label of its own.
+        ?label_tooltip: SharedString,
         /// Upstream `hasCreate`: with search, a Create row (FR9).
         !create,
         /// Upstream `isDisabled`.
@@ -1552,6 +1558,9 @@ impl RenderOnce for MultiSelector {
         if let Some(status) = self.status {
             field = field.status(status);
         }
+        if let Some(tooltip) = self.label_tooltip {
+            field = field.label_tooltip(tooltip);
+        }
         if let Some(width) = self.width {
             field = field.width(width);
         }
@@ -2372,9 +2381,16 @@ impl MultiSelector {
             .text_direction(crate::gpui_direction(rustryx_i18n::use_direction(cx)))
             .track_scroll(&scroll)
             .p(t.spacing.s1)
-            .role(if grid { Role::Grid } else { Role::ListBox })
+            // AR2: with no options the popup is a group, named as the listbox is (an
+            // empty listbox or grid is invalid), and the empty message is its content;
+            // with options it keeps its one role.
+            .role(match (empty, grid) {
+                (true, _) => Role::Group,
+                (false, true) => Role::Grid,
+                (false, false) => Role::ListBox,
+            })
             .aria_label(self.label.clone())
-            .aria_multiselectable(true)
+            .when(!empty, |el| el.aria_multiselectable(true))
             .child(crate::gestures::scroller::scroll_begin(
                 ElementId::Name(format!("{}-listbox", self.id).into()),
                 Some(&scroll),

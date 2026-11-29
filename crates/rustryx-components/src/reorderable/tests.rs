@@ -535,7 +535,64 @@ fn fr9_a_reorder_mode_move_under_shift_slides_the_rows_into_place(cx: &mut TestA
 }
 
 #[gpui::test]
-fn fr9_a_mouse_drop_behind_the_insertion_line_lands_at_once(cx: &mut TestAppContext) {
+fn fr3_a_mouse_drop_glides_the_rows_into_place_as_under_a_finger(cx: &mut TestAppContext) {
+    let (cx, s) = host(cx, &FOUR, |_| {});
+    let eggs = handle(cx, "Eggs");
+    let from = eggs.center();
+    let (milk, bread) = (handle(cx, "Milk"), handle(cx, "Bread"));
+    drag(cx, from, point(from.x, bread.center().y + px(1.)));
+    cx.simulate_mouse_up(
+        point(from.x, bread.center().y),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    settle(cx);
+    assert_eq!(moves(&s.log), [("Text(\"Eggs\")".to_string(), 2)]);
+    // The rows it passed glide up from their old places.
+    let passed = handle(cx, "Milk").top();
+    assert!(
+        passed > eggs.top() + px(1.) && passed <= milk.top() + px(1.),
+        "Milk starts from where it was: {passed:?}"
+    );
+    wait(cx, 1000);
+    assert_eq!(
+        handle(cx, "Eggs").top(),
+        bread.top(),
+        "at rest in its place"
+    );
+    assert_eq!(handle(cx, "Milk").top(), eggs.top());
+}
+
+#[gpui::test]
+fn fr3_a_dropped_row_rides_above_the_rows_it_passes_until_it_rests(cx: &mut TestAppContext) {
+    let (cx, _) = host(cx, &FOUR, |_| {});
+    let from = handle(cx, "Eggs").center();
+    let bread = handle(cx, "Bread");
+    drag(cx, from, point(from.x, bread.center().y + px(1.)));
+    assert!(
+        !shown(cx, "groceries-reorder-travelling-Eggs"),
+        "dragged, its preview rides above"
+    );
+    cx.simulate_mouse_up(
+        point(from.x, bread.center().y),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    settle(cx);
+    assert!(
+        shown(cx, "groceries-reorder-travelling-Eggs"),
+        "the dropped row travels"
+    );
+    assert!(!shown(cx, "groceries-reorder-travelling-Milk"));
+    wait(cx, 1500);
+    assert!(
+        !shown(cx, "groceries-reorder-travelling-Eggs"),
+        "the mark ends once the glide rests"
+    );
+}
+
+#[gpui::test]
+fn fr3_a_row_grabbed_again_mid_glide_stops_travelling(cx: &mut TestAppContext) {
     let (cx, s) = host(cx, &FOUR, |_| {});
     let from = handle(cx, "Eggs").center();
     let bread = handle(cx, "Bread");
@@ -546,8 +603,59 @@ fn fr9_a_mouse_drop_behind_the_insertion_line_lands_at_once(cx: &mut TestAppCont
         Modifiers::none(),
     );
     settle(cx);
+    assert_eq!(*s.items.borrow(), ["Milk", "Bread", "Eggs", "Jam"]);
+    let again = handle(cx, "Eggs").center();
+    drag(cx, again, point(again.x, again.y + px(2.)));
+    assert!(!shown(cx, "groceries-reorder-travelling-Eggs"));
+    cx.simulate_mouse_up(
+        point(again.x, again.y + px(2.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    wait(cx, 1500);
+    assert_eq!(*s.items.borrow(), ["Milk", "Bread", "Eggs", "Jam"]);
+    assert!(!shown(cx, "groceries-reorder-travelling-Eggs"));
+}
+
+#[gpui::test]
+fn fr3_under_reduced_motion_a_dropped_row_does_not_travel(cx: &mut TestAppContext) {
+    let (cx, s) = host(cx, &FOUR, |_| {});
+    cx.update(|_, cx| rustryx_primitives::set_reduced_motion(true, cx));
+    let from = handle(cx, "Eggs").center();
+    let bread = handle(cx, "Bread");
+    drag(cx, from, point(from.x, bread.center().y + px(1.)));
+    cx.simulate_mouse_up(
+        point(from.x, bread.center().y),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    settle(cx);
     assert_eq!(moves(&s.log), [("Text(\"Eggs\")".to_string(), 2)]);
-    assert_eq!(handle(cx, "Eggs").top(), bread.top(), "no glide");
+    assert!(!shown(cx, "groceries-reorder-travelling-Eggs"));
+    assert_eq!(handle(cx, "Eggs").top(), bread.top(), "in place at once");
+}
+
+#[gpui::test]
+fn fr3_with_a_mouse_a_cancel_and_a_reorder_mode_move_land_at_once(cx: &mut TestAppContext) {
+    let (cx, s) = host(cx, &FOUR, |_| {});
+    let (eggs, milk) = (handle(cx, "Eggs"), handle(cx, "Milk"));
+    click(cx, eggs.center());
+    press(cx, "down");
+    assert_eq!(*s.items.borrow(), ["Milk", "Eggs", "Bread", "Jam"]);
+    assert_eq!(
+        handle(cx, "Eggs").top(),
+        milk.top(),
+        "the move lands at once"
+    );
+    press(cx, "escape");
+    let from = handle(cx, "Eggs").center();
+    drag(cx, from, point(from.x, from.y + px(60.)));
+    press(cx, "escape");
+    assert_eq!(
+        handle(cx, "Eggs").top(),
+        milk.top(),
+        "the cancel puts it back at once"
+    );
 }
 
 #[gpui::test]

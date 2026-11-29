@@ -24,6 +24,11 @@ pub const TABLE_SORT_INDICATOR: &str = "table-sort-indicator";
 /// Row expansion's chevron; states `expanded` and `collapsed`.
 pub const TABLE_ROW_EXPAND: &str = "table-row-expand";
 
+/// The grip on a reorderable List row's reorder handle (AST-103 DEC-8); one state. With
+/// no entry it is the `drag` icon at the `sm` size; hidden, the handle draws no grip but
+/// keeps its name, its place, its target and its drag.
+pub const LIST_REORDER_HANDLE: &str = "list-reorder-handle";
+
 /// What a theme draws for a slot in a state.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ComponentIconChoice {

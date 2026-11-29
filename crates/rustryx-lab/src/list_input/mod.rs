@@ -15,7 +15,8 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use rustryx_components::button::{Button, ButtonVariant, IconButton};
 use rustryx_components::container_reveal::{
-    ContentRevealOptions, UseContainerRevealOptions, use_container_reveal,
+    ContainerRevealOptions, ContentRevealOptions, RevealState, RevealVisibility,
+    UseContainerRevealOptions, use_container_reveal,
 };
 use rustryx_components::containers::EmptyState;
 use rustryx_components::doc::{ComponentDoc, PropMapping, RustApi};
@@ -23,11 +24,16 @@ use rustryx_components::field::{
     Field, FieldStatus, FieldStatusVariant, InputStatus, StatusPlacement,
 };
 use rustryx_components::icon::{Icon, IconSize};
-use rustryx_components::reorderable::{ItemKey, Reorderable};
+use rustryx_components::layout::ContainerPadding;
+use rustryx_components::reorderable::{
+    HandlePlacement, HandleRevealBehavior, ItemKey, ListHandleOptions, ReorderHandleSizes,
+    Reorderable,
+};
 use rustryx_components::table::ColumnWidth;
-use rustryx_i18n::Arg;
+use rustryx_i18n::{Arg, LogicalStyled};
 use rustryx_primitives::{
     ElementSize, Politeness, announce, dev_warn_once, prefers_reduced_motion, request_focus,
+    use_context,
 };
 use web_time::Instant;
 
@@ -37,8 +43,6 @@ use gpui::{
     Pixels, Point, ScrollHandle, SharedString, Window, div, point, px, relative,
 };
 
-/// Core List's reorder handle is 28 px wide for every pointer.
-const REORDER_HANDLE_SIZE: f32 = 28.;
 /// Upstream's `@container list-input (max-width: 640px)`: narrower, records stack.
 const STACK_BELOW_PX: f32 = 640.;
 /// A column with no width: a proportional column with a 140 px floor.
@@ -396,24 +400,6 @@ pub fn field_id(list: &ElementId, key: &str, column: &str) -> ElementId {
     part(list, format!("field-{key}-{column}"))
 }
 
-/// The three lines of a reorder handle, 28 px square (Core List's own).
-fn grip(color: gpui::Hsla) -> gpui::Div {
-    let bar = || div().w(px(20.)).h(px(2.)).rounded(px(1.)).bg(color);
-    div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(4.))
-        .flex_none()
-        .w(px(REORDER_HANDLE_SIZE))
-        .h(px(REORDER_HANDLE_SIZE))
-        .rounded(px(4.))
-        .child(bar())
-        .child(bar())
-        .child(bar())
-}
-
 impl<T: Clone + 'static> RenderOnce for ListInput<T> {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = rustryx_theme::current(window, cx);
@@ -585,9 +571,40 @@ impl<T: Clone + 'static> ListInput<T> {
         let handle_cell = attached.is_some();
         let rem = window.rem_size();
         let gap = t.spacing.s1.to_pixels(rem);
+        let dir = rustryx_i18n::use_direction(cx);
+        // The owner's `handle`: the record edge the handle sits at, and when it shows.
+        // ListInput's handles show on hover or focus unless the owner's object says
+        // otherwise: a record's controls stay quiet until used. At the end, the handle
+        // reveals with Remove, in Remove's cell.
+        let handle_options = self
+            .reorderable
+            .as_ref()
+            .map(|r| r.handle_options())
+            .unwrap_or_default();
+        let handle_at_start = handle_cell && handle_options.is_at_start();
+        let handle_always = handle_options.is_always_visible(HandleRevealBehavior::Adaptive);
+        let show_end_handle = handle_cell && !handle_at_start;
+        let coarse = rustryx_primitives::coarse_primary_pointer(window, cx);
+        let sizes = ReorderHandleSizes::of(window);
+        // Core List's handle is its grip alone. A record has no inset, so the handle
+        // stays clear of the record's end by its target's reach, or a finger's reach
+        // under a coarse pointer.
+        let handle_room = sizes.grip + sizes.reach(coarse);
+        // At the start, under a coarse pointer, half a finger's reach as the inset
+        // centres the handle in its track.
+        let touch_centre = sizes.touch_reach / 2.;
+        // A start handle that hangs before its record (shown only on hover or focus,
+        // where the primary pointer is fine) takes no track; one in the record has a
+        // track of its own, and the record's content lines up past it.
+        let start_hangs = handle_at_start && !handle_always && !coarse;
+        let past_handle = if handle_at_start && !start_hangs {
+            handle_room + gap
+        } else {
+            px(0.)
+        };
         let control_width = t.size.element_md.to_pixels(rem)
-            + if handle_cell {
-                gap + px(REORDER_HANDLE_SIZE)
+            + if show_end_handle {
+                gap + handle_room
             } else {
                 px(0.)
             };
@@ -601,13 +618,36 @@ impl<T: Clone + 'static> ListInput<T> {
         for (index, item) in value.iter().enumerate() {
             let key = keys[index].clone();
             let item_status = self.item_status.as_ref().and_then(|f| f(item, index));
+            // Remove, and the handle when reorderable, revealed on hover or focus. The
+            // pointer on a handle that hangs outside the record keeps it shown.
+            let reveal = use_container_reveal(
+                part(&id, format!("row-{key}")),
+                UseContainerRevealOptions::default(),
+                window,
+                cx,
+            );
+            let held = attached
+                .as_ref()
+                .is_some_and(|a| a.holds_handle_shown(&ItemKey::Text(key.clone()), cx));
+            let row_box = reveal.container(ContainerRevealOptions {
+                force_state: held.then_some(RevealState::Active),
+                ..ContainerRevealOptions::default()
+            });
+            let start_reveal = (handle_at_start && !handle_always).then(|| {
+                let mut probe = reveal.content(ContentRevealOptions {
+                    layout_preserved: true,
+                    ..ContentRevealOptions::default()
+                });
+                probe.style().opacity.unwrap_or(1.)
+            });
             let mut fields = div().flex().min_w_0().flex_1();
             fields = if narrow {
                 fields.flex_col().gap(t.spacing.s2)
             } else {
                 fields.flex_row().items_end().gap(t.spacing.s1)
             };
-            for column in &self.columns {
+            for (column_index, column) in self.columns.iter().enumerate() {
+                let handle_cell_here = handle_at_start && column_index == 0;
                 let status = self
                     .field_status
                     .as_ref()
@@ -674,20 +714,94 @@ impl<T: Clone + 'static> ListInput<T> {
                 // The column's label shows on the first record, and on every record
                 // once they stack. Assistive technology reads the control's own label.
                 let show_label = !repeated || narrow;
+                // The first column's label, and every stacked label, line up with the
+                // field controls, past the handle's track where it has one.
                 let label = div()
                     .when(!show_label, |d| d.hidden())
+                    .when(handle_cell_here, |d| d.padding_start(dir, past_handle))
                     .mb(if narrow { t.spacing.s1 } else { t.spacing.s0_5 })
                     .text_color(t.color.text_primary)
                     .text_size(t.text.label.size)
                     .line_height(relative(t.text.label.leading))
                     .font_weight(t.font.weight.medium)
                     .child(column.header.clone());
+                // A handle at the record's start sits before the first field's control.
+                let control = if handle_cell_here {
+                    let item_key = ItemKey::Text(key.clone());
+                    let handle = attached.as_ref().and_then(|a| {
+                        self.reorderable
+                            .as_ref()
+                            .is_some_and(|r| r.can_move(&item_key))
+                            .then(|| {
+                                // Named "Reorder guest 2", like Remove.
+                                a.list_handle(
+                                    item_key.clone(),
+                                    ListHandleOptions {
+                                        placement: HandlePlacement::Start,
+                                        always_visible: handle_always,
+                                        disabled: mutations_disabled,
+                                        reveal: start_reveal,
+                                        inset: if coarse { touch_centre } else { px(0.) },
+                                    },
+                                )
+                            })
+                    });
+                    if start_hangs {
+                        // It hangs before the record from no track, so the fields keep
+                        // their columns: its target stops at the first field.
+                        div()
+                            .relative()
+                            .min_w_0()
+                            .child(content)
+                            .children(handle.map(|h| {
+                                div()
+                                    .absolute()
+                                    .top_0()
+                                    .bottom_0()
+                                    .flex()
+                                    .flex_col()
+                                    .justify_center()
+                                    .map(|d| {
+                                        let offset = -(sizes.grip + sizes.target_reach * 2.);
+                                        if dir.is_rtl() {
+                                            d.right(offset)
+                                        } else {
+                                            d.left(offset)
+                                        }
+                                    })
+                                    .child(h)
+                            }))
+                    } else {
+                        // A track of its own; a record without a handle keeps it
+                        // empty, so every first field starts in one column.
+                        div()
+                            .flex_row_logical(dir)
+                            .items_center()
+                            .gap(gap)
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_none()
+                                    .items_center()
+                                    .w(handle_room)
+                                    .children(handle),
+                            )
+                            .child(div().flex_1().min_w_0().child(content))
+                    }
+                } else {
+                    div().min_w_0().child(content)
+                };
                 let cell = div()
                     .flex()
                     .flex_col()
                     .min_w_0()
+                    // Stacked, every field lines up under the first field's control.
+                    .when(narrow && handle_at_start && !handle_cell_here, |d| {
+                        d.padding_start(dir, past_handle)
+                    })
                     .child(label)
-                    .child(div().min_w_0().child(content));
+                    .child(control);
                 fields = fields.child(if narrow {
                     cell.w_full()
                 } else {
@@ -695,13 +809,6 @@ impl<T: Clone + 'static> ListInput<T> {
                 });
             }
 
-            // Remove, and the handle when reorderable, revealed on hover or focus.
-            let reveal = use_container_reveal(
-                part(&id, format!("row-{key}")),
-                UseContainerRevealOptions::default(),
-                window,
-                cx,
-            );
             let remove_label = i18n.format(
                 "@astryx.listInput.removeItem",
                 &[
@@ -789,27 +896,40 @@ impl<T: Clone + 'static> ListInput<T> {
                     }),
                 )
             };
-            let handle = attached.as_ref().and_then(|a| {
+            let handle = attached.as_ref().filter(|_| show_end_handle).and_then(|a| {
                 let item_key = ItemKey::Text(key.clone());
                 let movable = self
                     .reorderable
                     .as_ref()
                     .is_some_and(|r| r.can_move(&item_key));
+                // Named "Reorder guest 2", like Remove. A disabled or loading list keeps
+                // its handles focusable but inert. It shows with Remove's cell.
                 movable.then(|| {
-                    let grip = grip(if mutations_disabled {
-                        t.color.text_disabled
-                    } else {
-                        t.color.text_secondary
-                    });
-                    // A disabled or loading list keeps its handles focusable but inert.
-                    a.handle_disabled(item_key, grip, mutations_disabled)
+                    a.list_handle(
+                        item_key,
+                        ListHandleOptions {
+                            placement: HandlePlacement::End,
+                            always_visible: true,
+                            disabled: mutations_disabled,
+                            reveal: None,
+                            inset: px(0.),
+                        },
+                    )
                 })
             });
-            let controls = reveal
-                .content(ContentRevealOptions {
-                    layout_preserved: true,
-                    ..ContentRevealOptions::default()
-                })
+            // Opacity only: Remove and a handle at the end keep their places, so the
+            // fields never shift when they appear. A handle that always shows shares
+            // this cell, so the cell then always shows too.
+            let mut controls = reveal.content(ContentRevealOptions {
+                layout_preserved: true,
+                force_visibility: (show_end_handle && handle_always)
+                    .then_some(RevealVisibility::Shown),
+                ..ContentRevealOptions::default()
+            });
+            // At rest the cell is transparent, but Remove and the handle stay in the Tab
+            // order: the focus they take reveals them.
+            controls.style().visibility = Some(gpui::Visibility::Visible);
+            let controls = controls
                 .flex()
                 .items_center()
                 .justify_start()
@@ -826,10 +946,10 @@ impl<T: Clone + 'static> ListInput<T> {
                     FieldStatus::new(part(&id, format!("item-{index}-status")), kind, message)
                         .variant(FieldStatusVariant::Detached)
                         .when(!narrow, |s| s.mt(t.spacing.s1))
+                        .margin_start(dir, past_handle)
                         .mr(control_width + gap)
                 });
-            let row = reveal
-                .container(Default::default())
+            let row = row_box
                 .flex()
                 .flex_row()
                 .when(narrow, |d| d.items_start())
@@ -863,8 +983,16 @@ impl<T: Clone + 'static> ListInput<T> {
                 window.request_animation_frame();
             }
             let record = Glide::new(item_key(&key), shared.clone(), duration, ease, record);
+            // The first record carries the column labels above its fields: a record that
+            // moves into or out of the first place glides by its fields' travel.
+            let label_inset = if index == 0 && !narrow {
+                t.text.label.size.to_pixels(rem) * t.text.label.leading
+                    + t.spacing.s0_5.to_pixels(rem)
+            } else {
+                px(0.)
+            };
             records.push(match &attached {
-                Some(a) => a.item(
+                Some(a) => a.item_with_inset(
                     index,
                     ItemKey::Text(key.clone()),
                     i18n.format(
@@ -875,6 +1003,7 @@ impl<T: Clone + 'static> ListInput<T> {
                         ],
                     ),
                     record,
+                    label_inset,
                     cx,
                 ),
                 None => record.into_any_element(),
@@ -1018,13 +1147,33 @@ impl<T: Clone + 'static> ListInput<T> {
         } else {
             ""
         };
+        // Where the handles start the records and hang before them, the group pads
+        // that room and reaches out into its container's padding by as much of it as
+        // the padding holds: a clipping container never cuts a handle, and the records
+        // move in only by the room the padding lacks. Under a coarse pointer every start
+        // handle shows in its record, and the group keeps the room its finger target
+        // reaches before the record the same way.
+        let start_room = if start_hangs {
+            sizes.grip + sizes.target_reach * 2.
+        } else if handle_at_start && coarse {
+            touch_centre
+        } else {
+            px(0.)
+        };
+        let host_start = use_context::<ContainerPadding>(cx)
+            .map(|p| p.inline_start)
+            .unwrap_or_default();
         let mut group = div()
             .id(part(&id, "group"))
             .relative()
             .flex()
             .flex_col()
             .min_w_0()
-            .w_full()
+            .when(start_room == px(0.), |d| d.w_full())
+            .when(start_room > px(0.), |d| {
+                d.margin_start(dir, -start_room.min(host_start))
+                    .padding_start(dir, start_room)
+            })
             .role(gpui::Role::Group)
             .aria_label(self.label.clone())
             .debug_selector(|| "list-input".into());
@@ -1037,7 +1186,13 @@ impl<T: Clone + 'static> ListInput<T> {
             ],
             None,
         );
-        group.child(list).child(add).into_any_element()
+        let group = group.child(list).child(add);
+        if start_room > px(0.) {
+            // Its width reaches as far as its margin, from a full-width box.
+            div().w_full().child(group).into_any_element()
+        } else {
+            group.into_any_element()
+        }
     }
 }
 

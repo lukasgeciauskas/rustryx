@@ -600,3 +600,117 @@ fn fr5_the_sheet_hosts_the_same_panel(cx: &mut TestAppContext) {
         .advance_clock(std::time::Duration::from_millis(600));
     assert!(!is_open(cx));
 }
+
+// ---- AR2: an empty popup is a named group ----------------------------------------------
+
+/// The popup's role and name, as the last frame painted them.
+fn popup(cx: &mut VisualTestContext) -> (Option<String>, Option<String>) {
+    settle(cx);
+    cx.update(|window, _| {
+        window
+            .painted_elements()
+            .iter()
+            .find(|e| e.selector.as_deref() == Some("m-listbox"))
+            .map(|e| {
+                (
+                    e.role.as_ref().map(|r| r.to_string()),
+                    e.label.as_ref().map(|l| l.to_string()),
+                )
+            })
+            .unwrap_or((None, None))
+    })
+}
+
+#[gpui::test]
+fn ar2_with_no_matching_options_the_popup_is_a_named_group_not_a_listbox(cx: &mut TestAppContext) {
+    let (cx, _, _) = host(cx, fruits(), &[], |m, _, _| m.search(true));
+    cx.update(|window, _| window.set_record_painted_elements(true));
+    click(cx, "m-control");
+    assert_eq!(
+        popup(cx),
+        (Some("ListBox".into()), Some("Fruit".into())),
+        "a listbox while options show"
+    );
+    type_text(cx, "zz");
+    assert!(shown(cx, "m-empty"));
+    assert_eq!(
+        popup(cx),
+        (Some("Group".into()), Some("Fruit".into())),
+        "a group named as the listbox is"
+    );
+}
+
+#[gpui::test]
+fn ar2_a_grid_is_a_named_group_while_a_query_matches_nothing_and_the_grid_again_when_it_matches(
+    cx: &mut TestAppContext,
+) {
+    let (cx, _, _) = host(cx, with_actions(), &[], |m, _, _| m.search(true));
+    cx.update(|window, _| window.set_record_painted_elements(true));
+    click(cx, "m-control");
+    assert_eq!(popup(cx).0.as_deref(), Some("Grid"));
+    type_text(cx, "zz");
+    assert_eq!(popup(cx).0.as_deref(), Some("Group"));
+    for _ in 0..2 {
+        press(cx, "backspace");
+    }
+    assert_eq!(popup(cx).0.as_deref(), Some("Grid"), "never a listbox");
+}
+
+#[gpui::test]
+fn fr2_an_empty_list_is_a_group_holding_the_empty_message(cx: &mut TestAppContext) {
+    let (cx, _, _) = host(cx, Vec::new(), &[], plain);
+    cx.update(|window, _| window.set_record_painted_elements(true));
+    click(cx, "m-control");
+    assert!(shown(cx, "m-empty"));
+    assert_eq!(popup(cx).0.as_deref(), Some("Group"));
+}
+
+// ---- labelTooltip ----------------------------------------------------------------------
+
+#[gpui::test]
+fn label_tooltip_adds_an_info_icon_at_the_end_of_the_label(cx: &mut TestAppContext) {
+    let (cx, _, _) = host(cx, fruits(), &[], |m, _, _| {
+        m.label_tooltip("Pick every fruit you like")
+    });
+    cx.update(|window, _| window.set_record_painted_elements(true));
+    settle(cx);
+    let info = rustryx_icons::core_icon_path("info")
+        .expect("the info icon")
+        .to_string();
+    let icon = cx.update(|window, _| {
+        window
+            .painted_elements()
+            .iter()
+            .find(|e| e.kind == "svg" && e.source.as_deref() == Some(info.as_str()))
+            .map(|e| e.bounds)
+    });
+    let label = cx.update(|window, _| {
+        window
+            .painted_elements()
+            .iter()
+            .find(|e| e.kind == "text" && e.text.as_deref() == Some("Fruit"))
+            .map(|e| e.bounds)
+    });
+    let (icon, label) = (icon.expect("an info icon"), label.expect("the label"));
+    assert!(icon.left() >= label.right(), "at the end of the label");
+}
+
+#[gpui::test]
+fn label_tooltip_has_no_effect_with_a_callers_trigger(cx: &mut TestAppContext) {
+    let (cx, _, _) = host(cx, fruits(), &[], |m, _, _| {
+        m.label_tooltip("Pick every fruit you like")
+            .render_trigger(|t, _, _| t.attach(div().id("mine").size(px(24.))).into_any_element())
+    });
+    cx.update(|window, _| window.set_record_painted_elements(true));
+    settle(cx);
+    let info = rustryx_icons::core_icon_path("info")
+        .expect("the info icon")
+        .to_string();
+    let any = cx.update(|window, _| {
+        window
+            .painted_elements()
+            .iter()
+            .any(|e| e.kind == "svg" && e.source.as_deref() == Some(info.as_str()))
+    });
+    assert!(!any, "no label of its own, so no tooltip icon");
+}

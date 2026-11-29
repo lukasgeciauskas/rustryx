@@ -1407,6 +1407,135 @@ The remaining primitives:
     context opens off the main thread on macOS.
   - M17 done (2026-11-29).
 
+- **M18 Sync and hygiene.**
+  - Stage 1, hygiene: the stray `tree-ltr5-crop` and `tree-rtl5-crop` PNGs (from `336248f`)
+    and anything else at the root that doesn't belong leave the repository; stale facts in
+    the docs (the fork's branch name, UPSTREAM's GPUI rev, MAINTENANCE's patch list) are
+    corrected; a permanent `tools/browser-check.mjs` (headless Chrome over the DevTools
+    protocol with Node's built-ins only: console messages, exceptions and `panicked at`,
+    `requestAnimationFrame` frame timing, a screenshot; SwiftShader by default and the real
+    GPU with `--gpu`, `--use-angle=d3d11`) documented in CLAUDE.md.
+  - Stage 2, the fork on current Zed: `docs/MAINTENANCE.md` step 1. Tag the old tip
+    (`astryx-2026-11-29`) so pinned revisions stay fetchable, rebase R1 to R27 on Zed main,
+    fix each conflicting patch in place, run the fork's GPUI tests and examples, push with
+    `--force-with-lease`, `cargo xtask bump-gpui`, the gate.
+  - Stage 3, upstream Astryx: pull `../Astryx` (184 commits since `40ccf520`), build core,
+    `node tools/export/export-all.mjs ../Astryx`, `cargo xtask codegen`, and port what
+    changed: new components and props (parity stays 100%), every changed spec FR/AR item
+    (Button, DropdownMenu, List, MultiSelector, Popover, PowerSearch, Resizable, Schedule,
+    ScrollableArea, Section, SegmentedControl, SelectableCard, Selector, Slider, StatusDot,
+    Table, TableSelectionToolbar, Thumbnail, Tooltip, Tour, Theme and the AST records),
+    tokens, themes, locales (vi-VN), icons; UPSTREAM.md records the new commit.
+    - Items (upstream `40ccf520`..`5d3a6526`): the Tour redesign and the reorder `handle`
+      option with the `drag` icon and mouse-drop glides (helpers); and SelectableCard's
+      disabled theming state; the Text size adaptation in later blocks and media surfaces and a
+      theme's own size; CodeBlock's syntax colors in a nested Theme; the keyboard hint dismissed
+      when disabled and out of the accessibility tree; a nested Theme's own Core color values
+      and focus ring accent; Section's painted container filling `minHeight` and its padding
+      order; ClickableCard's ARIA on its control; Popover and HoverCard surfaces painting the
+      theme's text color; SegmentedControl's caller focus handlers and description order; an
+      empty Selector and MultiSelector popup as a named group; a scroll area that overflows at
+      mount a tab stop from its first frame; focus return showing contenteditable and media
+      stops and openers scrolled out of view; a tooltip that repeats its trigger's name (or a
+      built-in name that contains it) adding no description; PowerSearch's date range token
+      showing its days; Token's end content shrinking with its label; TableSelectionToolbar
+      announcing its count; transform transitions landing at once under reduced motion;
+      DateInput's formatted date in the locale's direction; RichTextEditorToolbar's divider
+      before extra controls; DropdownMenu's sheet sub-menus re-rendering from current items,
+      chevrons by the menu's own direction, a custom trigger's name, and end-content checkboxes
+      and switches; no press scale on a control an open popover is anchored to; ButtonGroup's
+      forced-colors edge with a hidden last child; EmptyState inside a live region;
+      `createResizable`'s `collapsedLabel`; lab Table Infinity windowing both axes; the
+      vi-VN catalog.
+- **M19 Linux parity.**
+  - Stage 1, the GStreamer media engine (`rustryx-primitives/src/media/linux.rs`):
+    `playbin` with an `appsink` video sink (BGRA frames into GPUI images) and the default
+    audio sink; method for method with the Windows and macOS engines (load, play, pause,
+    seek, buffered ranges, volume, mute, rate, errors, the video's size) and every
+    `MediaEventKind` at the DOM's moments. MediaPlayer, AudioPlayer and Lightbox video play on
+    Linux; tests with real clips (made with ffmpeg) in WSL and in CI.
+  - Stage 2, native pickers on Linux: fork patch R16's Linux half with GTK 4 (date: a
+    `GtkCalendar`; time: spin buttons; date and time: both) on X11 and Wayland, answering
+    `Picked`, `Cleared` and `Dismissed` as the Windows, macOS and web pickers do; the test
+    platform path; `native_picker_supported` true on Linux.
+  - Stage 3, the rest of Linux: system settings, Hunspell spell checking and the headless
+    tooling (`--snap`, `--tree`, `--a11y`, `--script`, `--video`) verified in WSL;
+    hot-patching (`cargo xtask dev --hot-patch`) tried on Linux and documented.
+- **M20 Rendering and layout fidelity (the fork).** Every GPUI-level KNOWN_ISSUES entry.
+  - Stage 1, backdrop filters: a mirrored edge for backdrop blur as Chromium's, a downsampled
+    blur for large radii, and the CSS backdrop filter functions upstream uses (`saturate()`
+    for the lab TabBar), on DirectX, Metal and wgpu.
+  - Stage 2, redraw cost: an animating element no longer redraws the whole window (an
+    animation frame re-renders only the views that asked), with a measurement on the gallery's
+    pages.
+  - Stage 3, scrolling: scrollbar gutters where the platform reserves them, wheel-gesture
+    latching, a scroll container's content size from its descendants' overflow, sticky
+    containment (a viewport that clips only while it scrolls), CSS scroll snap (Carousel),
+    `position: fixed` (TabBar, docked bars riding the keyboard), smooth programmatic scrolls
+    (TabList's arrows), a right-to-left box that scrolls from the right.
+  - Stage 4, text: subpixel antialiasing in kept layers, gradient-clipped text (ChatReasoning's
+    shimmer), letter spacing (LogStream), a `start` text alignment that follows the direction,
+    paragraph-level bidirectional reordering, CSS's cubic-Bézier easing in scene animations.
+  - Stage 5, accessibility and the rest: live regions (`aria-live`), `aria-labelledby` and
+    `aria-describedby` and `aria-controls` through AccessKit for every component that names
+    or points at another node, element bounds by focus handle (the keyboard hint, MobileNav's
+    side), a click on an element from code, GPUI's `with_animation` on the headless virtual
+    clock, no panic for a font stack with no available family, per-side border colors under
+    forced colors; a tab stop decided from the frame's own layout (a ScrollableArea or the
+    Schedule time grid that overflows at mount is a tab stop from its first frame); the
+    accessibility tree in `TestAppContext`/`VisualTestContext` (roles, names, descriptions,
+    relations), so component tests assert what a screen reader gets.
+- **M21 Component fidelity.**
+  - Stage 1, every Components entry in KNOWN_ISSUES fixed to upstream's behaviour or proven a
+    platform limit: Table, selectors, lists, dates and pickers, AppShell, Markdown, Chat, the
+    composer, Carousel, gestures, charts, lab components, Schedule, Comments, rich text,
+    templates; every `docs/theme-overrides-todo.md` rule hand-ported. Found in M18: Popover's
+    and Tooltip's `anchorRef` through named anchors (with Button FR19's press scale);
+    DropdownMenu's sheet rows whose end-content checkbox or switch keeps its own press; every
+    date style written in `Intl`'s form for its option bag (ICU4X's medium date is
+    numeric in German, `09.03.2024`, where `Intl` writes `9. März 2024`), with the
+    forms exported from Node as the date ranges are; DateInput's formatted date in its
+    locale's direction.
+  - Stage 2, side-by-side with upstream's Storybook: `pnpm storybook:build` in `../Astryx`,
+    every story captured headless in light and dark and in two themes, the gallery's matching
+    examples captured with `--snap`, and every difference fixed.
+  - Stage 3, accessibility audit: every component's `--a11y` tree against upstream's ARIA
+    (roles, names, states, relations, keyboard paths), and on Windows the UI Automation tree of
+    a real window through .NET's `System.Windows.Automation`.
+- **M22 Features not built yet.**
+  - Stage 1, media: system media controls (Windows SMTC, macOS `MPNowPlayingInfoCenter` and
+    remote commands, Linux MPRIS over D-Bus) for MediaPlayer and AudioPlayer, VideoPlayer's
+    idle cursor hide, captions from http(s) URLs.
+  - Stage 2, dictation: native recognizers behind `SpeechRecognitionProvider`
+    (Windows.Media.SpeechRecognition, macOS's Speech framework; Linux has no system
+    recognizer).
+  - Stage 3, the rest: Dynamic Type on macOS and Linux, ThreeD touch rotation, CodeBlock copy
+    failure reporting, a Markdown plugin error boundary, and every other "not supported",
+    "isn't drawn" or "has no" item KNOWN_ISSUES lists.
+- **M23 Verification and performance.**
+  - Stage 1, real media on every platform: Windows and Linux headless and in a real window,
+    macOS through CI's macOS job and its screenshots, the web in headless Chrome on the GPU.
+  - Stage 2, headless against real windows: every gallery page captured both ways on Windows
+    (`--snap` and `tools/capture-window.ps1 -Visible`), every difference fixed in the headless
+    path.
+  - Stage 3, Metal's blur and every renderer-specific feature in CI's macOS screenshots.
+  - Stage 4, profiling in release builds (native and web): frame times per gallery page,
+    startup, memory, wasm and binary size; what is slow is fixed and the numbers go in HANDOFF.
+- **M24 1.0 as a library.**
+  - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
+    where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
+    `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks
+    become doctests wherever possible).
+  - Stage 2, docs: a getting-started guide (per-OS requirements with Linux's GStreamer and GTK
+    packages, init, themes, components, customization, headless testing and automation),
+    feature flags, the CLI docs; rustdoc published with the gallery.
+  - Stage 3, examples: `examples/consumer` and realistic apps built from the page templates,
+    each built in CI with a headless snapshot test; a starter template for new apps.
+  - Stage 4, licensing: LICENSE and THIRD_PARTY_NOTICES.md audited (fonts under OFL, icons,
+    GPUI's Apache-2.0 attributions, spellbook's MPL-2.0, GStreamer's LGPL dynamic linking).
+  - Stage 5, release: crate metadata, CHANGELOG.md, version 1.0.0, the `v1.0.0` tag and a
+    GitHub release; the final deploy and clean; HANDOFF rewritten for a maintained 1.0.
+
 ## Verification
 - On every milestone, on Windows:
   - `cargo fmt --check`;

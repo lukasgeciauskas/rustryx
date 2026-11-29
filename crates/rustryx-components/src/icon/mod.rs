@@ -5,8 +5,8 @@ mod slots;
 
 pub use slots::component_icon;
 pub use slots::{
-    ComponentIconChoice, TABLE_ROW_EXPAND, TABLE_SORT_INDICATOR, clear_component_icon,
-    set_component_icon,
+    ComponentIconChoice, LIST_REORDER_HANDLE, TABLE_ROW_EXPAND, TABLE_SORT_INDICATOR,
+    clear_component_icon, set_component_icon,
 };
 
 use gpui::{

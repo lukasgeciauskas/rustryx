@@ -24,11 +24,15 @@ use rustryx_theme::current;
 
 use super::list::{ListContext, ListEdge, ListMarker, ListRow, ListStyle, counter_text, row_inset};
 use crate::choice::CheckboxInput;
+use crate::container_reveal::{
+    ContainerRevealOptions, ContentRevealOptions, RevealState, UseContainerRevealOptions,
+    use_container_reveal,
+};
 use crate::indicator::ChoiceSize;
 use crate::item::{Item, ItemAlign, ItemDensity};
 use crate::overlay::MenuEntry;
-use crate::reorderable::ItemKey;
-use crate::reorderable::session::{self as reorder, Registration};
+use crate::reorderable::session::{self as reorder, Registration, RowRoom};
+use crate::reorderable::{HandlePlacement, ItemKey, ReorderHandleSizes};
 use crate::swipe::{
     ItemSwipeActions, ItemSwipeBehavior, Swipe, SwipeHost, SwipeId, swipe_with_item_key,
 };
@@ -311,9 +315,6 @@ impl RenderOnce for ListItem {
                 item = item.description_lines(1usize);
             }
         }
-        if let Some(start) = self.start_content {
-            item = item.start_content(start);
-        }
         // FR13: a row with no focusable part shows its menu's keyboard path.
         let more = menu_button.then(|| {
             let label = i18n(cx).format(
@@ -331,57 +332,207 @@ impl RenderOnce for ListItem {
                 cx,
             )
         });
-        // AST-103: a reorderable List's row joins its order, and one that can
-        // move ends with the handle (FR5: the one element reordering adds).
+        // AST-103: a reorderable List's row joins its order, and one that can move
+        // gets the handle (FR5: the one control reordering adds), at its end or its
+        // start (the object's `handle.placement`), always shown or revealed while the row
+        // is hovered or holds the focus (`handle.revealBehavior`).
         let reorder = ctx.as_ref().and_then(|c| c.reorder.clone());
         let reorder_key = reorder.as_ref().and(self.item_key.clone());
-        let handle = match (&reorder, &reorder_key) {
-            (Some(rc), Some(key)) => {
-                let movable = rc.reorderable.can_move(key);
-                let name = self
-                    .reorder_label
-                    .clone()
-                    .or_else(|| self.label_text.clone());
-                reorder::register(
+        let coarse = rustryx_primitives::coarse_primary_pointer(window, cx);
+        let sizes = ReorderHandleSizes::at(rem);
+        let gap = t.spacing.s2.to_pixels(rem);
+        // The row's own inset (upstream `--_item-inset-inline`): none for a flush row.
+        let own_inset = if edge == ListEdge::Flush && !themed {
+            px(0.)
+        } else {
+            inset
+        };
+        let reaches_padding = matches!(edge, ListEdge::Outset | ListEdge::Bleed);
+        let has_marker = list_style != ListStyle::None;
+        let mut layout = None;
+        let mut reveal_box = None;
+        let mut handle = None;
+        let mut hangs = false;
+        if let (Some(rc), Some(key)) = (&reorder, &reorder_key) {
+            let movable = rc.reorderable.can_move(key);
+            let name = self
+                .reorder_label
+                .clone()
+                .or_else(|| self.label_text.clone());
+            reorder::register(
+                rc,
+                Registration {
+                    index: row.index,
+                    key: key.clone(),
+                    name: name.clone(),
+                    movable,
+                },
+                cx,
+            );
+            let rows = reorder::row_layout(
+                rc.reorderable.handle_options(),
+                reaches_padding,
+                movable,
+                has_marker,
+                self.end_content.is_some(),
+            );
+            layout = Some(rows);
+            // A handle that shows only on hover or focus: the row is its reveal
+            // container, kept revealed while the pointer is on the handle (which may
+            // hang outside the row's box), in reorder mode and while dragged.
+            let reveal = (rows.room == RowRoom::Reveal).then(|| {
+                // Focus in the row: on its handle, on the row itself, or on the
+                // control that owns the row's keys.
+                let handle_focus = reorder::handle_focus(rc, key, cx);
+                let row_focused = if let Some((focus, _)) = &self.delegate {
+                    focus.contains_focused(window, cx)
+                } else if self.on_click.is_some() || self.href.is_some() {
+                    // The Item's own focus (`control_focus`), read without taking a
+                    // focus request meant for the Item.
+                    window
+                        .use_keyed_state(
+                            ElementId::Name(format!("{:?}-focus", self.id).into()),
+                            cx,
+                            |_, cx| cx.focus_handle().tab_stop(true),
+                        )
+                        .read(cx)
+                        .contains_focused(window, cx)
+                } else {
+                    false
+                };
+                let reveal = use_container_reveal(
+                    ElementId::Name(format!("{}-reorder-reveal", self.id).into()),
+                    UseContainerRevealOptions::default(),
+                    window,
+                    cx,
+                )
+                .with_focus(&handle_focus, window, cx);
+                let held = row_focused || reorder::handle_held_shown(rc, key, cx);
+                reveal_box = Some(reveal.container(ContainerRevealOptions {
+                    force_state: held.then_some(RevealState::Active),
+                    ..ContainerRevealOptions::default()
+                }));
+                let mut probe = reveal.content(ContentRevealOptions {
+                    layout_preserved: true,
+                    ..ContentRevealOptions::default()
+                });
+                probe.style().opacity.unwrap_or(1.)
+            });
+            if movable {
+                let handle_layout = reorder::HandleLayout {
+                    placement: rows.placement,
+                    always_visible: rows.always_visible,
+                    in_row: rows.in_row,
+                    inset: own_inset,
+                    reveal,
+                    // A hanging handle is outside the row's slots, which dim with a
+                    // disabled row: it dims itself to match.
+                    self_dims: !rows.always_visible && !rows.in_row && !coarse,
+                };
+                hangs = handle_layout.hangs(coarse);
+                let el = reorder::handle(
                     rc,
-                    Registration {
-                        index: row.index,
-                        key: key.clone(),
-                        name: name.clone(),
-                        movable,
-                    },
+                    key,
+                    name,
+                    row.index + 1,
+                    self.disabled,
+                    handle_layout,
+                    window,
                     cx,
                 );
-                movable.then(|| {
-                    let handle =
-                        reorder::handle(rc, key, name, row.index + 1, self.disabled, window, cx);
-                    match self.reorder_tooltip.clone() {
-                        Some(text) => crate::overlay::Tooltip::new(
-                            ElementId::Name(format!("{}-reorder-tooltip", self.id).into()),
-                            text,
-                        )
-                        .child(handle)
-                        .into_any_element(),
-                        None => handle,
-                    }
-                })
+                handle = Some(match self.reorder_tooltip.clone() {
+                    Some(text) => crate::overlay::Tooltip::new(
+                        ElementId::Name(format!("{}-reorder-tooltip", self.id).into()),
+                        text,
+                    )
+                    .child(el)
+                    .into_any_element(),
+                    None => el,
+                });
             }
-            _ => None,
+        }
+        let handle_at_start = layout.is_some_and(|l| l.placement == HandlePlacement::Start);
+        // A handle that shows only on hover or focus, where the primary pointer is fine,
+        // hangs outside the row's content and takes no space: its target stops at the
+        // content, so the content keeps its place. It sits at the row's alignment.
+        let hanging = if hangs {
+            let at_left = handle_at_start != dir.is_rtl();
+            let offset = own_inset - reorder::hang_offset(sizes);
+            let block = match density {
+                ItemDensity::Compact => t.spacing.s1,
+                ItemDensity::Balanced => t.spacing.s2,
+                ItemDensity::Spacious => t.spacing.s3,
+            }
+            .to_pixels(rem);
+            let line = t.text.body.size.to_pixels(rem) * t.text.body.leading;
+            let lane = div().absolute().top_0().bottom_0().flex().flex_col();
+            let lane = match self.align {
+                ItemAlign::Center => lane.justify_center(),
+                ItemAlign::Start => lane.pt(block - sizes.target_reach),
+                ItemAlign::FirstLine => {
+                    lane.pt(block + (line - sizes.grip) / 2. - sizes.target_reach)
+                }
+            };
+            let lane = if at_left {
+                lane.left(offset)
+            } else {
+                lane.right(offset)
+            };
+            handle.take().map(|h| lane.child(h))
+        } else {
+            None
         };
-        let ends: Vec<AnyElement> = [
-            self.end_content,
-            more.map(IntoElement::into_any_element),
-            handle,
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        match ends.len() {
-            0 => {}
-            1 => item = item.end_content(ends.into_iter().next().unwrap()),
-            _ => {
-                item =
-                    item.end_content(div().flex().items_center().gap(t.spacing.s2).children(ends))
+        let (start_handle, end_handle) = if handle_at_start {
+            (handle, None)
+        } else {
+            (None, handle)
+        };
+        // At the start, the handle comes before the start content, after the marker.
+        match (start_handle, self.start_content.take()) {
+            (Some(h), Some(start)) => {
+                let slot = div().flex().gap(t.spacing.s2).child(h).child(start);
+                item = item.start_content(match self.align {
+                    ItemAlign::Start => slot.items_start(),
+                    _ => slot.items_center(),
+                });
+            }
+            (Some(h), None) => item = item.start_content(h),
+            (None, Some(start)) => item = item.start_content(start),
+            (None, None) => {}
+        }
+        // The row's own end content, then the handle: in the end slot it sits against the
+        // end content; as the row's own child, past the row's gap.
+        let in_end_slot = layout.is_some_and(|l| l.in_end_slot);
+        let mut content_ends: Vec<AnyElement> =
+            [self.end_content, more.map(IntoElement::into_any_element)]
+                .into_iter()
+                .flatten()
+                .collect();
+        let end_group = match content_ends.len() {
+            0 => None,
+            1 => content_ends.pop(),
+            _ => Some(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(t.spacing.s2)
+                    .children(content_ends)
+                    .into_any_element(),
+            ),
+        };
+        match (end_group, end_handle) {
+            (None, None) => {}
+            (Some(end), None) => item = item.end_content(end),
+            (None, Some(handle)) => item = item.end_content(handle),
+            (Some(end), Some(handle)) => {
+                item = item.end_content(
+                    div()
+                        .flex()
+                        .items_center()
+                        .when(!in_end_slot, |d| d.gap(t.spacing.s2))
+                        .child(end)
+                        .child(handle),
+                )
             }
         }
         if let Some(f) = self.on_click {
@@ -516,6 +667,17 @@ impl RenderOnce for ListItem {
                         .into_any_element()
                 }
             };
+            // A row that stays put keeps its neighbours' handle room after the marker.
+            let marker = match layout {
+                Some(l) if l.room == RowRoom::AfterMarker => div()
+                    .flex()
+                    .flex_none()
+                    .self_start()
+                    .margin_end(dir, reorder::row_room(sizes, own_inset, gap, coarse))
+                    .child(marker)
+                    .into_any_element(),
+                _ => marker,
+            };
             item = item.marker(marker);
         }
 
@@ -559,6 +721,19 @@ impl RenderOnce for ListItem {
                     .rounded_br(right_bottom);
             }
         }
+        // A row that stays put keeps the place its neighbours' handles take at their
+        // start, while they take one, so the labels line up.
+        if let (Some(l), Some(rc)) = (layout, &reorder)
+            && l.room == RowRoom::AtStart
+            && reorder::handles_shown(rc.reorderable.handle_options(), reaches_padding, coarse)
+        {
+            let base = if edge == ListEdge::Bleed && !themed {
+                host.inline_start.max(inset)
+            } else {
+                own_inset
+            };
+            item = item.padding_start(dir, base + reorder::row_room(sizes, own_inset, gap, coarse));
+        }
         // FR10: the touch band reaches past the list's outer edges freely,
         // and between rows by half their gap.
         if interactive && !self.disabled {
@@ -575,24 +750,33 @@ impl RenderOnce for ListItem {
         // place opens as the gap. A renderer without offscreen layers draws the
         // row itself at the pointer, and its place keeps this dimmed copy of its
         // text, grip and divider. Rows a shifting drag passes slide aside.
-        let grip_dir = rustryx_i18n::use_direction(cx);
         let copy = {
             let (label, description) = (self.label_text.clone(), self.description_string.clone());
             let (id, align, selected) = (self.id.clone(), self.align, self.selected);
-            let (grip, divider) = (
-                t.color.icon_secondary,
-                (dividers && !row.last).then_some((t.border.width, t.color.border)),
-            );
+            let divider = (dividers && !row.last).then_some((t.border.width, t.color.border));
+            // The grip, where the handle sits.
+            let grip = div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(sizes.grip)
+                .text_color(t.color.icon_secondary)
+                .children(reorder::grip_icon(cx));
             move || {
-                let mut copy = Item::new(
+                let copy = Item::new(
                     ElementId::Name(format!("{id}-reorder-source").into()),
                     label.unwrap_or_default(),
                 )
                 .density(density)
                 .align(align)
                 .selected(selected)
-                .label_lines(1usize)
-                .end_content(reorder::grip_in(grip, grip_dir, false));
+                .label_lines(1usize);
+                let mut copy = if handle_at_start {
+                    copy.start_content(grip)
+                } else {
+                    copy.end_content(grip)
+                };
                 if let Some(d) = description {
                     copy = copy.description(d).description_lines(1usize);
                 }
@@ -620,8 +804,21 @@ impl RenderOnce for ListItem {
             )
             .into_any_element(),
         };
+        // A row whose handle shows only on hover or focus is its reveal container.
+        let element = match reveal_box {
+            Some(container) => container
+                .relative()
+                .flex()
+                .flex_col()
+                .child(element)
+                .children(hanging)
+                .into_any_element(),
+            None => element,
+        };
         match (&reorder, &reorder_key) {
-            (Some(rc), Some(key)) => reorder::place_item(rc, key, row.index, element, copy, cx),
+            (Some(rc), Some(key)) => {
+                reorder::place_item(rc, key, row.index, element, copy, px(0.), cx)
+            }
             _ => element,
         }
     }

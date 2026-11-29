@@ -33,11 +33,11 @@ publish = false
 # docs/gpui-fork.md), pinned to one revision. Every app that uses Astryx must
 # resolve GPUI to this same revision, or Cargo builds two incompatible copies.
 # Bump it only with `cargo xtask bump-gpui <rev>` followed by a full test run.
-gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "554f9bd090ed01cc35623b499ca1f64e86d459e6" }
+gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "2537b1d4f010471cde2a6070316f4e59b8a4ad7d" }
 # `multithreaded` (the default) needs nightly Rust for wasm; we stay on stable.
-gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "554f9bd090ed01cc35623b499ca1f64e86d459e6", default-features = false }
+gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "2537b1d4f010471cde2a6070316f4e59b8a4ad7d", default-features = false }
 # Browser files (fork patch R8), for wasm builds only.
-gpui_web = { git = "https://github.com/lukasgeciauskas/zed", rev = "554f9bd090ed01cc35623b499ca1f64e86d459e6", default-features = false }
+gpui_web = { git = "https://github.com/lukasgeciauskas/zed", rev = "2537b1d4f010471cde2a6070316f4e59b8a4ad7d", default-features = false }
 
 # The media engine on Linux (rustryx-primitives' `media`): GStreamer's bindings. The
 # libraries themselves (1.14 or later, LGPL, linked dynamically) and their plugins come

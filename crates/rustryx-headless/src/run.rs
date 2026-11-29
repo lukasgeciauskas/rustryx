@@ -135,7 +135,13 @@ pub fn run(args: &Args, assets: impl AssetSource, app: &mut impl HeadlessApp) ->
     });
 
     let launched = Instant::now();
-    let mut h = Headless::new(assets);
+    // The renderer starts only for a run that writes pictures: a tree, an accessibility
+    // tree or a script alone needs none.
+    let mut h = if args.snap.is_some() || wants_frames {
+        Headless::new(assets)
+    } else {
+        Headless::without_pictures(assets)
+    };
     h.always_show_scrollbars(args.always_show_scrollbars);
     // Keycaps and ripples draw over every frame written, never in the tree.
     h.set_overlay(Overlay {

@@ -12,7 +12,10 @@ use rustryx_components::input::{InputType, TextInput};
 use rustryx_components::item::{Item, ItemDensity};
 use rustryx_components::layout::VisuallyHidden;
 use rustryx_components::list::{List, ListItem};
-use rustryx_components::reorderable::{ItemKey, ReorderMove, Reorderable, ReorderableOptions};
+use rustryx_components::reorderable::{
+    HandlePlacement, HandleRevealBehavior, ItemKey, ReorderHandleSizes, ReorderMove, Reorderable,
+    ReorderableOptions,
+};
 
 use super::responsive::Responsive;
 use gpui::prelude::*;
@@ -32,10 +35,6 @@ const PANEL_MIN_BLOCK_SIZE_REM: f32 = 12.;
 const PANEL_MAX_BLOCK_SIZE_REM: f32 = 20.;
 /// Upstream's `@container (max-width: 40rem)`: narrower, the panels stack.
 const STACK_BELOW_REM: f32 = 40.;
-/// Core List's reorder handle overlaps the row's end padding: a row without one keeps
-/// its end content clear of it, so every Remove sits in one column (upstream
-/// `clearsHandle`).
-const CLEARS_HANDLE_PX: f32 = 20.;
 
 /// One option (upstream `TransferListOption`).
 #[derive(Clone, Debug, PartialEq)]
@@ -684,6 +683,15 @@ impl TransferList {
         // owner in the value's terms. Its collections are the owner's, so the owner's
         // `start(key)` finds this list.
         let shown: Vec<SharedString> = selected.iter().map(|o| o.value.clone()).collect();
+        // Core List's handle sits at its row's end, or its start (the owner's
+        // `handle.placement`); an ordering list is read for its order, so its handles show
+        // by default. Where they hang outside their rows (`reveal_behavior` Adaptive), core
+        // List keeps their room while it reorders; the panel's heading moves in by the
+        // same room, and so does every row while a search pauses reordering, so nothing
+        // moves as the query changes. Under a coarse pointer the handles sit in their
+        // rows. A row without a handle keeps its label, or its Remove, clear of where the
+        // handles sit in their rows, so every label and every Remove keeps its column.
+        let rooms = HandleRooms::new(owner.as_ref(), window, cx);
         let list_reorderable = owner.as_ref().filter(|_| ordering).map(|owner| {
             let (target, keep, value) = (owner.clone(), owner.clone(), value.clone());
             owner.adapt(
@@ -779,13 +787,14 @@ impl TransferList {
                 remove = remove.tooltip(disabled_reason(option));
             }
             // A row that keeps its place has no handle: its Remove keeps the movable
-            // rows' column.
+            // rows' column, clear of where their handles sit. While a search pauses
+            // reordering, no row has a handle, so every Remove keeps the row's end.
             let fixed = ordering && !can_move(&option.value);
             let selector = format!("{id}-selected-{}", option.value);
             let end = div()
                 .flex_row_logical(dir)
                 .items_center()
-                .when(fixed, |d| d.margin_end(dir, px(CLEARS_HANDLE_PX)))
+                .when(fixed, |d| d.margin_end(dir, rooms.fixed_remove_end))
                 .debug_selector(move || selector)
                 .child(remove);
             let state = if option.is_transfer_disabled {
@@ -807,6 +816,20 @@ impl TransferList {
             .end_content(end)
             .disabled(disabled)
             .px(t.spacing.s3);
+            // While a search pauses reordering, core List keeps no room for hanging
+            // handles, so each row keeps it. A row without a handle keeps its label clear
+            // of where the handles sit.
+            if !ordering && let Some((side, room)) = rooms.hang {
+                row = match side {
+                    HandlePlacement::Start => row.padding_start(dir, room),
+                    HandlePlacement::End => row.padding_end(dir, room),
+                };
+            }
+            if (!ordering || !can_move(&option.value))
+                && let Some(room) = rooms.start_without_handle(ordering)
+            {
+                row = row.padding_start(dir, room);
+            }
             // A disabled list's handle says why the row does not move.
             if disabled && ordering && !fixed {
                 row = row.reorder_tooltip(i18n.format(
@@ -942,26 +965,34 @@ impl TransferList {
                     .text_color(t.color.text_accent);
                 div().debug_selector(move || selector).child(button)
             };
-        let panel_header =
-            |label_text: SharedString, heading: ElementId, action: Option<gpui::Div>| {
-                div()
-                    .flex_row_logical(dir)
-                    .items_center()
-                    .justify_between()
-                    .gap(t.spacing.s2)
-                    .when(narrow, |d| d.bg(t.color.background_body))
-                    .py(t.spacing.s2)
-                    .px(t.spacing.s3)
-                    .border_b(t.border.width)
-                    .border_color(t.color.border)
-                    .child(
-                        Text::new(label_text)
-                            .id(heading)
-                            .text_type(TextType::Label)
-                            .color(TextColor::Secondary),
-                    )
-                    .children(action)
-            };
+        let panel_header = |label_text: SharedString,
+                            heading: ElementId,
+                            action: Option<gpui::Div>,
+                            room: Option<(HandlePlacement, Pixels)>| {
+            div()
+                .flex_row_logical(dir)
+                .items_center()
+                .justify_between()
+                .gap(t.spacing.s2)
+                .when(narrow, |d| d.bg(t.color.background_body))
+                .py(t.spacing.s2)
+                .px(t.spacing.s3)
+                // The selected panel's heading starts in its labels' column.
+                .map(|d| match room {
+                    Some((HandlePlacement::Start, room)) => d.padding_start(dir, room),
+                    Some((HandlePlacement::End, room)) => d.padding_end(dir, room),
+                    None => d,
+                })
+                .border_b(t.border.width)
+                .border_color(t.color.border)
+                .child(
+                    Text::new(label_text)
+                        .id(heading)
+                        .text_type(TextType::Label)
+                        .color(TextColor::Secondary),
+                )
+                .children(action)
+        };
 
         let clear = self.clear.then(|| {
             let enabled = value
@@ -1066,7 +1097,12 @@ impl TransferList {
         let selected_panel = panel(
             TransferSide::Selected,
             &selected_panel_focus,
-            panel_header(selected_label.clone(), name(&id, "selected-heading"), clear),
+            panel_header(
+                selected_label.clone(),
+                name(&id, "selected-heading"),
+                clear,
+                rooms.heading,
+            ),
             selected_content,
         );
         let available_panel = panel(
@@ -1076,6 +1112,7 @@ impl TransferList {
                 available_label.clone(),
                 name(&id, "available-heading"),
                 add_all_action,
+                None,
             ),
             available_content,
         );
@@ -1167,4 +1204,97 @@ fn panel_focus(
         )
         .read(cx)
         .clone()
+}
+
+/// The room a reorderable TransferList keeps for Core List's handles (upstream's
+/// `hangRoomAtStart`, `clearsShownHandleAtStart` and their kin), from the owner's
+/// `handle` option.
+struct HandleRooms {
+    /// The hanging handles' room (`revealBehavior` Adaptive): the side, and the padding.
+    hang: Option<(HandlePlacement, Pixels)>,
+    /// The selected panel's heading's room.
+    heading: Option<(HandlePlacement, Pixels)>,
+    /// At the start, where a row without a handle keeps its label, while the list
+    /// reorders (shown handles, or hanging ones) and while a search pauses it.
+    start_shown: Option<Pixels>,
+    start_hanging: Option<Pixels>,
+    /// A Remove's room at the end of a row that keeps its place.
+    fixed_remove_end: Pixels,
+}
+
+impl HandleRooms {
+    fn new(owner: Option<&Reorderable>, window: &Window, cx: &mut App) -> Self {
+        let theme = rustryx_theme::current(window, cx);
+        let t = theme.tokens();
+        let rem = window.rem_size();
+        let (s2, s3) = (t.spacing.s2.to_pixels(rem), t.spacing.s3.to_pixels(rem));
+        let coarse = rustryx_primitives::coarse_primary_pointer(window, cx);
+        let sizes = ReorderHandleSizes::at(rem);
+        let options = owner.map(|o| o.handle_options()).unwrap_or_default();
+        let at_start = options.is_at_start();
+        let always = options.is_always_visible(HandleRevealBehavior::Always);
+        // The handle stays clear of its row's edge by its target's reach, less the
+        // compact rows' inset, `--spacing-2`; a finger's target reaches further.
+        let guard = (sizes.target_reach - s2).max(px(0.));
+        let touch_guard = (sizes.touch_reach - s2).max(px(0.));
+        // A hanging handle sits its grip and its target's reach outside its row's
+        // content, and its target reaches past that; the row's inset holds part of it.
+        let hang_room = sizes.grip + sizes.target_reach * 2. - s2;
+        // A handle in its row at the start takes its grip and the row's gap.
+        let start_room = guard + sizes.grip + s2;
+        let touch_start_room = touch_guard + sizes.grip + s2;
+        let keeps = owner.is_some();
+        let hang = (keeps && !always).then(|| match (at_start, coarse) {
+            (true, false) => (HandlePlacement::Start, s3 + hang_room),
+            (true, true) => (HandlePlacement::Start, s3 + touch_start_room),
+            (false, false) => (HandlePlacement::End, s3 + hang_room),
+            (false, true) => (HandlePlacement::End, s3),
+        });
+        let clears_shown_at_start = s3 + if coarse { touch_start_room } else { start_room };
+        let clears_at_start = if coarse { s3 + touch_start_room } else { s3 };
+        let heading = if keeps && at_start && always {
+            Some((HandlePlacement::Start, clears_shown_at_start))
+        } else {
+            hang
+        };
+        let (start_shown, start_hanging) = if keeps && at_start {
+            if always {
+                (Some(clears_shown_at_start), Some(clears_shown_at_start))
+            } else {
+                (Some(clears_at_start), hang.map(|(_, room)| room))
+            }
+        } else {
+            (None, None)
+        };
+        // At the end, a handle that always shows sits against Remove, in its end slot;
+        // one that shows on hover sits past the row's gap, taking a place only under a
+        // coarse pointer.
+        let fixed_remove_end = if at_start {
+            px(0.)
+        } else if always {
+            sizes.grip + if coarse { touch_guard } else { guard }
+        } else if coarse {
+            s2 + sizes.grip + touch_guard
+        } else {
+            px(0.)
+        };
+        HandleRooms {
+            hang,
+            heading,
+            start_shown,
+            start_hanging,
+            fixed_remove_end,
+        }
+    }
+
+    /// Where a row without a handle keeps its label at the start: in the movable rows'
+    /// column while the list reorders, and in the hanging handles' room while a search
+    /// pauses it.
+    fn start_without_handle(&self, ordering: bool) -> Option<Pixels> {
+        if ordering {
+            self.start_shown
+        } else {
+            self.start_hanging
+        }
+    }
 }

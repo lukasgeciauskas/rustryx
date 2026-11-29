@@ -668,6 +668,120 @@ pub fn format_date(
     join_parts(&format_date_to_parts(pd, style, locale, calendar))
 }
 
+/// A range of two dates, upstream `formatCalendarInstantRange` with
+/// `{year: 'numeric', month: 'short', day: 'numeric'}` (`Intl.DateTimeFormat`'s
+/// `formatRange`): the fields both dates share are written once, in the locale's range
+/// form ("Mar 9 – 10, 2024", "Dec 30, 2024 – Jan 2, 2025"), and one day alone when both
+/// fall on it. ICU4X has no interval patterns, so the forms come from Node's `Intl` at
+/// export time (`spec/cldr.json`): each run of fields from one end becomes a CLDR
+/// pattern ICU4X writes with the locale's names and digits. Another calendar writes the
+/// two dates around a dash.
+pub fn format_date_range(
+    start: PlainDate,
+    end: PlainDate,
+    locale: &str,
+    calendar: CalendarSystem,
+) -> String {
+    let forms = chain_lookup(generated::DATE_RANGE_MEDIUM, locale);
+    let (Some(forms), CalendarSystem::Gregory) = (forms, calendar) else {
+        let (a, b) = (
+            format_date(start, DateStyle::MEDIUM, locale, calendar),
+            format_date(end, DateStyle::MEDIUM, locale, calendar),
+        );
+        return if start == end {
+            a
+        } else {
+            format!("{a} – {b}")
+        };
+    };
+    let numeric = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_digit());
+    let form = if start == end {
+        forms[0]
+    } else if start.year != end.year {
+        forms[3]
+    } else if start.month != end.month {
+        forms[2]
+    } else {
+        forms[1]
+    };
+    // Each field's form, from the samples of the form being written: a name, or a number
+    // padded where a sample under 10 shows two digits (the range and single forms can
+    // differ, as Czech's do).
+    let symbol = |kind: &str| -> Option<&'static str> {
+        let texts: Vec<&str> = form
+            .iter()
+            .filter(|(k, _, _)| *k == kind)
+            .map(|(_, _, text)| *text)
+            .collect();
+        let named = texts.iter().any(|t| !numeric(t));
+        let padded = texts
+            .iter()
+            .filter(|t| numeric(t) && t.parse::<u32>().is_ok_and(|n| n < 10))
+            .any(|t| t.len() >= 2);
+        let short = texts.iter().all(|t| numeric(t) && t.len() == 2);
+        Some(match kind {
+            "day" if padded => "dd",
+            "day" => "d",
+            "month" if named => "MMM",
+            "month" if padded => "MM",
+            "month" => "M",
+            "year" if short => "yy",
+            "year" => "y",
+            "era" => "G",
+            "weekday" => "EEE",
+            "relatedYear" => "r",
+            "yearName" => "U",
+            _ => return None,
+        })
+    };
+    let mut out = String::new();
+    let mut run = String::new();
+    let mut run_date: Option<PlainDate> = None;
+    let flush = |run: &mut String, date: Option<PlainDate>, out: &mut String| {
+        if !run.is_empty() {
+            let date = date.unwrap_or(start);
+            out.push_str(&format_pattern(run, date, locale).unwrap_or_default());
+            run.clear();
+        }
+    };
+    for (kind, source, text) in form {
+        if *kind == "literal" {
+            run.push('\'');
+            run.push_str(&text.replace('\'', "''"));
+            run.push('\'');
+            continue;
+        }
+        let Some(symbol) = symbol(kind) else {
+            continue;
+        };
+        // A shared field takes the end the fields before it came from, as `Intl` writes
+        // it (Persian's and Swahili's month after the end's day is the end's month).
+        let date = match *source {
+            "1" => start,
+            "2" => end,
+            _ => run_date.unwrap_or(start),
+        };
+        if run_date.is_some_and(|d| d != date) {
+            flush(&mut run, run_date, &mut out);
+        }
+        run_date = Some(date);
+        run.push_str(symbol);
+    }
+    flush(&mut run, run_date, &mut out);
+    out
+}
+
+/// A Gregorian date written with a CLDR pattern, in the locale's names and digits.
+fn format_pattern(pattern: &str, pd: PlainDate, locale: &str) -> Option<String> {
+    let pattern: DateTimePattern = pattern.parse().ok()?;
+    let prefs = DateTimeFormatterPreferences::from(&crate::locale::parse_locale(locale));
+    let mut names = FixedCalendarDateTimeNames::<Gregorian, DateFieldSet>::try_new(prefs).ok()?;
+    let formatter = names.include_for_pattern(&pattern).ok()?;
+    let date = Date::try_new_gregorian(pd.year, pd.month, pd.day).ok()?;
+    let formatted = formatter.format(&date);
+    Some(Lossy(&formatted).write_to_string().into_owned())
+}
+
 /// A number in the locale's digits with no grouping, upstream
 /// `plainDateFormatDayNumber`: `15` in English, `۱۵` in Persian.
 pub fn format_day_number(value: i64, locale: &str) -> String {
@@ -1130,5 +1244,67 @@ mod tests {
             "a word with Y"
         );
         assert!(repair_year_literal(&pattern("EEEE")).is_none());
+    }
+}
+
+#[cfg(test)]
+mod range_tests {
+    use super::{PlainDate, format_date_range};
+    use crate::CalendarSystem;
+
+    fn d(y: i32, m: u8, day: u8) -> PlainDate {
+        PlainDate::new(y, m, day).expect("a date")
+    }
+
+    fn read(locale: &str, a: PlainDate, b: PlainDate) -> String {
+        format_date_range(a, b, locale, CalendarSystem::Gregory).replace(char::is_whitespace, " ")
+    }
+
+    // Upstream formatFilterValue.test.ts "a date range reads each part as its calendar day".
+    #[test]
+    fn a_range_writes_the_fields_both_days_share_once() {
+        assert_eq!(
+            read("en", d(2024, 3, 9), d(2024, 3, 10)),
+            "Mar 9 – 10, 2024"
+        );
+        assert_eq!(
+            read("en", d(2024, 12, 30), d(2025, 1, 2)),
+            "Dec 30, 2024 – Jan 2, 2025"
+        );
+        assert_eq!(read("en", d(2024, 3, 9), d(2024, 3, 9)), "Mar 9, 2024");
+        assert_eq!(
+            read("en", d(2024, 3, 9), d(2024, 4, 10)),
+            "Mar 9 – Apr 10, 2024"
+        );
+        assert_eq!(
+            read("de", d(2024, 3, 9), d(2024, 3, 10)),
+            "9.–10. März 2024"
+        );
+    }
+
+    // Every shipped locale writes a range: its own form where its date parts take that
+    // form's shape, otherwise the two dates around the form's separator.
+    #[test]
+    fn every_locale_writes_a_range() {
+        for (tag, _) in super::generated::DATE_RANGE_MEDIUM {
+            let text = read(tag, d(2024, 3, 9), d(2024, 3, 10));
+            assert!(!text.is_empty(), "{tag}");
+        }
+    }
+    #[test]
+    #[ignore = "writes every locale's ranges for a comparison with Intl"]
+    fn dump_ranges() {
+        let mut out = String::new();
+        for (tag, _) in super::generated::DATE_RANGE_MEDIUM {
+            for (a, b) in [
+                (d(2024, 3, 9), d(2024, 3, 10)),
+                (d(2024, 3, 9), d(2024, 4, 10)),
+                (d(2024, 12, 30), d(2025, 1, 2)),
+                (d(2024, 3, 9), d(2024, 3, 9)),
+            ] {
+                out.push_str(&format!("{tag}\t{}\n", read(tag, a, b)));
+            }
+        }
+        std::fs::write(std::env::var("RANGE_DUMP").unwrap(), out).unwrap();
     }
 }

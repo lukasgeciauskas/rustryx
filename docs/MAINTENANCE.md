@@ -6,30 +6,38 @@ months can mean real conflict work. An agent can run this whole page.
 
 ## 1. Rebase the GPUI fork
 
-In `../zed-astryx` (branch `astryx`, one commit per patch, R1 and R5 to R12):
+In `../zed-astryx` (branch `astryx`, one commit per patch, R1 to R27):
 
 1. Once: `git remote add upstream https://github.com/zed-industries/zed.git`
    (the clone has only `origin`, the fork). Then each month:
    `git fetch upstream && git rebase upstream/main`. A conflict means Zed
    changed code a patch touches: fix that one patch and continue. Update the
    fork's base in [`gpui-fork.md`](gpui-fork.md).
-2. Run the fork's own GPUI tests (`cargo test -p gpui`) and its examples for the
-   patches (`crates/gpui/examples/astryx_*.rs`).
-3. `git push --force-with-lease origin astryx`.
+   Before the rebase, tag the old tip (`git tag astryx-<date> <old tip>`) and push the tag
+   with the branch: apps pin revisions, and a force-push would otherwise leave theirs
+   unreachable.
+2. Run the fork's own GPUI tests (`cargo test -p gpui -p gpui_platform --features
+   gpui_platform/test-support --lib`, which includes the Windows headless renderer's pixel
+   tests) and its examples for the patches (`crates/gpui/examples/astryx_*.rs`).
+3. `git push --force-with-lease origin astryx`, then `git push origin astryx-<date>`.
 
 If one patch conflicts month after month, that is the time to offer it to Zed
 as a pull request; otherwise keep carrying it.
 
 ## 2. Repin this workspace
 
-1. `cargo xtask bump-gpui <new rev>` (rewrites every GPUI pin and the lockfile).
+1. `cargo xtask bump-gpui <new rev>` (rewrites every GPUI pin), then `cargo update -p gpui`
+   for the lockfile.
 2. Make sure `cargo xtask gpui-local off` is in effect: no local `[patch]`
    block may be committed.
 
 ## 3. Re-export upstream Astryx
 
 1. `git -C ../Astryx pull`, then in `../Astryx`: `pnpm install` and
-   `pnpm -F @astryxdesign/core build`.
+   `pnpm -F @astryxdesign/core build`. `pnpm install` downloads packages whenever
+   upstream's lockfile moved, so ask the owner first; pnpm 11 also installs on its own
+   before `pnpm -F … build` runs when `node_modules` no longer matches the lockfile
+   (`git -C ../Astryx diff <last synced> -- pnpm-lock.yaml` shows whether it will).
 2. `node tools/export/export-all.mjs ../Astryx`, then `cargo xtask codegen`
    (see [`../UPSTREAM.md`](../UPSTREAM.md); record the synced commit there).
 3. Review what changed:

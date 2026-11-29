@@ -654,6 +654,11 @@ impl RenderOnce for Banner {
         });
 
         let dismiss = i18n.t("@astryx.banner.dismiss");
+        // The short tooltip its longer name contains (upstream `dismissTooltip`).
+        let dismiss_tooltip = self
+            .dismiss_label
+            .clone()
+            .unwrap_or_else(|| dismiss.clone());
         let dismiss_name = self.dismiss_label.clone().unwrap_or_else(|| {
             i18n.format(
                 "@astryx.banner.dismissTitled",
@@ -710,6 +715,8 @@ impl RenderOnce for Banner {
             )
             .variant(ButtonVariant::Ghost)
             .size(ElementSize::Sm)
+            .tooltip(dismiss_tooltip)
+            .tooltip_in_name()
             .on_click(move |_, window, cx| {
                 state.update(cx, |s, _| s.dismissed = true);
                 if let Some(f) = &on_dismiss {

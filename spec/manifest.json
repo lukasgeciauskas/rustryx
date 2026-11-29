@@ -4233,7 +4233,7 @@
           "name": "HTML name for form submission",
           "onClick": "standard click handler; fires before clickAction",
           "size": "size variant",
-          "tooltip": "tooltip on hover",
+          "tooltip": "tooltip text on hover, shown above; other side, rich content or open control: wrap in Tooltip instead, without this prop (placement, content, isOpen)",
           "type": "HTML button type; defaults to \"button\"",
           "value": "HTML value for form submission",
           "variant": "visual style variant",
@@ -4425,7 +4425,7 @@
             "type": "ReactElement<IconProps> | ReactElement<BadgeProps>"
           },
           {
-            "description": "Tooltip text shown on hover.",
+            "description": "Tooltip text shown on hover. The text shows above the button; for another side, rich content, or control over when it shows, wrap the button in `Tooltip` instead (`placement`, `content`, `isOpen`).",
             "name": "tooltip",
             "type": "string"
           },
@@ -12212,6 +12212,7 @@
       "dense": {
         "description": "A collection's reorder behavior, for List's reorderable prop; ListItem itemKey on each row.",
         "paramDescriptions": {
+          "handle": "{placement: 'start' | 'end', revealBehavior: 'always' | 'adaptive'}; the end by default; List and TransferList default to 'always', ListInput to 'adaptive'.",
           "isReorderable": "(key) => boolean; a rejected row has no handle, and at an end bounds the drop.",
           "onReorder": "({key, to}) once per committed move; to is the index after the move."
         },
@@ -12263,6 +12264,11 @@
             "description": "Whether the item with this key can move. An item it rejects shows no handle and cannot be picked up; one at either end of the collection also bounds the others, so nothing drops beyond it and a keyboard move into it is refused. Every item moves without it.",
             "name": "isReorderable",
             "type": "(key: Key) => boolean"
+          },
+          {
+            "description": "Where each item's handle sits and when it shows. `placement` is the item edge it sits at: 'end' (default), after the item's content, or 'start', before it. With `revealBehavior: 'always'`, the handle takes its own place in the item and its grip always shows. With `revealBehavior: 'adaptive'`, the handle shows while its item is hovered or holds the focus where the primary pointer is fine, and always where it is coarse; where it shows only on hover or focus, it takes no space and hangs outside the item's content, so the content keeps its place. The collection takes that room from its container's padding, and moves its items in by any room the padding lacks. Without it, the collection decides: List and TransferList use 'always', and ListInput uses 'adaptive'. The same options serve all three.",
+            "name": "handle",
+            "type": "{placement?: 'start' | 'end'; revealBehavior?: 'always' | 'adaptive'}"
           }
         ],
         "relatedComponents": [
@@ -12290,11 +12296,15 @@
               "guidance": true
             },
             {
+              "description": "Set `handle: {revealBehavior: 'adaptive'}` where reordering is occasional and rows should stay quiet until hovered; keep handles shown where people must find them at a glance, such as a list whose only purpose is ordering.",
+              "guidance": true
+            },
+            {
               "description": "Use React's `key` as the reorder key, or index-based keys: a move changes every index after it.",
               "guidance": false
             }
           ],
-          "description": "Makes a collection's rows reorderable. On a touch screen a finger held still on a row's handle for a moment picks it up (a flick on the handle still scrolls): the row stays in its place, dimmed, while a copy of it follows the finger and an accent line marks where it would land; the other rows stay still, the page scrolls near its edges, and on release the rows rearrange. A pen held still on a handle where the primary pointer is coarse picks the row up as a finger does. A mouse, or a pen where the primary pointer is fine, drags a handle at once the same way, and the rows take their places without motion; a cancelled drag puts everything back at once. Without a drag, the handle toggles reorder mode for its row (a click, Space or Enter): each arrow key moves the row a place at once, and Escape or another activation ends the mode, keeping the moves; screen readers hear each move with the row's place and neighbours, and a hint shows the moves and Done as buttons, for taps alone. The reorder code ships with this function: a collection without the prop loads none of it."
+          "description": "Makes a collection's rows reorderable. On a touch screen a finger held still on a row's handle for a moment picks it up (a flick on the handle still scrolls): the row stays in its place, dimmed, while a copy of it follows the finger and an accent line marks where it would land; the other rows stay still, the page scrolls near its edges, and on release the rows rearrange. A pen held still on a handle where the primary pointer is coarse picks the row up as a finger does. A mouse, or a pen where the primary pointer is fine, drags a handle at once the same way, and on release the rows glide to their places as under a finger; a cancelled drag puts everything back at once. Without a drag, the handle toggles reorder mode for its row (a click, Space or Enter): each arrow key moves the row a place at once, and Escape or another activation ends the mode, keeping the moves; screen readers hear each move with the row's place and neighbours, and a hint shows the moves and Done as buttons, for taps alone. The reorder code ships with this function: a collection without the prop loads none of it."
         }
       },
       "package": "core",
@@ -18064,7 +18074,7 @@
         "propDescriptions": {
           "className": "Class added to the rendered glyph beside astryx-icon.",
           "color": "Color variant mapped to Astryx icon color tokens; inherit = surrounding text color. Web also accepts the non-semantic palette: blue, red, green, gray, cyan, teal, yellow, orange, pink, purple.",
-          "icon": "Built-in meaning, or any SVG component from your icon library (`icon={TrashIcon}`). Built-in meanings: close, chevronDown, chevronLeft, chevronRight, chevronsLeft, chevronsRight, check, success, error, warning, info, calendar, clock, externalLink, menu, moreHorizontal, search, upload, arrowUp, arrowDown, arrowsUpDown, funnel, eyeSlash, viewColumns, copy, checkDouble, wrench, stop, microphone. A namespaced key (`richtext:bold`) names a glyph a component or library registers; an unregistered one renders nothing. For others, pass an SVG component.",
+          "icon": "Built-in meaning, or any SVG component from your icon library (`icon={TrashIcon}`). Built-in meanings: close, chevronDown, chevronLeft, chevronRight, chevronsLeft, chevronsRight, check, success, error, warning, info, calendar, clock, externalLink, menu, moreHorizontal, search, upload, arrowUp, arrowDown, arrowsUpDown, funnel, eyeSlash, viewColumns, copy, checkDouble, wrench, stop, microphone, drag. A namespaced key (`richtext:bold`) names a glyph a component or library registers; an unregistered one renders nothing. For others, pass an SVG component.",
           "label": "Accessible name for a meaningful, standalone icon. Sets role=\"img\" + aria-label and drops the default aria-hidden. Omit (default) for decorative icons (stays aria-hidden). Empty string = decorative. The accessible-name/alt-text prop for icons.",
           "ref": "Reaches the rendered SVG for every icon value; null when a resolved glyph has no <svg>.",
           "size": "xsm/sm/md/lg = 12/16/20/24px at a 16px root, scale w/ root font size; theme sets a size's glyph dimension via width + height (px or rem) on components.icon['size:sm'] etc. Explicit Icon size; otherwise nearest owning-component default, then 'md' when no contextual default exists",
@@ -18192,7 +18202,7 @@
         },
         "props": [
           {
-            "description": "Built-in meaning, or any SVG component from your icon library (`icon={TrashIcon}`). Built-in meanings: close, chevronDown, chevronLeft, chevronRight, chevronsLeft, chevronsRight, check, success, error, warning, info, calendar, clock, externalLink, menu, moreHorizontal, search, upload, arrowUp, arrowDown, arrowsUpDown, funnel, eyeSlash, viewColumns, copy, checkDouble, wrench, stop, microphone. A namespaced key such as `richtext:bold` names a glyph that one component or library registers, and a theme can replace it by key; a namespaced key that nothing registers renders nothing. For any icon not in this list, pass an SVG component directly (e.g. import from lucide-react or @heroicons/react). Note: this prop is called `icon`, not `name`; a call with only `name` renders that glyph and warns in development.",
+            "description": "Built-in meaning, or any SVG component from your icon library (`icon={TrashIcon}`). Built-in meanings: close, chevronDown, chevronLeft, chevronRight, chevronsLeft, chevronsRight, check, success, error, warning, info, calendar, clock, externalLink, menu, moreHorizontal, search, upload, arrowUp, arrowDown, arrowsUpDown, funnel, eyeSlash, viewColumns, copy, checkDouble, wrench, stop, microphone, drag. A namespaced key such as `richtext:bold` names a glyph that one component or library registers, and a theme can replace it by key; a namespaced key that nothing registers renders nothing. For any icon not in this list, pass an SVG component directly (e.g. import from lucide-react or @heroicons/react). Note: this prop is called `icon`, not `name`; a call with only `name` renders that glyph and warns in development.",
             "name": "icon",
             "required": true,
             "type": "IconName | NamespacedIconName | ComponentType<SVGProps>"
@@ -18364,7 +18374,7 @@
           "rel": "HTML rel when rendered as a link",
           "size": "size variant",
           "target": "HTML target when rendered as a link",
-          "tooltip": "tooltip on hover + keyboard focus; also describes the button unless it repeats the accessible name",
+          "tooltip": "tooltip text on hover + keyboard focus, shown above; also describes the button unless it repeats the accessible name; other side, rich content or open control: wrap in Tooltip instead, without this prop (placement, content, isOpen)",
           "type": "HTML button type; defaults to \"button\"",
           "value": "HTML value for form submission",
           "variant": "visual style variant",
@@ -18461,7 +18471,7 @@
             "type": "boolean"
           },
           {
-            "description": "Tooltip text shown on hover and keyboard focus. It also describes the button, unless it repeats the button's accessible name.",
+            "description": "Tooltip text shown on hover and keyboard focus. It also describes the button, unless it repeats the button's accessible name. The text shows above the button; for another side, rich content, or control over when it shows, wrap the button in `Tooltip` instead (`placement`, `content`, `isOpen`).",
             "name": "tooltip",
             "type": "string"
           },
@@ -19806,6 +19816,12 @@
               "default": "var(--spacing-2) (var(--spacing-3) for density=\"spacious\")",
               "description": "Inline inset of the row. Item derives its paddingInline from this variable, and List reads it to place rows for its edge treatments (edge=\"flush\", \"outset\", and \"bleed\"). Set paddingInline on `item` in a theme and both stay in sync.",
               "name": "--_item-inset-inline",
+              "private": true
+            },
+            {
+              "default": "0px",
+              "description": "Room a row keeps after its list marker, before its content, for a control its neighbours put there: a reorderable List row that stays put keeps its neighbours' handle room. Every row resets it, so a nested row never takes its parent's room.",
+              "name": "--_item-marker-room",
               "private": true
             }
           ]
@@ -21409,7 +21425,7 @@
               "required": false
             },
             {
-              "description": "With reorderable: the button at the end of each row that can move. It drags the row, and toggles its reorder mode.",
+              "description": "With reorderable: the button at the end of each row that can move, or at its start (handle.placement), shown always, or with handle.revealBehavior 'adaptive' while the row is hovered or holds the focus. It draws the `drag` icon, which a theme replaces through `componentIcons['list-reorder-handle']`. It drags the row, and toggles its reorder mode.",
               "name": "Reorder handle",
               "required": false
             },
@@ -21505,7 +21521,7 @@
             "type": "AnimatedLayout"
           },
           {
-            "description": "Makes the rows reorderable, with the object createReorderable({onReorder, isReorderable}) makes: each ListItem with an itemKey gets a reorder handle at its end, and each committed move calls onReorder once with the row's key and its index after the move ({key, to}); render the rows in the new order to apply it. A row the object's isReorderable rejects has no handle and keeps its place; one at either end of the list also bounds the others. The object may be made on every render. On a touch screen, a finger held still on a handle for a moment picks up its row (a flick on it still scrolls): the row stays in its place, dimmed, while a copy of it follows the finger and an accent line marks where it would land; the other rows stay still, the page scrolls near the edges, and on release the rows rearrange, gliding to their new places. A mouse drags a handle at once with the same copy and line, and the rows take their places without motion; a drag reports once, at the drop, and a cancelled drag puts everything back at once. In reorder mode the line marks the row's new place after each move. Without a drag, the handle is a toggle: a click, Space or Enter turns on reorder mode for its row (aria-pressed), in which each Up or Down arrow moves the row a place at once and reports it, and Escape or another activation ends the mode, keeping the moves. Each move is announced once it renders, with the row's place and its neighbours ('Milk, position 3 of 5, after Eggs, before Bread'), and a move into a row that keeps its place is refused and announced. While the mode is on, a hint anchored to the handle shows the moves and Done as buttons that do what the keys do, so a row can also be reordered by taps alone. The object's start(key) enters the same mode from your own UI, such as a row's context menu. A disabled row's handle stays focusable but moves nothing.",
+            "description": "Makes the rows reorderable, with the object createReorderable({onReorder, isReorderable, handle}) makes: each ListItem with an itemKey gets a reorder handle, at its end unless the object's handle.placement is 'start'. The handle always shows, in a place of its own in the row. With handle.revealBehavior 'adaptive', it shows while the row is hovered or holds the focus and hangs outside the row's text, so the text keeps its place; the list takes that room from its container's padding, and where the padding is narrower its rows move in by the difference. Under a coarse pointer, under edge 'outset' or 'bleed', and after a list marker at the start, it then sits inside the row. At the start, a row that stays put keeps its neighbours' place, so the labels line up. Each committed move calls onReorder once with the row's key and its index after the move ({key, to}); render the rows in the new order to apply it. A row the object's isReorderable rejects has no handle and keeps its place; one at either end of the list also bounds the others. The object may be made on every render. On a touch screen, a finger held still on a handle for a moment picks up its row (a flick on it still scrolls): the row stays in its place, dimmed, while a copy of it follows the finger and an accent line marks where it would land; the other rows stay still, the page scrolls near the edges, and on release the rows rearrange, gliding to their new places. A mouse drags a handle at once with the same copy and line, and on release the rows glide to their places as under a finger; a drag reports once, at the drop, and a cancelled drag puts everything back at once. In reorder mode the line marks the row's new place after each move. Without a drag, the handle is a toggle: a click, Space or Enter turns on reorder mode for its row (aria-pressed), in which each Up or Down arrow moves the row a place at once and reports it, and Escape or another activation ends the mode, keeping the moves. Each move is announced once it renders, with the row's place and its neighbours ('Milk, position 3 of 5, after Eggs, before Bread'), and a move into a row that keeps its place is refused and announced. While the mode is on, a hint anchored to the handle shows the moves and Done as buttons that do what the keys do, so a row can also be reordered by taps alone. The object's start(key) enters the same mode from your own UI, such as a row's context menu. A disabled row's handle stays focusable but moves nothing.",
             "name": "reorderable",
             "type": "Reorderable"
           },
@@ -21553,6 +21569,14 @@
           }
         ],
         "theming": {
+          "componentIcons": [
+            {
+              "description": "The grip on a reorderable row's reorder handle (`reorderable`). The handle is the grip alone, in a 1rem box. The slot's `size` changes only the icon, centred on that box: the handle's target and the room rows keep for it stay the same.",
+              "fallback": "`drag` at the `sm` size",
+              "slot": "list-reorder-handle",
+              "whenNull": "The handle draws no grip. It keeps its name, its place, its target and its drag."
+            }
+          ],
           "targets": [
             {
               "className": "astryx-list",
@@ -21566,6 +21590,24 @@
             }
           ],
           "vars": [
+            {
+              "default": "1",
+              "description": "1 while a reorderable list's handles take a place in their rows, 0 while they hang outside them: always with `handle.revealBehavior` `'always'`, and under a coarse pointer with `'adaptive'`. The list sets it, and a row that stays put multiplies its handle room by it.",
+              "name": "--_reorder-shown",
+              "private": true
+            },
+            {
+              "default": "4px",
+              "description": "How far a reorder handle's target reaches past its grip: at least 4px with a fine pointer, and half of what the grip leaves of 44px under a coarse one. The list sets it from the grip's 1rem box, and its rows derive their handle room from it.",
+              "name": "--_reorder-reach",
+              "private": true
+            },
+            {
+              "default": "0px",
+              "description": "A bleeding reorderable list's container start padding, which a row that stays put keeps under its handle room, as a bleeding row's padding does.",
+              "name": "--_reorder-bleed-start",
+              "private": true
+            },
             {
               "default": "0px",
               "description": "Width of the divider below a divided row, 0 on the last row. The row's touch hit layer adds it to its offset, so its band starts past the divider. ListItem sets it on the row's own ::after from --border-width under hasDividers, so content inside the row never inherits it, and a theme changes the divider through that token.",
@@ -21592,7 +21634,7 @@
               "required": false
             },
             {
-              "description": "With reorderable: the button at the end of each row that can move. It drags the row, and toggles its reorder mode.",
+              "description": "With reorderable: the button at the end of each row that can move, or at its start (handle.placement), shown always, or with handle.revealBehavior 'adaptive' while the row is hovered or holds the focus. It draws the `drag` icon, which a theme replaces through `componentIcons['list-reorder-handle']`. It drags the row, and toggles its reorder mode.",
               "name": "Reorder handle",
               "required": false
             },
@@ -23323,10 +23365,13 @@
               "emptyText": "panel content when there are no options",
               "formatValue": "formats count/labels trigger text; receives selected items",
               "handleRef": "imperative open()/close()/toggle()/isOpen()",
+              "hasClear": "clear button when values selected",
               "hasCreate": "with hasSearch: first row is Create \"<query>\" when no option label matches; reported through onChange with a {type: \"create\", query} descriptor; caller adds the option",
               "hasSearch": "show search input",
               "hasSelectAll": "show select-all checkbox",
               "htmlName": "HTML name attr; one hidden input per selected value.",
+              "indicatorPosition": "checkbox edge of option row: start or end",
+              "isDefaultOpen": "starts open on mount",
               "isDisabled": "disables selector",
               "isLabelHidden": "visually hides label",
               "isLoading": "spinner in trigger",
@@ -23334,25 +23379,29 @@
               "isReadOnly": "read-only: preserves values, focus + form submission; removes menu, clear + disclosure",
               "isRequired": "marks required",
               "label": "a11y label",
+              "labelTooltip": "info-icon tooltip at end of label; no effect in InputGroup (use the group's labelTooltip) or w/ renderTrigger",
               "maxBadges": "max badges before \"+N\"; badges mode only",
               "onChange": "callback on selection change",
               "onClick": "trigger click; runs after the built-in toggle, cannot cancel it",
               "onFocus": "trigger focus; runs before built-in focus handling",
-              "onKeyDown": "trigger keys; runs after the built-in keyboard model",
+              "onKeyDown": "trigger keys; runs after the built-in keyboard model, skipped for keys it handles and cancels",
               "onOpenChange": "fires on every open/close, whatever caused it",
               "options": "items: strings, objects w/ value/label/icon/disabled, dividers, sections",
               "placeholder": "text when nothing selected",
               "presentation": "popover, bottom-sheet, or compact-touch adaptive presentation",
+              "ref": "trigger button; with renderTrigger, the caller's control; w/ hasSearch (not read-only) the search input is the combobox",
               "renderOption": "custom render fn per selectable option; not dividers/sections/select-all",
               "renderTrigger": "caller-rendered opener replacing the field+button; spread the given props; listbox anchored to it, named by label",
               "searchPlaceholder": "search placeholder",
               "selectAllLabel": "select-all label",
               "size": "size variant",
+              "startIcon": "icon at start of trigger",
               "status": "validation status w/ optional message",
               "statusVariant": "status message placement; secondary and ghost detach attached by default; use tooltip for compact toolbars.",
               "triggerDisplay": "how to show selected in trigger",
               "value": "selected values",
-              "variant": "visual trigger style: input bordered control, secondary control matching the theme secondary buttons, or ghost transparent control"
+              "variant": "visual trigger style: input bordered control, secondary control matching the theme secondary buttons, or ghost transparent control",
+              "width": "field width (number = px); sizes label, control, status"
             }
           }
         ],
@@ -23381,6 +23430,10 @@
             },
             {
               "description": "Use variant=\"secondary\" beside secondary buttons or segmented controls and variant=\"ghost\" beside ghost buttons; prefer statusVariant=\"tooltip\" for compact validation status.",
+              "guidance": true
+            },
+            {
+              "description": "Implements APG Combobox w/ multi-select listbox (grid once an option has an action): ArrowDown opens, arrows move, Enter toggles and keeps it open, Escape closes and returns focus. Always set label, even with isLabelHidden.",
               "guidance": true
             },
             {
@@ -23543,6 +23596,11 @@
                 "type": "string"
               },
               {
+                "description": "Tooltip text for an info icon at the end of the label; it has no effect inside an InputGroup (set the group's labelTooltip) or with renderTrigger, where MultiSelector renders no label of its own.",
+                "name": "labelTooltip",
+                "type": "string"
+              },
+              {
                 "description": "Marks the field as optional.",
                 "name": "isOptional",
                 "type": "boolean"
@@ -23636,6 +23694,11 @@
                 "description": "Key handler on the trigger button. Runs after the built-in keyboard model and is skipped for keys it handles and cancels.",
                 "name": "onKeyDown",
                 "type": "(event: KeyboardEvent) => void"
+              },
+              {
+                "description": "Ref to the trigger button, or with renderTrigger to the caller's control. The trigger shows the value and carries the combobox role, except with hasSearch on a field that is not read-only, where the search input is the combobox.",
+                "name": "ref",
+                "type": "Ref<HTMLElement>"
               },
               {
                 "description": "StyleX styles for the field container (label, control, and status together). No effect inside InputGroup (style the InputGroup instead) or in a `horizontal-labels` FormLayout. Root `xstyle`, `className`, and `style` are not accepted.",
@@ -23870,6 +23933,10 @@
             },
             {
               "description": "Use presentation=\"adaptive\" when the multi-selector should become a bottom sheet on compact touch screens.",
+              "guidance": true
+            },
+            {
+              "description": "MultiSelector implements the WAI-ARIA APG Combobox pattern (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/) with a multi-select listbox, or a grid once an option carries an action. ArrowDown on the trigger opens the list, the arrows move the highlight, Enter toggles an option and keeps the list open, and Escape closes it and returns focus to the trigger. Give it a label even when isLabelHidden hides it.",
               "guidance": true
             },
             {
@@ -28193,7 +28260,7 @@
           },
           {
             "default": "4",
-            "description": "Internal padding using the spacing scale (0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10). Use padding={0} for edge-to-edge content.",
+            "description": "Internal padding using the spacing scale (0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10). Use padding={0} for edge-to-edge content. When omitted, each edge takes the theme's per-edge or per-axis section padding, then the nearest ancestor Section's explicit padding (not across an overlay or a layout root such as AppShell), then the theme's section padding, then 4.",
             "name": "padding",
             "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10"
           },
@@ -28640,7 +28707,7 @@
         "name": "SegmentedControlItem",
         "propDescriptions": {
           "icon": "icon before label",
-          "isDisabled": "disables this item",
+          "isDisabled": "disables this item; a disabled selected item keeps the Tab stop",
           "isLabelHidden": "hides label visually; label becomes aria-label",
           "label": "segment label; visible unless isLabelHidden",
           "value": "unique segment value; matched against parent"
@@ -28717,7 +28784,7 @@
           "height": "card height",
           "isDisabled": "disables card",
           "isSelected": "controlled selection state",
-          "label": "accessibility label",
+          "label": "checkbox's accessible name; name the option",
           "maxWidth": "max card width",
           "onChange": "called when toggled",
           "padding": "inner padding",
@@ -28794,7 +28861,7 @@
         },
         "props": [
           {
-            "description": "Accessibility label.",
+            "description": "Accessible name of the card's checkbox. Name the option the card stands for: a screen reader announces it with the checked state.",
             "name": "label",
             "required": true,
             "type": "string"
@@ -28866,6 +28933,9 @@
           "targets": [
             {
               "className": "astryx-selectable-card",
+              "states": [
+                "disabled"
+              ],
               "visualProps": [
                 "selected",
                 "variant"
@@ -46295,14 +46365,14 @@
       "dense": {
         "description": "Headless click-triggered popovers w/ focus trap, auto-focus, light dismiss, Escape, optional hidden close button. Every surface emits the canonical popover target. Custom compositions needing a distinct seam pass/document an owned surfaceTarget.",
         "paramDescriptions": {
-          "anchorRef": "ref to the element popover sits on when not the trigger; read on open, each render and each show(); position only, no trigger ARIA or handlers.",
+          "anchorRef": "ref to the element popover sits on when not the trigger; read on open, each render and each show(); position only, no trigger ARIA or handlers; while open, a press does not scale a Button or selector trigger that is or holds it.",
           "closeButtonLabel": "label for hidden close button.",
           "dialogLabel": "accessible label for popover dialog (role=\"dialog\" only).",
           "hasAutoFocus": "focus genuine content on open; dialog surface fallback; generated close excluded.",
           "hasCloseButton": "whether hidden keyboard close button is included.",
           "hasEscapeDismiss": "whether Escape dismisses; full effect only w/ hasLightDismiss false or tabBehavior 'pageOrder'.",
           "hasLightDismiss": "whether outside click dismisses popover.",
-          "hasSurface": "apply default surface background/radius/shadow.",
+          "hasSurface": "apply default surface background/text color/radius/shadow.",
           "isModal": "whether a dialog-role popover is modal (aria-modal); Tab stays inside either way.",
           "onHide": "fires when popover hides; focus a specific element here to send focus there (focus return then leaves it).",
           "onShow": "fires when popover becomes visible.",
@@ -46368,7 +46438,7 @@
         "name": "usePopover",
         "params": [
           {
-            "description": "External ref to use as the popover anchor: the element the popover sits on when it is not the trigger. Any element with a CSS box works (an HTML element or an <svg> element; a shape inside an <svg> warns in development). The trigger keeps its toggle and ARIA; the anchor gets neither and is never a trigger. The ref is read on open, on each render of your component, and on each show(). To move an open popover, set anchorRef.current and call show(). A show() while the ref holds no element waits, and opens when the ref is next read and holds one. With no trigger attached, open it with show(). Omit it and the trigger is the anchor.",
+            "description": "External ref to use as the popover anchor: the element the popover sits on when it is not the trigger. Any element with a CSS box works (an HTML element or an <svg> element; a shape inside an <svg> warns in development). The trigger keeps its toggle and ARIA; the anchor gets neither and is never a trigger. While the popover is open, a press does not scale a Button or a selector trigger that is the anchor or holds it, so the popover does not move. The ref is read on open, on each render of your component, and on each show(). To move an open popover, set anchorRef.current and call show(). A show() while the ref holds no element waits, and opens when the ref is next read and holds one. With no trigger attached, open it with show(). Omit it and the trigger is the anchor.",
             "name": "anchorRef",
             "type": "React.RefObject<Element | null>"
           },
@@ -46442,7 +46512,7 @@
           },
           {
             "default": "true",
-            "description": "Whether to apply the default popover surface background, radius, and shadow.",
+            "description": "Whether to apply the default popover surface background, text color, radius, and shadow.",
             "name": "hasSurface",
             "type": "boolean"
           },
@@ -48415,7 +48485,7 @@
         "name": "useTableRowStatus",
         "props": [
           {
-            "description": "Derive either a semantic outcome or a custom marker. {status, label} accepts the closed success/error/warning vocabulary and resolves its glyph and tone through the active theme. {color, icon?, label} preserves the stable custom-marker path: color always selects paint, no icon renders an 8px dot, and icon renders the explicit caller glyph. Even color values named success/error/warning remain dots without icon. Valid icon names: close, chevronDown, chevronLeft, chevronRight, chevronsLeft, chevronsRight, check, success, error, warning, info, calendar, clock, externalLink, menu, moreHorizontal, search, upload, arrowUp, arrowDown, arrowsUpDown, funnel, eyeSlash, viewColumns, copy, checkDouble, wrench, stop, microphone. The branches are exclusive, label is required and announced via role=\"img\", and null leaves the row status cell empty. Memoize with useCallback for a stable plugin identity.",
+            "description": "Derive either a semantic outcome or a custom marker. {status, label} accepts the closed success/error/warning vocabulary and resolves its glyph and tone through the active theme. {color, icon?, label} preserves the stable custom-marker path: color always selects paint, no icon renders an 8px dot, and icon renders the explicit caller glyph. Even color values named success/error/warning remain dots without icon. Valid icon names: close, chevronDown, chevronLeft, chevronRight, chevronsLeft, chevronsRight, check, success, error, warning, info, calendar, clock, externalLink, menu, moreHorizontal, search, upload, arrowUp, arrowDown, arrowsUpDown, funnel, eyeSlash, viewColumns, copy, checkDouble, wrench, stop, microphone, drag. The branches are exclusive, label is required and announced via role=\"img\", and null leaves the row status cell empty. Memoize with useCallback for a stable plugin identity.",
             "name": "getStatus",
             "required": true,
             "type": "(item: T) => ({ status: 'success' | 'warning' | 'error'; color?: never; icon?: never; label: string } | { status?: never; color: 'accent' | 'success' | 'error' | 'warning' | 'red' | 'orange' | 'green' | 'yellow' | 'blue' | 'gray' | string; icon?: IconName; label: string }) | null"
@@ -53004,7 +53074,7 @@
             "type": "(item: T, columnKey: string, index: number) => InputStatus | undefined"
           },
           {
-            "description": "Makes the records reorderable: pass the object createReorderable makes, keyed by getItemKey. Each record ends with core List's reorder handle, after Remove, as UIKit's reorder control ends an editing row. The handle appears while the record is hovered or holds keyboard focus and stays visible on touch screens. On a touch screen, hold the handle for a moment, then drag: the record stays in its place, dimmed, while a copy of it follows the finger and an accent line marks where it would land; the other records stay still, the list autoscrolls near its edges, and on release the records rearrange. A flick on the handle scrolls and a pinch zooms the page. A mouse drags at once the same way, and the records take their places without motion. Activating the handle (a tap, a click, Space or Enter) turns on reorder mode for its record: the line marks the record's place, each Arrow Up or Arrow Down moves it a place, a hint shows the moves and Done as buttons, and Escape or Done ends the mode, keeping the moves. The object's isReorderable(key) says which records move: one it rejects has no handle. Each move goes to the object's onReorder({key, to}), to being the record's index in value after the move. In a disabled or loading list the handles stay focusable but move nothing. Without it, the records keep their order.",
+            "description": "Makes the records reorderable: pass the object createReorderable makes, keyed by getItemKey. Each record ends with core List's reorder handle, after Remove, as UIKit's reorder control ends an editing row, or starts with it, before its first field, when the object's handle.placement is 'start'. The handle appears while the record is hovered or holds keyboard focus and stays visible on touch screens, unless the object's handle.revealBehavior is 'always', which always shows it. At the start, a handle that shows only on hover or focus hangs before the record, taking that room from the container's padding. On a touch screen, hold the handle for a moment, then drag: the record stays in its place, dimmed, while a copy of it follows the finger and an accent line marks where it would land; the other records stay still, the list autoscrolls near its edges, and on release the records rearrange. A flick on the handle scrolls and a pinch zooms the page. A mouse drags at once the same way, and on release the records glide to their places as under a finger. Activating the handle (a tap, a click, Space or Enter) turns on reorder mode for its record: the line marks the record's place, each Arrow Up or Arrow Down moves it a place, a hint shows the moves and Done as buttons, and Escape or Done ends the mode, keeping the moves. The object's isReorderable(key) says which records move: one it rejects has no handle. Each move goes to the object's onReorder({key, to}), to being the record's index in value after the move. In a disabled or loading list the handles stay focusable but move nothing. Without it, the records keep their order.",
             "name": "reorderable",
             "type": "Reorderable"
           },
@@ -53078,7 +53148,7 @@
               "required": true
             },
             {
-              "description": "Core List's reorder handle, three lines at the end of the record after Remove, in Remove's cell, with an accessible label naming the record and its position and no hover tooltip. Where the primary pointer is coarse, its target grows to at least 44 by 44 px. It is revealed while the record is hovered or contains keyboard focus and stays visible on touch screens; at rest it is transparent but stays in the tab order. In the stacked layout it sits at the top of the record beside Remove. A finger holds it a moment, then drags; a mouse drags at once; activating it (Space or Enter) turns on reorder mode, where Arrow Up and Arrow Down move the record a place and Escape ends the mode.",
+              "description": "Core List's reorder handle, the drag icon at the end of the record after Remove, in Remove's cell, with an accessible label naming the record and its position and no hover tooltip. Where the primary pointer is coarse, its target grows to at least 44 by 44 px. It is revealed while the record is hovered or contains keyboard focus and stays visible on touch screens; at rest it is transparent but stays in the tab order. In the stacked layout it sits at the top of the record beside Remove. A finger holds it a moment, then drags; a mouse drags at once; activating it (Space or Enter) turns on reorder mode, where Arrow Up and Arrow Down move the record a place and Escape ends the mode.",
               "name": "Reorder handle",
               "required": false
             },
@@ -54970,131 +55040,307 @@
       "source": "packages/lab/src/ThreeD/ThreeDSurface.doc.mjs"
     },
     {
-      "dense": null,
+      "dense": {
+        "description": "Guided tour: one callout that moves between steps listed as data; app-controlled active step.",
+        "propDescriptions": {
+          "activeId": "id of the active step; null = not running",
+          "doneLabel": "words for Done",
+          "hasBackdrop": "dim the page; the step becomes modal and an outside press ends the tour",
+          "hasScrollIntoView": "scroll an out-of-view anchor into view; default true",
+          "hasSkipButton": "show Skip",
+          "hasStepCount": "show \"2 of 5\"",
+          "missingAnchorBehavior": "anchor not on the page at step start: 'center' (default), 'skipStep', 'endTour'",
+          "nextLabel": "words for Next",
+          "onActiveIdChange": "id that Back, Next or a skip moves to, or that replaces a removed active step",
+          "onEnd": "end reason: 'complete' | 'skip' | 'close' | 'escape' | 'backdrop'; set activeId to null",
+          "onMissingAnchor": "called once per step that starts without its anchor",
+          "skipLabel": "words for Skip",
+          "steps": "ordered step objects {id, title, body?, anchorRef?, placement?, alignment?, showAction?}; omit a step to make it conditional"
+        },
+        "usage": {
+          "bestPractices": [
+            {
+              "description": "Keep to a few steps and persist completion from onEnd.",
+              "guidance": true
+            },
+            {
+              "description": "Omit a step whose control is absent; use showAction to open a panel first.",
+              "guidance": true
+            },
+            {
+              "description": "Put essential information only in a tour step.",
+              "guidance": false
+            }
+          ],
+          "description": "Use for short feature introductions. The app owns the words, the active step, the intro Dialog and whether the tour was seen."
+        }
+      },
       "doc": {
         "category": "Feedback & Status",
-        "components": [
+        "description": "A guided product tour. One callout moves from step to step, sits beside the element each step describes, and marks that element with a ring. You list the steps as data and name the active step; Tour draws the callout, the ring and the optional backdrop, and manages focus.",
+        "displayName": "Tour",
+        "examples": [
           {
-            "description": "Controller for a guided tour. Coordinates the active step among its TourStep children, exposes advance / retreat / complete / dismiss, and optionally dims the page around the active step (spotlight cutout). Controlled via isActive: the consumer owns \"has this user seen the tour?\".",
-            "displayName": "Tour",
-            "name": "Tour",
-            "props": [
-              {
-                "description": "Whether the tour is running. When false nothing renders and the tour resets to the first step, so it restarts cleanly next time it becomes active.",
-                "name": "isActive",
-                "required": true,
-                "type": "boolean"
-              },
-              {
-                "description": "The tour steps: TourStep elements. Step order follows their order here; only the active step renders its callout.",
-                "name": "children",
-                "slotElements": [
-                  {
-                    "__element": "TourStep",
-                    "children": "Step body",
-                    "props": {
-                      "heading": "Step"
-                    }
-                  }
-                ],
-                "type": "ReactNode"
-              },
-              {
-                "description": "Called on every exit, with the reason ('backdrop' | 'escape' | 'close' | 'skip' | 'complete'). The consumer flips isActive to false in response, and can branch on the source to distinguish a successful finish from an early exit.",
-                "name": "onDismiss",
-                "required": true,
-                "type": "(source: TourDismissSource) => void"
-              },
-              {
-                "default": "false",
-                "description": "Dim the page around the active step as a spotlight cutout: the target stays lit while everything else darkens. While the page is dimmed, a press anywhere outside the callout, the target included, ends the tour with \"backdrop\". Use for modal-style steps that demand focus; leave off for a lightweight coachmark that only rings the target, or for a step whose target the user should press.",
-                "name": "hasBackdrop",
-                "type": "boolean"
-              },
-              {
-                "default": "false",
-                "description": "Show the step count (\"2 of 5\") in each step.",
-                "name": "isStepCountShown",
-                "type": "boolean"
-              }
-            ]
+            "code": "const [activeId, setActiveId] = useState(null);\nconst saveRef = useRef(null);\nconst shareRef = useRef(null);\n\nconst steps = [\n  {id: 'save', anchorRef: saveRef, title: 'Save your work', body: 'Changes save to the cloud.'},\n  // Leave a step out when its control is not on the page.\n  ...(canShare\n    ? [{id: 'share', anchorRef: shareRef, title: 'Share it', body: 'Invite people from here.'}]\n    : []),\n  {id: 'done', title: 'You are set'},\n];\n\n<Button label=\"Take the tour\" onClick={() => setActiveId(steps[0].id)} />\n<Button ref={saveRef} label=\"Save\" />\n{canShare && <Button ref={shareRef} label=\"Share\" />}\n<Tour\n  steps={steps}\n  activeId={activeId}\n  onActiveIdChange={setActiveId}\n  onEnd={() => setActiveId(null)}\n  hasStepCount\n/>",
+            "label": "Steps as data, with a conditional step"
           },
           {
-            "description": "A single spotlight step. Highlights a target element with a ring drawn as a separate overlay (the target is never restyled) and renders a non-modal callout anchored to it, with a heading, body, optional step progress, and back / next / close controls. The callout is a region named by its heading. Focus moves to it when the step starts, and Tab can leave it for the page, so a step can introduce a control the user then operates. Without a backdrop, pressing the target or the page leaves the tour running; Escape ends it. Registers with the parent Tour on mount and renders its callout only while active.",
-            "displayName": "Tour Step",
-            "name": "TourStep",
-            "props": [
-              {
-                "description": "Ref to the element this step points at: any element, such as a button, a card, a table cell or a chart region. The callout sits beside it. The target keeps its own behavior: without a backdrop, pressing it does not end the tour, and keyboard focus can reach it while the step shows. Under the backdrop of the Tour, a press on the target ends the tour with \"backdrop\".",
-                "name": "targetRef",
-                "required": true,
-                "type": "RefObject<HTMLElement>"
-              },
-              {
-                "description": "Step heading.",
-                "name": "heading",
-                "required": true,
-                "type": "ReactNode"
-              },
-              {
-                "description": "Step body content.",
-                "name": "children",
-                "type": "ReactNode"
-              },
-              {
-                "default": "'below'",
-                "description": "Which side of the target the callout sits on.",
-                "name": "placement",
-                "type": "'above' | 'below' | 'start' | 'end'"
-              },
-              {
-                "default": "'start'",
-                "description": "How the callout aligns along the placement side (e.g. with placement=\"below\": start left-aligns under the target, center centers, end right-aligns).",
-                "name": "alignment",
-                "type": "'start' | 'center' | 'end'"
-              }
-            ]
+            "code": "const [isIntroOpen, setIsIntroOpen] = useState(true);\nconst [activeId, setActiveId] = useState(null);\n\n<Dialog isOpen={isIntroOpen} onOpenChange={setIsIntroOpen}>\n  <Layout\n    header={<DialogHeader title=\"What is new\" onOpenChange={setIsIntroOpen} />}\n    content={<LayoutContent>Three controls moved. Take a short tour?</LayoutContent>}\n    footer={\n      <LayoutFooter>\n        <Button\n          label=\"Start\"\n          variant=\"primary\"\n          onClick={() => {\n            setIsIntroOpen(false);\n            setActiveId('save');\n          }}\n        />\n      </LayoutFooter>\n    }\n  />\n</Dialog>\n<Tour steps={steps} activeId={activeId} onActiveIdChange={setActiveId} onEnd={() => setActiveId(null)} />",
+            "label": "An intro dialog before the first step"
+          },
+          {
+            "code": "const steps = [\n  {\n    id: 'filters',\n    anchorRef: filterRef,\n    title: 'Filter the list',\n    // Open the panel, and settle when its content is on the page. The\n    // step waits for the promise, then reads the anchor.\n    showAction: async () => {\n      setIsPanelOpen(true);\n      // Two frames: the panel renders, then it is on the page.\n      await new Promise(resolve =>\n        requestAnimationFrame(() => requestAnimationFrame(resolve)),\n      );\n    },\n  },\n];",
+            "label": "A step that opens the panel its anchor is in"
+          },
+          {
+            "code": "// Before\n<Tour isActive={isActive} onDismiss={() => setIsActive(false)} isStepCountShown>\n  <TourStep targetRef={saveRef} heading=\"Save your work\">Changes save to the cloud.</TourStep>\n  <TourStep targetRef={shareRef} heading=\"Share it\">Invite people from here.</TourStep>\n</Tour>\n\n// After\n<Tour\n  steps={[\n    {id: 'save', anchorRef: saveRef, title: 'Save your work', body: 'Changes save to the cloud.'},\n    {id: 'share', anchorRef: shareRef, title: 'Share it', body: 'Invite people from here.'},\n  ]}\n  activeId={activeId}\n  onActiveIdChange={setActiveId}\n  onEnd={() => setActiveId(null)}\n  hasStepCount\n/>",
+            "label": "Moving from TourStep children"
           }
         ],
-        "description": "A guided product tour (NUX / onboarding). Tour is a controller that steps a user through a sequence of spotlight callouts anchored to elements on the page. It renders no chrome itself; it owns the active-step state and shares it with declaratively-nested TourStep children (step order follows the children). Experimental: lands in lab first (meta/astryx#4239).",
-        "displayName": "Tour",
         "keywords": [
           "tour",
-          "nux",
           "onboarding",
           "walkthrough",
           "product tour",
           "coachmark",
           "spotlight",
           "guide",
-          "feature step",
-          "step"
+          "feature step"
         ],
         "name": "Tour",
+        "props": [
+          {
+            "description": "The steps, in order. Each step is an object: id (string, unique in the array), title (ReactNode), and optionally body (ReactNode), anchorRef (a ref to the element the step describes; without it the step shows in the center), placement ('above' | 'below' | 'start' | 'end', default 'below'), alignment ('start' | 'center' | 'end', default 'start') and showAction (a function that runs before the step reads its anchor; the step waits for a promise it returns). Leave a step out of the array to make it conditional: the step count and Back and Next follow the array.",
+            "name": "steps",
+            "required": true,
+            "type": "TourStep[]"
+          },
+          {
+            "description": "The id of the active step. null means the tour is not running. You own this value: set it to start the tour, to resume it, or to move it from your own handlers.",
+            "name": "activeId",
+            "required": true,
+            "type": "string | null"
+          },
+          {
+            "description": "Called with the id of the step that Back, Next or a skipped step moves to, and with the id of the step that takes the place of an active step you removed from the array. Set activeId to it.",
+            "name": "onActiveIdChange",
+            "required": true,
+            "type": "(id: string) => void"
+          },
+          {
+            "description": "Called when the tour ends, with the reason: 'complete' (Done on the last step; also when the last step leaves the array, is skipped for a missing anchor, or missingAnchorBehavior is 'endTour'), 'skip', 'close', 'escape', or 'backdrop' (a press on the dimmed page). Set activeId to null in response.",
+            "name": "onEnd",
+            "required": true,
+            "type": "(reason: 'complete' | 'skip' | 'close' | 'escape' | 'backdrop') => void"
+          },
+          {
+            "default": "'center'",
+            "description": "What a step does when it starts and its anchorRef holds no element on the page. 'center' shows the step in the center of the viewport, and moves it to the anchor when a later render of your component finds it; that callout keeps its own place in the Tab order. 'skipStep' moves on in the direction the person was going. 'endTour' ends the tour as 'complete'. To wait for an anchor that renders late, return a promise from the step's showAction.",
+            "name": "missingAnchorBehavior",
+            "type": "'center' | 'skipStep' | 'endTour'"
+          },
+          {
+            "description": "Called once for each step that starts without its anchor, whatever missingAnchorBehavior does next. Use it to log a tour that points at a control the page no longer renders.",
+            "name": "onMissingAnchor",
+            "type": "(id: string) => void"
+          },
+          {
+            "default": "true",
+            "description": "Scroll an anchor that is out of view into view when its step shows. Set it to false to do the scrolling yourself.",
+            "name": "hasScrollIntoView",
+            "type": "boolean"
+          },
+          {
+            "default": "false",
+            "description": "Show the step count (\"2 of 5\") in the callout.",
+            "name": "hasStepCount",
+            "type": "boolean"
+          },
+          {
+            "default": "false",
+            "description": "Show a Skip control that ends the tour with 'skip'.",
+            "name": "hasSkipButton",
+            "type": "boolean"
+          },
+          {
+            "default": "false",
+            "description": "Dim the page around the anchor. A step with a backdrop is modal: Tab stays in the callout, Escape ends the tour, and a press anywhere outside the callout, the anchor included, ends the tour with 'backdrop'. Without a backdrop the page stays usable while the step shows: Tab leaves the callout, and Escape ends the tour only while focus is in the callout or on the anchor. Set it before the tour starts.",
+            "name": "hasBackdrop",
+            "type": "boolean"
+          },
+          {
+            "description": "Words for the Next control, in place of the translated default.",
+            "name": "nextLabel",
+            "type": "string"
+          },
+          {
+            "description": "Words for the Done control on the last step, in place of the translated default.",
+            "name": "doneLabel",
+            "type": "string"
+          },
+          {
+            "description": "Words for the Skip control, in place of the translated default.",
+            "name": "skipLabel",
+            "type": "string"
+          },
+          {
+            "description": "Ref to the callout's dialog element.",
+            "name": "ref",
+            "type": "React.Ref<HTMLDivElement>"
+          }
+        ],
+        "registry": {
+          "aliases": [
+            "lab/tour-step"
+          ]
+        },
+        "theming": {
+          "targets": [
+            {
+              "className": "astryx-tour"
+            },
+            {
+              "className": "astryx-tour-highlight",
+              "visualProps": [
+                "backdrop"
+              ]
+            },
+            {
+              "className": "astryx-tour-overlay",
+              "visualProps": [
+                "backdrop"
+              ]
+            }
+          ]
+        },
         "usage": {
+          "accessibility": [
+            {
+              "category": "Color contrast",
+              "criterion": "1.4.3 Contrast (Minimum)",
+              "description": "The title, the body and the step count must have at least 4.5:1 contrast with the callout surface. The step count uses secondary text.",
+              "name": "Title, body and step count",
+              "requirement": "4.5:1",
+              "states": [
+                "Every step"
+              ]
+            },
+            {
+              "category": "Color contrast",
+              "criterion": "1.4.11 Non-text Contrast",
+              "description": "The ring is the only mark of which control a step describes. It must have at least 3:1 contrast with the gap between it and the anchor, and with the page around it. Under forced colors the ring is an outline in the system highlight color.",
+              "name": "Anchor ring",
+              "requirement": "3:1",
+              "states": [
+                "Without a backdrop",
+                "With a backdrop"
+              ]
+            },
+            {
+              "category": "Color contrast",
+              "criterion": "1.4.3 and 1.4.11",
+              "description": "Back, Next, Done and Skip follow the Button contrast profile. The close control is an icon-only button: its glyph needs 3:1.",
+              "name": "Controls",
+              "requirement": "4.5:1 text, 3:1 glyph",
+              "states": [
+                "Rest",
+                "Hover",
+                "Pointer down",
+                "Focus visible"
+              ]
+            },
+            {
+              "category": "Color contrast",
+              "criterion": "1.4.11 exception",
+              "description": "The dimming is decorative. The ring and the modal callout show which control the step describes without it.",
+              "name": "Backdrop dimming",
+              "requirement": "Not required",
+              "states": [
+                "With a backdrop"
+              ]
+            },
+            {
+              "category": "Keyboard",
+              "description": "Without a backdrop, Tab moves through the page and the callout in one order: the callout’s controls come right before the step’s anchor, so Tab from the callout’s last control lands on the anchor. When the anchor is one of a group with a single tab stop, such as a toolbar or a tab list, the callout comes before the group. To hold that place, Tour puts one empty element in the page before the anchor while the step shows. A step with no anchor keeps the tour’s own place in the page. Inside a dialog or a popover that holds Tab, the callout has the same place, and Tab moves through that layer’s controls and the callout. Escape ends the tour while focus is in the callout or on the anchor. With a backdrop, Tab stays in the callout and Escape ends the tour from anywhere.",
+              "name": "Keyboard"
+            }
+          ],
+          "anatomy": [
+            {
+              "description": "The dialog surface that shows one step. Tour draws it; it carries the `astryx-tour` theme target and your `className`, `xstyle` and `style`.",
+              "name": "Callout",
+              "required": true
+            },
+            {
+              "description": "The step’s `title`, shown as the callout heading.",
+              "name": "Title",
+              "required": true
+            },
+            {
+              "description": "The step’s `body`, under the title.",
+              "name": "Body",
+              "required": false
+            },
+            {
+              "description": "The \"2 of 5\" text, shown with `hasStepCount`.",
+              "name": "Step count",
+              "required": false
+            },
+            {
+              "description": "Close, Back, and Next or Done. Skip shows with `hasSkipButton`. Back is absent on the first step.",
+              "name": "Controls",
+              "required": true
+            },
+            {
+              "description": "A ring around the step’s anchor. A step with no anchor has none.",
+              "name": "Anchor ring",
+              "required": false
+            },
+            {
+              "description": "Dims the page around the anchor, with `hasBackdrop`. A press on it ends the tour.",
+              "name": "Backdrop",
+              "required": false
+            }
+          ],
           "bestPractices": [
             {
               "description": "Keep tours short: a few high-value steps. Long tours get skipped.",
               "guidance": true
             },
             {
-              "description": "Persist completion yourself (from onDismiss) so a user does not see the same tour on every visit.",
+              "description": "Write a title that names the control or the task. The title is the callout’s accessible name, and a screen reader reads it when a step shows.",
               "guidance": true
             },
             {
-              "description": "Point each step at a stable, visible element; ensure the target is on-screen before its step becomes active.",
+              "description": "Use `hasBackdrop` only when the person must finish or leave the tour before they use the page. It holds the keyboard in the callout.",
               "guidance": true
             },
             {
-              "description": "Gate essential, must-see information behind a tour step; users can dismiss it; put critical info inline.",
+              "description": "Persist completion yourself, from onEnd, so a person does not see the same tour on every visit.",
+              "guidance": true
+            },
+            {
+              "description": "Leave a step out of the array when the control it describes is not on the page for this person, for example behind a feature flag.",
+              "guidance": true
+            },
+            {
+              "description": "Leave the backdrop off when the person should try the control the step points at. Advance from the control’s own handler by setting activeId.",
+              "guidance": true
+            },
+            {
+              "description": "Use showAction when a step’s anchor is inside a panel or a dialog that must open first. While it runs, the callout before it is hidden, and Back, Next and Done do nothing. Return a promise that settles when the anchor is on the page; the callout then shows above that layer.",
+              "guidance": true
+            },
+            {
+              "description": "Gate essential information behind a tour step. People can end a tour at any time; put critical information on the page.",
               "guidance": false
             },
             {
-              "description": "Use a tour as a substitute for clear UI; fix confusing interfaces rather than narrating them.",
+              "description": "Use a tour as a substitute for a clear page. Fix a confusing interface instead of narrating it.",
               "guidance": false
             }
           ],
-          "description": "Use a Tour to introduce a feature or onboard a user through a few key parts of the UI. Compose it from TourStep children, each pointing at an element via targetRef; the Tour advances through them with Next/Back and ends on Done. It is controlled: keep isActive in your own state and persist \"has seen this tour\" yourself (the component only reports dismissal via onDismiss). Built on the existing layer anchoring and overlay tokens rather than a bespoke positioning engine."
+          "description": "Use a Tour to introduce a feature or to onboard a person through a few key parts of a page. You write every title and body, decide when the tour runs, and remember whether a person has seen it. For a welcome screen before the first step, open a Dialog and start the tour from it. To continue a tour on another page, set activeId after you navigate. When a step shows, focus moves to its heading if focus was in the previous callout, on the previous anchor or on no control; focus a person placed elsewhere stays there, and the step is announced. A step with a backdrop always takes focus. When the tour ends with focus in the callout or on no control, focus goes to the step’s anchor if it takes focus, else to where focus was before the tour; focus elsewhere stays. Focus that is on no control and never entered the callout stays where it is when the anchor cannot take focus."
         }
       },
       "package": "lab",
@@ -55284,7 +55530,7 @@
                 "type": "string"
               },
               {
-                "description": "Makes the selected options reorderable through a handle at the end of each row: pass the object createReorderable makes. Its isReorderable(value) decides which options move (one it rejects at either end of the list also keeps the others from moving past it), and each move goes to its onReorder({key, to}), to being the index of the value in value after the move. Without it, the selected options keep their order.",
+                "description": "Makes the selected options reorderable through a handle on each row: pass the object createReorderable makes. Its handle option places the handle at each row's end (default) or start; the handle always shows unless the option's revealBehavior is 'adaptive', which shows it on hover or focus where the primary pointer is fine. Its isReorderable(value) decides which options move (one it rejects at either end of the list also keeps the others from moving past it), and each move goes to its onReorder({key, to}), to being the index of the value in value after the move. Without it, the selected options keep their order.",
                 "name": "reorderable",
                 "type": "Reorderable<T>"
               },
@@ -55451,7 +55697,7 @@
             "type": "string"
           },
           {
-            "description": "Makes the selected options reorderable: pass the object createReorderable makes. Each selected row ends with a reorder handle: on a touch screen hold the handle for a moment, then drag; a mouse drags at once; a tap, a click, Space or Enter on a handle turns on reorder mode for its row, in which each arrow key (or each move in the hint below the handle) moves it a place, and Escape, Done or another activation ends the mode, keeping the moves. The object's isReorderable(value) says which values move: one it rejects has no handle, and at either end of the selected list it also keeps the others from moving past it. In immediate behavior each move goes to the object's onReorder({key, to}); in staged behavior the selector moves its draft instead, so Cancel drops the move with the draft and Apply commits it through onChange. Reordering pauses while a search filters the panel. Without it, the selected options keep their order.",
+            "description": "Makes the selected options reorderable: pass the object createReorderable makes. Each selected row ends with a reorder handle, or starts with it when the object's handle.placement is 'start': on a touch screen hold the handle for a moment, then drag; a mouse drags at once; a tap, a click, Space or Enter on a handle turns on reorder mode for its row, in which each arrow key (or each move in the hint below the handle) moves it a place, and Escape, Done or another activation ends the mode, keeping the moves. The object's isReorderable(value) says which values move: one it rejects has no handle, and at either end of the selected list it also keeps the others from moving past it. In immediate behavior each move goes to the object's onReorder({key, to}); in staged behavior the selector moves its draft instead, so Cancel drops the move with the draft and Apply commits it through onChange. Reordering pauses while a search filters the panel. Without it, the selected options keep their order.",
             "name": "reorderable",
             "type": "Reorderable<T>"
           },
@@ -55698,6 +55944,42 @@
       },
       "package": "lab",
       "source": "packages/lab/src/TransferList/TransferList.doc.mjs"
+    },
+    {
+      "dense": null,
+      "doc": {
+        "displayName": "useTableInfinityVirtualization",
+        "importPath": "@astryxdesign/lab",
+        "name": "useTableInfinityVirtualization",
+        "params": [
+          {
+            "description": "Supply positive row and column counts, fixed rowHeight, columnWidth and headerHeight, and body viewportWidth and viewportHeight in whole CSS pixels. Provide synchronous getRow and getColumn functions indexed from zero, plus viewportLabel, rowScrollbarLabel and columnScrollbarLabel in the language of your application. Leave direction unspecified to inherit the page direction, or pass ltr or rtl to override it. Keep the geometry fixed for a mount.",
+            "name": "options",
+            "type": "TableInfinityOptions<T>"
+          }
+        ],
+        "relatedComponents": [
+          "Table"
+        ],
+        "returns": [
+          {
+            "description": "Spread these props on Table. Supply a stable idKey and an accessible name. Do not combine this experiment with Table.virtualization or plugins that change the row or column structure.",
+            "name": "tableProps",
+            "type": "Table window props"
+          },
+          {
+            "description": "Aligns the requested zero-based row and column with the viewport start, clamped at the table boundaries.",
+            "name": "scrollToCell",
+            "type": "(rowIndex: number, columnIndex: number) => void"
+          }
+        ],
+        "type": "function",
+        "usage": {
+          "description": "Experimental two-axis scrolling for read-only, fixed-pitch tables that exceed browser layout limits. Table still renders its native header and body. Wheel and trackpad input scroll nearby cells. Each scrollbar reaches the full range and supports keyboard navigation. Only mounted cells are exposed to assistive technology. Provide non-interactive cell content."
+        }
+      },
+      "package": "lab",
+      "source": "packages/lab/src/TableInfinity/useTableInfinityVirtualization.doc.mjs"
     },
     {
       "dense": null,

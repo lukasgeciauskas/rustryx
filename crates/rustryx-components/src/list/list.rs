@@ -643,6 +643,40 @@ impl RenderOnce for List {
                 .margin_start(dir, -host.inline_start)
                 .margin_end(dir, -host.inline_end);
         }
+        // AST-103: where the handles show only on hover or focus, they hang outside their
+        // rows' text. The list pads that room on the handles' side and reaches out into
+        // its host's padding by as much of it as the padding holds, so its inline clip
+        // keeps the handles and the rows move in only by the room the padding lacks
+        // (all of it outside a host that publishes its padding). Under a coarse pointer
+        // the handles sit in their rows.
+        if let Some(rc) = &reorder {
+            let coarse = rustryx_primitives::coarse_primary_pointer(window, cx);
+            let reaches_padding = matches!(edge, ListEdge::Outset | ListEdge::Bleed);
+            if let Some(at) = crate::reorderable::session::hanging_gutter(
+                rc.reorderable.handle_options(),
+                reaches_padding,
+                self.list_style != ListStyle::None,
+                coarse,
+            ) {
+                let sizes = crate::reorderable::ReorderHandleSizes::at(rem);
+                // The hang, then its target's reach past it, which holds its focus ring;
+                // a padded row's own inset holds part of it.
+                let gutter = sizes.grip + sizes.target_reach * 2.;
+                let room = match (edge, self.density) {
+                    (ListEdge::Flush, _) => gutter,
+                    (_, ItemDensity::Spacious) => gutter - t.spacing.s3.to_pixels(rem),
+                    _ => gutter - t.spacing.s2.to_pixels(rem),
+                };
+                list = match at {
+                    crate::reorderable::HandlePlacement::Start => list
+                        .margin_start(dir, -room.min(host.inline_start))
+                        .padding_start(dir, room),
+                    crate::reorderable::HandlePlacement::End => list
+                        .margin_end(dir, -room.min(host.inline_end))
+                        .padding_end(dir, room),
+                };
+            }
+        }
         theme.refine(
             list.style(),
             "list",

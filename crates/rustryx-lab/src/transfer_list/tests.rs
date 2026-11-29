@@ -523,3 +523,171 @@ fn a_narrow_list_stacks_its_panels_on_its_first_frame(cx: &mut TestAppContext) {
     );
     assert_eq!(available.size.width, selected.size.width);
 }
+
+// ---- The owner's handle option (AST-103 FR1's `handle`) ---------------------------
+
+/// The debug selector of the part `part` of the TransferList `tl` (its `name`).
+fn part_of(part: &str) -> String {
+    format!("{:?}-{part}", gpui::ElementId::from("tl"))
+}
+
+fn bounds_of(cx: &mut VisualTestContext, selector: &str) -> gpui::Bounds<gpui::Pixels> {
+    settle(cx);
+    cx.debug_bounds(Box::leak(selector.to_string().into_boxed_str()))
+        .unwrap_or_else(|| panic!("{selector} is drawn"))
+}
+
+fn ordered(
+    handle: rustryx_components::reorderable::ReorderHandleOptions,
+    fixed: Option<&'static str>,
+    search: bool,
+) -> impl Fn(&Entity<Vec<SharedString>>, &mut Window, &mut App) -> AnyElement + 'static {
+    move |value, _, cx| {
+        let mut options = ReorderableOptions::new(|_, _, _| {}).handle(handle);
+        if let Some(fixed) = fixed {
+            options = options.is_reorderable(move |k| *k != ItemKey::from(fixed));
+        }
+        TransferList::new("tl", "Columns", options_list(), value.read(cx).clone())
+            .search(search)
+            .reorderable(create_reorderable(options))
+            .into_any_element()
+    }
+}
+
+fn options_list() -> Vec<TransferListOption> {
+    options()
+}
+
+/// The painted text `text`'s bounds: the first.
+fn text_at(cx: &mut VisualTestContext, text: &str) -> gpui::Bounds<gpui::Pixels> {
+    cx.update(|window, _| {
+        window
+            .painted_elements()
+            .iter()
+            .find(|e| e.kind == "text" && e.text.as_deref() == Some(text))
+            .map(|e| e.bounds)
+    })
+    .unwrap_or_else(|| panic!("{text} was not painted"))
+}
+
+#[gpui::test]
+fn fr1_puts_the_handle_before_the_rows_label_for_handles_at_the_start(cx: &mut TestAppContext) {
+    use rustryx_components::reorderable::{HandlePlacement, ReorderHandleOptions};
+    let (cx, _) = host(
+        cx,
+        &["name", "status"],
+        ordered(
+            ReorderHandleOptions::default().placement(HandlePlacement::Start),
+            None,
+            false,
+        ),
+    );
+    let handle = bounds_of(cx, &format!("{}-reorder-name", part_of("selected-list")));
+    let label = bounds_of(cx, &format!("{}-label", part_of("row-name")));
+    let remove = bounds_of(cx, "tl-selected-name");
+    assert!(handle.right() <= label.left(), "before the label");
+    assert!(remove.left() >= label.right(), "Remove after it");
+}
+
+#[gpui::test]
+fn fr1_a_row_that_keeps_its_place_keeps_its_remove_in_the_movable_rows_column(
+    cx: &mut TestAppContext,
+) {
+    use rustryx_components::reorderable::ReorderHandleOptions;
+    let (cx, _) = host(
+        cx,
+        &["name", "owner", "status"],
+        ordered(ReorderHandleOptions::default(), Some("owner"), false),
+    );
+    let movable = bounds_of(cx, "tl-selected-name");
+    let fixed = bounds_of(cx, "tl-selected-owner");
+    assert_eq!(fixed.right(), movable.right(), "one column of Removes");
+}
+
+#[gpui::test]
+fn fr1_moves_the_selected_headings_into_its_labels_column_for_handles_at_the_start(
+    cx: &mut TestAppContext,
+) {
+    use rustryx_components::reorderable::{HandlePlacement, ReorderHandleOptions};
+    let (cx, _) = host(
+        cx,
+        &["name", "owner", "status"],
+        ordered(
+            ReorderHandleOptions::default().placement(HandlePlacement::Start),
+            Some("owner"),
+            false,
+        ),
+    );
+    cx.update(|window, _| window.set_record_painted_elements(true));
+    settle(cx);
+    let heading = text_at(cx, "Selected");
+    let label = text_at(cx, "Name");
+    assert_eq!(
+        heading.left(),
+        label.left(),
+        "the heading in the labels' column"
+    );
+    let fixed = text_at(cx, "Owner");
+    assert_eq!(
+        fixed.left(),
+        label.left(),
+        "a row without a handle lines up too"
+    );
+}
+
+#[gpui::test]
+fn fr1_hanging_handles_keep_the_heading_and_rows_in_one_column(cx: &mut TestAppContext) {
+    use rustryx_components::reorderable::{
+        HandlePlacement, HandleRevealBehavior, ReorderHandleOptions,
+    };
+    let (cx, _) = host(
+        cx,
+        &["name", "owner", "status"],
+        ordered(
+            ReorderHandleOptions::default()
+                .placement(HandlePlacement::Start)
+                .reveal_behavior(HandleRevealBehavior::Adaptive),
+            Some("owner"),
+            false,
+        ),
+    );
+    cx.update(|window, _| window.set_record_painted_elements(true));
+    settle(cx);
+    let heading = text_at(cx, "Selected");
+    let label = text_at(cx, "Name");
+    assert_eq!(heading.left(), label.left());
+    assert_eq!(text_at(cx, "Owner").left(), label.left());
+    // The hanging handle's target stops at the row's content.
+    let handle = bounds_of(cx, &format!("{}-reorder-name", part_of("selected-list")));
+    assert!(handle.right() <= label.left());
+}
+
+#[gpui::test]
+fn fr1_keeps_every_remove_at_the_row_end_while_a_search_pauses_reordering(cx: &mut TestAppContext) {
+    use rustryx_components::reorderable::ReorderHandleOptions;
+    let (cx, _) = host(
+        cx,
+        &["name", "owner", "status"],
+        ordered(ReorderHandleOptions::default(), Some("owner"), true),
+    );
+    let ordering = bounds_of(cx, "tl-selected-name");
+    let search = bounds_of(cx, &format!("{}-control", part_of("search")));
+    cx.simulate_click(search.center(), Modifiers::none());
+    settle(cx);
+    cx.simulate_input("n");
+    settle(cx);
+    assert!(
+        cx.debug_bounds(Box::leak(
+            format!("{}-reorder-name", part_of("selected-list")).into_boxed_str()
+        ))
+        .is_none(),
+        "no handles while a search filters the panel"
+    );
+    let name = bounds_of(cx, "tl-selected-name");
+    let owner = bounds_of(cx, "tl-selected-owner");
+    assert_eq!(owner.right(), name.right(), "every Remove at the row end");
+    assert!(
+        name.right() > ordering.right(),
+        "past where the handles sat"
+    );
+}

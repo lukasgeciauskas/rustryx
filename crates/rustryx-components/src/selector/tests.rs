@@ -748,3 +748,36 @@ fn fr4_a_sheet_that_closes_after_the_pointer_turned_fine_plays_its_exit(cx: &mut
         "then it is gone"
     );
 }
+
+// AR6 (upstream #12087): with no options to show (a search that matches nothing), the popup
+// is a group named as its listbox is, holding the empty message; the listbox returns with
+// the options.
+#[gpui::test]
+fn ar6_an_empty_popup_is_a_named_group_not_a_listbox(cx: &mut TestAppContext) {
+    let (cx, _) = host(cx, fruits(), None, |s| s.search(true));
+    cx.update(|window, _| window.set_record_painted_elements(true));
+    focus_trigger(cx);
+    press(cx, "down");
+    let role = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        cx.update(|window, _| {
+            window
+                .painted_elements()
+                .iter()
+                .find(|e| e.selector.as_deref() == Some("s-listbox"))
+                .and_then(|e| e.role.clone())
+                .map(|r| r.to_string())
+        })
+    };
+    let listbox = Some(format!("{:?}", gpui::Role::ListBox));
+    let group = Some(format!("{:?}", gpui::Role::Group));
+    assert_eq!(role(cx), listbox);
+    cx.simulate_input("zzz");
+    settle(cx);
+    assert_eq!(role(cx), group, "no options: a named group");
+    for _ in 0..3 {
+        press(cx, "backspace");
+    }
+    assert_eq!(role(cx), listbox, "the listbox returns with the options");
+}

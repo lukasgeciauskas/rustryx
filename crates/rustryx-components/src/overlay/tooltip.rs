@@ -60,8 +60,43 @@ pub enum TouchTrigger {
 pub(crate) struct TooltipDescribes(pub SharedString);
 
 /// The description an enclosing tooltip gives its trigger.
-pub(crate) fn tooltip_description(cx: &App) -> Option<SharedString> {
+fn tooltip_description(cx: &App) -> Option<SharedString> {
     use_context::<TooltipDescribes>(cx).map(|d| d.0)
+}
+
+/// The description a trigger named `name` takes from tooltips (upstream
+/// `aria-describedby`): its own tooltip's text, then an enclosing Tooltip's. A
+/// tooltip whose trimmed text repeats the name adds none (Tooltip AR1, Button FR12,
+/// Link FR10), and for a Core part whose name already contains its tooltip
+/// (`in_name`: Banner's dismiss, a field's clear, Timestamp's copy), one the name
+/// contains adds none.
+pub(crate) fn tooltip_describes(
+    own: Option<&SharedString>,
+    name: &str,
+    in_name: bool,
+    cx: &App,
+) -> Option<SharedString> {
+    let name = name.trim();
+    let keep = |text: &SharedString| {
+        let text = text.trim();
+        !text.is_empty()
+            && if in_name {
+                !name.contains(text)
+            } else {
+                text != name
+            }
+    };
+    let parts: Vec<SharedString> = own
+        .cloned()
+        .into_iter()
+        .chain(tooltip_description(cx))
+        .filter(|text| keep(text))
+        .collect();
+    match parts.len() {
+        0 => None,
+        1 => parts.into_iter().next(),
+        _ => Some(parts.join(" ").into()),
+    }
 }
 
 pub(crate) type OpenFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
@@ -918,5 +953,44 @@ impl RenderOnce for Tooltip {
             window,
             cx,
         )
+    }
+}
+
+#[cfg(test)]
+mod describes_tests {
+    use gpui::{SharedString, TestAppContext};
+
+    use super::tooltip_describes;
+
+    fn describes(own: &str, name: &str, in_name: bool, cx: &mut TestAppContext) -> Option<String> {
+        let own = SharedString::from(own.to_string());
+        cx.update(|cx| tooltip_describes(Some(&own), name, in_name, cx))
+            .map(|d| d.to_string())
+    }
+
+    // Tooltip AR1, Button FR12, Link FR10.
+    #[gpui::test]
+    fn a_tooltip_that_repeats_the_name_adds_no_description(cx: &mut TestAppContext) {
+        assert_eq!(describes("Save", "Save", false, cx), None);
+        assert_eq!(describes("  Save ", "Save", false, cx), None);
+        assert_eq!(describes("", "Save", false, cx), None);
+        assert_eq!(
+            describes("Save your changes", "Save", false, cx).as_deref(),
+            Some("Save your changes")
+        );
+    }
+
+    // Button FR12's Core sentence: Banner's dismiss, a field's clear, Timestamp's copy.
+    #[gpui::test]
+    fn a_core_part_whose_name_contains_its_tooltip_adds_none(cx: &mut TestAppContext) {
+        assert_eq!(
+            describes("Dismiss", "Dismiss: Update ready", true, cx),
+            None
+        );
+        assert_eq!(describes("Copy", "Copy 2026-11-29", true, cx), None);
+        assert_eq!(
+            describes("Dismiss", "Dismiss: Update ready", false, cx).as_deref(),
+            Some("Dismiss")
+        );
     }
 }

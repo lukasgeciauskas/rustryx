@@ -17,6 +17,7 @@ pub const CORE_ICONS: &[&str] = &[
     "clock",
     "close",
     "copy",
+    "drag",
     "error",
     "externalLink",
     "eyeSlash",
@@ -131,6 +132,10 @@ pub const FILES: &[(&str, &[u8])] = &[
     (
         "icons/core/copy.svg",
         include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/core/copy.svg")),
+    ),
+    (
+        "icons/core/drag.svg",
+        include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/core/drag.svg")),
     ),
     (
         "icons/core/error.svg",
@@ -373,6 +378,13 @@ pub const FILES: &[(&str, &[u8])] = &[
         include_bytes!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/assets/lucide/funnel.svg"
+        )),
+    ),
+    (
+        "icons/lucide/grip-vertical.svg",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/lucide/grip-vertical.svg"
         )),
     ),
     (

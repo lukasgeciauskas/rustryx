@@ -167,3 +167,49 @@ fn lists_what_each_element_paints() {
     assert_eq!(card["fill"], "#00ff00ff");
     assert_eq!(card["rect"], serde_json::json!([0.0, 0.0, 80.0, 30.0]));
 }
+
+/// A box fading in over one second through GPUI's own `with_animation`.
+struct Fading;
+
+impl Render for Fading {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        use gpui::{Animation, AnimationExt as _};
+        div().size_full().child(
+            div()
+                .id("fading")
+                .size(px(20.))
+                .bg(rgb(0x000000))
+                .with_animation(
+                    "fade",
+                    Animation::new(std::time::Duration::from_secs(1)),
+                    |el, delta| el.opacity(delta),
+                ),
+        )
+    }
+}
+
+// GPUI's `with_animation` runs on the run's virtual clock, so its frames repeat exactly.
+#[test]
+fn gpuis_own_animations_follow_the_virtual_clock() {
+    let _turn = turn();
+    let mut h = Headless::without_pictures(());
+    h.open(size(px(100.), px(50.)), 1.0, |_, cx| cx.new(|_| Fading))
+        .unwrap();
+    let opacity = |h: &mut Headless| {
+        h.redraw();
+        h.elements()
+            .find("fading")
+            .and_then(|e| e.layer_opacity)
+            .unwrap_or(1.0)
+    };
+    let start = opacity(&mut h);
+    assert!(start < 0.1, "at the start: {start}");
+    h.advance(0.5, 60.0);
+    let half = opacity(&mut h);
+    assert!(
+        (half - 0.5).abs() < 0.06,
+        "half way on the virtual clock: {half}"
+    );
+    h.advance(0.6, 60.0);
+    assert_eq!(opacity(&mut h), 1.0);
+}

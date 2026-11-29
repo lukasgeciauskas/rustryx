@@ -24,14 +24,15 @@ use rustryx_theme::{Appearance, Pointer, ResolvedTheme, Theme, ThemeMode};
 use crate::doc::{ComponentDoc, PropMapping, RustApi};
 use crate::icon::IconSource;
 use crate::icon::{
-    ComponentIconChoice, TABLE_ROW_EXPAND, TABLE_SORT_INDICATOR, set_component_icon,
+    ComponentIconChoice, LIST_REORDER_HANDLE, TABLE_ROW_EXPAND, TABLE_SORT_INDICATOR,
+    set_component_icon,
 };
 use rustryx_theme::authoring::define::{
     DefinedTheme, ThemeComponentIcon, ThemeComponentIconRequest,
 };
 
 /// The component icon slots this crate draws, by name.
-const SLOTS: [&str; 2] = [TABLE_SORT_INDICATOR, TABLE_ROW_EXPAND];
+const SLOTS: [&str; 3] = [TABLE_SORT_INDICATOR, TABLE_ROW_EXPAND, LIST_REORDER_HANDLE];
 
 /// What a theme's request draws: its icon, nothing, or the component's own.
 fn request_choice(request: &ThemeComponentIconRequest) -> ComponentIconChoice {

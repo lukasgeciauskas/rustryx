@@ -34,7 +34,7 @@ type Query = Rc<dyn Fn() -> bool>;
 type RowLabelFn<T> = Rc<dyn Fn(&T) -> SharedString>;
 type KeysFn = Rc<dyn Fn(HashSet<SharedString>, &mut Window, &mut App)>;
 type ClearFn = Rc<dyn Fn(&mut Window, &mut App)>;
-type SelectionLabelFn = Rc<dyn Fn(usize) -> AnyElement>;
+type SelectionLabelFn = Rc<dyn Fn(usize) -> SharedString>;
 
 /// The selection plugin (upstream `useTableSelection`): a 36 px checkbox
 /// column first, select-all in its header, and each selected row's
@@ -510,8 +510,9 @@ impl TableSelectionToolbar {
         self
     }
 
-    /// Upstream `renderSelectionLabel`: the visible count ("3 selected").
-    pub fn render_selection_label(mut self, f: impl Fn(usize) -> AnyElement + 'static) -> Self {
+    /// Upstream `renderSelectionLabel`: the visible count ("3 selected"). Its text is
+    /// also what the toolbar announces as the count changes (FR4).
+    pub fn render_selection_label(mut self, f: impl Fn(usize) -> SharedString + 'static) -> Self {
         self.render_selection_label = Some(Rc::new(f));
         self
     }
@@ -539,6 +540,42 @@ impl Styled for TableSelectionToolbar {
 impl RenderOnce for TableSelectionToolbar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let dir = rustryx_i18n::use_direction(cx);
+        // FR4: the count's text is announced politely as it appears or changes after the
+        // first render, through a replacing announcer, so changes made together speak only
+        // the latest count; an empty count announces nothing.
+        let shown: SharedString = if self.selection.has_selection {
+            let count = self.selection.selected_count;
+            match &self.render_selection_label {
+                Some(f) => f(count),
+                None => i18n(cx).format(
+                    "@astryx.table.selection.selectedCount",
+                    &[("count", count.into())],
+                ),
+            }
+        } else {
+            SharedString::default()
+        };
+        let last = window.use_keyed_state(
+            ElementId::Name(format!("{:?}-announced-count", self.id).into()),
+            cx,
+            |_, _| None::<SharedString>,
+        );
+        let previous = last.read(cx).clone();
+        if previous.as_ref() != Some(&shown) {
+            last.update(cx, |l, _| *l = Some(shown.clone()));
+            if previous.is_some() && !shown.trim().is_empty() {
+                let key: SharedString = format!("{:?}-selection-count", self.id).into();
+                window.defer(cx, move |window, cx| {
+                    rustryx_primitives::announce_replacing(
+                        key,
+                        shown,
+                        rustryx_primitives::Politeness::Polite,
+                        window,
+                        cx,
+                    );
+                });
+            }
+        }
         if !self.selection.has_selection {
             return gpui::Empty.into_any_element();
         }
@@ -554,12 +591,10 @@ impl RenderOnce for TableSelectionToolbar {
         let count = self.selection.selected_count;
         let count_label = match &self.render_selection_label {
             Some(f) => f(count),
-            None => tr
-                .format(
-                    "@astryx.table.selection.selectedCount",
-                    &[("count", count.into())],
-                )
-                .into_any_element(),
+            None => tr.format(
+                "@astryx.table.selection.selectedCount",
+                &[("count", count.into())],
+            ),
         };
         let selection = self.selection.clone();
         let (count_selector, clear_selector) = (
@@ -690,3 +725,65 @@ pub const TABLE_SELECTION_TOOLBAR_DOC: ComponentDoc = ComponentDoc {
     ],
     example: include_str!("examples.rs"),
 };
+
+#[cfg(test)]
+mod count_announce_tests {
+    use gpui::{
+        Context, IntoElement, ParentElement, Render, SharedString, TestAppContext, Window, div,
+    };
+    use rustryx_primitives::{Politeness, announce::announcement, announcer};
+
+    use super::{TableSelectionState, TableSelectionToolbar};
+
+    struct Host(Vec<&'static str>);
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let state =
+                TableSelectionState::new(self.0.iter().map(|k| SharedString::from(*k)), |_, _| {});
+            div()
+                .child(announcer())
+                .child(TableSelectionToolbar::new("bulk", state))
+        }
+    }
+
+    fn polite(cx: &mut gpui::VisualTestContext) -> String {
+        cx.update(|window, cx| announcement(Politeness::Polite, window, cx).to_string())
+    }
+
+    fn select(
+        host: &gpui::Entity<Host>,
+        keys: Vec<&'static str>,
+        cx: &mut gpui::VisualTestContext,
+    ) {
+        host.update(cx, |h, cx| {
+            h.0 = keys;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    }
+
+    // FR4: a count present at the first render says nothing; one that appears or changes
+    // after is announced politely; changes made together speak only the latest count.
+    #[gpui::test]
+    fn the_selected_count_is_announced_as_it_changes(cx: &mut TestAppContext) {
+        cx.update(rustryx_theme::init);
+        let (host, cx) = cx.add_window_view(|_, _| Host(vec!["a"]));
+        cx.run_until_parked();
+        assert_eq!(polite(cx), "");
+        select(&host, vec!["a", "b"], cx);
+        assert!(polite(cx).contains('2'), "{}", polite(cx));
+        assert!(!polite(cx).contains('1'), "{}", polite(cx));
+        // Cleared: nothing is announced for an empty count.
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(3));
+        cx.run_until_parked();
+        select(&host, vec![], cx);
+        assert_eq!(polite(cx), "");
+        // Reselected: the count appears again and is announced.
+        select(&host, vec!["c", "d", "e"], cx);
+        assert!(polite(cx).contains('3'), "{}", polite(cx));
+    }
+}

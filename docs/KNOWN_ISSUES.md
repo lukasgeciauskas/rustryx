@@ -202,6 +202,9 @@
   `searchSource` object; a Rust value built in `render` is new every frame. A source kept
   in an `Rc` (`CommandPalette::from_rc`) or named with `source_key` re-runs the open
   palette's query when it changes (FR9); a plain `new(source)` never does.
+- **TableSelectionToolbar's count label is text.** Upstream's `renderSelectionLabel` returns
+  any node and announces the text it renders (FR4); GPUI cannot read an element's text, so
+  the Rust callback returns the label's text, which the toolbar shows and announces.
 - **Selector's and MultiSelector's empty texts are text.** Upstream's `emptyText` and
   `emptySearchText` take any node and announce the words it renders; here they are
   strings, which the live region speaks. A trigger whose search makes it a button is always described as
@@ -487,6 +490,18 @@
   - An interrupted PageControl window slide restarts from where it is drawn without its
     velocity; CircleCheckIndicator fades its colors only when given an `id`.
 
+- **Tour, where GPUI differs (M18).** A callout above a dialog or popover that holds its
+  anchor draws above every modal, and Escape there does not pass to the layer beneath
+  while focus is elsewhere in that layer (both wait on layer presence and depth in
+  `rustryx-primitives`); the empty tab stop that hands focus to the callout sits before
+  the member a step points at, not before a toolbar's or tab list's single tab stop;
+  focus follows a show action into a layer it opened when the anchor appeared during the
+  action; scrolling an anchor into view covers its nearest scroll region only; titles are
+  text.
+- **Reorder handles (M18).** A mouse drop the app does not apply glides back where
+  upstream puts the rows back at once; under Reduce Motion a drop lands at once (upstream
+  cross-fades it from the release).
+
 - **Schedule right to left (M16).** The month table and the time grid scroll sideways
   left to right (R27), so they open pinned at their right edge and keep their distance
   from it as their width changes (`rtl_scroll_pin`, a copy of the TabList's); the arrow
@@ -517,13 +532,13 @@
     code intends (a 0.75 gap for fills, stroke width plus twice the gap for strokes),
     which a browser may not resolve in SVG attributes.
 
-- **Media playback (M13).** Linux has no media engine yet: MediaPlayer and Lightbox video
-  report "This media can't be played" there. Its dependency is in (the owner approved
-  GStreamer on 2026-11-29: `gstreamer`, `gstreamer-app` and `gstreamer-video`, Linux
-  only, with the system's GStreamer and plugins); the backend itself is still to build. The macOS (AVFoundation) and web backends have only run
-  in CI's build and tests, not with real media on screen. No hidden cursor while idle, no system media controls for
-  AudioPlayer, captions from local paths or `data:` URLs only, and container queries
-  apply a frame after a resize.
+- **Media playback (M13, M19).** Windows plays through Media Foundation, macOS through
+  AVFoundation, Linux through GStreamer (`playbin` with an `appsink`; the system's
+  GStreamer 1.14 or later with its base, good and libav plugins, linked dynamically under
+  the LGPL), and the web through the browser's media element. The macOS (AVFoundation) and
+  web backends have only run in CI's build and tests, not with real media on screen. No
+  hidden cursor while idle, no system media controls for AudioPlayer, captions from local
+  paths or `data:` URLs only, and container queries apply a frame after a resize.
 - **ThreeD (M13).** Touch rotation is not handled (mouse and keyboard are); the GL scatter
   is GPUI circles over the other marks; auto-rotation steps on a 50 ms timer, at
   upstream's rate and angle. The 3D examples have their own gallery page, since debug
@@ -607,15 +622,20 @@
 
 ## Tooling
 
+- **Mesa's software Vulkan crashes on WSL 1.** Mesa 25.2's lavapipe segfaults while
+  creating a device under WSL 1 (which lacks `memfd_create` and other calls it uses), so
+  headless pictures (`--snap`, `--video`) can't be drawn there; `--tree`, `--a11y` and
+  `--script` start no renderer and work (`Headless::without_pictures`). CI's Linux
+  runner draws headless pictures on the same Mesa build without trouble.
+
 - **Headless runs (M17, fork patch R26) are close to a window, not identical.**
   `rustryx-gallery --snap` and `rustryx::headless` run on GPUI's test platform with the
   platform's real renderer and text system:
   - "System" mode is light: the test platform reports a light appearance (`--mode dark`
     for dark). The system's contrast, motion and forced-colors settings aren't read; the
     flags set them.
-  - GPUI's own `with_animation` reads the wall clock; Rustryx's motion engine, its timers
-    and anything on the executor's clock run on the virtual clock, so a run's pictures
-    repeat exactly.
+  - Everything on the executor's clock runs on the virtual clock (Rustryx's motion engine,
+    its timers and GPUI's own `with_animation`), so a run's pictures repeat exactly.
   - A Linux machine with no GPU adapter can't start wgpu's renderer: the run still takes
     input and builds its tree, and `--snap` says why there is no picture.
   - Only elements with an id and a role are in `--a11y` and have an accessible name; any

@@ -6,7 +6,9 @@ use gpui::{
 use rustryx_components::field::InputStatus;
 use rustryx_components::input::TextInput;
 use rustryx_components::layout::{SpacingStep, Stack};
-use rustryx_components::reorderable::{ItemKey, ReorderableOptions, create_reorderable};
+use rustryx_components::reorderable::{
+    HandlePlacement, ItemKey, ReorderHandleOptions, ReorderableOptions, create_reorderable,
+};
 use rustryx_components::table::proportional_min;
 use rustryx_components::text::{Heading, HeadingLevel};
 
@@ -101,6 +103,26 @@ fn tags_input(
     loading: bool,
     cx: &App,
 ) -> ListInput<Tag> {
+    tags_input_with(
+        id,
+        tags,
+        reorder.then(ReorderHandleOptions::default),
+        disabled,
+        loading,
+        cx,
+    )
+}
+
+/// [`tags_input`] reordered with the object's `handle` option, or not reorderable.
+fn tags_input_with(
+    id: &'static str,
+    tags: &Entity<Vec<Tag>>,
+    handle: Option<ReorderHandleOptions>,
+    disabled: bool,
+    loading: bool,
+    cx: &App,
+) -> ListInput<Tag> {
+    let reorder = handle.is_some();
     let set = tags.clone();
     let mut input = ListInput::new(
         id,
@@ -140,10 +162,10 @@ fn tags_input(
             cx.notify();
         })
     });
-    if reorder {
+    if let Some(handle) = handle {
         let set = tags.clone();
-        input = input.reorderable(create_reorderable(ReorderableOptions::new(
-            move |m, _, cx| {
+        input = input.reorderable(create_reorderable(
+            ReorderableOptions::new(move |m, _, cx| {
                 let ItemKey::Text(key) = &m.key else {
                     return;
                 };
@@ -155,8 +177,9 @@ fn tags_input(
                         cx.notify();
                     }
                 });
-            },
-        )));
+            })
+            .handle(handle),
+        ));
     }
     input
 }
@@ -178,6 +201,7 @@ pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let narrow = window.use_keyed_state("list-input-narrow", cx, |_, _| initial_tags());
     let disabled = window.use_keyed_state("list-input-disabled", cx, |_, _| initial_tags());
     let loading = window.use_keyed_state("list-input-loading", cx, |_, _| initial_tags());
+    let start = window.use_keyed_state("list-input-start", cx, |_, _| initial_tags());
     Stack::vertical()
         .gap(SpacingStep::S8)
         .child(story(
@@ -192,6 +216,18 @@ pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
                 cx,
             )
             .max_items(8),
+        ))
+        .child(story(
+            "Handle at the start",
+            680.,
+            tags_input_with(
+                "list-input-start-input",
+                &start,
+                Some(ReorderHandleOptions::default().placement(HandlePlacement::Start)),
+                false,
+                false,
+                cx,
+            ),
         ))
         .child(story(
             "Non-reorderable",

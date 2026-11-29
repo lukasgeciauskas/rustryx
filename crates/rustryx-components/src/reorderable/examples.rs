@@ -43,7 +43,7 @@ pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
                 .justify_center()
                 .size(px(24.))
                 .rounded(t.radius.element)
-                .child(Icon::new("menu").size(IconSize::Sm));
+                .child(Icon::new("drag").size(IconSize::Sm));
             let tile = div()
                 .w(px(112.))
                 .h(px(72.))

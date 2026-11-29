@@ -178,6 +178,9 @@ pub struct Button {
     width: Option<Length>,
     end_content: Option<AnyElement>,
     tooltip: Option<SharedString>,
+    /// A Core part whose name already contains its tooltip (upstream
+    /// `ButtonTooltipInNameContext`): a tooltip the name contains adds no description.
+    tooltip_in_name: bool,
     on_click: Option<ClickFn>,
     click_action: Option<ActionFn>,
     href: Option<SharedString>,
@@ -221,6 +224,7 @@ impl Button {
             width: None,
             end_content: None,
             tooltip: None,
+            tooltip_in_name: false,
             on_click: None,
             click_action: None,
             href: None,
@@ -232,6 +236,14 @@ impl Button {
             style: StyleRefinement::default(),
             children: SmallVec::new(),
         }
+    }
+
+    /// Marks a Core part whose name already contains its tooltip (Banner's dismiss, a
+    /// field's clear, Timestamp's copy): the tooltip still shows, and adds no
+    /// description when the name contains it (upstream `ButtonTooltipInNameContext`).
+    pub(crate) fn tooltip_in_name(mut self) -> Self {
+        self.tooltip_in_name = true;
+        self
     }
 
     rustryx_primitives::setters! {
@@ -818,9 +830,18 @@ impl RenderOnce for Button {
         } else {
             Role::Button
         };
+        let name = self.aria_label.unwrap_or(self.label);
+        // Its tooltip, or one around it, describes it unless the text repeats its name
+        // (FR12).
+        let description = crate::overlay::tooltip_describes(
+            self.tooltip.as_ref(),
+            &name,
+            self.tooltip_in_name,
+            cx,
+        );
         let mut el = el
             .role(role)
-            .aria_label(self.aria_label.unwrap_or(self.label))
+            .aria_label(name)
             .aria_disabled(disabled)
             .aria_busy(busy);
         // A menu's trigger: its presses, hover and keys.
@@ -856,8 +877,7 @@ impl RenderOnce for Button {
         if let Some(d) = &disclosure {
             el = el.aria_has_popup(d.popup);
         }
-        // A tooltip around the button describes it.
-        if let Some(description) = crate::overlay::tooltip_description(cx) {
+        if let Some(description) = description {
             el = el.aria_description(description);
         }
         // The surface the touch press model paints, and a menu's trigger.
@@ -917,6 +937,11 @@ impl IconButton {
     /// Upstream `tooltip`: shown on hover and keyboard focus.
     pub fn tooltip(self, tooltip: impl Into<SharedString>) -> Self {
         Self(self.0.tooltip(tooltip))
+    }
+
+    /// See [`Button::tooltip_in_name`].
+    pub(crate) fn tooltip_in_name(self) -> Self {
+        Self(self.0.tooltip_in_name())
     }
     /// Upstream `width`: else square.
     pub fn width(self, width: impl Into<Length>) -> Self {

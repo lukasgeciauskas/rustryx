@@ -283,3 +283,43 @@ fn a_flow_reports_whether_its_clamp_cut_content_and_its_text(cx: &mut gpui::Test
         );
     }
 }
+
+// Text ORD2, AV1 (upstream #13955): a theme's own size rule wins over Core's size token
+// and over its type rule, whatever order it writes them in; a size it does not style
+// keeps Core's token.
+#[test]
+fn a_themes_own_size_rule_wins_whatever_order_it_writes_its_rules_in() {
+    let rule = |when: &'static [(Cow<'static, str>, Cow<'static, str>)], size: f32| ComponentRule {
+        target: Cow::Borrowed("text"),
+        when: Cow::Borrowed(when),
+        state: None,
+        light: Cow::Owned(vec![Declaration::Style(StyleProp::FontSize(
+            gpui::px(size).into(),
+        ))]),
+        dark: Cow::Owned(vec![]),
+    };
+    static SIZE_SM: [(Cow<'static, str>, Cow<'static, str>); 1] =
+        [(Cow::Borrowed("size"), Cow::Borrowed("sm"))];
+    static TYPE_BODY: [(Cow<'static, str>, Cow<'static, str>); 1] =
+        [(Cow::Borrowed("type"), Cow::Borrowed("body"))];
+    for rules in [
+        vec![rule(&SIZE_SM, 21.), rule(&TYPE_BODY, 30.)],
+        vec![rule(&TYPE_BODY, 30.), rule(&SIZE_SM, 21.)],
+    ] {
+        let theme = ResolvedTheme::new(
+            Arc::new(Theme::default().with_rules(rules)),
+            Appearance::Light,
+            1280.0,
+            Pointer::Fine,
+        );
+        let mut el = Text::new("x").size(TextSize::Sm).root(&theme);
+        assert_eq!(el.style().text.font_size, Some(gpui::px(21.).into()));
+        let core = TextSize::Lg.token(theme.tokens());
+        let mut el = Text::new("x").size(TextSize::Lg).root(&theme);
+        assert_eq!(
+            el.style().text.font_size,
+            Some(core),
+            "an unstyled size keeps Core's"
+        );
+    }
+}

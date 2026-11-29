@@ -14,16 +14,25 @@
 //!   `CVPixelBuffer` GPUI draws as a surface.
 //! - The web: an `HTMLVideoElement` or `HTMLAudioElement`, each frame read through a
 //!   canvas.
-//! - Elsewhere (Linux): none; every source fails as an unsupported one (`MediaError`
-//!   code 4), as a browser reports media it cannot play.
+//! - Linux: GStreamer's `playbin` with an `appsink`, each BGRA frame copied into a GPUI
+//!   image.
+//! - Elsewhere: none; every source fails as an unsupported one (`MediaError` code 4), as
+//!   a browser reports media it cannot play.
 //!
 //! [`FakeMediaBackend`] plays nothing and is driven by hand, for tests.
 
 mod fake;
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg_attr(
-    any(windows, target_os = "macos", target_family = "wasm"),
+    any(
+        windows,
+        target_os = "macos",
+        target_os = "linux",
+        target_family = "wasm"
+    ),
     allow(dead_code)
 )]
 mod unsupported;
@@ -44,6 +53,8 @@ use gpui::{
 
 #[cfg(all(test, target_os = "linux"))]
 mod gstreamer_check;
+#[cfg(all(test, any(windows, target_os = "linux")))]
+mod samples;
 #[cfg(test)]
 mod tests;
 
@@ -335,7 +346,14 @@ pub fn platform_backend() -> Box<dyn MediaBackend> {
     return Box::new(macos::AvPlayerBackend::new());
     #[cfg(target_family = "wasm")]
     return Box::new(web::HtmlMediaBackend::new());
-    #[cfg(not(any(windows, target_os = "macos", target_family = "wasm")))]
+    #[cfg(target_os = "linux")]
+    return Box::new(linux::GstreamerBackend::new());
+    #[cfg(not(any(
+        windows,
+        target_os = "macos",
+        target_os = "linux",
+        target_family = "wasm"
+    )))]
     return Box::new(unsupported::UnsupportedBackend::default());
 }
 

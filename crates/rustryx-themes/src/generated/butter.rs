@@ -5740,6 +5740,10 @@ pub const ICONS: &[(Cow<'static, str>, Cow<'static, str>)] = &[
         Cow::Borrowed("icons/lucide/copy.svg"),
     ),
     (
+        Cow::Borrowed("drag"),
+        Cow::Borrowed("icons/lucide/grip-vertical.svg"),
+    ),
+    (
         Cow::Borrowed("error"),
         Cow::Borrowed("icons/lucide/circle-x.svg"),
     ),

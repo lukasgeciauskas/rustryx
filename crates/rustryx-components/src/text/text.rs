@@ -492,10 +492,20 @@ impl Text {
             props.push(("size", size.as_str()));
         }
         theme.refine(el.style(), "text", &props, None);
-        // Upstream's theme CSS emits the `[data-size]` rules after the type
-        // rules, so an explicit size wins over a theme's type font size.
+        // An explicit size wins over a theme's type font size (upstream's size override,
+        // emitted after the type rules): the theme's own rule for that size, whatever order
+        // it writes its type and size rules in, else Core's size token (ORD2, AV1).
         if let Some(size) = self.size {
-            el.style().text.font_size = Some(size.token(t));
+            let themed = theme
+                .declarations_naming("text", &props, "size")
+                .filter_map(|d| match d {
+                    rustryx_theme::Declaration::Style(rustryx_theme::StyleProp::FontSize(size)) => {
+                        Some(*size)
+                    }
+                    _ => None,
+                })
+                .last();
+            el.style().text.font_size = Some(themed.unwrap_or_else(|| size.token(t)));
         }
         el.style().refine(&self.common.style);
         el

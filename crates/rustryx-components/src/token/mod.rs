@@ -246,8 +246,10 @@ impl RenderOnce for Token {
                 let remove_id = ElementId::Name(format!("{:?}-remove", self.id).into());
                 let remove_press = ElementId::Name(format!("{:?}-remove-press", self.id).into());
                 let focus = control_focus(&remove_id, window, cx);
+                let selector = format!("{}-remove", self.id);
                 let mut button = div()
                     .id(remove_id)
+                    .debug_selector(move || selector.clone())
                     .track_focus(&focus)
                     .relative()
                     .flex()
@@ -302,13 +304,27 @@ impl RenderOnce for Token {
             None,
         );
         el.style().refine(&self.style);
+        let rem = window.rem_size();
+        let reach = t.focus.outline_width.to_pixels(rem) + t.focus.outline_offset.to_pixels(rem);
         let el = el
             .children(
                 self.icon
                     .map(|icon| provide(IconDefaultSize(icon_size), icon)),
             )
             .child(label)
-            .children(self.end_content)
+            // End content shares the cut with the label, so a long value never pushes
+            // Remove past the token's clip; the clip keeps room for a focus ring on each
+            // side, with a matching negative margin (upstream `styles.endContent`).
+            .children(self.end_content.map(|content| {
+                div()
+                    .flex()
+                    .items_center()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .p(reach)
+                    .m(-reach)
+                    .child(content)
+            }))
             .children(remove);
 
         let mut el = el.id(self.id.clone());
@@ -393,3 +409,44 @@ pub const TOKEN_DOC: ComponentDoc = ComponentDoc {
     ],
     example: include_str!("../containers/examples.rs"),
 };
+
+#[cfg(test)]
+mod end_content_tests {
+    use gpui::{
+        Context, InteractiveElement, IntoElement, ParentElement, Render, Styled, TestAppContext,
+        Window, div, px,
+    };
+
+    use super::Token;
+
+    struct Host;
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().p(px(20.)).child(
+                div().debug_selector(|| "box".into()).w(px(140.)).child(
+                    Token::new("t", "Status")
+                        .end_content("an end content value far longer than the token")
+                        .on_remove(|_, _, _| {}),
+                ),
+            )
+        }
+    }
+
+    // Upstream #13818: end content shrinks with the label, so Remove stays inside the
+    // token's clip.
+    #[gpui::test]
+    fn end_content_shrinks_so_remove_stays_in_view(cx: &mut TestAppContext) {
+        cx.update(rustryx_theme::init);
+        let (_, cx) = cx.add_window_view(|_, _| Host);
+        cx.run_until_parked();
+        let outer = cx.debug_bounds("box").expect("the box");
+        let remove = cx.debug_bounds("t-remove").expect("the Remove button");
+        assert!(
+            remove.right() <= outer.right() + px(0.5),
+            "Remove at {:?} past the token's box {:?}",
+            remove,
+            outer
+        );
+    }
+}

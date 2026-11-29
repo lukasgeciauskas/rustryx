@@ -2546,6 +2546,9 @@
     "copy": {
       "lucide": "Copy"
     },
+    "drag": {
+      "lucide": "GripVertical"
+    },
     "error": {
       "lucide": "CircleX"
     },

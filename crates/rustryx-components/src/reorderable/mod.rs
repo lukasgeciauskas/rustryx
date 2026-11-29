@@ -6,8 +6,17 @@
 //! Every collection drags the same way: a drag from a row's handle, the
 //! source dimmed in place, a preview following the pointer, an accent
 //! insertion line at the candidate and edge autoscroll; one report at the
-//! drop. The handle is also a toggle: reorder mode moves the row a place per
-//! arrow key, each move reported and announced, with a hint of the moves.
+//! drop, after which the rows glide to their places under every pointer. The
+//! handle is also a toggle: reorder mode moves the row a place per arrow key,
+//! each move reported and announced, with a hint of the moves.
+//!
+//! The object's `handle` option ([`ReorderHandleOptions`]) places each handle at
+//! its item's end or start, and has it always show or, with
+//! [`HandleRevealBehavior::Adaptive`], show while its item is hovered or holds the
+//! focus where the primary pointer is fine (always where it is coarse), hanging
+//! outside the item's content. The handle is its grip alone: the theme's
+//! `list-reorder-handle` icon, else `drag` at the `sm` size (DEC-8), in a 1rem box
+//! with a target of at least 24 px.
 //!
 //! [`List::reorderable`]: crate::list::List::reorderable
 
@@ -17,6 +26,8 @@ pub(crate) mod session;
 mod slide;
 
 #[cfg(test)]
+mod handle_tests;
+#[cfg(test)]
 mod tests;
 
 use std::cell::RefCell;
@@ -24,7 +35,7 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, Div, ElementId, IntoElement, ParentElement, Pixels, Point, RenderOnce,
-    SharedString, Styled, WeakEntity, Window, div, prelude::*,
+    SharedString, Styled, WeakEntity, Window, div, prelude::*, px,
 };
 
 use crate::doc::{ComponentDoc, PropMapping, RustApi};
@@ -50,6 +61,112 @@ pub enum FeedbackBehavior {
     /// The neighbours slide aside to open the gap where the item will land;
     /// the dragged item itself rides the pointer.
     Shift,
+}
+
+/// The item edge each handle sits at (upstream `ReorderHandleOptions.placement`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HandlePlacement {
+    /// Before the item's content.
+    Start,
+    /// After the item's content. The default.
+    #[default]
+    End,
+}
+
+/// How each handle reveals itself (upstream `ReorderHandleOptions.revealBehavior`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HandleRevealBehavior {
+    /// The handle takes its own place in its item, and its grip always shows.
+    Always,
+    /// Where the primary pointer is fine, the handle shows while its item is hovered or
+    /// holds the focus; where it is coarse, it always shows. Where it shows only on hover
+    /// or focus, it takes no space and hangs outside the item's content, so the content
+    /// keeps its place, and the collection takes that room from its container's padding.
+    Adaptive,
+}
+
+/// Where each item's reorder handle sits and when it shows (upstream
+/// `ReorderHandleOptions`, FR1's `handle`). Without a reveal behavior each collection
+/// keeps its own default: List and TransferList use [`HandleRevealBehavior::Always`],
+/// ListInput [`HandleRevealBehavior::Adaptive`].
+///
+/// ```ignore
+/// ReorderableOptions::new(on_reorder).handle(
+///     ReorderHandleOptions::default()
+///         .placement(HandlePlacement::Start)
+///         .reveal_behavior(HandleRevealBehavior::Adaptive),
+/// )
+/// ```
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ReorderHandleOptions {
+    /// Upstream `placement`: the item edge the handle sits at, the end by default.
+    pub placement: HandlePlacement,
+    /// Upstream `revealBehavior`; `None` leaves it to the collection.
+    pub reveal_behavior: Option<HandleRevealBehavior>,
+}
+
+impl ReorderHandleOptions {
+    /// Upstream `placement`.
+    pub fn placement(mut self, placement: HandlePlacement) -> Self {
+        self.placement = placement;
+        self
+    }
+
+    /// Upstream `revealBehavior`.
+    pub fn reveal_behavior(mut self, reveal: HandleRevealBehavior) -> Self {
+        self.reveal_behavior = Some(reveal);
+        self
+    }
+
+    /// The handle starts its item.
+    pub fn is_at_start(self) -> bool {
+        self.placement == HandlePlacement::Start
+    }
+
+    /// The handle always shows: its reveal behavior, or the collection's `default`.
+    pub fn is_always_visible(self, default: HandleRevealBehavior) -> bool {
+        self.reveal_behavior.unwrap_or(default) == HandleRevealBehavior::Always
+    }
+}
+
+/// The reorder handle's sizes (upstream's internal `reorderHandle.stylex`), which List,
+/// ListInput and TransferList share: the grip's box, and how far its target reaches past
+/// the grip for a fine pointer and for a finger.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ReorderHandleSizes {
+    /// The grip's box, 1rem. A theme's icon size changes only the icon inside it.
+    pub grip: Pixels,
+    /// How far a fine pointer's target reaches past the grip: to 24 px, and at least 4 px.
+    pub target_reach: Pixels,
+    /// How far a finger's target reaches past the grip: half of what the grip leaves of
+    /// the 44 px touch target (`MIN_TOUCH_TARGET`).
+    pub touch_reach: Pixels,
+}
+
+impl ReorderHandleSizes {
+    /// The sizes at a root font size of `rem`.
+    pub fn at(rem: Pixels) -> Self {
+        let min_touch = rustryx_primitives::gestures::hit_area::MIN_TOUCH_TARGET;
+        ReorderHandleSizes {
+            grip: rem,
+            target_reach: ((px(24.) - rem) / 2.).max(px(4.)),
+            touch_reach: (px(min_touch) - rem) / 2.,
+        }
+    }
+
+    /// The sizes in `window`.
+    pub fn of(window: &Window) -> Self {
+        Self::at(window.rem_size())
+    }
+
+    /// How far the target reaches past the grip for the window's primary pointer.
+    pub fn reach(self, coarse: bool) -> Pixels {
+        if coarse {
+            self.touch_reach
+        } else {
+            self.target_reach
+        }
+    }
 }
 
 /// Every string the object announces or shows (FR1 `labels`). An absent key
@@ -113,6 +230,7 @@ pub struct ReorderableOptions {
     pub(crate) positions: Option<PositionsFn>,
     pub(crate) feedback: FeedbackBehavior,
     pub(crate) labels: ReorderableLabels,
+    pub(crate) handle: Option<ReorderHandleOptions>,
 }
 
 impl ReorderableOptions {
@@ -126,6 +244,7 @@ impl ReorderableOptions {
             positions: None,
             feedback: FeedbackBehavior::InsertionLine,
             labels: ReorderableLabels::default(),
+            handle: None,
         }
     }
 
@@ -153,6 +272,13 @@ impl ReorderableOptions {
     /// The strings it announces and shows.
     pub fn labels(mut self, labels: ReorderableLabels) -> Self {
         self.labels = labels;
+        self
+    }
+
+    /// Upstream `handle`: where each item's handle sits and when it shows. Without it
+    /// the handle ends each item, and the collection decides when it shows.
+    pub fn handle(mut self, handle: ReorderHandleOptions) -> Self {
+        self.handle = Some(handle);
         self
     }
 }
@@ -225,6 +351,13 @@ impl Reorderable {
             .is_none_or(|f| f(key))
     }
 
+    /// The object's `handle` option (upstream `reorderableOptions(reorderable).handle`):
+    /// a collection places and reveals its handles by it. The end, with the collection's
+    /// own reveal, without one.
+    pub fn handle_options(&self) -> ReorderHandleOptions {
+        self.0.options.handle.unwrap_or_default()
+    }
+
     /// Hands a move to the object's `on_reorder` (upstream
     /// `reorderableOptions(reorderable).onReorder(move)`): a collection that adapts the
     /// owner's object reports the owner's moves through it.
@@ -238,7 +371,9 @@ impl Reorderable {
     /// rows into the owner's order, or a staged selector that aims them at its draft.
     /// This object's `start(key)` still finds the adapter's collection, and the
     /// adapter's `start` is this one's.
-    pub fn adapt(&self, options: ReorderableOptions) -> Reorderable {
+    pub fn adapt(&self, mut options: ReorderableOptions) -> Reorderable {
+        // An adapted list places its handles as the owner's list does.
+        options.handle = options.handle.or(self.0.options.handle);
         Reorderable(Rc::new(ReorderableInner {
             options,
             sessions: self.0.sessions.clone(),
@@ -277,6 +412,22 @@ impl ReorderAttachment {
         element: impl IntoElement,
         cx: &mut App,
     ) -> AnyElement {
+        self.item_with_inset(index, key, name, element, px(0.), cx)
+    }
+
+    /// [`item`](Self::item) for an item whose own layout changes with its place: its
+    /// content (its handle) starts `inset` below its top (ListInput's first record
+    /// carries the column labels above its fields). A landing glides it by its content's
+    /// travel, so the content starts where it was shown.
+    pub fn item_with_inset(
+        &self,
+        index: usize,
+        key: impl Into<ItemKey>,
+        name: impl Into<SharedString>,
+        element: impl IntoElement,
+        inset: Pixels,
+        cx: &mut App,
+    ) -> AnyElement {
         let key = key.into();
         let movable = self.rc.reorderable.can_move(&key);
         session::register(
@@ -295,6 +446,7 @@ impl ReorderAttachment {
             index,
             element.into_any_element(),
             || None,
+            inset,
             cx,
         )
     }
@@ -304,6 +456,27 @@ impl ReorderAttachment {
     /// and keys. A rejected item's handle stays as it was.
     pub fn handle(&self, key: impl Into<ItemKey>, element: impl IntoElement) -> AnyElement {
         self.handle_disabled(key, element, false)
+    }
+
+    /// Core List's own handle for the item `key` (upstream the session's `Handle`, which
+    /// Lab's ListInput renders beside its records' own controls): the theme's grip in its
+    /// 1rem box with its target, named "Reorder" and the item's name, at `options`'
+    /// edge, shown always or only while the item is hovered or holds the focus. A
+    /// rejected item has none.
+    pub fn list_handle(&self, key: impl Into<ItemKey>, options: ListHandleOptions) -> AnyElement {
+        AttachedListHandle {
+            rc: self.rc.clone(),
+            key: key.into(),
+            options,
+        }
+        .into_any_element()
+    }
+
+    /// Whether the item `key`'s handle shows whatever the pointer does on its item: the
+    /// item is in reorder mode or dragged, or the pointer is on the handle, which may hang
+    /// outside the item. A collection that reveals its handles pins its reveal with it.
+    pub fn holds_handle_shown(&self, key: &ItemKey, cx: &App) -> bool {
+        session::handle_held_shown(&self.rc, key, cx)
     }
 
     /// [`handle`](Self::handle) for an item whose collection is disabled or busy: with
@@ -322,6 +495,72 @@ impl ReorderAttachment {
             disabled,
         }
         .into_any_element()
+    }
+}
+
+/// How [`ReorderAttachment::list_handle`] draws Core List's handle (upstream
+/// `ListReorderHandleProps`).
+#[derive(Clone, Copy, Debug)]
+pub struct ListHandleOptions {
+    /// The item edge it sits at.
+    pub placement: HandlePlacement,
+    /// It always shows, in a place of its own; otherwise it shows with `reveal` and, where
+    /// the primary pointer is fine, hangs outside the item's content, taking no space.
+    pub always_visible: bool,
+    /// The collection is disabled or busy: the handle stays a focusable Tab stop, named
+    /// and described and dimmed to half, but starts no drag and no reorder mode.
+    pub disabled: bool,
+    /// The reveal's opacity, for a handle that does not always show.
+    pub reveal: Option<f32>,
+    /// The item's own inline inset: the handle stays clear of the item's edge by its
+    /// target's reach, less this.
+    pub inset: Pixels,
+}
+
+impl Default for ListHandleOptions {
+    fn default() -> Self {
+        ListHandleOptions {
+            placement: HandlePlacement::End,
+            always_visible: true,
+            disabled: false,
+            reveal: None,
+            inset: px(0.),
+        }
+    }
+}
+
+/// Core List's handle on an attached item, named once its item has registered.
+#[derive(IntoElement)]
+struct AttachedListHandle {
+    rc: session::ReorderCx,
+    key: ItemKey,
+    options: ListHandleOptions,
+}
+
+impl RenderOnce for AttachedListHandle {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        if !self.rc.reorderable.can_move(&self.key) {
+            return div().into_any_element();
+        }
+        let (name, position) = session::registered(&self.rc, &self.key, cx);
+        let o = self.options;
+        session::handle(
+            &self.rc,
+            &self.key,
+            name,
+            position,
+            o.disabled,
+            session::HandleLayout {
+                placement: o.placement,
+                always_visible: o.always_visible,
+                in_row: false,
+                inset: o.inset,
+                reveal: (!o.always_visible).then_some(o.reveal.unwrap_or(1.)),
+                self_dims: true,
+            },
+            window,
+            cx,
+        )
     }
 }
 
@@ -375,6 +614,10 @@ pub const CREATE_REORDERABLE_DOC: ComponentDoc = ComponentDoc {
         p(
             "isReorderable",
             RustApi::Method("ReorderableOptions::is_reorderable"),
+        ),
+        p(
+            "handle",
+            RustApi::Method("ReorderableOptions::handle (a ReorderHandleOptions)"),
         ),
         p("reorderable", RustApi::Method("List::reorderable")),
     ],

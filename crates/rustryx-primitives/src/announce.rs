@@ -37,8 +37,9 @@ const CLEAR_DELAY: Duration = Duration::from_millis(2000);
 #[derive(Default)]
 struct Region {
     text: SharedString,
-    /// Messages of the frame being built, joined into `text`.
-    pending: Vec<SharedString>,
+    /// Messages of the frame being built, joined into `text`, each with the key of the
+    /// announcer that replaces its own earlier message (`hasReplace`), if any.
+    pending: Vec<(Option<SharedString>, SharedString)>,
     generation: u64,
 }
 
@@ -46,6 +47,8 @@ struct Region {
 struct Channel {
     polite: Region,
     assertive: Region,
+    /// The window's live regions have painted a frame: the page has loaded.
+    loaded: bool,
 }
 
 impl Channel {
@@ -78,7 +81,29 @@ pub fn announce(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let message = message.into();
+    write(None, message.into(), politeness, window, cx);
+}
+
+/// Like [`announce`], for an announcer made with upstream's `hasReplace`: a message
+/// replaces the one the same `key` wrote earlier that has not been read yet, so a burst
+/// of changes speaks only the latest state (AST-086 FR9).
+pub fn announce_replacing(
+    key: impl Into<SharedString>,
+    message: impl Into<SharedString>,
+    politeness: Politeness,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    write(Some(key.into()), message.into(), politeness, window, cx);
+}
+
+fn write(
+    key: Option<SharedString>,
+    message: SharedString,
+    politeness: Politeness,
+    window: &mut Window,
+    cx: &mut App,
+) {
     if message.trim().is_empty() {
         return;
     }
@@ -87,10 +112,19 @@ pub fn announce(
     let generation = {
         let mut channel = channel.borrow_mut();
         let region = channel.region(politeness);
-        if !region.pending.contains(&message) {
-            region.pending.push(message);
+        if key.is_some() {
+            region.pending.retain(|(k, _)| *k != key);
         }
-        region.text = region.pending.join(" ").into();
+        if !region.pending.iter().any(|(_, m)| *m == message) {
+            region.pending.push((key, message));
+        }
+        region.text = region
+            .pending
+            .iter()
+            .map(|(_, m)| m.as_ref())
+            .collect::<Vec<_>>()
+            .join(" ")
+            .into();
         region.generation += 1;
         region.generation
     };
@@ -140,6 +174,13 @@ pub fn provide_live_container(child: impl IntoElement, cx: &App) -> impl IntoEle
 /// (upstream's `closest(LIVE_CONTAINER_SELECTOR) != null`).
 pub fn in_live_container(cx: &App) -> bool {
     crate::context::use_layer_context::<LiveContainer>(cx).is_some()
+}
+
+/// Whether the window had drawn its live regions before the frame being built, upstream's
+/// "after the page loaded" (AST-086 FR2): a message present in the window's first frame is
+/// not announced, one that appears later is.
+pub fn page_loaded(window: &Window, cx: &mut App) -> bool {
+    channel(window, cx).borrow().loaded
 }
 
 /// The text a live region holds now, for tests.
@@ -228,9 +269,12 @@ impl Element for LiveRegion {
         _: Bounds<Pixels>,
         _: &mut (),
         _: &mut (),
-        _: &mut Window,
-        _: &mut App,
+        window: &mut Window,
+        cx: &mut App,
     ) {
+        if self.politeness == Politeness::Polite {
+            channel(window, cx).borrow_mut().loaded = true;
+        }
     }
 
     fn a11y_role(&self) -> Option<Role> {
