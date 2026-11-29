@@ -536,8 +536,11 @@ impl RenderOnce for ChartTooltip {
         };
         let trigger = div().absolute().left(px(anchor_px as f32)).top_0().size_0();
         let placement = self.placement;
+        // Upstream's card follows the pointer alone: it takes no Escape and no outside
+        // press, so the stack skips it and Escape reaches the layer beneath.
         let mut layer = anchored_layer((chart.id.clone(), "tooltip-card"), trigger)
             .light_dismiss(false)
+            .is_present(|_, _| false)
             .position_with(move |anchor, card, viewport, _| {
                 place_card(anchor, card, viewport, placement)
             });

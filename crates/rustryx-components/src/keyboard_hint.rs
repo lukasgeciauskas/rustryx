@@ -8,9 +8,10 @@
 //! Escape (through the layer stack, without moving focus) or focus leaving
 //! the composite, and does not show again for that instance.
 //!
-//! GPUI tells no element's bounds by its focus, so the hint anchors to the
-//! focused control's focus ring (`crate::focus` records where rings are
-//! drawn): the innermost one inside the composite.
+//! The hint anchors to the focused item's box, as upstream reads the focused
+//! element's rectangle: where the element tracking the focused handle painted
+//! last frame (fork patch R30), when it is inside the composite, otherwise the
+//! composite's start.
 
 use std::time::Duration;
 
@@ -126,8 +127,6 @@ struct HintState {
     showing: bool,
     dismissed: bool,
     was_within: bool,
-    /// The last focus ring read.
-    seen: u64,
     timer: Option<Task<()>>,
 }
 
@@ -137,8 +136,8 @@ pub struct KeyboardHint {
     id: ElementId,
     state: Entity<HintState>,
     orientation: KeyboardHintOrientation,
-    /// The controls whose rings were drawn last frame.
-    rings: Vec<Bounds<Pixels>>,
+    /// Where the focused element painted last frame, in window coordinates.
+    focused: Option<Bounds<Pixels>>,
 }
 
 /// The hint of the composite `id`. `within` says whether focus is inside
@@ -180,8 +179,6 @@ pub fn use_keyboard_hint(
             });
             state.update(cx, |s, _| s.timer = Some(task));
         }
-        // The focused item's ring draws this frame: show at it on the next.
-        window.defer(cx, |window, _| window.refresh());
     } else if left && showing {
         state.update(cx, |s, _| {
             s.showing = false;
@@ -192,17 +189,12 @@ pub fn use_keyboard_hint(
     if !options.enabled && showing {
         state.update(cx, |s, _| s.showing = false);
     }
-    let seen = state.read(cx).seen;
-    let (latest, rings) = crate::focus::rings_since(seen, cx);
-    state.update(cx, |s, _| {
-        s.was_within = within;
-        s.seen = latest;
-    });
+    state.update(cx, |s, _| s.was_within = within);
     KeyboardHint {
         id: id.clone(),
         state,
         orientation: options.orientation,
-        rings,
+        focused: window.focused_element_bounds(),
     }
 }
 
@@ -286,7 +278,7 @@ impl KeyboardHint {
                     .ml(t.spacing.s1)
                     .child(i18n(cx).t("@astryx.keyboardHint.toNavigate")),
             );
-        let rings = self.rings.clone();
+        let focused = self.focused;
         let dismiss_state = self.state.clone();
         layer
             .surface(
@@ -301,25 +293,14 @@ impl KeyboardHint {
             )
             .light_dismiss(false)
             .position_with(move |container, size, viewport, options| {
-                // The innermost focus ring inside the composite: its focused
-                // item. Its start while none has drawn yet.
+                // The focused item, inside the composite; its start otherwise.
                 let inside = |r: &Bounds<Pixels>| {
                     r.left() >= container.left() - gpui::px(1.)
                         && r.right() <= container.right() + gpui::px(1.)
                         && r.top() >= container.top() - gpui::px(1.)
                         && r.bottom() <= container.bottom() + gpui::px(1.)
                 };
-                let anchor = rings
-                    .iter()
-                    .filter(|r| inside(r))
-                    .min_by(|a, b| {
-                        let area = |r: &&Bounds<Pixels>| {
-                            f32::from(r.size.width) * f32::from(r.size.height)
-                        };
-                        area(a).total_cmp(&area(b))
-                    })
-                    .copied()
-                    .unwrap_or(container);
+                let anchor = focused.filter(inside).unwrap_or(container);
                 position_layer(anchor, size, viewport, options)
             })
             .into_any_element()
@@ -415,6 +396,52 @@ mod tests {
         press(cx, "tab");
         press(cx, "shift-tab");
         assert!(!shown(cx, "t-keyboard-hint"));
+    }
+
+    struct SecondSelected;
+
+    impl Render for SecondSelected {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .p(px(20.))
+                .flex()
+                .flex_col()
+                .gap(px(20.))
+                .child(Button::new("before", "Before"))
+                .child(
+                    TabList::new("t2", "b")
+                        .tab(Tab::new("a", "Alpha"))
+                        .tab(Tab::new("b", "Beta"))
+                        .tab(Tab::new("c", "Gamma")),
+                )
+        }
+    }
+
+    // Upstream anchors the hint to the focused element's rectangle: here the selected
+    // second tab, not the list's start (fork patch R30).
+    #[gpui::test]
+    fn the_hint_sits_below_the_focused_item(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            rustryx_theme::init(cx);
+            rustryx_primitives::focus::init(cx);
+        });
+        let (_, cx) = cx.add_window_view(|_, _| SecondSelected);
+        cx.update(|window, _| window.activate_window());
+        settle(cx);
+        press(cx, "tab");
+        press(cx, "tab");
+        let hint = cx.debug_bounds("t2-keyboard-hint").expect("the hint shows");
+        let tab = cx.debug_bounds("t2-tab-b").expect("the second tab");
+        let first = cx.debug_bounds("t2-tab-a").expect("the first tab");
+        assert!(
+            tab.left() > first.left(),
+            "the second tab is after the first"
+        );
+        assert!(
+            (hint.left() - tab.left()).abs() < px(1.),
+            "{hint:?} {tab:?}"
+        );
+        assert!(hint.top() >= tab.bottom(), "{hint:?} {tab:?}");
     }
 
     #[gpui::test]

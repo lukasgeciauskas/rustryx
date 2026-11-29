@@ -1418,9 +1418,9 @@ impl RenderOnce for TabBar {
             .h(px(BAR_HEIGHT as f32))
             .rounded_full()
             .bg(t.color.background_popover.opacity(0.78))
-            // Upstream's `backdrop-filter: blur(16px) saturate(180%)` (fork patch R2;
-            // GPUI has no saturation filter).
+            // Upstream's `backdrop-filter: blur(16px) saturate(180%)` (fork patches R2, R35).
             .backdrop_blur(px(16.))
+            .backdrop_saturate(1.8)
             .shadow_token(&t.shadow.med)
             .role(Role::TabList)
             .aria_label(list_label)

@@ -158,9 +158,12 @@ fn fr9_the_drawer_is_never_wider_than_85_percent(cx: &mut TestAppContext) {
     assert_eq!(drawer.size.width, viewport.width * 0.85);
 }
 
+// Upstream reads the focused opener's rectangle; a press focuses an opener that takes
+// focus, as a browser's button does.
 #[gpui::test]
 fn fr8_auto_follows_the_half_its_opener_is_in(cx: &mut TestAppContext) {
     let open = Rc::new(Cell::new(false));
+    let (left, right) = cx.update(|cx| (cx.focus_handle(), cx.focus_handle()));
     let cx = host(cx, {
         let open = open.clone();
         move || {
@@ -170,6 +173,7 @@ fn fr8_auto_follows_the_half_its_opener_is_in(cx: &mut TestAppContext) {
                 .child(
                     div()
                         .id("left")
+                        .track_focus(&left)
                         .debug_selector(|| "left".into())
                         .absolute()
                         .top(px(10.))
@@ -183,6 +187,7 @@ fn fr8_auto_follows_the_half_its_opener_is_in(cx: &mut TestAppContext) {
                 .child(
                     div()
                         .id("right")
+                        .track_focus(&right)
                         .debug_selector(|| "right".into())
                         .absolute()
                         .top(px(10.))
@@ -223,6 +228,15 @@ fn fr8_auto_follows_the_half_its_opener_is_in(cx: &mut TestAppContext) {
         px(0.),
         "opened from the start half: the start edge"
     );
+    // Opened with nothing focused and no toggle: it keeps its last side.
+    cx.simulate_keystrokes("escape");
+    wait(cx, 600);
+    cx.update(|window, cx| window.blur(cx));
+    open.set(true);
+    cx.update(|window, _| window.refresh());
+    wait(cx, 600);
+    let drawer = cx.debug_bounds("nav-drawer").unwrap();
+    assert_eq!(drawer.left(), px(0.), "the start edge again");
 }
 
 #[gpui::test]

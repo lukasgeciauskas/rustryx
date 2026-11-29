@@ -55,7 +55,7 @@ Each patch lands before the components that need it.
 | R13 | Active descendants across layers (**landed**, `01da1ad`) | `aria_active_descendant_of(&FocusHandle)`: an element is the active descendant of the element tracking that handle while it is focused, wherever it sits in the tree | Selector's listbox options (M6), and every combobox popup after it |
 | R14 | `aria-sort` (**landed**, `d436e06`) | `aria_sort(SortDirection)` on any stateful element, setting AccessKit's sort direction; `SortDirection` is re-exported | A sortable Table column's header (M7) |
 | R15 | Named nodes and `aria-controls` (**landed**, `52f7859`) | `aria_id(name)` names an element's node as an HTML `id` does; `aria_controls(names)` points at named nodes. Both are collected per frame and resolved when the tree is finished, so a relation may name a node that comes later; unknown names are skipped | A tree table's expanders and row expansion's toggles (M7) |
-| R16 | Native pickers (**landed**, `b39b0e1`; macOS `769561f`) | `Window::show_native_picker(NativePickerRequest)` opens the platform's date, time or date-and-time picker below an anchor (Windows, macOS, the web) and answers `Picked` (an ISO value), `Cleared` or `Dismissed` through a channel; `native_picker_supported(kind)` says whether one exists | The native surfaces of DateInput, TimeInput and DateTimeInput (M8) |
+| R16 | Native pickers (**landed**, `b39b0e1`; macOS `769561f`; Linux `a6792c9`) | `Window::show_native_picker(NativePickerRequest)` opens the platform's date, time or date-and-time picker below an anchor (Windows, macOS, the web; Linux with GTK 4 behind the `gtk-pickers` feature, below the anchor on X11 and a dialog the compositor places on Wayland) and answers `Picked` (an ISO value), `Cleared` or `Dismissed` through a channel; `native_picker_supported(kind)` says whether one exists | The native surfaces of DateInput, TimeInput and DateTimeInput (M8) |
 | R17 | Scroll chaining, overscroll containment and scrollbars (**landed**, `1aea36f`) | A scroll moves the innermost element that can take it and chains to its ancestor at an edge; `overscroll_contain` keeps it there; every scrolling `div` draws scrollbars (drag the thumb, press the track to page), auto-hiding where the platform does; `scrollbar_thin`, `scrollbar_none` and `scrollbar_color` follow CSS | ScrollableArea and the scrolling parts of Layout, the navs and AppShell (M9, AST-025 FR14 and FR15); every scroll region already ported |
 | R18 | Sticky positioning (**landed**, `5bf80b6`) | `sticky_top`, `sticky_bottom`, `sticky_left` and `sticky_right` follow CSS `position: sticky`: an element stays at its offset from its scrollport's edge while scrolling would carry it past, never leaving its parent; a sticky element draws and takes the pointer above its siblings | AppShell's `auto` header and side region (M9, AppShell FR6); later sticky table headers and columns |
 | R19 | Layout glides (**landed**, `3112acc`) | `layout_glide(LayoutGlide)` makes a `div` an area: when a change is reported through its `armed` flag, every `div` inside it whose place relative to its parent changed (and that is visible before or after) glides from where it was drawn to its new place on the area's duration and curve; a child that keeps its place rides its parent, a change mid-glide adds to the glide, absolute and stuck sticky elements jump, hit testing follows; an optional cross-fade replaces the travel | `useAnimatedLayout` and every adopter (M11, AST-105 FR3) |
@@ -67,6 +67,15 @@ Each patch lands before the components that need it.
 | R25 | Forced colors (**landed**, `3bb8192`; canvas fix `f4ff59c`; offscreen windows `50dc966`) | A window-level forced palette (`App::set_forced_colors`, `Window::set_forced_colors`) and paint-time recoloring as Chromium's forced colors mode does it: text, backgrounds (keeping their alpha), borders, SVG fills, paths and text decorations take the system colors of the element's `forced_color_role` (Chromium's `forced_colors.css`); shadows and gradients drop; `forced_color_adjust`, and an element's own forced-colors rule colors (`forced_bg`, `forced_border_color`, `forced_text_color`). With it, the inherited `text_direction` puts a scroller's vertical bar on the left right to left (R17) | Windows high contrast and the browser's forced colors in every component (M15) |
 | R26 | Headless rendering on Windows, headless input and the painted element tree (**landed**, `75b85c6`, `4ffae0f`, `554f9bd`) | `DirectXHeadlessRenderer` draws scenes into an offscreen texture with no window (the Windows counterpart of Metal's and wgpu's headless renderers), and `HeadlessAppContext` takes input as the platform delivers it (`simulate_event`, `simulate_keystrokes`, `simulate_input`), delivers scheduled frames, resizes, connects a screen reader (`activate_accessibility`, `accessibility_tree`, `simulate_accessibility_action`) and reads debug selectors' bounds; `Window::painted_elements` lists what each element of a frame painted | `rustryx-headless`: agent tooling, headless pictures and scripted runs (M17) |
 | R27 | Layout direction (**landed**, `8ee9a29`, `6dae1af`) | Right to left, a flex column or a block lays out with taffy's `direction: rtl`: its inline axis starts on the right, so a child narrower than the box, `items_start` and `self_start` sit at the right edge as in a browser; rows, grids and boxes that scroll sideways stay left to right. `TextOverflow::Truncate` cuts a right-to-left single line's start, so the ellipsis takes the left edge as Chrome's does | Right to left in every column of every component without hand flips (M16) |
+| R28 | A font family that is never missing (**landed**, `3104b91`) | A font stack with no family the text system has, its fallback stack included, resolves to a family it does have (in name order) instead of panicking | Every app in a browser or on a system without the usual faces |
+| R29 | The accessibility tree in tests (**landed**, `9dbcfbe`) | `TestAppContext`/`VisualTestContext`: `activate_accessibility`, `accessibility_tree`, `simulate_accessibility_action` | Component tests that assert roles, names, descriptions and relations (M21) |
+| R30 | Bounds by focus handle (**landed**, `c84aa59`) | `FocusHandle::bounds(window)` and `Window::focused_element_bounds()`: where the element tracking a handle painted in the last frame, kept for cached views | The keyboard hint, MobileNav's `side: auto`, the Tour (M21) |
+| R31 | Naming relations and live regions (**landed**, `e63dd27`) | `aria_labelled_by(names)`, `aria_described_by(names)` through R15's named nodes; `aria_live(Live)` and `aria_atomic` on any element | TreeList and List headers, dialogs, the chat log, RichTextEditor (M21) |
+| R32 | A click from code (**landed**, `4bd0862`) | `Window::click(&FocusHandle)`: the element's click listeners run with a keyboard click, as `HTMLElement.click()`; kept for cached views | MultiSelector's action cells (M21) |
+| R33 | Cubic-Bézier easing (**landed**, `24014c2`) | `Easing::CubicBezier(x1, y1, x2, y2)` for scene animations, solved as browsers solve `cubic-bezier()` | StatusDot's pulse and every CSS timing function a scene animation copies |
+| R34 | Logical text alignment (**landed**, `a82a478`) | `TextAlign::Start` and `End` (`text_align_start()`, `text_align_end()`), resolved by the direction the text lays out in, in paint and in inline line boxes | An app root that aligns text to its start as CSS's default `text-align: start` does |
+| R35 | Backdrop filters as Chromium draws them (**landed**, `3922124`) | A backdrop blur mirrors the region's pixels beyond its edges, as Chromium's `SkTileMode::kMirror` does; a blur above 4 device pixels halves its copy until its standard deviation is at most 4, blurs that and draws it back with linear filtering, as Skia does; `backdrop_brightness`, `backdrop_contrast` and `backdrop_saturate` (CSS `brightness()`, `contrast()`, `saturate()`) recolor the blurred backdrop, with or without a blur; DirectX, Metal and wgpu | The lab TabBar's `blur(16px) saturate(180%)` and theme-edit's `blur(14px) saturate(1.4)`; large frosted surfaces on software renderers (M16) |
+| R36 | Hover a key press keeps (**landed**, `0a4a06e`) | `App::set_keyboard_hides_hover(false)`: an element stays hovered while the pointer stays on it after a key press, as browsers keep `:hover` while someone types (GPUI hides it by default for keyboard navigation) | Every hover style and tooltip under a resting pointer while typing; the chart tooltip card (M21) |
 
 ### How each patch works
 
@@ -190,11 +199,65 @@ Each patch lands before the components that need it.
     going) answers with the value after a change and dismisses without one. It opens
     from the window's executor, outside GPUI's update, since the popover takes key
     status from the window. The picker has no clear, so `Cleared` never comes.
+  - Linux (`gpui_linux/src/linux/native_picker.rs`, the GTK side in
+    `native_picker/toolkit.rs`), behind `gpui_linux`'s and `gpui_platform`'s
+    `gtk-pickers` feature (GTK 4 through gtk4-rs 0.11, on glib 0.22 as gstreamer 0.25 is;
+    building it needs `libgtk-4-dev`, a build without the feature needs nothing):
+    - Widgets: a `GtkCalendar` for a date; vertical spin buttons for the hour, the minute
+      and, with `seconds`, the second, on the locale's clock (12-hour when `LC_TIME`'s
+      `T_FMT` has `%I`, `%l`, `%r` or `%p`, with an AM/PM spin button in the locale's
+      words), for a time; both for a date and time. `min` and `max` bound the value: the
+      opening value is clamped, a click on a day outside them is refused, and the
+      calendar's arrows and the spin buttons stop at them.
+    - Answers, as on Windows and macOS: a click on another day answers a date at once
+      (the month and year arrows and the keyboard move it without answering; a date and
+      time stays open for its time); Enter answers with the value (typed spin-button text
+      counts); Escape dismisses; any other close (focus leaving the picker, the window
+      manager's close, the GPUI window closing) answers with the value after a change and
+      dismisses without one. No clear, so `Cleared` never comes.
+    - Thread: GPUI's loop is calloop, so GTK runs on a thread of its own (`gpui-gtk-pickers`)
+      that owns and runs GLib's default main context. It starts once, at the first
+      `native_picker_supported` (the first window that asks waits up to 5 s for it); the
+      thread then opens the window's display by name (GTK's default display when it is the
+      same) and the answer is cached per display. Requests go to it over a channel and
+      answers come back through each request's oneshot; a window's closing ends its open
+      pickers. Without a display, or with GLib's default context owned by another thread,
+      GTK doesn't start: `native_picker_supported` stays false and nothing panics. GTK
+      doesn't set the process's locale (`gtk_disable_setlocale`); the picker thread alone
+      takes the user's (`uselocale`), for the calendar's month names and first weekday.
+    - X11: the picker is an undecorated GTK window, framed, made a
+      `_NET_WM_WINDOW_TYPE_DIALOG` transient for the GPUI window (`WM_TRANSIENT_FOR` on its
+      XID) through the picker thread's own x11rb connection, and placed below the anchor in
+      root-window pixels (the GPUI window's `TranslateCoordinates` of the anchor), or
+      above it when the monitor has no room below, kept on the monitor's width. GDK can't
+      place a toplevel and writes `WM_NORMAL_HINTS` without a position, so the picker
+      moves there as it is realized and again when the window manager maps it.
+    - Wayland: a client can't place a toplevel, so the picker is a titled dialog the
+      compositor places (usually centered on its parent). The GPUI window exports its
+      toplevel with xdg-foreign (`zxdg_exporter_v2`, bound when the compositor has it,
+      exported at the first `native_picker_supported` so the handle is in before a
+      picker opens), and GDK makes the dialog its child
+      (`gdk_wayland_toplevel_set_transient_for_exported`). Without the exporter, or
+      the importer on GTK's side, it is a plain dialog: the platform's limit.
+    - Tests (`native_picker::tests`, run in WSL 1 with no display): ISO values both ways
+      and the ones refused, the clamp to `min` and `max`, the hour cycle of locale
+      formats (en_US, ko_KR, de_DE, ja_JP, C) and the C locale's clock, the 12/24-hour
+      conversion, the answer state machine on a fake picker (a day click, the arrows,
+      refused days, Enter, Escape, a close with and without a change, a time's bounds,
+      seconds, a date and time, one answer only, a dropped picker), the placement below or
+      above the field, the display names, the thread with fake toolkits (requests out and
+      answers back, a display asked once, a toolkit that can't start, a picker closed by
+      its window), and the real GTK without a display (unsupported, no panic).
+    - Only a desktop session can show: the GTK windows themselves, X11 window managers
+      honoring the position (and whether the move after mapping shows), the picker taking
+      focus as it opens (focus-stealing prevention), the close on a click outside, and on
+      Wayland the compositor's xdg-foreign parenting and placement.
   - `ASTRYX_NATIVE_PICKER_OPEN=date` (`time`, `datetime`) opens one in the example
     once it has drawn, for screenshots.
   - The test platform is off by default; `set_native_pickers_supported`,
     `native_picker_request` and `simulate_native_picker` drive it.
-  - Example: `crates/gpui/examples/astryx_native_picker.rs`.
+  - Example: `crates/gpui/examples/astryx_native_picker.rs` (on Linux,
+    `cargo run -p gpui --example astryx_native_picker --features gpui_platform/gtk-pickers`).
 
 - **R17 (scroll chaining, overscroll containment and scrollbars), as built:**
   - `clamp_scroll_position` keeps each element's scroll range in a shared cell, so the
@@ -236,12 +299,12 @@ Each patch lands before the components that need it.
     behind the layer.
   - DirectX: at the batch, copies the blur's bounds from the target it is drawing into (the
     window's, or a layer's), blurs the copy with R3's two-pass Gaussian reading the edge's
-    pixels beyond the region (`layer_blur_clamp`), and draws it back through the layer
+    pixels beyond the region (R35 mirrors them instead), and draws it back through the layer
     composite with a rounded-rectangle coverage (`layer_corner_radii`), the content mask,
     the mask and the opacity. A pass that holds a blur skips the opaque pre-pass, so nothing
     in front of the blur is in it.
   - Metal and wgpu (`554f9bd`): at the batch the pass ends; a horizontal pass reads the region
-    straight from the target (edge pixels repeated) into a pooled texture, a vertical pass
+    straight from the target (edge pixels repeated; mirrored since R35) into a pooled texture, a vertical pass
     finishes the blur, and a new pass loads the target and composites it through the layer
     composite with rounded-rectangle coverage, the mask and the opacity. A window frame whose
     drawable can't be read (Metal's framebuffer-only drawable, a wgpu surface or WebGL2
@@ -287,6 +350,67 @@ Each patch lands before the components that need it.
     on macOS, run by this repo's macOS CI job), plus a layer away from the corner.
   - Example: `cargo run -p gpui --example astryx_layers` (`GPUI_DISABLE_OFFSCREEN_LAYERS=1`
     shows the fallback).
+- **R35 (backdrop filters as Chromium draws them), as built:**
+  - Scene: `BackdropBlur` gains `brightness`, `contrast` and `saturation` (1 for none) and
+    `is_identity()`; one with no blur but a color change draws too (a copy, recolored).
+    `BackdropBlurPlan::new(sigma)`, which every renderer follows: up to
+    `BACKDROP_BLUR_MAX_SIGMA` (4 device pixels, Skia's `kMaxSigma`) the blur is exact; above
+    it the copy is halved (`halvings`, at most 8) until the reduced `sigma` is at most 4,
+    and the first halving adds a border of `padding` = (⌈3σ'⌉ + 4) · 2^halvings
+    full-resolution pixels on each side, read mirrored, so the reduced copy already holds
+    what the blur reads beyond the region (mirrored once at full resolution, as Skia applies
+    the tile mode before it rescales, rather than at each reduced edge, which misplaces the
+    mirror by up to a pixel).
+  - Style: `backdrop_brightness`, `backdrop_contrast` and `backdrop_saturate` next to
+    `backdrop_blur`; `Style::backdrop_filter()` gathers the four into a `BackdropFilter`
+    (blur, then brightness, contrast and saturate, Tailwind's order; upstream uses only
+    `blur() saturate()`), painted by `Window::paint_backdrop_filter` (`paint_backdrop_blur`
+    is the blur alone). Negative amounts become 0. An element with a layer of its own paints
+    the whole filter before the layer, masked and faded as before.
+  - Shaders, alike in `shaders.hlsl`, `shaders.wgsl` and `shaders.metal`: the blur pass's
+    backdrop mode `blur_mirror` (it replaces `blur_clamp`) folds a position into the region
+    with period twice its size (`layer_mirror`) and keeps it half a pixel inside, so pixel
+    centers and the edges between pixels land exactly on their mirror images and the paired
+    bilinear taps stay exact. R3's layer blur still reads transparency outside. A pass reads
+    its source at `position * blur_scale - padding`: scale 2 halves (one bilinear read is a
+    2 by 2 block's average), `padding` is the first halving's border, and a standard
+    deviation of 0 is a copy or a halving. The composite reads its texture at
+    `(position - region + padding) / texture_size` (a reduced copy passes its texture's size
+    times the scale, so the sampler's linear filtering upsamples it), applies `contrast()`
+    about middle gray on premultiplied colors after brightness, and the Filter Effects
+    saturate matrix (`mix(luminance, color, s)`, weights 0.213, 0.715, 0.072) after
+    grayscale, each clamped to [0, alpha] and skipped at 1, so layers composite as before.
+  - DirectX: `blur_backdrop` halves the copied region through pooled textures (a
+    `BlurPass` describes each pass), then blurs the reduced copy in place;
+    `composite_backdrop` draws it back.
+  - wgpu and Metal: the first pass reads the target's region directly (a halving, the
+    horizontal blur, or with no blur a copy); later halvings and the blur's passes go through
+    pooled textures, all encoded in order. Metal's `blur_pass` takes the destination's size,
+    which a halving's differs from its source's.
+  - Cost: a 16 px blur over a 400 by 64 px region reads about 0.2 million texels before the
+    composite instead of 2.5 million (49 taps a pass become 13, on a sixteenth of the padded
+    area); 32 device px at scale 2, about 67 times fewer. Detail finer than a halved pixel at
+    the mirrored edge is the worst case (1 px stripes: up to 12 levels at σ 4.5, 4 at σ 16);
+    steps, lines and wider stripes stayed within about 2 levels of the exact Gaussian in a
+    simulation of the passes.
+  - Tests: `scene::tests::a_large_backdrop_blur_halves_its_copy` (the plan);
+    `gpui_platform::backdrop_filter_headless_tests` through elements' styles (DirectX on
+    Windows, Metal's and wgpu's headless renderers on macOS and Linux) and the same cases as
+    scenes in `wgpu_renderer::layer_tests` and `metal_renderer::layer_tests`:
+    `a_backdrop_blur_mirrors_the_pixels_at_its_edges` (a 1 px black line at the region's
+    left edge, white after it, red outside: every pixel within 3 levels of the mirrored
+    Gaussian, about 205 at the edge where repeating the edge pixel gives 115, and no red),
+    `a_large_backdrop_blur_stays_close_to_the_exact_gaussian` (σ 16, halved twice: three
+    rows within 4 levels of the exact mirrored Gaussian, with a white band at the mirrored
+    edge) and the color case (rgb(160, 120, 100): `saturate(0)` gives its luminance, 127
+    gray; `saturate(1.8)` gives (186, 114, 78), also after a 16 px blur and under a mask's
+    layer; `brightness(0.5)`, `contrast(0.5)`). The R2 pixel tests pass unchanged (only
+    comments now say mirrored); no tolerance was loosened. `cargo test -p gpui_wgpu --lib`
+    needs `--features test-support`: with only `bench-support`, `gpui`'s test platform
+    doesn't compile.
+  - Not run here: Metal's shader is compiled and its tests run only on a Mac (CI's macOS
+    job); on Windows `cargo check` and `cargo clippy -p gpui_apple --target
+    aarch64-apple-darwin` pass with a placeholder `shaders.metallib`.
 - **R25 (forced colors), as built:**
   - `crates/gpui/src/forced_colors.rs`: `SystemColor` (CSS's 19 system colors), `ForcedColors`
     (a palette), `ForcedColorRole` (a native element's UA forced colors: Canvas, Button,
@@ -359,3 +483,34 @@ Each patch lands before the components that need it.
     clamped to more lines keeps its first lines, as Chrome does.
   - Tests: `elements::direction_tests` (columns, blocks, inheritance, padding, `items_end`,
     centered and stretched children, physical margins, rows, absolute insets, truncation).
+
+- **R28 to R34, as built (M20):**
+  - R28 (`text_system.rs`): `resolve_font_uncached` tries the requested family, then the
+    fallback stack, then every family `all_font_names` lists, sorted, with the request's
+    weight and style; the result is cached as a fallback. Test:
+    `font_resolution_tests::a_stack_with_no_available_family_resolves_to_any_family_there_is`.
+  - R29 (`app/test_context.rs`): the test window's accessibility adapter callbacks (R26) are
+    reachable from `TestAppContext` and `VisualTestContext`. Test:
+    `accessibility_tests::a_test_window_reports_its_accessibility_tree`.
+  - R30 (`window.rs`, `elements/div.rs`): each frame records, in paint order, the bounds of
+    every element that tracks a focus handle (`Frame::focus_bounds`); `reuse_paint` copies a
+    cached view's records. Test: `focus_bounds_tests`.
+  - R31 (`window/a11y.rs`, `elements/div.rs`): R15's pending `aria-controls` relations
+    became relations of three kinds, resolved by name when the frame's tree is finished
+    (unknown names skipped); `aria_live` and `aria_atomic` write AccessKit's live
+    properties. Test: `accessibility_tests::relations_by_name_and_live_regions_reach_the_tree`.
+  - R32 (`window.rs`, `elements/div.rs`): an element with a focus handle and click
+    listeners records them with its bounds each frame (`Frame::programmatic_clicks`, copied
+    for cached views); `Window::click` runs the last frame's listeners with a keyboard
+    click. Test: `programmatic_click_tests`.
+  - R33 (`elements/svg.rs`): `cubic_bezier` solves the curve's parameter for the progress by
+    Newton's method with a bisection fallback, then reads its y. `Easing` keeps `Eq` by
+    comparing the control points' bits. Test: `cubic_bezier_tests` (against an independent
+    bisection, to 1e-4).
+  - R34 (`style.rs`, `styled.rs`, `elements/text.rs`, `taffy.rs`, `text_system/line.rs`; Zed's
+    `editor` and `markdown` crates match the new variants): `TextAlign::resolve(rtl)` maps
+    `Start`/`End` to `Left`/`Right`; text resolves it by its layout direction at paint and
+    inline line boxes by their container's `text_direction`. Test: `text_align_tests`.
+  - R36 (`app.rs`, `window.rs`, `elements/div.rs`): the app's `keyboard_hides_hover` cell is
+    shared with each window it opens; `HitboxId::is_hovered` and the tooltip hover check
+    hide hover after a key press only while it is set. Test: `keyboard_hover_tests`.

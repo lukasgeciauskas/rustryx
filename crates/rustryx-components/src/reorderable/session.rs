@@ -112,6 +112,9 @@ pub(crate) struct Drag {
     pointer: Point<Pixels>,
     pub position: usize,
     range: (usize, usize),
+    /// The items' keys in order at pickup: rows changing under the drag cancel it
+    /// (upstream's `sameOrder` check).
+    order: Vec<ItemKey>,
 }
 
 enum Landed {
@@ -278,6 +281,7 @@ pub(crate) fn finalize(
     let mut scroll: Option<(ScrollHandle, Bounds<Pixels>)> = None;
     let labels = labels_of(session, cx);
     let m = Messages::new(&labels, cx);
+    let mut rows_changed = false;
     session.update(cx, |s, _| {
         let mut rows: Vec<Row> = children
             .iter()
@@ -329,12 +333,22 @@ pub(crate) fn finalize(
             s.drag = None;
             s.autoscroll = None;
         }
+        // The rows changing under a drag send it home (upstream `sameOrder`).
+        if s.drag
+            .as_ref()
+            .is_some_and(|d| d.order.len() != keys.len() || d.order != keys)
+        {
+            rows_changed = true;
+        }
         if let Some(key) = s.scroll_into_view.take()
             && let (Some(at), Some(host)) = (index_of(&s.rows, &key), s.host.clone())
         {
             scroll = Some((host, s.rows[at].bounds));
         }
     });
+    if rows_changed {
+        cancel_drag(session, window, cx);
+    }
     // The item scrolls into view, the nearest way.
     if let Some((host, row)) = scroll {
         let view = host.bounds();
@@ -949,6 +963,7 @@ fn begin_drag(
             pointer,
             position: dragged,
             range,
+            order: s.rows.iter().filter_map(|r| r.key.clone()).collect(),
         });
         s.dragged_press = true;
         Some((dragged, s.rows.len()))
@@ -1562,10 +1577,9 @@ pub(crate) fn handle_on(
                     _ => None,
                 };
                 match k.key.as_str() {
-                    "escape" if s3.read(cx).drag.is_some() => {
-                        cx.stop_propagation();
-                        cancel_drag(&s3, window, cx);
-                    }
+                    // A drag has no key: Escape neither cancels nor ends it, as upstream's
+                    // pointer drag (it ends with the pointer, or goes home when its rows
+                    // change, its handle goes or its list unmounts).
                     "escape" if mode => {
                         cx.stop_propagation();
                         end_mode(&s3, window, cx);

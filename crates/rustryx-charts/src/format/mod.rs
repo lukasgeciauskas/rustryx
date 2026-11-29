@@ -23,7 +23,7 @@ use icu_list::ListFormatter;
 use icu_list::options::{ListFormatterOptions, ListLength};
 use icu_locale::Locale;
 use rustryx_i18n::CalendarSystem;
-use rustryx_i18n::date::{DateStyle, Width, format_date};
+use rustryx_i18n::date::{DateStyle, format_date};
 use writeable::Writeable as _;
 
 use crate::ChartValue;
@@ -210,17 +210,8 @@ pub fn month_year(
     locale: &str,
     calendar: CalendarSystem,
 ) -> Option<SharedString> {
-    date_text(value, locale, calendar, SHORT_MONTH_YEAR)
+    date_text(value, locale, calendar, DateStyle::SHORT_MONTH_YEAR)
 }
-
-/// Upstream's `{month: 'short', year: 'numeric'}`.
-const SHORT_MONTH_YEAR: DateStyle = DateStyle {
-    year: true,
-    month: Some(Width::Short),
-    day: false,
-    weekday: None,
-    era: None,
-};
 
 fn date_text(
     value: Option<&ChartValue>,
@@ -234,13 +225,6 @@ fn date_text(
         return Some(string_of(value));
     }
     let day = date::local_plain_date(time);
-    let gregorian = matches!(calendar, CalendarSystem::Gregory | CalendarSystem::Iso8601);
-    if gregorian
-        && style == SHORT_MONTH_YEAR
-        && let Some(text) = date::gregorian_month_year(day, locale)
-    {
-        return Some(text.into());
-    }
     Some(format_date(day, style, locale, calendar).into())
 }
 

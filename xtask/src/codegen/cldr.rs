@@ -93,6 +93,30 @@ pub fn render(spec: &Path) -> Result<String> {
         }
         out.push_str(&format!("    ({tag:?}, [{}]),\n", forms.join(", ")));
     }
+    out.push_str("];\n\n/// Gregorian single-date forms by locale tag, sorted by tag\n/// (`Intl.DateTimeFormat.formatToParts` for Saturday 9 March 2024, in Latin digits), for\n/// each option bag the port writes dates with, keyed as `DateStyle` names it: `y` the\n/// year, `m` and a width the month, `d` the day, `w` and a width the weekday, `e` and a\n/// width the era (widths `n` numeric, `r` narrow, `s` short, `l` long). A part is a\n/// field kind or `\"literal\"` and its text.\npub const DATE_FORMS: &[(&str, &[(&str, &[(&str, &str)])])] = &[\n");
+    let forms = data["dateForms"].as_object().context("dateForms")?;
+    let mut tags: Vec<&String> = forms.keys().collect();
+    tags.sort();
+    for tag in tags {
+        let by_key = forms[tag].as_object().context("dateForms locale")?;
+        let mut keys: Vec<&String> = by_key.keys().collect();
+        keys.sort();
+        out.push_str(&format!("    ({tag:?}, &[\n"));
+        for key in keys {
+            let parts: Vec<String> = by_key[key]
+                .as_array()
+                .with_context(|| format!("dateForms.{tag}.{key}"))?
+                .iter()
+                .map(|part| {
+                    let kind = part[0].as_str().unwrap_or_default();
+                    let text = part[1].as_str().unwrap_or_default();
+                    format!("({kind:?}, {text:?})")
+                })
+                .collect();
+            out.push_str(&format!("        ({key:?}, &[{}]),\n", parts.join(", ")));
+        }
+        out.push_str("    ]),\n");
+    }
     out.push_str("];\n");
     Ok(out)
 }

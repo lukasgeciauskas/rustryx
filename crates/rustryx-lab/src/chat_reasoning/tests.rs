@@ -317,3 +317,35 @@ fn the_collapsed_content_is_inert_and_lifts_when_expanded(cx: &mut TestAppContex
         "the expanded content's button takes Tab"
     );
 }
+
+// The mask that clips the gradient to the label (`background-clip: text`, per pixel) has
+// the gradient's weight everywhere across the label: linear between its stops.
+#[test]
+fn the_shimmer_mask_follows_the_gradient_across_the_label() {
+    use super::shimmer_mask_stops;
+    let secondary = gpui::hsla(0., 0., 0.4, 1.);
+    let disabled = gpui::hsla(0., 0., 0.8, 1.);
+    for ms in [0u64, 370, 1000, 1999, 2500, 3999] {
+        let elapsed = Duration::from_millis(ms);
+        let stops = shimmer_mask_stops(elapsed);
+        assert!(stops.len() >= 2 && stops.len() <= 8, "{stops:?}");
+        assert_eq!(stops.first().unwrap().0, 0.);
+        assert_eq!(stops.last().unwrap().0, 1.);
+        for i in 0..=20 {
+            let x = i as f32 / 20.;
+            let window = stops
+                .windows(2)
+                .find(|w| w[0].0 <= x && x <= w[1].0)
+                .unwrap();
+            let span = (window[1].0 - window[0].0).max(1e-6);
+            let weight = window[0].1 + (window[1].1 - window[0].1) * (x - window[0].0) / span;
+            let expected = gpui::Rgba::from(shimmer_color(x, elapsed, secondary, disabled)).r;
+            let drawn = gpui::Rgba::from(secondary).r * (1. - weight)
+                + gpui::Rgba::from(disabled).r * weight;
+            assert!(
+                (drawn - expected).abs() < 1e-3,
+                "{ms} ms at {x}: {drawn} vs {expected}"
+            );
+        }
+    }
+}

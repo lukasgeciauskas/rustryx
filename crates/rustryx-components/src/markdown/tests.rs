@@ -643,6 +643,9 @@ fn mentions(log: Log) -> rustryx_markdown::plugins::MarkdownPlugin {
                 if label == "bad" {
                     return Err("no".into());
                 }
+                if label == "boom" {
+                    panic!("a renderer that panics");
+                }
                 log.borrow_mut().push(format!("mention {label}"));
                 Ok(div().into_any_element())
             })),
@@ -668,6 +671,24 @@ fn fr13_plugin_syntax_renders_through_its_renderer_and_falls_back_on_failure(
         seen.iter()
             .any(|s| s.contains("\"mentions\" failed in render (render-failed)")),
         "a failing renderer reports and shows its text: {seen:?}"
+    );
+}
+
+// FR19's boundary: a renderer that panics fails as one that returns an error does (native
+// builds; a browser build aborts, with no unwinding to catch).
+#[gpui::test]
+fn a_panicking_plugin_renderer_falls_back_like_a_failing_one(cx: &mut TestAppContext) {
+    let seen = rendered(cx, |log| {
+        let diagnostics = log.clone();
+        Markdown::new("md", "Hi @{boom} and @{Ada}.")
+            .plugins([mentions(log.clone())])
+            .on_plugin_diagnostic(move |d| diagnostics.borrow_mut().push(d.to_string()))
+    });
+    assert!(seen.contains(&"mention Ada".to_string()), "{seen:?}");
+    assert!(
+        seen.iter()
+            .any(|s| s.contains("\"mentions\" failed in render (render-failed)")),
+        "{seen:?}"
     );
 }
 

@@ -48,8 +48,8 @@ revision**, or Cargo builds two copies of GPUI whose types do not mix.
 ```toml
 [dependencies]
 rustryx = { git = "<this repository>", branch = "main" } # or path = "../rustryx/crates/rustryx"
-gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "2537b1d4f010471cde2a6070316f4e59b8a4ad7d" }
-gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "2537b1d4f010471cde2a6070316f4e59b8a4ad7d", default-features = false }
+gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "a6792c9c7d411d976f25d9debd41735bc9477dc0" }
+gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "a6792c9c7d411d976f25d9debd41735bc9477dc0", default-features = false }
 
 # Zed patches these crates for GPUI. Patches apply only at a workspace root,
 # so your app must repeat them.
@@ -79,11 +79,13 @@ off default features and enable `theme-neutral` (or any other `theme-*`).
 
 Use the Rust toolchain in [`rust-toolchain.toml`](rust-toolchain.toml); it
 matches the pinned Zed revision. On Linux, enable `gpui_platform`'s `wayland`
-and `x11` features; on macOS, its `font-kit` feature (GPUI's Core Text text
-system: without it macOS draws no text). `examples/consumer/Cargo.toml` shows
-both. Linux builds also need GStreamer for media playback: on Debian and Ubuntu,
+and `x11` features, and `gtk-pickers` for the native date and time pickers (GTK 4;
+without it the native picker modes fall back to Astryx's own); on macOS, its
+`font-kit` feature (GPUI's Core Text text system: without it macOS draws no text).
+`examples/consumer/Cargo.toml` shows both. Linux builds also need GStreamer for media
+playback and, with `gtk-pickers`, GTK 4: on Debian and Ubuntu,
 `libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base
-gstreamer1.0-plugins-good gstreamer1.0-libav`.
+gstreamer1.0-plugins-good gstreamer1.0-libav libgtk-4-dev`.
 
 ## Accessibility and right to left
 

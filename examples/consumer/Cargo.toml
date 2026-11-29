@@ -10,10 +10,11 @@ publish.workspace = true
 rustryx.workspace = true
 gpui.workspace = true
 
-# Each platform's features, as a downstream app sets them: Wayland and X11 on
-# Linux, the Core Text text system on macOS (without it macOS draws no text).
+# Each platform's features, as a downstream app sets them: Wayland, X11 and GTK 4's
+# native date and time pickers on Linux, the Core Text text system on macOS (without
+# it macOS draws no text).
 [target.'cfg(target_os = "linux")'.dependencies]
-gpui_platform = { workspace = true, features = ["wayland", "x11"] }
+gpui_platform = { workspace = true, features = ["wayland", "x11", "gtk-pickers"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 gpui_platform = { workspace = true, features = ["font-kit"] }

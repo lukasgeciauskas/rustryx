@@ -23,9 +23,8 @@ use web_time::Instant;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, ElementId, HighlightStyle, Hsla, Pixels, Rgba, Role, SharedString,
-    StyleRefinement, StyledText, TextLayout, Transformation, Window, canvas, div, px, radians,
-    relative, svg,
+    AnyElement, App, ElementId, Hsla, Pixels, Rgba, Role, SharedString, StyleRefinement,
+    Transformation, Window, canvas, div, px, radians, relative, svg,
 };
 use rustryx_components::doc::{ComponentDoc, PropMapping, RustApi};
 use rustryx_components::focus::focus_ring;
@@ -207,11 +206,10 @@ impl Reveal {
     }
 }
 
-/// The shimmer's clock and the label's glyph positions from the last frame.
+/// The shimmer's clock.
 #[derive(Default)]
 struct Shimmer {
     since: Option<Instant>,
-    layout: Option<(SharedString, TextLayout)>,
 }
 
 /// A color on upstream's shimmer gradient (`linear-gradient(90deg, secondary 0%,
@@ -227,6 +225,37 @@ pub fn shimmer_color(x: f32, elapsed: Duration, secondary: Hsla, disabled: Hsla)
     // Secondary at the image's ends, disabled at its middle.
     let w = 1. - (2. * u - 1.).abs();
     mix_premultiplied(secondary, disabled, w)
+}
+
+/// The disabled color's share of upstream's shimmer gradient across the label, as the
+/// stops of a linear mask (fraction across the label, share): the same triangle wave as
+/// [`shimmer_color`]'s weight, which is linear between these points. Drawn as the label in
+/// the disabled color over the label in the secondary color, masked by these stops, it is
+/// `background-clip: text` with the gradient, per pixel.
+pub fn shimmer_mask_stops(elapsed: Duration) -> Vec<(f32, f32)> {
+    let period = SHIMMER_PERIOD.as_secs_f32();
+    let t = (elapsed.as_secs_f32() % period) / period;
+    let weight = |x: f32| {
+        let u = ((x + 2. - 4. * t) / 2.).rem_euclid(1.);
+        1. - (2. * u - 1.).abs()
+    };
+    // The weight bends where u is a whole or a half: x = 4t - 2 + k for whole k.
+    let mut xs = vec![0., 1.];
+    let first = 4. * t - 2.;
+    for k in -4..=4 {
+        let x = first + k as f32;
+        if x > 0. && x < 1. {
+            xs.push(x);
+        }
+    }
+    xs.sort_by(f32::total_cmp);
+    xs.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+    xs.into_iter()
+        .map(|x| {
+            // At a peak or a trough the wave is continuous, so either side's value holds.
+            (x, weight(x).clamp(0., 1.))
+        })
+        .collect()
 }
 
 /// CSS gradient interpolation: sRGB, alpha premultiplied.
@@ -337,55 +366,39 @@ impl RenderOnce for ChatReasoning {
             shimmer.update(cx, |s, _| s.since = None);
         }
         let label = if self.streaming {
-            let (since, last) =
-                shimmer.update(cx, |s, _| (*s.since.get_or_insert(now), s.layout.clone()));
+            let since = shimmer.update(cx, |s, _| *s.since.get_or_insert(now));
             window.request_animation_frame();
             let elapsed = now.saturating_duration_since(since);
             let (secondary, disabled) = (t.color.text_secondary, t.color.text_disabled);
-            // Each glyph takes the gradient at its center: from last frame's layout, else
-            // by its place in the string.
-            let layout = last.filter(|(text, _)| *text == label_text).map(|(_, l)| l);
-            let width = layout.as_ref().map(|l| l.bounds().size.width);
-            let count = label_text.chars().count().max(1);
-            let highlights: Vec<_> = label_text
-                .char_indices()
-                .enumerate()
-                .map(|(i, (at, ch))| {
-                    let end = at + ch.len_utf8();
-                    let x = match (&layout, width) {
-                        (Some(layout), Some(width)) if width > px(0.) => {
-                            let origin = layout.bounds().origin.x;
-                            let start = layout.position_for_index(at).map(|p| p.x - origin);
-                            let stop = layout.position_for_index(end).map(|p| p.x - origin);
-                            match (start, stop) {
-                                (Some(a), Some(b)) => ((a + b) / 2.) / width,
-                                _ => (i as f32 + 0.5) / count as f32,
-                            }
-                        }
-                        _ => (i as f32 + 0.5) / count as f32,
-                    };
-                    let color = shimmer_color(x, elapsed, secondary, disabled);
-                    (
-                        at..end,
-                        HighlightStyle {
-                            color: Some(color),
-                            ..HighlightStyle::default()
-                        },
-                    )
-                })
-                .collect();
-            let styled = StyledText::new(label_text.clone()).with_highlights(highlights);
-            let layout = styled.layout().clone();
-            shimmer.update(cx, |s, _| s.layout = Some((label_text.clone(), layout)));
+            // The label in the secondary color, and over it the label in the disabled color
+            // under a linear mask of the gradient's weight: the gradient clipped to the
+            // text, per pixel, as upstream's `background-clip: text`.
+            let mut mask = gpui::LinearMask::new(90.);
+            for (fraction, alpha) in shimmer_mask_stops(elapsed) {
+                mask = mask.stop(gpui::MaskStop::new(fraction, alpha));
+            }
+            let text_part = |color: Hsla| {
+                div()
+                    .whitespace_nowrap()
+                    .text_style(supporting)
+                    .font_stack(&t.font.family.body)
+                    .font_weight(t.font.weight.medium)
+                    .text_color(color)
+                    .child(label_text.clone())
+            };
             div()
+                .relative()
                 .flex_none()
-                .whitespace_nowrap()
-                .text_style(supporting)
-                .font_stack(&t.font.family.body)
-                .font_weight(t.font.weight.medium)
-                .text_color(secondary)
                 .debug_selector(|| "chat-reasoning-label".into())
-                .child(styled)
+                .child(text_part(secondary))
+                .child(
+                    text_part(disabled)
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full()
+                        .mask_linear(mask),
+                )
         } else {
             div()
                 .flex_none()

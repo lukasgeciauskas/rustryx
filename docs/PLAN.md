@@ -1496,6 +1496,21 @@ The remaining primitives:
     Schedule time grid that overflows at mount is a tab stop from its first frame); the
     accessibility tree in `TestAppContext`/`VisualTestContext` (roles, names, descriptions,
     relations), so component tests assert what a screen reader gets.
+  - Progress (2026-11-29): R28 (font fallback), R29 (the accessibility tree in tests), R30
+    (bounds by focus handle), R31 (`aria-labelledby`, `aria-describedby`, live regions), R32
+    (a click from code), R33 (cubic-Bézier easing) and R34 (start and end alignment) are in
+    the fork; GPUI's `with_animation` already runs on the virtual clock after the Zed
+    rebase (a headless test proves it). Gradient-clipped text needs no patch: R3's linear
+    mask over a second copy of the text in the highlight color draws ChatReasoning's
+    shimmer (M21).
+  - Progress (2026-11-30): R35 (backdrop brightness, contrast and saturate; Chromium's
+    mirrored edge; Skia's halved copies above 4 px) and R36 (hover that a key press keeps,
+    as browsers keep `:hover`) are in the fork, pinned at `a6792c9` with R16's GTK
+    pickers. In use: the lab TabBar's `saturate(180%)`, StatusDot's CSS `ease-in-out`
+    (R33), the keyboard hint and MobileNav's `side: auto` at the focused element (R30),
+    and the chart tooltip, which keeps to the pointer through Escape and key presses
+    (R36). Next here: the scrolling bundle, letter spacing, paragraph bidi, partial
+    redraw, per-side forced-colors borders.
 - **M21 Component fidelity.**
   - Stage 1, every Components entry in KNOWN_ISSUES fixed to upstream's behaviour or proven a
     platform limit: Table, selectors, lists, dates and pickers, AppShell, Markdown, Chat, the
@@ -1512,7 +1527,16 @@ The remaining primitives:
     examples captured with `--snap`, and every difference fixed.
   - Stage 3, accessibility audit: every component's `--a11y` tree against upstream's ARIA
     (roles, names, states, relations, keyboard paths), and on Windows the UI Automation tree of
-    a real window through .NET's `System.Windows.Automation`.
+    a real window through .NET's `System.Windows.Automation`. Found so far: upstream sets
+    `aria-controls` in about 50 components (popup triggers, Collapsible, SideNav, TabList,
+    Typeahead, CommandPalette...), the port in six; each trigger names its surface's
+    `aria_id` (fork patch R15).
+  - Progress (2026-11-30): every Gregorian date style is written in `Intl`'s form:
+    `spec/cldr.json` holds Node's `formatToParts` forms of 28 option bags in 108 locales,
+    and each field takes the ICU4X symbol whose text is the sample's; 2,991 of 3,024 forms
+    match `Intl` exactly, and the other 33 differ only in CLDR 49's newer names. A region takes its
+    language's form where ICU4X picks the same pattern for both. Charts' `monthYear` uses
+    it (its own heuristic is gone).
 - **M22 Features not built yet.**
   - Stage 1, media: system media controls (Windows SMTC, macOS `MPNowPlayingInfoCenter` and
     remote commands, Linux MPRIS over D-Bus) for MediaPlayer and AudioPlayer, VideoPlayer's

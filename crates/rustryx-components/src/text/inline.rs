@@ -980,14 +980,18 @@ impl Element for InlineFlow {
             };
             report(report_now, window, cx);
         }
-        let align = frame.data.base.text_align;
+        let align = frame
+            .data
+            .base
+            .text_align
+            .resolve(window.text_direction() == gpui::TextDirection::Rtl);
         let mut offsets = Vec::with_capacity(lines.lines.len());
         let mut placed: Vec<Vec<Bounds<Pixels>>> = vec![Vec::new(); frame.groups.len()];
         for line in &lines.lines {
             let dx = match align {
-                TextAlign::Left => px(0.),
                 TextAlign::Center => ((bounds.size.width - line.width) / 2.).max(px(0.)),
-                TextAlign::Right => (bounds.size.width - line.width).max(px(0.)),
+                TextAlign::Right | TextAlign::End => (bounds.size.width - line.width).max(px(0.)),
+                TextAlign::Left | TextAlign::Start => px(0.),
             };
             offsets.push(dx);
             for fragment in &line.fragments {

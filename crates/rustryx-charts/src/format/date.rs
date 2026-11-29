@@ -9,21 +9,9 @@
 //! (`Fri, 05 Jan 2024 10:00:00 GMT`) among them, along with `Jan 5 2024`,
 //! `1/5/2024 10:00 PM` and `2024-01-05 10:00`.
 
-use std::cell::RefCell;
-use std::collections::HashMap;
-use std::rc::Rc;
-
-use icu_calendar::Gregorian;
-use icu_datetime::fieldsets::{MD, YM};
-use icu_datetime::input::Date;
-use icu_datetime::pattern::{DateTimePattern, FixedCalendarDateTimeNames};
-use icu_datetime::{DateTimeFormatterPreferences, FixedCalendarDateTimeFormatter};
-use icu_locale::Locale;
-use icu_locale::extensions::unicode::{key, value};
 use jiff::tz::TimeZone;
 use rustryx_i18n::date::PlainDate;
 use rustryx_theme::authoring::js::js_trim;
-use writeable::TryWriteable as _;
 
 use crate::ChartValue;
 
@@ -212,133 +200,6 @@ fn utc_of_local(local: f64) -> f64 {
         Some(at) => at.as_millisecond() as f64,
         None => local - offset_at(local, &tz),
     }
-}
-
-/// One locale's pattern for upstream's Gregorian `monthYear`, with the names it needs.
-struct MonthYearFormat {
-    names: FixedCalendarDateTimeNames<Gregorian, YM>,
-    pattern: DateTimePattern,
-}
-
-thread_local! {
-    static MONTH_YEAR: RefCell<HashMap<String, Option<Rc<MonthYearFormat>>>> =
-        RefCell::new(HashMap::new());
-}
-
-/// Whether a pattern names the month (`MMM`, `LLL` and wider), or, with `words`,
-/// carries words (`M月d日`) rather than only digits and separators.
-fn writes_words(pattern: &str, words: bool) -> bool {
-    let mut quoted = false;
-    let mut run = (' ', 0);
-    for c in pattern.chars() {
-        if c == '\'' {
-            quoted = !quoted;
-            run = (' ', 0);
-            continue;
-        }
-        if !quoted && matches!(c, 'M' | 'L') {
-            run = if run.0 == c { (c, run.1 + 1) } else { (c, 1) };
-            if run.1 >= 3 {
-                return true;
-            }
-            continue;
-        }
-        run = (' ', 0);
-        if words && !quoted && !c.is_ascii() && c.is_alphabetic() {
-            return true;
-        }
-    }
-    false
-}
-
-/// The pattern with its wide month names (`MMMM`, `LLLL`) abbreviated.
-fn abbreviate_months(pattern: &str) -> String {
-    let chars: Vec<char> = pattern.chars().collect();
-    let mut out = String::with_capacity(pattern.len());
-    let (mut i, mut quoted) = (0, false);
-    while i < chars.len() {
-        let c = chars[i];
-        if c == '\'' {
-            quoted = !quoted;
-        } else if !quoted && matches!(c, 'M' | 'L') {
-            let run = chars[i..].iter().take_while(|&&m| m == c).count();
-            out.extend(std::iter::repeat_n(c, if run == 4 { 3 } else { run }));
-            i += run;
-            continue;
-        }
-        out.push(c);
-        i += 1;
-    }
-    out
-}
-
-fn month_year_format(locale: &str) -> Option<MonthYearFormat> {
-    let mut parsed: Locale = locale.parse().unwrap_or(Locale::UNKNOWN);
-    parsed
-        .extensions
-        .unicode
-        .keywords
-        .set(key!("ca"), value!("gregory"));
-    let prefs = DateTimeFormatterPreferences::from(&parsed);
-    let sample = Date::try_new_gregorian(2024, 1, 5).ok()?;
-    let pattern_of = |fields: YM| {
-        FixedCalendarDateTimeFormatter::<Gregorian, YM>::try_new(prefs, fields)
-            .ok()
-            .map(|f| f.format(&sample).pattern())
-    };
-    let medium = pattern_of(YM::medium())?;
-    let pattern = if writes_words(&medium.to_string(), false) {
-        medium
-    } else {
-        let month_day =
-            FixedCalendarDateTimeFormatter::<Gregorian, MD>::try_new(prefs, MD::medium())
-                .ok()?
-                .format(&sample)
-                .pattern();
-        match pattern_of(YM::long()) {
-            Some(long) if writes_words(&month_day.to_string(), true) => {
-                abbreviate_months(&long.to_string())
-                    .parse()
-                    .unwrap_or(medium)
-            }
-            _ => medium,
-        }
-    };
-    let mut names = FixedCalendarDateTimeNames::<Gregorian, YM>::try_new(prefs).ok()?;
-    names.include_for_pattern(&pattern).ok()?;
-    Some(MonthYearFormat { names, pattern })
-}
-
-/// A Gregorian month and year as upstream's `monthYear` writes them,
-/// `Intl.DateTimeFormat(locale, {month: 'short', year: 'numeric'})`: CLDR's `yMMM`
-/// pattern. `None` when the date is beyond ICU4X's years or the locale has no data.
-///
-/// ICU4X's compiled data has no `yMMM`. Its medium year-and-month takes the month
-/// width of the locale's medium date, which is numeric in German, Japanese, Arabic
-/// and Korean ("01/2024") where `yMMM` names the month ("Jan. 2024"). So the
-/// medium pattern stands where it names the month; where it is numeric but the
-/// locale's month and day (`MMMd`) names the month or carries words, the long
-/// pattern with abbreviated months stands in; elsewhere (Lithuanian, Slovak) the
-/// numeric medium pattern is `yMMM` too. The pattern comes from a modern date and
-/// is used for every year, as `yMMM` writes no era.
-pub(super) fn gregorian_month_year(date: PlainDate, locale: &str) -> Option<String> {
-    let format = MONTH_YEAR.with(|cache| {
-        cache
-            .borrow_mut()
-            .entry(locale.to_string())
-            .or_insert_with(|| month_year_format(locale).map(Rc::new))
-            .clone()
-    })?;
-    let date = Date::try_new_iso(date.year, date.month, date.day)
-        .ok()?
-        .to_calendar(Gregorian);
-    format
-        .names
-        .with_pattern_unchecked(&format.pattern)
-        .format(&date)
-        .try_write_to_string()
-        .ok()
-        .map(|text| text.into_owned())
 }
 
 /// `Date.parse(s)`: the time value a date string names, or NaN.

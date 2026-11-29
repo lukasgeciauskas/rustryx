@@ -380,6 +380,18 @@ mod tests {
         assert!(lines[0].iter().all(|t| t.ty != "variable"));
     }
 
+    // JS's \b looks at ASCII word characters: a keyword right after a non-ASCII letter
+    // still starts at a boundary, as upstream's tokenizer finds it.
+    #[test]
+    fn a_word_boundary_is_jss_ascii_one() {
+        let lines = tokenize("éfor", &"js".into());
+        let keyword = lines[0]
+            .iter()
+            .find(|t| t.ty == "keyword")
+            .expect("for is a keyword");
+        assert_eq!((keyword.start, keyword.end), ("é".len(), "éfor".len()));
+    }
+
     #[test]
     fn lines_scan_on_their_own_and_offsets_are_per_line() {
         let lines = tokenize("let x = 1;\nreturn x;", &"js".into());

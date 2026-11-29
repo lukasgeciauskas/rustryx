@@ -65,12 +65,38 @@ pub(crate) fn render_plugin_node(
     let Some(render) = render else {
         return fallback();
     };
-    match render(node, window, cx) {
+    match render_guarded(&render, node, window, cx) {
         Ok(element) => element,
         Err(_) => {
             report_render_failure(on_diagnostic, &node.plugin);
             fallback()
         }
+    }
+}
+
+/// Runs a plugin's render as upstream's error boundary does: a renderer that returns
+/// `Err` or panics fails the same way. A browser build aborts on a panic instead, since
+/// `wasm32-unknown-unknown` has no unwinding to catch.
+fn render_guarded(
+    render: &Rc<MarkdownExtensionRender>,
+    node: &ExtensionNode,
+    window: &mut Window,
+    cx: &mut App,
+) -> Result<AnyElement, String> {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| render(node, window, cx)))
+            .unwrap_or_else(|panic| {
+                Err(panic
+                    .downcast_ref::<&str>()
+                    .map(|s| s.to_string())
+                    .or_else(|| panic.downcast_ref::<String>().cloned())
+                    .unwrap_or_else(|| "the renderer panicked".to_string()))
+            })
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        render(node, window, cx)
     }
 }
 

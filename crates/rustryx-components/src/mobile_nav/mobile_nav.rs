@@ -153,16 +153,14 @@ impl RenderOnce for MobileNav {
             |_, _| MobileNavSide::End,
         );
         // FR8: auto resolves on each open from the opener's half of the window: the
-        // pointer that opened it, else the toggle; else it keeps its last side.
+        // focused element (where it painted last frame, fork patch R30; the drawer is
+        // closed, so focus is outside it), else the toggle that controls the drawer;
+        // else it keeps its last side. A centred opener opens it at the end.
         if open && !state.read(cx).open && self.side == MobileNavSide::Auto {
-            let opener = if window.last_input_was_keyboard() {
-                shell
-                    .as_ref()
-                    .and_then(|s| s.opener.get())
-                    .map(|b| b.center().x)
-            } else {
-                Some(window.mouse_position().x)
-            };
+            let opener = window
+                .focused_element_bounds()
+                .or_else(|| shell.as_ref().and_then(|s| s.opener.get()))
+                .map(|b| b.center().x);
             if let Some(x) = opener {
                 let half = window.viewport_size().width / 2.;
                 let start_half = if dir.is_rtl() { x > half } else { x < half };

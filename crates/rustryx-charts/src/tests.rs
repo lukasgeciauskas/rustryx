@@ -333,6 +333,33 @@ fn hovering_the_plot_opens_the_tooltip_card(cx: &mut TestAppContext) {
     );
 }
 
+// Upstream's card follows the pointer alone: Escape does not close it.
+#[gpui::test]
+fn escape_leaves_the_tooltip_card_to_the_pointer(cx: &mut TestAppContext) {
+    let cx = host(cx, || {
+        Chart::new("c", data(), "month")
+            .series([bar("revenue", BarOptions::new())])
+            .tooltip(true)
+            .into_any_element()
+    });
+    let plot = cx.debug_bounds("chart-pointer").unwrap();
+    cx.simulate_mouse_move(plot.center(), None, Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("chart-tooltip-card").is_some());
+    cx.simulate_keystrokes("a");
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("chart-tooltip-card").is_some(),
+        "a key does not close the card"
+    );
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("chart-tooltip-card").is_some(),
+        "Escape does not close the card"
+    );
+}
+
 #[gpui::test]
 fn without_tooltip_no_card_opens(cx: &mut TestAppContext) {
     let cx = host(cx, || {

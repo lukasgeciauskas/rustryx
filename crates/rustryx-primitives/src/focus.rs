@@ -28,9 +28,12 @@ struct PendingTraversal(Option<bool>);
 
 impl Global for PendingTraversal {}
 
-/// Binds Tab and Shift+Tab and moves focus in the window that received them.
+/// Binds Tab and Shift+Tab and moves focus in the window that received them, and keeps
+/// an element hovered through key presses while the pointer stays on it, as browsers keep
+/// `:hover` (GPUI hides hover after a key press; fork patch R36).
 pub fn init(cx: &mut App) {
     cx.set_global(PendingTraversal::default());
+    cx.set_keyboard_hides_hover(false);
     cx.bind_keys([
         KeyBinding::new("tab", FocusNext, None),
         KeyBinding::new("shift-tab", FocusPrevious, None),

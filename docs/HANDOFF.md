@@ -24,8 +24,8 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
   ubuntu, windows, macos and wasm for each push; check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `2537b1d4f010471cde2a6070316f4e59b8a4ad7d` (patches R1 to R3 and R5 to R27 on Zed `06e8349`,
-  2026-11-29, with R3's Metal path and R16's macOS picker; see
+  `a6792c9c7d411d976f25d9debd41735bc9477dc0` (patches R1 to R3 and R5 to R36 on Zed `06e8349`,
+  2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
 - **Look at the gallery headless:** `target/debug/rustryx-gallery.exe --snap shot.png --scene
@@ -52,8 +52,7 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
 
 | What | Waits for |
 |---|---|
-| A media engine on Linux (MediaPlayer and Lightbox video report "can't be played" there) | Building the GStreamer backend (approved 2026-11-29; the crates and CI's packages are in) |
-| Native date and time pickers on Linux (`Native` shows the Astryx surface there; GPUI has no toolkit on Linux) | Fork patch R16 built and checked on Linux (a GTK picker) |
+| The GTK picker on a Linux desktop: X11 placement, Wayland parenting, focus as it opens | A desktop session (WSL 1 opens no windows); its tests ran without a display |
 
 ## The owner's standing instructions
 
@@ -334,9 +333,46 @@ time:
   take /etc/passwd lock"). Its users already exist, so with `systemd-sysusers` swapped for
   a no-op during `dpkg --configure -a` and put back after, dpkg ends clean.
 
+## Lessons from M18
+
+- **Memory bounds the builds that can run at once.** The machine has 32 GB; two helpers
+  building GPUI (one in WSL, whose memory is Windows'), rust-analyzer and a workspace
+  test build ran it out of commit charge ("The paging file is too small", os error 1455),
+  and rustc then crashed (0xc0000409) or left invalid metadata. Run the gate when at most
+  one other build is going, or with `CARGO_BUILD_JOBS=8`.
+- **A verify worktree needs its own target directory.** Sharing `target/` between the main
+  tree and `../astryx-verify` corrupted metadata; use `CARGO_TARGET_DIR=target/verify`.
+  `cargo xtask` runs the xtask binary last built, whose `workspace_root()` is the tree it
+  was compiled in: build xtask in the tree you mean before `cargo xtask web`.
+- **pnpm 11 installs before it runs.** `pnpm -F @astryxdesign/core build` in `../Astryx`
+  installed the packages its moved lockfile listed before building; check
+  `git -C ../Astryx diff <last synced> -- pnpm-lock.yaml` and ask the owner first.
+- **Mesa's lavapipe crashes on WSL 1** at device creation (Mesa 25.2): headless pictures
+  can't be drawn there, but `--tree`, `--a11y` and `--script` start no renderer and work.
+  Linux pictures come from CI's runner.
+- **Edit on disk when a context plugin rewrites reads.** With the context-mode plugin on,
+  reading a file over about 4 KB through the Read tool returns a search placeholder rather
+  than the text; writing that back destroyed `tools/export/export-cldr.mjs` once (restored
+  from git). Read in slices (`sed -n a,bp`) and edit through a Node script that reads and
+  writes the file itself.
+- **Commit in the fork as blobs while helpers edit it.** `git add <file>` took a helper's
+  half-done edits along in a shared file; build each file's committed version from
+  `git show HEAD:<file>` plus your own edits, `git hash-object -w` it and stage it with
+  `git update-index --cacheinfo`, so the commit holds your hunks alone.
+- **GPUI hides hover after a key press; browsers don't.** Fork patch R36's
+  `App::set_keyboard_hides_hover(false)` keeps `:hover` while someone types (a chart's
+  tooltip card stayed open on a key in upstream, and closed here).
+- **Run clippy on Linux for Linux-only code** (WSL: `cargo clippy -p <crate> --all-targets`
+  with `CARGO_TARGET_DIR=~/rustryx-target`); Windows' clippy never sees it.
+- **Upstream's `Intl` forms can be exported and filled with ICU4X's fields.** Date ranges
+  match V8 in all 80 locales this way (`format_date_range`): export each form's parts and
+  sample text from Node, turn each run of one end's fields into a CLDR pattern, and let
+  ICU4X write it.
+
 ## Next
 
-- Every milestone of the plan is done. What is left is carried: the Linux media engine
-  (GStreamer, approved; the backend is to build), native pickers on Linux (GTK 4), a mirrored edge for backdrop blur (Chromium's; every
-  renderer repeats the edge pixels), and the GPUI limits KNOWN_ISSUES lists.
+- M18 to M24 (`docs/PLAN.md`) take the port to 1.0. Built so far: the GStreamer media
+  engine (M19), GTK 4 pickers (fork patch R16 on Linux), backdrop filters with Chromium's
+  mirrored edge, Skia's downsampling and `saturate` (R35), hover through key presses
+  (R36), R28 to R34, and `Intl`'s date forms (M21). The rest is in PLAN's M19 to M24.
   `docs/MAINTENANCE.md` is the monthly Zed and upstream update.

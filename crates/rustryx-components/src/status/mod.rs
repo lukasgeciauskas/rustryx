@@ -771,14 +771,17 @@ const DOT_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="8" he
 /// (upstream's `outline: 1px solid CanvasText` at `outline-offset: -1px`).
 const DOT_EDGE_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3.5" fill="none" stroke="#000" stroke-width="1"/></svg>"##;
 
-/// Upstream `pulseKeyframes`: opacity 1, 0.5 and back to 1 over 2 s, eased in and out,
-/// as a scene animation (GPUI's quadratic ease in and out for CSS's `ease-in-out`).
+/// CSS's `ease-in-out`, `cubic-bezier(0.42, 0, 0.58, 1)` (fork patch R33).
+const CSS_EASE_IN_OUT: gpui::Easing = gpui::Easing::CubicBezier(0.42, 0., 0.58, 1.);
+
+/// Upstream `pulseKeyframes`: opacity 1, 0.5 and back to 1 over 2 s, each half eased with
+/// CSS's `ease-in-out`, as a scene animation.
 fn dot_pulse() -> gpui::TimedTransformation {
     gpui::TimedTransformation::new(Duration::from_secs(2))
         .from(Transformation::alpha(1.))
         .to(Transformation::alpha(0.5))
         .alternate()
-        .with_alpha_easing(gpui::Easing::EaseInOut)
+        .with_alpha_easing(CSS_EASE_IN_OUT)
 }
 
 /// The status variants whose fill forced colors replace with Canvas, which keep a
@@ -943,6 +946,23 @@ pub const STATUS_DOT_DOC: ComponentDoc = ComponentDoc {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Upstream's `animationTimingFunction: 'ease-in-out'` is CSS's cubic Bézier, not
+    // GPUI's quadratic ease: a quarter of the way through a leg, CSS's curve has the
+    // opacity 0.129 of the way down, GPUI's quadratic one 0.125.
+    #[test]
+    fn the_dot_pulse_eases_as_css_does() {
+        assert_eq!(
+            dot_pulse(),
+            gpui::TimedTransformation::new(Duration::from_secs(2))
+                .from(Transformation::alpha(1.))
+                .to(Transformation::alpha(0.5))
+                .alternate()
+                .with_alpha_easing(gpui::Easing::CubicBezier(0.42, 0., 0.58, 1.))
+        );
+        let css = gpui::cubic_bezier(0.42, 0., 0.58, 1., 0.25);
+        assert!((css - 0.1291).abs() < 1e-3, "{css}");
+    }
 
     #[test]
     fn skeleton_steps_up_then_back_down() {

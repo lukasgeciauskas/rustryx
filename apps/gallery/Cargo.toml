@@ -27,8 +27,10 @@ gpui = { workspace = true, features = ["test-support"] }
 [target.'cfg(windows)'.dependencies]
 backtrace = { version = "0.3", optional = true }
 
+# GTK 4's date and time pickers for the native picker modes (fork patch R16); they
+# need libgtk-4-dev to build.
 [target.'cfg(target_os = "linux")'.dependencies]
-gpui_platform = { workspace = true, features = ["wayland", "x11"] }
+gpui_platform = { workspace = true, features = ["wayland", "x11", "gtk-pickers"] }
 
 # GPUI's macOS text system (Core Text through font-kit); without it macOS
 # draws no text.

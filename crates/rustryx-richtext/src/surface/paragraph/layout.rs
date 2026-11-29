@@ -1139,13 +1139,14 @@ impl ParagraphLayout {
         window: &Window,
     ) -> Self {
         let content = &prepared.content;
+        let align = align.resolve(window.text_direction() == gpui::TextDirection::Rtl);
         let offsets: Vec<Pixels> = lines
             .lines
             .iter()
             .map(|line| match align {
-                TextAlign::Left => px(0.),
                 TextAlign::Center => ((width - line.width) / 2.).max(px(0.)),
-                TextAlign::Right => (width - line.width).max(px(0.)),
+                TextAlign::Right | TextAlign::End => (width - line.width).max(px(0.)),
+                TextAlign::Left | TextAlign::Start => px(0.),
             })
             .collect();
         let count = lines.lines.len();
@@ -1193,10 +1194,11 @@ impl ParagraphLayout {
         for line in &lines.lines {
             let rows = line.rows.len();
             for (r, row) in line.rows.iter().enumerate() {
+                // A code line's alignment is physical already (its own direction's).
                 let left = match line.align {
-                    TextAlign::Right => width - row.width,
+                    TextAlign::Right | TextAlign::End => width - row.width,
                     TextAlign::Center => (width - row.width) / 2.,
-                    TextAlign::Left => px(0.),
+                    TextAlign::Left | TextAlign::Start => px(0.),
                 };
                 let top = line.top + lines.line_height * r as f32;
                 infos.push(LineInfo {

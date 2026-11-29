@@ -83,14 +83,10 @@
   disc that hides its check.
 - **Motion details (M15).** Spinner and a pulsing StatusDot without an icon animate in the
   scene, without redrawing the window; under Reduce Motion GPUI holds scene animations, so the
-  Spinner turns (3 s a turn) by re-rendering. The StatusDot pulse eases with GPUI's quadratic
-  ease-in-out (CSS's `ease-in-out` is a cubic Bézier); Skeleton's shimmer still redraws every
-  frame; TabList's arrows scroll their strip at once, where upstream scrolls smoothly.
+  Spinner turns (3 s a turn) by re-rendering. The StatusDot pulse eases with CSS's own
+  `ease-in-out` curve (fork patch R33). Skeleton's shimmer still redraws every frame; TabList's arrows scroll their strip at once, where upstream scrolls smoothly.
 
 ## Components
-
-- **A reorder drag: Escape cancels it.** A mouse drag is cancelled by Escape, which
-  upstream's mouse drag has no key for.
 
 - **Table: what GPUI's layout and AccessKit change.** An unknown row total (ARIA's `aria-rowcount=-1`, while more rows may load) has no
   AccessKit form, so no count is exposed then. A composed table's columns fit their
@@ -143,11 +139,6 @@
   case cannot happen. The Load more button stays in view while the table scrolls sideways
   by following the region's scroll offset (upstream's sticky button).
 
-- **The keyboard hint anchors to a focus ring.** GPUI tells no element's bounds by its
-  focus, so the arrow-key hint (TabList, Toolbar, SegmentedControl) sits below the
-  innermost focus ring drawn inside its composite, one frame after focus enters. A
-  control that draws no Astryx focus ring puts the hint below the composite's start.
-
 - **A windowed list needs its scroller to hold its anchor.** `WindowedList` windows from
   the clips above it wherever it sits. To keep its first visible row (or its end, or a
   given item) in place as rows change, it must move the scroller, so it needs a
@@ -189,15 +180,17 @@
   blurs as it opens (its `onBlur` runs) and focus comes back when it closes. Its strings
   ("Cut", "Add to dictionary"...) are the port's own, not upstream's, and ship in
   English: an app translates the `@astryx.textField.*` keys with its catalogs.
-- **Backdrop blur is a Gaussian blur only (fork patch R2, M16).** `backdrop_blur` blurs what
-  is drawn behind an element inside its rounded rectangle, reading only inside its box
-  with the edge pixels clamped (Chromium mirrors them), and an element's own mask fades it.
-  CSS's other backdrop filters have no counterpart: the lab TabBar's `saturate(180%)` is
-  left out. On the web, GPUI's Canvas2D fallback (no WebGPU or WebGL2) draws no blur. Metal's
-  blur has run only in CI's macOS job. The blur is a full Gaussian (no downsampling): on a
-  software renderer (Chrome's SwiftShader, Mesa's lavapipe) ChatLayout's 12 px dock costs
-  about 70 ms a frame, where a GPU takes well under one. A pass that holds a blur draws its opaque rectangles in order rather than
-  ahead of everything else, so it costs a little more than one without.
+- **Backdrop filters (fork patches R2 and R35, M16 and M20).** `backdrop_blur`,
+  `backdrop_brightness`, `backdrop_contrast` and `backdrop_saturate` filter what is drawn
+  behind an element inside its rounded rectangle, in that order (the lab TabBar's
+  `blur(16px) saturate(180%)`). The blur reads only inside the box, with its pixels mirrored
+  beyond the edges as Chromium does; above 4 device pixels it halves its copy first, as
+  Skia does; an element's own mask fades it. CSS's other backdrop functions (`grayscale`,
+  `hue-rotate`, `invert`, `opacity`, `sepia`) have no counterpart, and upstream uses none
+  of them. On the web, GPUI's Canvas2D fallback (no WebGPU or WebGL2) draws no backdrop
+  filter. Metal's filters have run only in CI's macOS job. A pass that holds a backdrop
+  filter draws its opaque rectangles in order rather than ahead of everything else, so it
+  costs a little more than one without.
 - **A CommandPalette source has no identity across renders.** React compares the
   `searchSource` object; a Rust value built in `render` is new every frame. A source kept
   in an `Rc` (`CommandPalette::from_rc`) or named with `source_key` re-runs the open
@@ -297,15 +290,22 @@
 - **DateRangeInput's applied preset in dark mode is 3.88:1 (M8).** As upstream (its spec's
   implementation gap): the label in `text-accent` on the `accent-muted` fill, on the
   popover surface, is under 4.5:1. The tokens are upstream's.
-- **Native pickers exist on Windows, macOS and the web (M8).** Fork patch R16 opens the
-  Common Controls month calendar or date-time picker on Windows, an `NSDatePicker` in a
-  popover on macOS (the graphical calendar for a date, the text field with a stepper for a
-  time or a date and time), and the browser's `<input type=date|time|datetime-local>`
-  picker on the web. Linux reports `native_picker_supported` false (GPUI has no toolkit
-  there), and `Native` (or `AdaptiveNative` under a finger) resolves to the pointer's
-  Astryx surface: the sheet under a finger, otherwise the popover (DateInput,
-  DateTimeInput) or the typed field (TimeInput). The macOS picker has no clear, as the
-  Windows one has none.
+- **Native pickers are each platform's own (M8, M19).** Fork patch R16 opens the Common
+  Controls month calendar or date-time picker on Windows, an `NSDatePicker` in a popover
+  on macOS (the graphical calendar for a date, the text field with a stepper for a time or
+  a date and time), GTK 4's calendar and spin buttons on Linux (`gpui_platform`'s
+  `gtk-pickers` feature), and the browser's `<input type=date|time|datetime-local>`
+  picker on the web. On X11 the GTK picker is an undecorated window below the field; on
+  Wayland, where a client cannot place its own windows (xdg-shell gives a toplevel no
+  position), it is a dialog the compositor places, the field's window's child through
+  xdg-foreign where the compositor has it. GTK's calendar cannot grey out days outside
+  `min` and `max`: a press on one is ignored and its month arrows stop at the bounds.
+  Without `gtk-pickers`, Linux reports `native_picker_supported` false and `Native` (or
+  `AdaptiveNative` under a finger) resolves to the pointer's Astryx surface: the sheet
+  under a finger, otherwise the popover (DateInput, DateTimeInput) or the typed field
+  (TimeInput). The macOS and Linux pickers have no clear, as the Windows one has none.
+  The GTK picker's tests ran without a display (WSL 1 opens no windows); no desktop
+  session has shown it yet.
 - **The native field paints its own text (M8).** Upstream lays its text over the browser's
   control and lets a press reach it. Here the value is Astryx text in the field's box, and
   a press, Space, ArrowDown or F4 opens the platform's picker below the box (Enter
@@ -342,10 +342,11 @@
 - **Markdown's `content_width` takes a `Length` (M10).** Upstream accepts any CSS width
   (`60ch`, `min(...)`); here pixels, rems or a fraction, and `Length::Auto` or zero drops the
   cap as upstream's `0` does.
-- **Markdown plugin renderers have no error boundary (M10).** A render closure that
-  returns `Err` shows the node's readable text and reports `render-failed`, as upstream's
-  boundary does; a panic is not caught, and there is no Suspense fallback (GPUI renders
-  synchronously). Source lines reach supplied renderers only: GPUI elements have no
+- **Markdown plugin renderers' error boundary (M10, M22).** A render closure that returns
+  `Err` or panics shows the node's readable text and reports `render-failed`, as
+  upstream's boundary does; a browser build aborts on a panic instead, since
+  `wasm32-unknown-unknown` has no unwinding to catch. There is no Suspense fallback (GPUI
+  renders synchronously). Source lines reach supplied renderers only: GPUI elements have no
   `data-source-line` attributes.
 - **Markdown's plugin protocol where upstream's code and spec part (M10).** FR17's content
   categories are not in upstream's code (extension nodes have no children), so not here
@@ -372,9 +373,6 @@
   natively, so a native app installs a `SpeechRecognitionProvider` (and plays the
   start and stop sounds through its `play_samples`). Without one, the dictation button
   hides.
-- **Grammar word boundaries are Unicode (M10).** CodeBlock's grammars use JS's ASCII `\b`;
-  `fancy-regex` has no ASCII boundary, so a keyword directly beside a non-ASCII letter
-  (`éfor`) can paint differently. `\w` and `\d` keep JS's ASCII meaning.
 - **Carousel snapping settles after the gesture (M9).** GPUI has no CSS scroll snap or
   platform momentum to rest on a stop, so the row scrolls freely and glides onto the
   nearest stop when a gesture ends (a trackpad's release, or 150 ms after the last wheel
@@ -386,11 +384,6 @@
   next Tab does not continue from the heading (WCAG 2.4.3 in the browser); and the
   heading scrolls within its scroll root only, where upstream's `offset: 0` path also
   scrolls every scrolling ancestor.
-- **MobileNav's `side: auto` reads the pointer, not the focused element (M9).** Upstream
-  resolves the side from the focused opener's half of the viewport. GPUI cannot report an
-  element's bounds from its focus handle, so a drawer opened by a pointer uses the
-  pointer's half, one opened from the keyboard uses AppShell's toggle, and otherwise it
-  keeps its last side, as upstream does when nothing is focused.
 - **Kept layers draw text without subpixel antialiasing.** A snapshot (fork patch R3) keeps
   an element's look as a texture, so its text is grayscale-antialiased. A List given an
   animated layout keeps each keyed row's last look for its exit copy, so its rows draw
@@ -456,16 +449,13 @@
 - **The chart's first frame is drawn (M13).** Upstream draws an empty box until a
   ResizeObserver reports the width; GPUI knows the width at layout, so the plot draws
   at once.
-- **The chart tooltip closes on Escape (M13).** Its card is a layer on the window's layer
-  stack, which Escape closes; upstream's card closes only when the pointer leaves.
-- **Chart number and date text follows ICU4X's CLDR (M13).** Compact, percent, currency
-  and list text match the browser's `Intl` in the main locales; ICU4X's newer CLDR
-  writes some differently (`1.2k` in en-GB, Indian digit grouping for percents in
-  bn, ml, mr, or, te). Month-year labels (`monthYear`) match `Intl` in most locales but
-  not cs, fi, pt-PT, en-AU or si, and ru, uk, kk, mn, bg and mk put a narrow no-break
-  space where `Intl` has a space; `shortDate` differs in as, bg, pt-PT, ta and si. The
-  exact fix is a table of `Intl`'s month-year and month-day patterns generated into
-  rustryx-i18n.
+- **Chart number text follows ICU4X's newer CLDR (M13).** Compact, percent, currency
+  and list text match the browser's `Intl` in the main locales; ICU4X 2.4's CLDR 49
+  writes some differently from Node 24's CLDR 48 (`1.2k` in en-GB, Indian digit grouping
+  for percents in bn, ml, mr, or, te), as a browser on a newer ICU will. Dates (M21) take
+  `Intl`'s own forms, exported from Node into `spec/cldr.json` for 108 locales, with
+  CLDR 49's names where they changed (Azerbaijani's era and capitalized weekdays,
+  Bengali's and Burmese's era, Pashto's and Urdu's narrow names).
 - **`dot_gl_interactive` hovers (M13).** Upstream's chart lays its transparent pointer
   rectangle over the mark's canvas, so in a browser the mark's hover never fires; here
   GPUI's hitboxes let both hear the pointer, so the hover and its card work as the mark
@@ -476,10 +466,8 @@
     text inside another element child is not measured.
   - DialogHeroHeader, CommentPin, TabBar and others name things from text props: GPUI
     cannot read an element's text, so a title given as an element still needs its text.
-  - ChatReasoning's streaming shimmer colors whole characters (GPUI has no
-    gradient-clipped text); LogStream's level labels have no letter spacing and its
-    scrollbar is GPUI's; appended rows are announced through `announce` (no
-    `aria-live`).
+  - LogStream's level labels have no letter spacing and its scrollbar is GPUI's; appended
+    rows are announced through `announce` (no `aria-live`).
   - Tour: Tab from a callout wraps to the page's first tab stop (the callout is drawn
     above the page, so its stops come last); it still leaves the callout.
   - TabBar sits at the bottom of its nearest

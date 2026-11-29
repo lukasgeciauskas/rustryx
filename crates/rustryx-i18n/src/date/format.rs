@@ -85,6 +85,14 @@ impl DateStyle {
         weekday: None,
         era: None,
     };
+    /// "Mar 2026", upstream charts' `monthYear` (`{month: 'short', year: 'numeric'}`).
+    pub const SHORT_MONTH_YEAR: Self = Self {
+        year: true,
+        month: Some(Width::Short),
+        day: false,
+        weekday: None,
+        era: None,
+    };
     /// "March", upstream `DATE_FORMAT_MONTH_ONLY`.
     pub const MONTH: Self = Self::month(Width::Long);
     /// "Mar 21", upstream `DATE_FORMAT_SHORT`.
@@ -358,6 +366,12 @@ struct Formatter {
 enum FormatterKind {
     Date(DateTimeFormatter<DateFieldSet>),
     Period(DateTimeFormatter<CalendarPeriodFieldSet>),
+    /// A Gregorian style in `Intl`'s form for the locale (see [`intl_form`]): the
+    /// names it needs, loaded, and its pattern.
+    Intl(
+        Box<FixedCalendarDateTimeNames<Gregorian, DateFieldSet>>,
+        DateTimePattern,
+    ),
 }
 
 /// A formatter that always carries its decimal formatter. ICU4X loads one
@@ -434,6 +448,12 @@ impl Formatter {
 
     fn parts(&self, date: &Date<icu_calendar::Iso>) -> Vec<DatePart> {
         match &self.kind {
+            FormatterKind::Intl(names, pattern) => {
+                let formatted = names
+                    .with_pattern_unchecked(pattern)
+                    .format(&date.to_calendar(Gregorian));
+                parts_of(&Lossy(&formatted))
+            }
             FormatterKind::Date(f) => {
                 let formatted = f.format(date);
                 self.mended(&formatted.pattern(), date)
@@ -444,6 +464,15 @@ impl Formatter {
                 self.mended(&formatted.pattern(), date)
                     .unwrap_or_else(|| parts_of(&formatted))
             }
+        }
+    }
+
+    /// The pattern ICU4X's own formatter writes `date` with.
+    fn pattern(&self, date: &Date<icu_calendar::Iso>) -> Option<String> {
+        match &self.kind {
+            FormatterKind::Date(f) => Some(f.format(date).pattern().to_string()),
+            FormatterKind::Period(f) => Some(f.format(date).pattern().to_string()),
+            FormatterKind::Intl(_, pattern) => Some(pattern.to_string()),
         }
     }
 
@@ -566,10 +595,164 @@ fn formatter(tag: &str, calendar: CalendarSystem, style: DateStyle) -> Option<Rc
             .borrow_mut()
             .entry(key)
             .or_insert_with(|| {
-                Formatter::new(&locale_with_calendar(tag, calendar), style, calendar).map(Rc::new)
+                let locale = locale_with_calendar(tag, calendar);
+                if label_calendar(calendar) == CalendarSystem::Gregory
+                    && let Some((names, pattern)) = intl_form(tag, style)
+                {
+                    return Some(Rc::new(Formatter {
+                        kind: FormatterKind::Intl(Box::new(names), pattern),
+                        prefs: DateTimeFormatterPreferences::from(&locale),
+                        mend_year: false,
+                    }));
+                }
+                Formatter::new(&locale, style, calendar).map(Rc::new)
             })
             .clone()
     })
+}
+
+/// The key [`generated::DATE_FORMS`] files a style's `Intl` form under: `y` the year,
+/// `m` and a width the month, `d` the day, `w` and a width the weekday, `e` and a
+/// width the era.
+fn form_key(style: DateStyle) -> String {
+    let width = |width: Width| match width {
+        Width::Numeric => 'n',
+        Width::Narrow => 'r',
+        Width::Short => 's',
+        Width::Long => 'l',
+    };
+    let mut key = String::new();
+    if style.year {
+        key.push('y');
+    }
+    if let Some(month) = style.month {
+        key.push('m');
+        key.push(width(month));
+    }
+    if style.day {
+        key.push('d');
+    }
+    if let Some(weekday) = style.weekday {
+        key.push('w');
+        key.push(width(weekday));
+    }
+    if let Some(era) = style.era {
+        key.push('e');
+        key.push(width(era));
+    }
+    key
+}
+
+/// Text with every digit a Latin one, to compare what ICU4X writes in the locale's
+/// digits with `Intl`'s exported samples.
+fn latin_digits(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            crate::number::digit_value(c)
+                .and_then(|d| char::from_digit(d, 10))
+                .unwrap_or(c)
+        })
+        .collect()
+}
+
+/// The symbol a field of `style` is written with when none of the candidates writes
+/// `Intl`'s sample.
+fn preferred_symbol(kind: &str, style: DateStyle) -> &'static str {
+    let named = |width: Option<Width>, short: &'static str, long: &'static str, narrow| match width
+    {
+        Some(Width::Long) => long,
+        Some(Width::Narrow) => narrow,
+        _ => short,
+    };
+    match kind {
+        "day" => "d",
+        "year" => "y",
+        "month" if style.month == Some(Width::Numeric) => "M",
+        "month" => named(style.month, "MMM", "MMMM", "MMMMM"),
+        "weekday" => named(style.weekday, "EEE", "EEEE", "EEEEE"),
+        _ => named(style.era, "G", "GGGG", "GGGGG"),
+    }
+}
+
+/// `Intl`'s form of a Gregorian style in `tag` (exported to [`generated::DATE_FORMS`])
+/// as a CLDR pattern, with the names it needs loaded. ICU4X's own patterns differ from
+/// `Intl`'s for some option bags (its German medium date is "09.03.2024" where `Intl`
+/// writes "9. März 2024"), so each field takes the symbol whose text in the locale is
+/// the form's sample: a format or stand-alone name of a width, a padded or plain number.
+/// ICU4X then writes any date in the form with the locale's names and digits. None when
+/// the locale or style has no exported form, and for a regional locale whose language's
+/// form ICU4X writes with another pattern in it (Irish English takes ICU4X's day-first
+/// dates, not the form exported for `en`); names may differ (Austrian German's "Jän."
+/// in German's form).
+fn intl_form(
+    tag: &str,
+    style: DateStyle,
+) -> Option<(
+    FixedCalendarDateTimeNames<Gregorian, DateFieldSet>,
+    DateTimePattern,
+)> {
+    let table = generated::DATE_FORMS;
+    let chain = crate::locale_chain(tag);
+    let (matched, forms) = chain.iter().find_map(|t| {
+        let i = table.binary_search_by(|(k, _)| k.cmp(&t.as_str())).ok()?;
+        Some((t.as_str(), table[i].1))
+    })?;
+    if chain.first().is_some_and(|full| full != matched) {
+        let icu = |tag: &str| {
+            let locale = locale_with_calendar(tag, CalendarSystem::Gregory);
+            let formatter = Formatter::new(&locale, style, CalendarSystem::Gregory)?;
+            let date = Date::try_new_iso(2024, 3, 9).ok()?;
+            formatter.pattern(&date)
+        };
+        if icu(tag) != icu(matched) {
+            return None;
+        }
+    }
+    let key = form_key(style);
+    let (_, parts) = forms.iter().find(|(k, _)| *k == key)?;
+    let prefs = DateTimeFormatterPreferences::from(&crate::locale::parse_locale(tag));
+    let sample = Date::try_new_gregorian(2024, 3, 9).ok()?;
+    let write = |symbol: &str| -> Option<String> {
+        let pattern: DateTimePattern = symbol.parse().ok()?;
+        let mut names =
+            FixedCalendarDateTimeNames::<Gregorian, DateFieldSet>::try_new(prefs).ok()?;
+        let formatter = names.include_for_pattern(&pattern).ok()?;
+        let formatted = formatter.format(&sample);
+        Some(latin_digits(&Lossy(&formatted).write_to_string()))
+    };
+    let numeric = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_digit());
+    let mut text = String::new();
+    for (kind, value) in parts.iter() {
+        if *kind == "literal" {
+            if !value.is_empty() {
+                text.push('\'');
+                text.push_str(&value.replace('\'', "''"));
+                text.push('\'');
+            }
+            continue;
+        }
+        let candidates: &[&'static str] = match *kind {
+            "day" => &["d", "dd"],
+            "year" => &["y", "yy"],
+            "month" if numeric(value) => &["M", "MM"],
+            "month" => &["MMM", "MMMM", "MMMMM", "LLL", "LLLL", "LLLLL"],
+            "weekday" => &[
+                "EEE", "EEEE", "EEEEE", "EEEEEE", "ccc", "cccc", "ccccc", "cccccc",
+            ],
+            "era" => &["G", "GGGG", "GGGGG"],
+            _ => return None,
+        };
+        let symbol = candidates
+            .iter()
+            .copied()
+            .find(|symbol| write(symbol).as_deref() == Some(*value))
+            .unwrap_or_else(|| preferred_symbol(kind, style));
+        text.push_str(symbol);
+    }
+    let pattern: DateTimePattern = text.parse().ok()?;
+    let mut names = FixedCalendarDateTimeNames::<Gregorian, DateFieldSet>::try_new(prefs).ok()?;
+    names.include_for_pattern(&pattern).ok()?;
+    Some((names, pattern))
 }
 
 fn iso(pd: PlainDate) -> Option<Date<icu_calendar::Iso>> {
@@ -1219,10 +1402,9 @@ mod tests {
             "de-DE",
             CalendarSystem::Gregory,
         );
-        assert!(
-            german.contains("Mai 1 n. Chr.") && !german.contains('Y'),
-            "{german}"
-        );
+        // `Intl` writes no era for an early year (`new Intl.DateTimeFormat('de-DE',
+        // {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'})`).
+        assert_eq!(german, "Sonntag, 13. Mai 1");
     }
 
     #[test]
@@ -1244,6 +1426,137 @@ mod tests {
             "a word with Y"
         );
         assert!(repair_year_literal(&pattern("EEEE")).is_none());
+    }
+}
+
+#[cfg(test)]
+mod intl_form_tests {
+    use super::{DateStyle, PlainDate, Width, form_key, format_date, latin_digits};
+    use crate::CalendarSystem;
+
+    fn read(locale: &str, style: DateStyle) -> String {
+        let date = PlainDate::new(2024, 3, 9).expect("a date");
+        format_date(date, style, locale, CalendarSystem::Gregory)
+    }
+
+    // Upstream writes dates with `Intl.DateTimeFormat`; ICU4X's own German medium date
+    // is numeric.
+    #[test]
+    fn a_style_writes_as_intl_does() {
+        assert_eq!(read("en", DateStyle::MEDIUM), "Mar 9, 2024");
+        assert_eq!(read("de", DateStyle::MEDIUM), "9. März 2024");
+        assert_eq!(read("ru", DateStyle::MONTH_YEAR), "март 2024\u{202f}г.");
+        assert_eq!(read("ja", DateStyle::MEDIUM_WEEKDAY), "2024年3月9日(土)");
+        assert_eq!(
+            read("en", DateStyle::LONG_WEEKDAY),
+            "Saturday, March 9, 2024"
+        );
+        // A region that changes the date keeps ICU4X's form for it, as `Intl` does.
+        assert_eq!(read("en-GB", DateStyle::MEDIUM), "9 Mar 2024");
+        assert_eq!(read("en-GB", DateStyle::NUMERIC), "09/03/2024");
+        assert_eq!(read("de-AT", DateStyle::MEDIUM), "9. März 2024");
+        assert_eq!(read("en-IE", DateStyle::MEDIUM), "9 Mar 2024");
+        // A region's own names in its language's form.
+        assert_eq!(
+            format_date(
+                PlainDate::new(2024, 1, 5).expect("a date"),
+                DateStyle::SHORT_MONTH_YEAR,
+                "de-AT",
+                CalendarSystem::Gregory
+            ),
+            "Jän. 2024"
+        );
+        assert!(
+            read("fa", DateStyle::NUMERIC).contains('۲'),
+            "Persian digits"
+        );
+    }
+
+    // The narrow and short era forms.
+    const SHORT_ERAS: &[&str] = &[
+        "ymlder", "ymler", "yer", "ymnder", "ymldes", "ymles", "yes", "ymndes",
+    ];
+    // Every era form.
+    const ERAS: &[&str] = &[
+        "ymlder", "ymler", "yer", "ymnder", "ymldes", "ymles", "yes", "ymndes", "ymldel", "ymlel",
+        "yel", "ymndel",
+    ];
+
+    // Names CLDR 49 (ICU4X 2.4's data) changed from CLDR 48 (Node 24's ICU 78, which
+    // exported the forms): Azerbaijani's era and capitalized weekdays, Bengali's and
+    // Burmese's era, Pashto's and Urdu's narrow names. The forms match; the names are
+    // the newer data's, as a browser on a newer ICU writes them.
+    const NEWER_NAMES: &[(&str, &[&str])] = &[
+        ("az", ERAS),
+        ("az", &["ymldwl", "wl"]),
+        ("bn", SHORT_ERAS),
+        ("my", SHORT_ERAS),
+        ("ps", &["wr"]),
+        ("ur", &["mr", "wr"]),
+    ];
+
+    fn newer_names(tag: &str, key: &str) -> bool {
+        NEWER_NAMES
+            .iter()
+            .any(|(t, keys)| *t == tag && keys.contains(&key))
+    }
+
+    // Every exported form, in every locale, writes `Intl`'s sample (in the locale's own
+    // digits, which the export wrote as Latin ones).
+    #[test]
+    fn every_locale_writes_every_form_as_intl_does() {
+        let styles = [
+            DateStyle::NUMERIC,
+            DateStyle::MEDIUM,
+            DateStyle::LONG,
+            DateStyle::MEDIUM_WEEKDAY,
+            DateStyle::LONG_WEEKDAY,
+            DateStyle::MONTH_YEAR,
+            DateStyle::SHORT_MONTH_YEAR,
+            DateStyle::MONTH_DAY,
+            DateStyle::YEAR,
+            DateStyle::month(Width::Numeric),
+            DateStyle::month(Width::Narrow),
+            DateStyle::month(Width::Short),
+            DateStyle::month(Width::Long),
+            DateStyle::weekday(Width::Narrow),
+            DateStyle::weekday(Width::Short),
+            DateStyle::weekday(Width::Long),
+        ];
+        let eras = [Width::Narrow, Width::Short, Width::Long];
+        let styles = styles.into_iter().chain(eras.into_iter().flat_map(|width| {
+            [
+                DateStyle::LONG.with_era(width),
+                DateStyle::MONTH_YEAR.with_era(width),
+                DateStyle::YEAR.with_era(width),
+                DateStyle::NUMERIC.with_era(width),
+            ]
+        }));
+        let styles: Vec<DateStyle> = styles.collect();
+        let mut wrong = Vec::new();
+        let mut checked = 0;
+        for (tag, forms) in super::generated::DATE_FORMS {
+            for style in &styles {
+                let key = form_key(*style);
+                let (_, parts) = forms
+                    .iter()
+                    .find(|(k, _)| *k == key)
+                    .unwrap_or_else(|| panic!("{tag} has no {key} form"));
+                let intl: String = parts.iter().map(|(_, text)| *text).collect();
+                let ours = latin_digits(&read(tag, *style));
+                checked += 1;
+                if ours != intl && !newer_names(tag, &key) {
+                    wrong.push(format!("{tag} {key}: {ours:?}, Intl {intl:?}"));
+                }
+            }
+        }
+        assert!(checked > 2000, "{checked}");
+        assert!(
+            wrong.is_empty(),
+            "{} of {checked}:\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        );
     }
 }
 

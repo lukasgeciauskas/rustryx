@@ -335,7 +335,7 @@ fn fr3_a_drag_reports_once_at_the_drop(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn fr3_a_drop_in_place_reports_nothing_and_escape_cancels(cx: &mut TestAppContext) {
+fn fr3_a_drop_in_place_reports_nothing_and_rows_changing_cancel(cx: &mut TestAppContext) {
     let (cx, s) = host(cx, &FOUR, |_| {});
     let from = handle(cx, "Milk").center();
     drag(cx, from, point(from.x, from.y + px(6.)));
@@ -349,7 +349,12 @@ fn fr3_a_drop_in_place_reports_nothing_and_escape_cancels(cx: &mut TestAppContex
     assert_said(cx, "Dropped, position 2 of 4");
     let row = handle(cx, "Bread").center().y - from.y;
     drag(cx, from, point(from.x, from.y + row * 2.));
+    // Escape is no key of a drag (upstream's pointer drag has none).
     press(cx, "escape");
+    assert!(shown(cx, "reorder-preview-copy"), "the drag goes on");
+    // The rows changing under the drag cancel it.
+    s.items.borrow_mut().push("Tea");
+    settle(cx);
     cx.simulate_mouse_up(
         point(from.x, from.y + row * 2.),
         MouseButton::Left,
@@ -650,7 +655,9 @@ fn fr3_with_a_mouse_a_cancel_and_a_reorder_mode_move_land_at_once(cx: &mut TestA
     press(cx, "escape");
     let from = handle(cx, "Eggs").center();
     drag(cx, from, point(from.x, from.y + px(60.)));
-    press(cx, "escape");
+    // The rows changing under the drag cancel it (upstream's cancel with a mouse).
+    s.items.borrow_mut().push("Tea");
+    settle(cx);
     assert_eq!(
         handle(cx, "Eggs").top(),
         milk.top(),

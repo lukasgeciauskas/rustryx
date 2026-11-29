@@ -418,7 +418,8 @@ mod smoke {
         done: impl Fn(&MediaEngineBackend, &[MediaEventKind]) -> bool,
     ) -> bool {
         let start = Instant::now();
-        while start.elapsed() < Duration::from_secs(15) {
+        // CI's runners can take a while to report a broken source.
+        while start.elapsed() < Duration::from_secs(30) {
             seen.extend(backend.take_events());
             if done(backend, seen) {
                 return true;

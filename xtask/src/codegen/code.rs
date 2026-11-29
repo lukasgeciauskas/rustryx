@@ -1,14 +1,19 @@
 //! CodeBlock's grammars and the syntax theme presets, from `spec/code/`, into
 //! `crates/rustryx-syntax/src/generated/`. Each rule's JS regex is translated into the
 //! `fancy-regex` dialect: flags become an inline group, and the ASCII meanings JS gives
-//! `\w` and `\d` are spelled out (Rust's are Unicode). `\b` stays Unicode:
-//! `fancy-regex` has no ASCII boundary, so it differs from JS only beside a non-ASCII letter.
+//! `\w`, `\d`, `\b` and `\B` are spelled out (Rust's are Unicode); a boundary becomes
+//! lookarounds on ASCII word characters, as `fancy-regex` has no ASCII boundary.
 
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
 /// The regex-syntax metacharacters an escape keeps; other escaped punctuation is literal.
 const META: &str = r".+*?()|[]{}^$#&-~\";
+
+/// JS's `\b`: a word character on one side only, word characters being ASCII.
+const ASCII_BOUNDARY: &str = r"(?:(?<=[[:word:]])(?![[:word:]])|(?<![[:word:]])(?=[[:word:]]))";
+/// JS's `\B`: word characters on both sides or neither.
+const ASCII_NOT_BOUNDARY: &str = r"(?:(?<=[[:word:]])(?=[[:word:]])|(?<![[:word:]])(?![[:word:]]))";
 
 /// Translates a JS regex source and its flags.
 pub fn translate(source: &str, flags: &str) -> Result<String> {
@@ -35,6 +40,9 @@ pub fn translate(source: &str, flags: &str) -> Result<String> {
                     'd' if in_class => out.push_str("0-9"),
                     'd' => out.push_str("[0-9]"),
                     'D' if !in_class => out.push_str("[^0-9]"),
+                    // JS's \b and \B look at ASCII word characters only.
+                    'b' if !in_class => out.push_str(ASCII_BOUNDARY),
+                    'B' if !in_class => out.push_str(ASCII_NOT_BOUNDARY),
                     'u' => {
                         let hex: String = if chars.peek() == Some(&'{') {
                             chars.next();
@@ -263,7 +271,12 @@ mod tests {
 
     #[test]
     fn js_classes_keep_their_ascii_meanings() {
-        assert_eq!(translate(r"\b[\w$]+\b", "").unwrap(), r"\b[[:word:]$]+\b");
+        assert_eq!(
+            translate(r"\b[\w$]+\b", "").unwrap(),
+            format!("{b}[[:word:]$]+{b}", b = super::ASCII_BOUNDARY)
+        );
+        // In a class, \b is a backspace and stays as written.
+        assert_eq!(translate(r"[\b]", "").unwrap(), r"[\b]");
         assert_eq!(translate(r"\/\/[^\n]*", "m").unwrap(), r"(?m)//[^\n]*");
         assert_eq!(translate(r"[+\-*/]", "i").unwrap(), r"(?i)[+\-*/]");
     }

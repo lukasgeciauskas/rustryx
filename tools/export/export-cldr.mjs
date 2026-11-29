@@ -27,6 +27,16 @@ const EXTRA_LOCALES = [
   'zh', 'zh-Hant',
 ];
 
+// More locales whose dates (single forms and ranges) come from `Intl`: languages and
+// regions whose forms differ from what ICU4X's own patterns write, beyond the shipped
+// catalogs. A regional locale not listed takes its language's forms where ICU4X picks
+// the same pattern for both.
+const DATE_LOCALES = [
+  'as', 'az', 'be', 'bg', 'et', 'hr', 'hy', 'is', 'ka', 'kk', 'lt', 'lv', 'mk', 'mn', 'or',
+  'si', 'sk', 'sl',
+  'de-AT', 'de-CH', 'en-AU', 'en-CA', 'en-GB', 'en-IN', 'es-419', 'es-MX', 'fr-CA', 'zh-HK',
+];
+
 // Gregorian range forms (`Intl.DateTimeFormat.prototype.formatRangeToParts`) for
 // {year: 'numeric', month: 'short', day: 'numeric'}, which ICU4X cannot write (it has
 // no interval patterns): for each greatest difference (day, month, year) a list of
@@ -64,6 +74,43 @@ function dateRangeTemplates(tag) {
   return {medium};
 }
 
+// Gregorian single-date forms (`Intl.DateTimeFormat.prototype.formatToParts`) for each
+// option bag the port writes dates with, keyed as the port's `DateStyle` names it (`y`,
+// `m` and a width, `d`, `w` and a width, `e` and a width; widths n numeric, s short,
+// l long, r narrow), each a list of parts with their sample text for Saturday 9 March
+// 2024. The port writes each form as a CLDR pattern with ICU4X's names and digits, so a
+// date reads as `Intl` writes it (ICU4X's own medium date is numeric in German).
+const FORM_WIDTH = {n: 'numeric', s: 'short', l: 'long', r: 'narrow'};
+const DATE_FORM_KEYS = [
+  'ymnd', 'ymsd', 'ymld', 'ymsdws', 'ymldwl', 'yml', 'yms', 'msd', 'y',
+  'mn', 'mr', 'ms', 'ml', 'wr', 'ws', 'wl',
+  'ymldes', 'ymldel', 'ymlder', 'ymles', 'ymlel', 'ymler', 'yes', 'yel', 'yer',
+  'ymndes', 'ymndel', 'ymnder',
+];
+
+function formOptions(key) {
+  const options = {timeZone: 'UTC', calendar: 'gregory'};
+  for (const [, field, width] of key.matchAll(/([ymdwe])([nslr]?)/g)) {
+    if (field === 'y') options.year = 'numeric';
+    if (field === 'd') options.day = 'numeric';
+    if (field === 'm') options.month = FORM_WIDTH[width];
+    if (field === 'w') options.weekday = FORM_WIDTH[width];
+    if (field === 'e') options.era = FORM_WIDTH[width];
+  }
+  return options;
+}
+
+function dateFormTemplates(tag) {
+  const forms = {};
+  for (const key of DATE_FORM_KEYS) {
+    const format = new Intl.DateTimeFormat(tag, {...formOptions(key), numberingSystem: 'latn'});
+    forms[key] = format
+      .formatToParts(new Date('2024-03-09T00:00:00Z'))
+      .map(part => [part.type, part.value]);
+  }
+  return forms;
+}
+
 async function importTs(file) {
   return import(pathToFileURL(file).href);
 }
@@ -82,7 +129,8 @@ export async function exportCldr(root, specDir, warnings) {
     .filter(f => f.endsWith('.json') && f !== 'pseudo.json')
     .map(f => f.slice(0, -'.json'.length));
   const tags = new Set(['en']);
-  for (const tag of [...shipped, ...Object.keys(weekdayHeaderNamesByLocale), ...EXTRA_LOCALES]) {
+  const all = [...shipped, ...Object.keys(weekdayHeaderNamesByLocale), ...EXTRA_LOCALES, ...DATE_LOCALES];
+  for (const tag of all) {
     tags.add(tag);
     tags.add(new Intl.Locale(tag).language);
   }
@@ -90,6 +138,7 @@ export async function exportCldr(root, specDir, warnings) {
   const calendarNames = {};
   const weekOfYear = {};
   const dateRanges = {};
+  const dateForms = {};
   for (const tag of [...tags].sort()) {
     const calendars = new Intl.DisplayNames(tag, {type: 'calendar'});
     const resolved = new Intl.Locale(calendars.resolvedOptions().locale).language;
@@ -100,10 +149,12 @@ export async function exportCldr(root, specDir, warnings) {
     calendarNames[tag] = Object.fromEntries(CALENDARS.map(id => [id, calendars.of(id) ?? id]));
     weekOfYear[tag] = new Intl.DisplayNames(tag, {type: 'dateTimeField'}).of('weekOfYear') ?? 'week';
     dateRanges[tag] = dateRangeTemplates(tag);
+    dateForms[tag] = dateFormTemplates(tag);
   }
 
   const data = {
     calendarNames,
+    dateForms,
     dateRanges,
     intl: `node ${process.version}, ICU ${process.versions.icu}, CLDR ${process.versions.cldr}`,
     standaloneMonthCapitalLanguages: [...standaloneMonthCapitalLanguages].sort(),

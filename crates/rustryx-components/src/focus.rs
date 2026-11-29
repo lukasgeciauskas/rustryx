@@ -12,24 +12,27 @@
 //! ancestor draws for a focused descendant (upstream `focusWithin`, `:has(:focus-visible)`)
 //! is that ancestor's outline, forced to its text color: [`focus_ring_within`].
 
+#[cfg(test)]
 use std::collections::VecDeque;
 
-use gpui::{
-    App, Bounds, Div, ForcedColorRole, Global, Pixels, Styled, canvas, div, point, prelude::*, size,
-};
+use gpui::{App, Div, ForcedColorRole, Pixels, Styled, div, prelude::*};
+#[cfg(test)]
+use gpui::{Bounds, Global, canvas, point, size};
 use rustryx_theme::Tokens;
 
-/// Where the last focus rings were drawn: Core's keyboard hint anchors to
-/// the focused control, and GPUI tells no element's bounds by its focus.
+/// Where the last focus rings were drawn, for tests to tell whether a ring showed.
+#[cfg(test)]
 #[derive(Default)]
 struct FocusRings {
     seq: u64,
     rings: VecDeque<(u64, Bounds<Pixels>)>,
 }
 
+#[cfg(test)]
 impl Global for FocusRings {}
 
-/// Records a ring's control: the ring's box less what it grows by.
+/// Records a ring's control in tests: the ring's box less what it grows by.
+#[cfg(test)]
 fn probe(grow: Pixels) -> impl IntoElement {
     canvas(
         move |b, _, cx| {
@@ -53,7 +56,14 @@ fn probe(grow: Pixels) -> impl IntoElement {
     .size_full()
 }
 
+/// Nothing outside tests.
+#[cfg(not(test))]
+fn probe(_grow: Pixels) -> impl IntoElement {
+    gpui::Empty
+}
+
 /// The controls whose rings were drawn after `seq`, and the latest seq.
+#[cfg(test)]
 pub(crate) fn rings_since(seq: u64, cx: &App) -> (u64, Vec<Bounds<Pixels>>) {
     match cx.try_global::<FocusRings>() {
         Some(r) => (
