@@ -285,6 +285,7 @@ impl Render for Gallery {
         // The text direction pages lay out in, as the app's InternationalizationProvider
         // sets it, so layers (popovers, dialogs, toasts) follow it too.
         let direction = rustryx::i18n::use_direction(cx);
+        let rtl = direction.is_rtl();
         let direction_chips = [
             (rustryx::i18n::Direction::Ltr, "LTR"),
             (rustryx::i18n::Direction::Rtl, "RTL"),
@@ -348,27 +349,37 @@ impl Render for Gallery {
                 .flex()
                 .flex_col()
                 .gap(t.spacing.s6)
-                .child(div().flex().flex_wrap().gap(t.spacing.s2).children(
-                    sections.iter().enumerate().map(|(i, (title, _))| {
-                        chip(
-                            ElementId::Name(format!("section-{title}").into()),
-                            (*title).into(),
-                            i == section,
-                            &resolved,
-                            forced.as_ref(),
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.section = i;
-                            this.scroll.set_offset(point(px(0.), px(0.)));
-                            cx.notify();
-                        }))
-                    }),
-                ))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .when(rtl, |d| d.flex_row_reverse())
+                        .gap(t.spacing.s2)
+                        .children(sections.iter().enumerate().map(|(i, (title, _))| {
+                            chip(
+                                ElementId::Name(format!("section-{title}").into()),
+                                (*title).into(),
+                                i == section,
+                                &resolved,
+                                forced.as_ref(),
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.section = i;
+                                    this.scroll.set_offset(point(px(0.), px(0.)));
+                                    cx.notify();
+                                },
+                            ))
+                        })),
+                )
                 .child(render(window, cx))
                 .into_any_element(),
             None => self.page.render(&resolved, window, cx),
         };
 
+        // Right to left the whole shell mirrors, as a page with `dir="rtl"` does: the
+        // toolbar's and the section picker's rows start on the right, and the page list
+        // moves to the right edge.
         div()
             .size_full()
             // Right to left, every scroller's vertical bar runs on the left (R17), and text
@@ -389,6 +400,7 @@ impl Render for Gallery {
                     .forced_color_adjust_none()
                     .flex()
                     .flex_wrap()
+                    .when(rtl, |d| d.flex_row_reverse())
                     .items_center()
                     .gap(t.spacing.s2)
                     .px(t.spacing.s4)
@@ -417,6 +429,7 @@ impl Render for Gallery {
             .child(
                 div()
                     .flex()
+                    .when(rtl, |d| d.flex_row_reverse())
                     .flex_1()
                     .min_h_0()
                     .child(
@@ -432,7 +445,7 @@ impl Render for Gallery {
                             .flex_col()
                             .gap(t.spacing.s1)
                             .p(t.spacing.s3)
-                            .border_r_1()
+                            .map(|d| if rtl { d.border_l_1() } else { d.border_r_1() })
                             .border_color(shell.border)
                             .bg(shell.surface)
                             .children(pages),

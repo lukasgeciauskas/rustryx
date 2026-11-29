@@ -1315,7 +1315,8 @@ The remaining primitives:
       (Carousel, Layout's regions, Grid placement, Table columns and pinning, CodeBlock's
       per-line direction, core Markdown's list direction, DiffViewer, overlays, every row of
       every component), with single-line fields right-aligned right to left. The gallery
-      gained a Direction control (`GALLERY_DIR`).
+      gained a Direction control (`GALLERY_DIR`), and right to left its whole shell
+      mirrors: the toolbar, the section picker and the page list on the right.
     - Stage 5: rustdoc on every public item of every library crate, each under
       `#![deny(missing_docs)]` (checked on the host, wasm, macOS and Linux); the README;
       KNOWN_ISSUES and HANDOFF brought up to date; headless captures
