@@ -5,12 +5,13 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Context as _, Result};
 use gpui::{App, AssetSource, point, px, size};
 
 use crate::args::Args;
 use crate::harness::{Headless, Target};
 use crate::output::{Video, crop, save_png, strip};
+use crate::overlay::Overlay;
 use crate::script::{Script, ScriptEvent, ScriptStep, ScriptTarget};
 
 /// What a headless run knows, for the app to read while it runs (`headless_run()`).
@@ -87,9 +88,6 @@ pub fn run(args: &Args, assets: impl AssetSource, app: &mut impl HeadlessApp) ->
         }
         return Ok(());
     }
-    if args.keys.is_some() || args.pointer {
-        bail!("--keys and --pointer aren't drawn yet (M17 stage 2)");
-    }
     let script = match &args.script {
         Some(path) => Script::load(path)?,
         None => Script::default(),
@@ -117,7 +115,8 @@ pub fn run(args: &Args, assets: impl AssetSource, app: &mut impl HeadlessApp) ->
             .unwrap_or_else(|| script.end() + 1.0);
         (((end - start) * fps).round() as usize).max(1)
     };
-    let capture_at = (args.snap.is_some() || args.tree.is_some()).then_some(at);
+    let capture_at =
+        (args.snap.is_some() || args.tree.is_some() || args.a11y.is_some()).then_some(at);
     let end = start + frames.saturating_sub(1) as f64 * dt;
     let end = capture_at.map_or(end, |at| at.max(end)).max(script.end());
     let window_size = args.size.unwrap_or_else(|| app.default_size());
@@ -138,6 +137,12 @@ pub fn run(args: &Args, assets: impl AssetSource, app: &mut impl HeadlessApp) ->
     let launched = Instant::now();
     let mut h = Headless::new(assets);
     h.always_show_scrollbars(args.always_show_scrollbars);
+    // Keycaps and ripples draw over every frame written, never in the tree.
+    h.set_overlay(Overlay {
+        keys: args.keys,
+        keys_theme: args.keys_theme,
+        pointer: args.pointer,
+    });
     h.update(|cx| app.setup(cx, args))?;
     h.update(|cx| args.presets.apply(cx))?;
     app.open(&mut h, window_size, args)?;
@@ -182,17 +187,10 @@ pub fn run(args: &Args, assets: impl AssetSource, app: &mut impl HeadlessApp) ->
                 );
             }
             if let Some(path) = &args.tree {
-                let tree = serde_json::to_string_pretty(&h.tree().to_json())?;
-                if path.as_os_str() == "-" {
-                    println!("{tree}");
-                } else {
-                    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-                        std::fs::create_dir_all(parent)?;
-                    }
-                    std::fs::write(path, tree)
-                        .with_context(|| format!("writing {}", path.display()))?;
-                    eprintln!("rustryx: tree {}", path.display());
-                }
+                write_json(path, &h.elements().to_json(), "tree")?;
+            }
+            if let Some(path) = &args.a11y {
+                write_json(path, &h.tree().to_json(), "a11y")?;
             }
         }
 
@@ -268,5 +266,20 @@ fn apply(h: &mut Headless, event: &ScriptEvent, t: f64) -> Result<()> {
         }
         ScriptEvent::Mark(name) => eprintln!("rustryx-mark {name} {t:.3}"),
     }
+    Ok(())
+}
+
+/// Writes `value` to `path`, or to standard output for `-`.
+fn write_json(path: &std::path::Path, value: &serde_json::Value, what: &str) -> Result<()> {
+    let json = serde_json::to_string_pretty(value)?;
+    if path.as_os_str() == "-" {
+        println!("{json}");
+        return Ok(());
+    }
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, json).with_context(|| format!("writing {}", path.display()))?;
+    eprintln!("rustryx: {what} {}", path.display());
     Ok(())
 }

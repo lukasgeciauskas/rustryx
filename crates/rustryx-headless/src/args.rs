@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use anyhow::{Result, anyhow, bail};
 
+use crate::overlay::{Corner, KeysTheme};
 use crate::presets::Presets;
 
 /// Whether a flag takes a value.
@@ -48,15 +49,21 @@ const FLAGS: &[Flag] = &[
     flag(
         "--at",
         FlagValue::Required("T|mark:NAME[+/-S]"),
-        "the time --snap and --tree capture (default 0)",
+        "the time --snap, --tree and --a11y capture (default 0)",
     ),
     flag(
         "--settle",
         FlagValue::None,
-        "draw again until layout settles before --snap and --tree",
+        "draw again until layout settles before --snap, --tree and --a11y",
     ),
     flag(
         "--tree",
+        FlagValue::Required("OUT.json|-"),
+        "write the element tree at --at: each element's path, role, name, text, bounds, \
+         opacity, colors, radii, shadows, blurs, text style and state",
+    ),
+    flag(
+        "--a11y",
         FlagValue::Required("OUT.json|-"),
         "write the accessibility tree and debug selectors at --at",
     ),
@@ -171,7 +178,12 @@ const FLAGS: &[Flag] = &[
     flag(
         "--keys",
         FlagValue::Optional("CORNER"),
-        "draw the script's keys over the frames",
+        "draw the script's keys over the frames as screencast keycaps, in bottom-left (default), bottom, bottom-right, top-left, top or top-right",
+    ),
+    flag(
+        "--keys-theme",
+        FlagValue::Required("auto|light|dark"),
+        "the keycaps' colors (auto: dark or light as the frame is where they go)",
     ),
     flag(
         "--pointer",
@@ -199,8 +211,10 @@ pub struct Args {
     pub at: Option<String>,
     /// `--settle`.
     pub settle: bool,
-    /// `--tree`: `-` for standard output.
+    /// `--tree`, the element tree: `-` for standard output.
     pub tree: Option<PathBuf>,
+    /// `--a11y`, the accessibility tree: `-` for standard output.
+    pub a11y: Option<PathBuf>,
     /// `--size`, logical pixels.
     pub size: Option<(f32, f32)>,
     /// `--scale`.
@@ -241,7 +255,9 @@ pub struct Args {
     /// `--video`.
     pub video: Option<PathBuf>,
     /// `--keys`: the corner keycaps draw in.
-    pub keys: Option<String>,
+    pub keys: Option<Corner>,
+    /// `--keys-theme`.
+    pub keys_theme: KeysTheme,
     /// `--pointer`.
     pub pointer: bool,
     /// `--help-headless`.
@@ -257,6 +273,7 @@ impl Default for Args {
             at: None,
             settle: false,
             tree: None,
+            a11y: None,
             size: None,
             scale: 1.0,
             scene: None,
@@ -277,6 +294,7 @@ impl Default for Args {
             crops: Vec::new(),
             video: None,
             keys: None,
+            keys_theme: KeysTheme::Auto,
             pointer: false,
             help: false,
             extra: Vec::new(),
@@ -320,6 +338,7 @@ impl Args {
                 "--at" => args.at = Some(value()?),
                 "--settle" => args.settle = true,
                 "--tree" => args.tree = Some(value()?.into()),
+                "--a11y" => args.a11y = Some(value()?.into()),
                 "--size" => args.size = Some(parse_size(&value()?)?),
                 "--scale" => args.scale = parse_positive(&value()?, "--scale")? as f32,
                 "--scene" => args.scene = Some(value()?),
@@ -385,8 +404,12 @@ impl Args {
                             .cloned()
                             .inspect(|_| i += 1)
                     });
-                    args.keys = Some(corner.unwrap_or_else(|| "bottom-left".into()));
+                    args.keys = Some(match corner {
+                        Some(corner) => corner.parse()?,
+                        None => Corner::default(),
+                    });
                 }
+                "--keys-theme" => args.keys_theme = value()?.parse()?,
                 "--pointer" => args.pointer = true,
                 "--help-headless" => args.help = true,
                 _ => {}
@@ -400,6 +423,7 @@ impl Args {
     pub fn is_headless(&self) -> bool {
         self.snap.is_some()
             || self.tree.is_some()
+            || self.a11y.is_some()
             || self.out.is_some()
             || self.strip.is_some()
             || self.video.is_some()
@@ -480,12 +504,24 @@ mod tests {
 
     #[test]
     fn keys_takes_an_optional_corner() {
-        assert_eq!(
-            parse("--keys --pointer").keys.as_deref(),
-            Some("bottom-left")
-        );
-        assert_eq!(parse("--keys top-right").keys.as_deref(), Some("top-right"));
+        assert_eq!(parse("--keys --pointer").keys, Some(Corner::BottomLeft));
+        assert_eq!(parse("--keys top-right").keys, Some(Corner::TopRight));
+        assert_eq!(parse("--keys=bottom").keys, Some(Corner::Bottom));
+        assert_eq!(parse("--keys").keys, Some(Corner::BottomLeft));
         assert!(parse("--keys top-right --pointer").pointer);
+        assert_eq!(parse("--snap a.png").keys, None);
+        assert!(Args::parse(["--keys".to_string(), "middle".to_string()]).is_err());
+    }
+
+    #[test]
+    fn keys_theme_is_auto_light_or_dark() {
+        assert_eq!(parse("--keys").keys_theme, KeysTheme::Auto);
+        assert_eq!(
+            parse("--keys --keys-theme light").keys_theme,
+            KeysTheme::Light
+        );
+        assert_eq!(parse("--keys-theme=dark").keys_theme, KeysTheme::Dark);
+        assert!(Args::parse(["--keys-theme".to_string(), "blue".to_string()]).is_err());
     }
 
     #[test]

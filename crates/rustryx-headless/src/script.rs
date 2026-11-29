@@ -7,7 +7,7 @@
 //! [
 //!   {"t": 0.2, "type": "click", "target": "Save"},
 //!   {"t": 0.5, "type": "type", "text": "hello"},
-//!   {"t": 0.8, "type": "key", "keys": "cmd-a backspace"},
+//!   {"t": 0.8, "type": "key", "keys": "secondary-a backspace"},
 //!   {"t": 1.0, "type": "wheel", "x": 400, "y": 300, "dy": 240},
 //!   {"t": 1.4, "type": "drag", "target": "slider/knob", "dx": 120, "dur": 0.4},
 //!   {"t": 2.0, "type": "mark", "name": "end"}
@@ -19,8 +19,8 @@
 //! `tap`, with `hold` seconds between press and release, 0.06 by default), `double-click`
 //! (`gap`, 0.12 s), `right-click`, `drag` (`dx`, `dy` or `to`/`to_x`/`to_y`, over
 //! `dur` seconds), `wheel` (`dx`, `dy`; positive `dy` scrolls towards the content's end),
-//! `key` (`keys` in GPUI's notation, `"cmd-s enter"`, or rune's `name` with `cmd`,
-//! `ctrl`, `alt`, `shift`), `type` (`text`), `hold` (`keys`: modifiers held for the
+//! `key` (`keys` in GPUI's notation, `"secondary-s enter"`, or rune's `name` with `cmd`
+//! (GPUI's `secondary`: Command on macOS, Control elsewhere), `ctrl`, `alt`, `shift`), `type` (`text`), `hold` (`keys`: modifiers held for the
 //! pointer events after it; empty lets go), `resize` (`w`, `h`, or `dw`, `dh`) and
 //! `mark` (`name`: a time `--at mark:NAME` and `--start mark:NAME` can name).
 
@@ -272,11 +272,13 @@ fn parse_event(event: &Value, script: &mut Script) -> Result<()> {
                     .and_then(Value::as_str)
                     .ok_or_else(|| anyhow!("a key needs \"keys\" or \"name\""))?;
                 let mut keys = String::new();
+                // Rune's `cmd` is the platform's command key: Command on macOS, Control
+                // elsewhere, as GPUI's `secondary`.
                 for (flag, prefix) in [
                     ("ctrl", "ctrl-"),
                     ("alt", "alt-"),
                     ("shift", "shift-"),
-                    ("cmd", "cmd-"),
+                    ("cmd", "secondary-"),
                 ] {
                     if event.get(flag).and_then(Value::as_bool) == Some(true) {
                         keys.push_str(prefix);

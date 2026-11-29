@@ -1124,7 +1124,17 @@ impl RenderOnce for Lightbox {
             surface = surface.opacity(1. - leaving).scale(1. - 0.06 * leaving);
         }
 
-        let content = backdrop(&self.id, Some(dim), None, window).child(surface);
+        // Upstream's `::backdrop`: the overlay color over the page blurred 2 px (fork patch
+        // R2), fading together as the viewer leaves; the media draws over it.
+        let scrim = div()
+            .absolute()
+            .inset_0()
+            .backdrop_blur(px(2.))
+            .bg(t.color.overlay)
+            .opacity(dim.a / t.color.overlay.a.max(f32::EPSILON));
+        let content = backdrop(&self.id, None, None, window)
+            .child(scrim)
+            .child(surface);
         let close_layer = close.clone();
         modal_layer(
             &self.id,

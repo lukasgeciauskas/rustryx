@@ -203,15 +203,20 @@ fn status_layer(
         let frosted = frosted(&t, cx);
         center()
             .child(
-                div().p(t.spacing.s2).rounded_full().bg(frosted).child(
-                    // The bar's play control does the same job, so this one stays out
-                    // of the tab order.
-                    MediaPlayButton::new()
-                        .id(context.part("big-play"))
-                        .size(rustryx_primitives::ElementSize::Lg)
-                        .out_of_tab_order()
-                        .on_click(big_play_focus(context.player.clone())),
-                ),
+                div()
+                    .p(t.spacing.s2)
+                    .rounded_full()
+                    .when_some(frosted_blur(cx), |d, blur| d.backdrop_blur(blur))
+                    .bg(frosted)
+                    .child(
+                        // The bar's play control does the same job, so this one stays out
+                        // of the tab order.
+                        MediaPlayButton::new()
+                            .id(context.part("big-play"))
+                            .size(rustryx_primitives::ElementSize::Lg)
+                            .out_of_tab_order()
+                            .on_click(big_play_focus(context.player.clone())),
+                    ),
             )
             .into_any_element()
     } else {
@@ -223,10 +228,16 @@ fn status_layer(
     )
 }
 
+/// Upstream `frosted`'s blur: what is behind blurs 12 px (fork patch R2), and nothing
+/// does under `prefers-reduced-transparency: reduce`.
+fn frosted_blur(cx: &App) -> Option<gpui::Pixels> {
+    (!rustryx_primitives::system::prefers_reduced_transparency(cx)).then_some(px(12.))
+}
+
 /// Upstream `FROSTED_SURFACE`: the surface color at 80%, at 95% under
 /// `prefers-contrast: more` (`FROSTED_SURFACE_HIGH_CONTRAST`), and solid under
-/// `prefers-reduced-transparency: reduce`, which upstream lists last so it wins. GPUI
-/// draws no backdrop blur, so the frosted surface is the tint alone.
+/// `prefers-reduced-transparency: reduce`, which upstream lists last so it wins. It
+/// tints [`frosted_blur`].
 fn frosted(t: &rustryx_theme::Tokens, cx: &App) -> Hsla {
     frosted_surface(
         t,
@@ -354,6 +365,7 @@ fn control_bar(
         .gap(gap)
         .p(padding)
         .rounded(t.radius.container)
+        .when_some(frosted_blur(cx), |d, blur| d.backdrop_blur(blur))
         .bg(frosted(&t, cx))
         .text_color(t.color.text_primary)
         .opacity(shown_amount);

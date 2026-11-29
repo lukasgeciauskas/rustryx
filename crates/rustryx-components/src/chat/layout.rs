@@ -233,9 +233,8 @@ impl RenderOnce for ChatLayout {
             dock_inner = dock_inner.max_w(max);
         }
         // The dock sticks to the scroller's bottom (fork patch R18). Its frosted layer is
-        // the blur's height, masked in from its top edge as upstream (fork patch R3's
-        // `mask_linear`); GPUI has no backdrop blur (carried to fork patch R2), so the
-        // layer paints nothing yet, and a layer that paints nothing costs nothing.
+        // the blur's height: what scrolls under it blurs 12 px (fork patch R2), faded in
+        // from its top edge as upstream's mask (fork patch R3's `mask_linear`).
         // The composer region is a keyboard target, and Done parks focus on it.
         let composer = rustryx_primitives::keyboard::provide_keyboard_target(
             keyboard.target,
@@ -269,6 +268,7 @@ impl RenderOnce for ChatLayout {
                     .left_0()
                     .right_0()
                     .h(px(blur))
+                    .backdrop_blur(px(12.))
                     .mask_linear(blur_mask(self.density)),
             )
             .child(

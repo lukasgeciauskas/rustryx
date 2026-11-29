@@ -189,8 +189,15 @@
   blurs as it opens (its `onBlur` runs) and focus comes back when it closes. Its strings
   ("Cut", "Add to dictionary"...) are the port's own, not upstream's, and ship in
   English: an app translates the `@astryx.textField.*` keys with its catalogs.
-- **Lightbox has no backdrop blur.** GPUI has no backdrop blur (fork patch R2; see
-  `rustryx docs effects`).
+- **Backdrop blur is a Gaussian blur only (fork patch R2, M16).** `backdrop_blur` blurs what
+  is drawn behind an element inside its rounded rectangle, reading only inside its box
+  with the edge pixels clamped (Chromium mirrors them), and an element's own mask fades it.
+  CSS's other backdrop filters have no counterpart: the lab TabBar's `saturate(180%)` is
+  left out. On the web, GPUI's Canvas2D fallback (no WebGPU or WebGL2) draws no blur. Metal's
+  blur has run only in CI's macOS job. The blur is a full Gaussian (no downsampling): on a
+  software renderer (Chrome's SwiftShader, Mesa's lavapipe) ChatLayout's 12 px dock costs
+  about 70 ms a frame, where a GPU takes well under one. A pass that holds a blur draws its opaque rectangles in order rather than
+  ahead of everything else, so it costs a little more than one without.
 - **A CommandPalette source has no identity across renders.** React compares the
   `searchSource` object; a Rust value built in `render` is new every frame. A source kept
   in an `Rc` (`CommandPalette::from_rc`) or named with `source_key` re-runs the open
@@ -347,8 +354,7 @@
 - **Chat's log announces nothing itself (M10).** GPUI exposes no live-region property or
   `aria-labelledby`, so ChatMessageList is a `log` role that a screen reader reads as the
   platform reads logs, and a ChatMessage is named by its sender fallback, not its `name`.
-  The frosted dock has no blur (fork patch R2), and a bubble's name row lowers the avatar
-  a frame after it first renders.
+  A bubble's name row lowers the avatar a frame after it first renders.
 - **The composer's edges (M10).** Lines holding tokens wrap with the port's own greedy
   wrapper, which assumes left-to-right glyph order, so right-to-left text beside a token may
   wrap wrongly. A caller cancels a built-in key with `window.prevent_default()` and must
@@ -473,7 +479,7 @@
     `aria-live`).
   - Tour: Tab from a callout wraps to the page's first tab stop (the callout is drawn
     above the page, so its stops come last); it still leaves the callout.
-  - TabBar has no backdrop blur behind its capsule and sits at the bottom of its nearest
+  - TabBar sits at the bottom of its nearest
     positioned ancestor (upstream `position: fixed`); TabBarMoreList's badge may be
     read twice by a screen reader.
   - NavigationStack's back swipe starts anywhere on the screen (no separate edge
@@ -514,8 +520,7 @@
 - **Media playback (M13).** Linux has no media engine (it needs a GStreamer dependency,
   which waits for the owner's approval): MediaPlayer and Lightbox video report "This
   media can't be played" there. The macOS (AVFoundation) and web backends have only run
-  in CI's build and tests, not with real media on screen. No backdrop blur behind the
-  player's frosted bar, no hidden cursor while idle, no system media controls for
+  in CI's build and tests, not with real media on screen. No hidden cursor while idle, no system media controls for
   AudioPlayer, captions from local paths or `data:` URLs only, and container queries
   apply a frame after a resize.
 - **ThreeD (M13).** Touch rotation is not handled (mouse and keyboard are); the GL scatter
@@ -612,9 +617,16 @@
     repeat exactly.
   - A Linux machine with no GPU adapter can't start wgpu's renderer: the run still takes
     input and builds its tree, and `--snap` says why there is no picture.
-  - Only elements with an id and a role are in `--tree` and can be targeted by name; the
-    rest by debug selector or point.
-  - `--keys` and `--pointer` aren't drawn yet (M17 stage 2).
+  - Only elements with an id and a role are in `--a11y` and have an accessible name; any
+    other element is found by its debug selector, its text or its id in `--tree`, or by
+    point.
+  - `--tree`'s rectangles are layout bounds before transforms (a scaled or rotated element
+    lists the box it was laid out in), its colors are an element's own (a parent's
+    `opacity` shows in `opacity`, not in `fill`), and `canvas` elements list only their
+    box. Reading it draws the frame again on the same clock.
+  - Keycaps (`--keys`) show `⌘` for GPUI's `cmd` (the Windows key off macOS); scripts'
+    `"cmd": true` is `secondary` (Control off macOS) and shows `⌃`. Redrawing every frame
+    while caps move roughly doubles a run's CPU per frame.
 
 - **True hot-patching needs our patched dx.** `cargo xtask dev --hot-patch` patches
   edits into the running gallery in about 0.6 s, keeping all state. That covers the

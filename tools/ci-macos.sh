@@ -75,6 +75,9 @@ fork() {
     # The Metal renderer's tests (offscreen layers among them) and the native
     # pickers' value conversions.
     (cd "$src" && cargo test -p gpui_apple --lib) || status=1
+    # Backdrop blurs (patch R2) drawn headless by Metal, off the main thread.
+    (cd "$src" && cargo test -p gpui_platform --features test-support --lib \
+        backdrop_blur_headless_tests) || status=1
     (cd "$src" && cargo test -p gpui_macos --lib native_picker) || status=1
     local examples="$CARGO_TARGET_DIR/debug/examples"
     for example in astryx_layers astryx_transforms astryx_native_picker astryx_inline \

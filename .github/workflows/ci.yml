@@ -32,7 +32,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc g++ clang lld libfontconfig-dev libglib2.0-dev \
-            libssl-dev libvulkan1 libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libzstd-dev
+            libssl-dev libvulkan1 libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libzstd-dev \
+            mesa-vulkan-drivers
       - uses: Swatinem/rust-cache@v2
       - name: Format
         run: cargo fmt --all --check
@@ -43,6 +44,20 @@ jobs:
       - name: Generated code is up to date
         if: runner.os == 'Linux'
         run: cargo xtask codegen --check
+      # The gallery headless (M17): pictures, a tree and a script, with no window, on the
+      # platform's renderer (Linux: wgpu on Mesa's software Vulkan).
+      - name: Build the gallery
+        run: cargo build -p rustryx-gallery
+      - name: Headless gallery
+        shell: bash
+        run: tools/ci-headless.sh
+      - name: Upload the headless pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: headless-${{ runner.os }}
+          path: target/headless
+          if-no-files-found: warn
 
   web:
     runs-on: ubuntu-latest
@@ -73,6 +88,15 @@ jobs:
         run: cargo test --workspace
       - name: Build the gallery
         run: cargo build -p rustryx-gallery
+      - name: Headless gallery
+        run: tools/ci-headless.sh
+      - name: Upload the headless pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: headless-macOS
+          path: target/headless
+          if-no-files-found: warn
       - name: Gallery screenshots
         run: tools/ci-macos.sh gallery
       - name: The GPUI fork's Metal tests and astryx examples

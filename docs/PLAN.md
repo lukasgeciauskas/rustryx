@@ -1351,8 +1351,19 @@ The remaining primitives:
   - Stage 2, fork patch R2: backdrop blur as a scene primitive in the DirectX, Metal and wgpu
     renderers (copy what is drawn behind, blur it with R3's layer blur, draw it clipped to
     the element's corners), `backdrop_blur(radius)` on any element, and the components
-    upstream blurs behind: Dialog, Drawer, Lightbox, MobileNav, SegmentedControl,
-    ChatLayout, lab TabBar and VideoPlayer.
+    upstream blurs behind: Lightbox's backdrop (2 px), ChatLayout's dock (12 px, faded in
+    by its mask), the lab TabBar's capsule (16 px) and VideoPlayer's frosted controls
+    (12 px, none under reduced transparency). Dialog, Drawer and MobileNav have no
+    backdrop filter upstream ("a full-viewport blur is costly to repaint"), and
+    SegmentedControl only copies a segment's, which no theme sets.
+    - Done (2026-11-29): R2 (`e47f953`, `5b9d8ad`, `554f9bd`: the `BackdropBlur` primitive,
+      ordered between what is behind an element and its background; an element with a layer
+      of its own blurs just before it, with the layer's mask and opacity; DirectX, Metal and
+      wgpu blur the region behind with R3's Gaussian, its edge pixels repeated, and
+      composite it with the element's rounded corners), the four components above, pixel
+      tests for each renderer, and headless captures of each. CSS's `saturate()` has no
+      counterpart, and the edges repeat where Chromium mirrors them (KNOWN_ISSUES).
+  - M16 done (2026-11-29).
 - **M17 Headless agent tooling (2026-11-29).** What rune
   (github.com/anomalyco/rune, MIT) gives agents, on GPUI: an app runs with no window on the
   real renderer and a virtual clock, takes scripted input, and writes pictures, element
@@ -1383,6 +1394,18 @@ The remaining primitives:
   - Stage 4: the gallery and any Rustryx app take the flags (`rustryx::headless::main`);
     `rustryx docs headless`; CLAUDE.md, HANDOFF and the capture workflow move to it; CI
     snaps the gallery headless on Windows, Linux and macOS.
+  - Done (2026-11-29), stages 2 to 4: the keycaps and press ripples (`--keys [CORNER]`,
+    `--keys-theme`, `--pointer`; rune's timing, glyphs and colors, drawn by the harness
+    over the app's root and its popovers, on the virtual clock); `--tree` as the element
+    tree (fork patch R26's `Window::painted_elements`, `Headless::elements`: each element's
+    path, role, name, text, bounds, opacity, colors, radii, shadows, blurs, text style and
+    state) and `--a11y` as the accessibility tree; targets found by text when they have no
+    accessible name; rune's `"cmd"` is GPUI's `secondary`. Apps take the flags with
+    `rustryx::headless::run` and `HeadlessApp` (the gallery's `headless.rs`). CI runs
+    `tools/ci-headless.sh` on Windows, Linux (wgpu on Mesa's software Vulkan) and macOS:
+    pictures, both trees and a scripted click, uploaded as `headless-<os>`. A headless
+    context opens off the main thread on macOS.
+  - M17 done (2026-11-29).
 
 ## Verification
 - On every milestone, on Windows:

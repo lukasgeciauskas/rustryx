@@ -6,12 +6,17 @@ use std::time::Duration;
 
 use anyhow::{Context as _, Result, anyhow};
 use gpui::{
-    AnyWindowHandle, App, AssetSource, Bounds, Entity, HeadlessAppContext, Modifiers, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput, Point, Render,
-    ScrollDelta, ScrollEvent, Size, TouchPhase, Window, point, px,
+    AnyWindowHandle, App, AppContext as _, AssetSource, Bounds, Entity, HeadlessAppContext,
+    Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
+    PlatformInput, Point, Render, ScrollDelta, ScrollEvent, Size, TouchPhase, Window, point, px,
 };
 use image::RgbaImage;
 
+use crate::elements::Elements;
+use crate::overlay::{
+    HarnessRoot, KeysTheme, Overlay, OverlayLayer, caps_are_dark, corner_luminance, keystroke_cap,
+    modifier_glyphs,
+};
 use crate::tree::Tree;
 
 /// Where an input goes.
@@ -19,8 +24,8 @@ use crate::tree::Tree;
 pub enum Target {
     /// A point in the window, in logical pixels.
     Point(Point<Pixels>),
-    /// An element, by its accessible name (what a screen reader announces) or its debug
-    /// selector; the first match in the tree, in paint order.
+    /// An element, by its debug selector, its accessible name (what a screen reader
+    /// announces), else its text or the last id of its path ([`Headless::find`]).
     Element(String),
 }
 
@@ -62,6 +67,10 @@ pub struct Headless {
     pressed: Option<MouseButton>,
     modifiers: Modifiers,
     accessibility: bool,
+    /// What the run draws over the app's frames.
+    overlay: Overlay,
+    /// The overlay's layer in the window, once it opened.
+    layer: Option<Entity<OverlayLayer>>,
 }
 
 impl Headless {
@@ -91,6 +100,8 @@ impl Headless {
             pressed: None,
             modifiers: Modifiers::default(),
             accessibility: false,
+            overlay: Overlay::default(),
+            layer: None,
         }
     }
 
@@ -109,13 +120,31 @@ impl Headless {
 
     /// Opens the window at `size` (logical pixels) and `scale` (device pixels per logical
     /// pixel), builds its root view, and draws its first frame.
+    ///
+    /// The app's root view is laid out as the window's root, as with no harness; the
+    /// window's root view itself is the harness's, which draws [`Self::set_overlay`]'s
+    /// keycaps and ripples over the app.
     pub fn open<V: Render + 'static>(
         &mut self,
         size: Size<Pixels>,
         scale: f32,
         build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
     ) -> Result<()> {
-        let window: AnyWindowHandle = self.cx.open_window(size, build)?.into();
+        let overlay = self.overlay;
+        let mut layer = None;
+        let window: AnyWindowHandle = self
+            .cx
+            .open_window(size, |window, cx| {
+                let app = build(window, cx).into();
+                let overlay = cx.new(|_| OverlayLayer::new(overlay));
+                layer = Some(overlay.clone());
+                cx.new(|_| HarnessRoot {
+                    app,
+                    layer: overlay,
+                })
+            })?
+            .into();
+        self.layer = layer;
         self.cx.simulate_window_scale_factor_change(window, scale);
         self.cx
             .update_window(window, |_, window, _| window.activate_window())?;
@@ -168,6 +197,7 @@ impl Headless {
             self.cx.advance_clock(Duration::from_secs_f64(dt));
             self.time += dt;
         }
+        self.sync_overlay();
         self.cx.run_until_parked();
         let window = self.window();
         if self.cx.simulate_scheduled_frame(window) {
@@ -245,14 +275,46 @@ impl Headless {
         Tree::new(update, selectors, scale)
     }
 
-    /// The bounds of the element `name` names (its accessible name or its debug selector),
-    /// in logical pixels.
+    /// Every element the frame paints, with what it paints (bounds, colors, opacity, blur,
+    /// text and its style) and what it declares (id path, role, name): rune's `--tree`.
+    /// It draws the frame again, on the same clock, with GPUI recording (fork patch R26).
+    pub fn elements(&mut self) -> Elements {
+        let window = self.window();
+        self.cx
+            .update_window(window, |_, window, _| {
+                window.set_record_painted_elements(true)
+            })
+            .ok();
+        self.redraw();
+        let painted = self
+            .cx
+            .update_window(window, |_, window, _| {
+                let painted = window.painted_elements().to_vec();
+                window.set_record_painted_elements(false);
+                painted
+            })
+            .unwrap_or_default();
+        // The keycaps and ripples are the harness's, not the app's.
+        let overlay = self
+            .layer
+            .as_ref()
+            .map(|layer| format!("view-{}", layer.entity_id()));
+        Elements::new(&painted, overlay.as_deref())
+    }
+
+    /// The bounds of the element `name` names, in logical pixels: its debug selector, its
+    /// accessible name, else the element tree's (its text, or the last id of its path).
     pub fn find(&mut self, name: &str) -> Option<Bounds<Pixels>> {
         let window = self.window();
         if let Some(bounds) = self.cx.debug_bounds(window, name) {
             return Some(bounds);
         }
-        self.tree().find(name).map(|node| node.bounds)
+        if let Some(node) = self.tree().find(name) {
+            return Some(node.bounds);
+        }
+        let elements = self.elements();
+        let element = elements.find(name)?;
+        Some(element.visible.unwrap_or(element.bounds))
     }
 
     /// Where `target` is, in window coordinates: a point, or an element's center. An
@@ -273,7 +335,8 @@ impl Headless {
                     return Ok(point(center.x + px(dx), center.y + px(dy)));
                 }
                 Err(anyhow!(
-                    "no element named {name:?} (an accessible name or a debug selector)"
+                    "no element named {name:?} (a debug selector, an accessible name, an \
+                     element's text or the last id of its path)"
                 ))
             }
         }
@@ -287,7 +350,8 @@ impl Headless {
     }
 
     /// Holds these modifiers for the pointer events that follow (`cmd`, `ctrl`, `alt`,
-    /// `shift`, `platform` joined by `-` or `+`; empty lets them go).
+    /// `shift`, `platform` joined by `-` or `+`; empty lets them go). With keycaps on
+    /// ([`Self::set_overlay`]), held modifiers show as a cap (`⇧`).
     pub fn hold(&mut self, modifiers: &str) {
         let mut held = Modifiers::default();
         for part in modifiers.split(['-', '+']).map(str::trim) {
@@ -301,6 +365,10 @@ impl Headless {
             }
         }
         self.modifiers = held;
+        let glyphs = modifier_glyphs(&held);
+        if !glyphs.is_empty() {
+            self.record_keys(vec![(glyphs, false)]);
+        }
     }
 
     /// Moves the pointer to `target`.
@@ -323,6 +391,7 @@ impl Headless {
         click_count: usize,
     ) -> Result<()> {
         self.move_to(target)?;
+        self.record_press(self.pointer);
         self.pressed = Some(button);
         self.send(PlatformInput::MouseDown(MouseDownEvent {
             button,
@@ -415,16 +484,130 @@ impl Headless {
     }
 
     /// Presses keystrokes separated by spaces, in GPUI's notation (`"cmd-s"`,
-    /// `"shift-tab enter"`, `"down down space"`).
+    /// `"shift-tab enter"`, `"down down space"`). With keycaps on ([`Self::set_overlay`]),
+    /// they show as caps.
     pub fn keys(&mut self, keystrokes: &str) {
+        if self.overlay.keys.is_some() {
+            let os = self.cx.update(|cx| cx.platform_info().os);
+            let caps = keystrokes
+                .split(' ')
+                .filter(|source| !source.is_empty())
+                .filter_map(|source| Keystroke::parse_with_os(source, os).ok())
+                .map(|keystroke| keystroke_cap(&keystroke))
+                .collect();
+            self.record_keys(caps);
+        }
         let window = self.window();
         self.cx.simulate_keystrokes(window, keystrokes);
     }
 
-    /// Types `text` into whatever has focus.
+    /// Types `text` into whatever has focus. With keycaps on ([`Self::set_overlay`]), it
+    /// shows in a cap.
     pub fn type_text(&mut self, text: &str) {
+        if !text.is_empty() {
+            self.record_keys(vec![(text.to_string(), true)]);
+        }
         let window = self.window();
         self.cx.simulate_input(window, text);
+    }
+
+    /// Draws `overlay` over the app's frames from now on: keycaps for the keys pressed and
+    /// the text typed through the harness ([`Self::keys`], [`Self::type_text`],
+    /// [`Self::hold`]) and a ripple at each press ([`Self::mouse_down`] and the clicks and
+    /// drags built on it). They show in [`Self::snapshot`]'s pictures but never in
+    /// [`Self::tree`], take no input, and move on the virtual clock. May be called before or
+    /// after [`Self::open`].
+    pub fn set_overlay(&mut self, overlay: Overlay) {
+        self.overlay = overlay;
+        if let Some(layer) = self.layer.clone() {
+            self.cx.update(|cx| {
+                layer.update(cx, |layer, cx| {
+                    layer.set_options(overlay);
+                    cx.notify();
+                })
+            });
+            self.cx.run_until_parked();
+        }
+    }
+
+    /// What the run draws over the app's frames ([`Self::set_overlay`]).
+    pub fn overlay(&self) -> Overlay {
+        self.overlay
+    }
+
+    /// The keycaps showing now, oldest first, as they read (`"hello"`, `"↓ ×3"`, `"⌘K"`);
+    /// caps on their way out aren't counted. Empty while keycaps are off.
+    pub fn keycaps(&mut self) -> Vec<String> {
+        let (Some(layer), Some(_)) = (self.layer.clone(), self.overlay.keys) else {
+            return Vec::new();
+        };
+        let time = self.time;
+        self.cx.update(|cx| layer.read(cx).labels(time))
+    }
+
+    /// Adds caps (each its text and whether it is typing) at the clock's time, picking the
+    /// caps' colors from the frame when they are the first on screen.
+    fn record_keys(&mut self, caps: Vec<(String, bool)>) {
+        let (Some(layer), Some(corner)) = (self.layer.clone(), self.overlay.keys) else {
+            return;
+        };
+        if caps.is_empty() {
+            return;
+        }
+        let time = self.time;
+        let first = !self.cx.update(|cx| layer.read(cx).caps_drawn(time));
+        let dark = first.then(|| {
+            let luminance = if self.overlay.keys_theme == KeysTheme::Auto && self.can_draw() {
+                let window = self.size();
+                let scale = self.scale_factor();
+                self.snapshot()
+                    .ok()
+                    .and_then(|frame| corner_luminance(&frame, corner, window, scale))
+            } else {
+                None
+            };
+            caps_are_dark(self.overlay.keys_theme, luminance)
+        });
+        self.cx.update(|cx| {
+            layer.update(cx, |layer, cx| {
+                if let Some(dark) = dark {
+                    layer.set_dark(dark);
+                }
+                for (label, typing) in caps {
+                    layer.push_key(time, label, typing);
+                }
+                cx.notify();
+            })
+        });
+    }
+
+    /// Adds a ripple at `at` at the clock's time.
+    fn record_press(&mut self, at: Point<Pixels>) {
+        let Some(layer) = self.layer.clone().filter(|_| self.overlay.pointer) else {
+            return;
+        };
+        let time = self.time;
+        self.cx.update(|cx| {
+            layer.update(cx, |layer, cx| {
+                layer.press(time, at);
+                cx.notify();
+            })
+        });
+    }
+
+    /// Moves the overlay to the clock's time, and asks for a frame while it moves.
+    fn sync_overlay(&mut self) {
+        let Some(layer) = self.layer.clone() else {
+            return;
+        };
+        let time = self.time;
+        self.cx.update(|cx| {
+            layer.update(cx, |layer, cx| {
+                if layer.advance(time) {
+                    cx.notify();
+                }
+            })
+        });
     }
 
     /// Resizes the window to `size` (logical pixels), as a person dragging its corner does.

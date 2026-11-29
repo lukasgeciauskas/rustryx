@@ -7,6 +7,28 @@ use gpui::{
 };
 use rustryx_headless::{Args, Headless, Script};
 
+/// A card with a fill, a border, rounded corners, half opacity and a line of text.
+struct Card;
+
+impl Render for Card {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().bg(rgb(0xffffff)).child(
+            div()
+                .id("card")
+                .w(px(80.))
+                .h(px(30.))
+                .rounded(px(6.))
+                .border_1()
+                .border_color(rgb(0xff0000))
+                .bg(rgb(0x00ff00))
+                .opacity(0.5)
+                .text_size(px(12.))
+                .text_color(rgb(0x0000ff))
+                .child("Hello"),
+        )
+    }
+}
+
 struct Counter {
     count: usize,
 }
@@ -106,4 +128,42 @@ fn a_script_and_the_command_line_parse() {
     assert_eq!(script.steps.len(), 2);
     let args = Args::parse(["--snap".to_string(), "out.png".to_string()]).unwrap();
     assert!(args.is_headless());
+}
+
+#[test]
+fn lists_what_each_element_paints() {
+    let _turn = turn();
+    let mut h = Headless::new(());
+    h.open(size(px(100.), px(50.)), 1.0, |_, cx| cx.new(|_| Card))
+        .unwrap();
+    let elements = h.elements();
+    let card = elements.find("card").unwrap();
+    assert_eq!(card.kind, "div");
+    assert_eq!(card.fill, Some(rgb(0x00ff00).into()));
+    assert_eq!(card.border_color, Some(rgb(0xff0000).into()));
+    assert_eq!(card.border_widths, [1.0; 4]);
+    assert_eq!(card.radius, [6.0; 4]);
+    assert_eq!(card.layer_opacity, Some(0.5));
+    let text = elements.find("Hello").unwrap();
+    assert_eq!(text.kind, "text");
+    assert_eq!(text.parent, Some(card.index));
+    assert_eq!(text.opacity, 0.5);
+    assert_eq!(text.color, rgb(0x0000ff).into());
+    assert_eq!(text.text_style.size, 12.0);
+    // An element with no accessible name is found by its text.
+    assert_eq!(h.find("Hello"), text.visible);
+
+    let json = elements.to_json();
+    let card = json["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|element| {
+            element["path"]
+                .as_str()
+                .is_some_and(|p| p.ends_with("card"))
+        })
+        .unwrap();
+    assert_eq!(card["fill"], "#00ff00ff");
+    assert_eq!(card["rect"], serde_json::json!([0.0, 0.0, 80.0, 30.0]));
 }

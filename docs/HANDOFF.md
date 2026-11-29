@@ -11,24 +11,26 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
 
 - **Milestones done:** M0, M1, M1.5, M2, M3, M4, M5, M6, M7, M8, M9, M10, M11, macOS
   support (a first-class platform), M12, M13, M14 and M15: every milestone of the first plan.
-  Added since: M16 (finish: the last right-to-left gaps, then backdrop blur) and M17
-  (headless agent tooling after rune); their first stages are done. Details and dates are in
+  Added since and done: M16 (the last right-to-left gaps, then backdrop blur) and M17
+  (headless agent tooling after rune). Details and dates are in
   [`PLAN.md`](PLAN.md); each milestone's notes list what was pulled forward,
   invented or carried.
 - **Parity:** core 110/110, charts 6/6, lab 47/47, richtext 4/4, page templates 58/58 (`cargo run -q -p rustryx-cli -- parity`,
   which counts each package).
-- **Last commits on `main`:** M15's stages: the page templates, the system's accessibility
-  settings, then the templates' last part, the component audit (forced colors, reduced motion,
-  right to left), rustdoc everywhere and the close. CI runs on
+- **Last commits on `main`:** M16 and M17: layout direction (R27) and the right-to-left
+  gaps, backdrop blur (R2) on every renderer and the four components upstream blurs behind,
+  and the headless tooling after rune (pictures, both trees, scripts, keycaps, CI's
+  headless runs). CI runs on
   ubuntu, windows, macos and wasm for each push; check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `4ffae0f88fa222e1e46481d015e955fc9f914845` (patches R1, R3 and R5 to R27, with R3's Metal path and
+  `554f9bd090ed01cc35623b499ca1f64e86d459e6` (patches R1 to R3 and R5 to R27, with R3's Metal path and
   R16's macOS picker; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
 - **Look at the gallery headless:** `target/debug/rustryx-gallery.exe --snap shot.png --scene
-  Buttons` (and `--tree`, `--script`, `--dir rtl`, `--mode dark`; `rustryx docs headless`) draws
+  Buttons` (and `--tree` for every painted element, `--a11y`, `--script`, `--keys`, `--dir rtl`,
+  `--mode dark`; `rustryx docs headless`) draws
   with no window at all, in under a second. Use it for every visual check; give helpers the
   same command.
 - **Window captures are headless too:** `tools/capture-window.ps1` runs the gallery with
@@ -44,7 +46,6 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
 
 | What | Waits for |
 |---|---|
-| Backdrop blur (Lightbox, scrims, ChatLayout's frosted dock) | Fork patch R2 |
 | A media engine on Linux (MediaPlayer and Lightbox video report "can't be played" there) | The owner's approval of a GStreamer dependency |
 | Native date and time pickers on Linux (`Native` shows the Astryx surface there; GPUI has no toolkit on Linux) | Fork patch R16 built and checked on Linux (a GTK picker) |
 
@@ -309,15 +310,23 @@ time:
   scrollbars (R26 makes them auto-hide), a light appearance, and no accessibility tree
   until a screen reader connects (`Headless::tree` connects one). Debug selectors are
   recorded in debug builds only.
+- **Read the element tree before a screenshot.** `--tree` answers "what color, what size,
+  what font, is it clipped" exactly, in a few kilobytes; a picture is for what a tree can't
+  say (blur, antialiasing, overlap).
+- **An element with an offscreen layer hides what is behind it from itself.** A mask, a
+  layer opacity or a filter renders the element into its own texture, so a backdrop blur
+  painted inside reads an empty texture. R2 paints the blur just before the layer, with the
+  layer's mask and opacity.
+- **macOS: nothing headless may build a `MacPlatform`.** It panics off the main thread,
+  where `cargo test` runs; make the text system (`gpui_macos::headless_text_system`) and
+  renderer on their own.
+- **`rustfmt` on a crate root formats every module it declares.** Format the files you
+  changed, not `gpui.rs` or `lib.rs`, or unrelated files join the commit.
+- **In the fork, `aria_label` is the name; `a11y_name` is R15's `aria_id`.**
 
 ## Next
 
-- **M16 stage 2: backdrop blur (fork patch R2)** in DirectX, Metal and wgpu, reusing R3's
-  layer blur, checked with headless snapshots (`--snap` of the Lightbox, Dialog and
-  Drawer pages) and a pixel test per renderer; then the eight components upstream blurs
-  behind.
-- **M17 stages 2 to 4:** `--keys`/`--pointer` overlays, the remaining PLAN items, CI
-  snapping the gallery headless on each OS, and moving every visual check to `--snap`.
-- Carried as before: the Linux media engine (waiting for the owner's decision on
-  GStreamer), native pickers on Linux, and the GPUI limits KNOWN_ISSUES lists.
+- Every milestone of the plan is done. What is left is carried: the Linux media engine (waiting for the owner's decision on
+  GStreamer), native pickers on Linux, a mirrored edge for backdrop blur (Chromium's; every
+  renderer repeats the edge pixels), and the GPUI limits KNOWN_ISSUES lists.
   `docs/MAINTENANCE.md` is the monthly Zed and upstream update.

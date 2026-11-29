@@ -40,7 +40,7 @@ Each patch lands before the components that need it.
 | # | Patch | What it adds | Needed by |
 |---|---|---|---|
 | R1 | Element transforms (**landed**, `4d4a306`) | Translate, scale and mirror any subtree around an origin, including text. Mouse hit testing follows the transform. | Button press scale (M3); dialog and popover entrances (M5); Carousel, Swipe (M9, M11) |
-| R2 | Backdrop blur | A blurred copy of what is already drawn behind an element, clipped to its rounded rect | Chat composer, Lightbox, SegmentedControl (M5, M10); lab TabBar, MediaPlayer |
+| R2 | Backdrop blur (**landed**, `e47f953`, `5b9d8ad`, `554f9bd`) | `backdrop_blur(radius)` on any element, CSS `backdrop-filter: blur()`: a blurred copy of what is already drawn behind it, clipped to its rounded rectangle and faded by its own mask and opacity; DirectX, Metal and wgpu | Lightbox's backdrop, ChatLayout's frosted dock, the lab TabBar's capsule, VideoPlayer's frosted controls (M16) |
 | R3 | Offscreen layers (**landed**, `598e0ca`; Metal `ee135b6`) | A subtree drawn to a texture, then composited with group opacity, rotation, filters (blur, brightness, grayscale) or an alpha mask, and kept as a snapshot; DirectX, wgpu (Linux, the web) and Metal | Dialog, Drawer and MobileNav backdrops; PowerSearch, Swipe, Table (M5+) |
 | R4 | Blend modes | Multiply and screen in fixed-function blending; the rest through R3 layers | Not used by upstream today; lowest priority |
 | R5 | Inline layout (**landed**, `7ce1c61`) | Inline-level boxes (`inline-flex`, `inline-block`, `inline-grid`) that flow in line boxes inside block containers; `min-content`, `max-content` and `fit-content` sizes; text baselines | Every `inline-flex` component (M2, M3); inline text flow (Link in Text, Markdown, Chat) |
@@ -64,7 +64,7 @@ Each patch lands before the components that need it.
 | R23 | Raw touch listeners (**landed**, `5115fb5`) | `Window::on_touch_event` sees every `TouchEvent` of every finger, topmost listener first, before GPUI's touch recognizer; returning `true` claims the touch, which the recognizer then no longer sees (it is told the touch was cancelled if it had seen it start) | The gesture host's multi-touch: two-finger pan, pinch and tap (M11 stage 3) |
 | R24 | Window insets in tests (**landed**, `d1d2962`) | `TestAppContext::simulate_window_insets_change` and `VisualTestContext::simulate_insets_change` report new insets (system UI and the keyboard) through the test window | Tests of the keyboard module's native path (M11 stage 6) |
 | R25 | Forced colors (**landed**, `3bb8192`; canvas fix `f4ff59c`; offscreen windows `50dc966`) | A window-level forced palette (`App::set_forced_colors`, `Window::set_forced_colors`) and paint-time recoloring as Chromium's forced colors mode does it: text, backgrounds (keeping their alpha), borders, SVG fills, paths and text decorations take the system colors of the element's `forced_color_role` (Chromium's `forced_colors.css`); shadows and gradients drop; `forced_color_adjust`, and an element's own forced-colors rule colors (`forced_bg`, `forced_border_color`, `forced_text_color`). With it, the inherited `text_direction` puts a scroller's vertical bar on the left right to left (R17) | Windows high contrast and the browser's forced colors in every component (M15) |
-| R26 | Headless rendering on Windows and headless input (**landed**) | `DirectXHeadlessRenderer` draws scenes into an offscreen texture with no window (the Windows counterpart of Metal's and wgpu's headless renderers), and `HeadlessAppContext` takes input as the platform delivers it (`simulate_event`, `simulate_keystrokes`, `simulate_input`), delivers scheduled frames, resizes, connects a screen reader (`activate_accessibility`, `accessibility_tree`, `simulate_accessibility_action`) and reads debug selectors' bounds | `rustryx-headless`: agent tooling, headless pictures and scripted runs (M17) |
+| R26 | Headless rendering on Windows, headless input and the painted element tree (**landed**, `75b85c6`, `4ffae0f`, `554f9bd`) | `DirectXHeadlessRenderer` draws scenes into an offscreen texture with no window (the Windows counterpart of Metal's and wgpu's headless renderers), and `HeadlessAppContext` takes input as the platform delivers it (`simulate_event`, `simulate_keystrokes`, `simulate_input`), delivers scheduled frames, resizes, connects a screen reader (`activate_accessibility`, `accessibility_tree`, `simulate_accessibility_action`) and reads debug selectors' bounds; `Window::painted_elements` lists what each element of a frame painted | `rustryx-headless`: agent tooling, headless pictures and scripted runs (M17) |
 | R27 | Layout direction (**landed**, `8ee9a29`, `6dae1af`) | Right to left, a flex column or a block lays out with taffy's `direction: rtl`: its inline axis starts on the right, so a child narrower than the box, `items_start` and `self_start` sit at the right edge as in a browser; rows, grids and boxes that scroll sideways stay left to right. `TextOverflow::Truncate` cuts a right-to-left single line's start, so the ellipsis takes the left edge as Chrome's does | Right to left in every column of every component without hand flips (M16) |
 
 ### How each patch works
@@ -223,13 +223,39 @@ Each patch lands before the components that need it.
     pointer above content scrolling under them.
   - Example: `crates/gpui/examples/astryx_sticky.rs`; unit test `div::sticky_tests`.
 
-- **R2 (backdrop blur):**
-  - A new scene primitive.
-  - When the renderer meets it, it ends the current pass, copies the region behind it from
-    the target, blurs that copy with a dual-Kawase downsample and upsample, and draws it
-    clipped to the element's corner radii.
-  - Then it resumes with load-on-begin.
-  - The surface texture needs copy-source usage on wgpu.
+- **R2 (backdrop blur), as built:**
+  - Scene: the `BackdropBlur` primitive (bounds, content mask, corner radii, `sigma` in device
+    pixels, opacity, and a linear mask as a layer's). Its kind orders first, so what was
+    painted behind it draws before it and the element's own background, painted after it,
+    shares its draw order and draws on it; each blur is a `SceneBatch::BackdropBlurs` of its
+    own (`batches()` leaves it out for renderers without the effect).
+  - Style: `backdrop_blur(radius)`; `Style::paint` paints it before the background. An
+    element with an offscreen layer of its own (a mask, a layer opacity, a filter) paints it
+    just before the layer, with the layer's linear mask and opacity, so the blur reads what is
+    behind the layer.
+  - DirectX: at the batch, copies the blur's bounds from the target it is drawing into (the
+    window's, or a layer's), blurs the copy with R3's two-pass Gaussian reading the edge's
+    pixels beyond the region (`layer_blur_clamp`), and draws it back through the layer
+    composite with a rounded-rectangle coverage (`layer_corner_radii`), the content mask,
+    the mask and the opacity. A pass that holds a blur skips the opaque pre-pass, so nothing
+    in front of the blur is in it.
+  - Metal and wgpu (`554f9bd`): at the batch the pass ends; a horizontal pass reads the region
+    straight from the target (edge pixels repeated) into a pooled texture, a vertical pass
+    finishes the blur, and a new pass loads the target and composites it through the layer
+    composite with rounded-rectangle coverage, the mask and the opacity. A window frame whose
+    drawable can't be read (Metal's framebuffer-only drawable, a wgpu surface or WebGL2
+    canvas without copy usage) draws into a pooled texture first and is composited onto it.
+    A scene with a blur skips the opaque pre-pass there too. A blur whose bounds miss its
+    content mask, or whose opacity is zero, is skipped. The web's Canvas2D fallback draws
+    none.
+  - Coverage rounds by the element's own bounds (`layer_rounded_bounds` on DirectX), so a
+    blur cut by its target keeps the cut edge square.
+  - Tests: `scene::tests::a_backdrop_blur_draws_between_what_is_behind_and_what_is_in_front`;
+    `gpui_platform::windows_headless_tests` (`blurs_what_is_behind_an_element`,
+    `a_masked_backdrop_blur_fades_with_its_mask`,
+    `a_blur_cut_by_the_window_rounds_only_its_own_corners`) and
+    `backdrop_blur_headless_tests` (macOS, Linux); `gpui_apple`'s and `gpui_wgpu`'s
+    layer tests (a rounded panel, a masked fade, a blur inside a layer).
 - **R3 (offscreen layers), as built:**
   - Scene: `push_offscreen`/`pop_offscreen` build a layer's content as a scene of its
     own (nested layers live in their parent's content), composited through a
@@ -300,6 +326,19 @@ Each patch lands before the components that need it.
   - Tests: `gpui_platform::windows_headless_tests` (a scene rendered with no window, pixel
     checked; an element found by its accessible name and debug selector, clicked through the
     platform's input path, and the next frame read back).
+  - On macOS, `headless_text_system()` makes Core Text's text system on its own
+    (`gpui_macos::headless_text_system`), so a headless context opens off the main thread, as
+    `cargo test` runs it.
+  - The painted element tree (`painted.rs`, `test-support`): with
+    `Window::set_record_painted_elements(true)`, each frame records, in paint order, every
+    styled element at the point it paints its children (`Interactivity::paint`), with
+    `TextLayout::paint`'s text and images' and SVGs' sources, into `Frame::painted_elements`;
+    `Window::painted_elements` reads the last frame's. A `PaintedElement` carries its parent,
+    kind, id path, debug selector, declared role and `aria_label`, bounds and visible bounds,
+    opacity (with its ancestors') and its own, fill and border as painted (forced colors
+    applied), border widths, radii, shadows, blurs, text, text color and style, and hover,
+    press and focus. Views reused from a cached frame record only when redrawn, so a tool
+    refreshes before the frame it reads. Test: `painted::tests`.
 - **R27 (layout direction), as built:**
   - `Window::request_layout` resolves each node's direction: its own `text_direction`, else
     the nearest one an ancestor set while layout is requested (`Interactivity::request_layout`
