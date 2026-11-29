@@ -81,7 +81,9 @@ Use the Rust toolchain in [`rust-toolchain.toml`](rust-toolchain.toml); it
 matches the pinned Zed revision. On Linux, enable `gpui_platform`'s `wayland`
 and `x11` features; on macOS, its `font-kit` feature (GPUI's Core Text text
 system: without it macOS draws no text). `examples/consumer/Cargo.toml` shows
-both.
+both. Linux builds also need GStreamer for media playback: on Debian and Ubuntu,
+`libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base
+gstreamer1.0-plugins-good gstreamer1.0-libav`.
 
 ## Accessibility and right to left
 

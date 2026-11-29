@@ -39,6 +39,14 @@ gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "554f9bd
 # Browser files (fork patch R8), for wasm builds only.
 gpui_web = { git = "https://github.com/lukasgeciauskas/zed", rev = "554f9bd090ed01cc35623b499ca1f64e86d459e6", default-features = false }
 
+# The media engine on Linux (rustryx-primitives' `media`): GStreamer's bindings. The
+# libraries themselves (1.14 or later, LGPL, linked dynamically) and their plugins come
+# from the system: libgstreamer1.0-dev, libgstreamer-plugins-base1.0-dev and the
+# base, good and libav plugin packages.
+gstreamer = "0.25"
+gstreamer-app = "0.25"
+gstreamer-video = "0.25"
+
 rustryx = { path = "crates/rustryx" }
 rustryx-theme = { path = "crates/rustryx-theme" }
 rustryx-primitives = { path = "crates/rustryx-primitives" }

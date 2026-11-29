@@ -517,9 +517,10 @@
     code intends (a 0.75 gap for fills, stroke width plus twice the gap for strokes),
     which a browser may not resolve in SVG attributes.
 
-- **Media playback (M13).** Linux has no media engine (it needs a GStreamer dependency,
-  which waits for the owner's approval): MediaPlayer and Lightbox video report "This
-  media can't be played" there. The macOS (AVFoundation) and web backends have only run
+- **Media playback (M13).** Linux has no media engine yet: MediaPlayer and Lightbox video
+  report "This media can't be played" there. Its dependency is in (the owner approved
+  GStreamer on 2026-11-29: `gstreamer`, `gstreamer-app` and `gstreamer-video`, Linux
+  only, with the system's GStreamer and plugins); the backend itself is still to build. The macOS (AVFoundation) and web backends have only run
   in CI's build and tests, not with real media on screen. No hidden cursor while idle, no system media controls for
   AudioPlayer, captions from local paths or `data:` URLs only, and container queries
   apply a frame after a resize.

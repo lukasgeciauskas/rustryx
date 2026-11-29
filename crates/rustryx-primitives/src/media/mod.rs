@@ -42,6 +42,8 @@ use gpui::{
     SharedString, Size, Styled as _, StyledImage as _, Task, div, img,
 };
 
+#[cfg(all(test, target_os = "linux"))]
+mod gstreamer_check;
 #[cfg(test)]
 mod tests;
 

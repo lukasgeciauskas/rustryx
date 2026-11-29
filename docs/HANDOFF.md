@@ -38,6 +38,12 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
   display as a tool window that never takes focus (`WindowOptions::offscreen`). The owner
   plays full-screen games while sessions run: never launch the gallery or another windowed
   program any other way, and tell helpers the same.
+- **Linux on this machine:** WSL's Ubuntu 24.04 (WSL 1) has Rust 1.100.0 (rustup), the
+  build tools, GPUI's Linux libraries, GStreamer 1.24 with the base, good, bad and libav
+  plugins, GTK 4.14, Mesa's software Vulkan, ffmpeg and Hunspell's en_US. Build there with
+  the target directory in WSL's home (the Windows filesystem is slow from WSL 1):
+  `wsl -d Ubuntu -- bash -lc 'cd "/mnt/c/Users/lukas/Desktop/CodingProjects/Rust Rewrite/Astryx Rust" && CARGO_TARGET_DIR=~/rustryx-target cargo test --locked -p rustryx-primitives'`.
+  WSL 1 has no GPU and no display: headless runs draw on Mesa's software Vulkan.
 - **Repository:** https://github.com/lukasgeciauskas/rustryx, public (made public for
   unlimited Actions minutes).
   Upstream Astryx (the specification) is at `../Astryx`.
@@ -46,7 +52,7 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
 
 | What | Waits for |
 |---|---|
-| A media engine on Linux (MediaPlayer and Lightbox video report "can't be played" there) | The owner's approval of a GStreamer dependency |
+| A media engine on Linux (MediaPlayer and Lightbox video report "can't be played" there) | Building the GStreamer backend (approved 2026-11-29; the crates and CI's packages are in) |
 | Native date and time pickers on Linux (`Native` shows the Astryx surface there; GPUI has no toolkit on Linux) | Fork patch R16 built and checked on Linux (a GTK picker) |
 
 ## The owner's standing instructions
@@ -323,10 +329,14 @@ time:
 - **`rustfmt` on a crate root formats every module it declares.** Format the files you
   changed, not `gpui.rs` or `lib.rs`, or unrelated files join the commit.
 - **In the fork, `aria_label` is the name; `a11y_name` is R15's `aria_id`.**
+- **WSL 1 can't finish a systemd upgrade.** Installing GTK's development packages upgrades
+  systemd, whose setup calls `systemd-sysusers`, which needs a lock WSL 1 lacks ("Failed to
+  take /etc/passwd lock"). Its users already exist, so with `systemd-sysusers` swapped for
+  a no-op during `dpkg --configure -a` and put back after, dpkg ends clean.
 
 ## Next
 
-- Every milestone of the plan is done. What is left is carried: the Linux media engine (waiting for the owner's decision on
-  GStreamer), native pickers on Linux, a mirrored edge for backdrop blur (Chromium's; every
+- Every milestone of the plan is done. What is left is carried: the Linux media engine
+  (GStreamer, approved; the backend is to build), native pickers on Linux (GTK 4), a mirrored edge for backdrop blur (Chromium's; every
   renderer repeats the edge pixels), and the GPUI limits KNOWN_ISSUES lists.
   `docs/MAINTENANCE.md` is the monthly Zed and upstream update.
