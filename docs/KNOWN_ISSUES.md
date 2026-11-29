@@ -57,6 +57,9 @@
   - Single-line fields right-align their text right to left; multiline fields (TextArea,
     CodeEditor) keep their lines left-aligned, and no text is reordered for bidirectional
     runs (see "Inline text flow").
+  - Right-aligned truncated text keeps its end and cuts its start (GPUI truncates the side
+    away from its alignment); a browser right to left shows the start and ends it in the
+    ellipsis.
 
 - **Forced colors are Chromium's rules at paint time (fork patch R25, M15).** GPUI has no
   CSS cascade, so: a text run whose color equals the inherited one counts as inherited and
@@ -107,6 +110,10 @@
   the scroll region; touch input stands in for a coarse pointer, which takes the boundary
   out of pointer reach but leaves its keyboard resize. An unbounded column's announced
   maximum is the window's width (upstream's window extent).
+
+- **A Table's row focus stays inside the table.** The row's focus handle is made where the
+  body row renders and is not passed to plugins or row hooks, so a page that reveals a row's
+  actions on focus (upstream's inbox template) keeps a focus handle of its own on the row.
 
 - **Table virtualization in GPUI.** Windowed rows scroll in the table's own region, which
   takes its height from the table's parent (give the table a sized parent); a plugin that

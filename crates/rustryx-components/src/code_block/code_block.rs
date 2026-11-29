@@ -756,12 +756,16 @@ impl RenderOnce for CodeBlock {
                 Some((_, _, content)) if kind != Some(DiffLineKind::Header) => content[i].as_str(),
                 _ => line,
             };
-            let line_rtl =
-                rustryx_i18n::first_strong_direction(line_text).is_some_and(|d| d.is_rtl());
+            let line_dir = rustryx_i18n::first_strong_direction(line_text);
+            let line_rtl = line_dir.is_some_and(|d| d.is_rtl());
+            // A line with a left-to-right strong character starts on the left even right to
+            // left (`dir="auto"`); one with none follows the page.
+            let line_ltr = line_dir.is_some_and(|d| !d.is_rtl());
             let content = div()
                 .min_w_0()
                 .when(!self.wrapped, |d| d.whitespace_nowrap())
                 .when(line_rtl, |d| d.text_right())
+                .when(line_ltr, |d| d.text_left())
                 .child(content);
             let selector = format!("{}-line-{number}", self.id);
             let mut row = div()
