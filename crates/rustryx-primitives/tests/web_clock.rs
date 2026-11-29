@@ -21,7 +21,10 @@ const ALLOWED: &[(&str, &str)] = &[
     // File modification times for `cargo xtask dev`, native only.
     ("apps/gallery/src/live_themes.rs", "native file watching"),
     // A headless run's CPU time per frame; the crate never builds for the browser.
-    ("crates/rustryx-headless/src/run.rs", "native-only headless runs"),
+    (
+        "crates/rustryx-headless/src/run.rs",
+        "native-only headless runs",
+    ),
     // This file.
     ("crates/rustryx-primitives/tests/web_clock.rs", "this check"),
 ];
