@@ -248,6 +248,10 @@ pub struct TableRenderProps {
     pub style: StyleRefinement,
     /// Changes to the table element: handlers, attributes.
     pub hooks: Vec<ElementHook>,
+    /// Changes to the body row group, before its rows join it. Upstream plugins reach
+    /// the `<tbody>` through the table's DOM (`tBodies[0]`); Table Infinity clips it
+    /// under the header.
+    pub body_hooks: Vec<ElementHook>,
 }
 
 /// The header row's props: its cells, built.
@@ -430,6 +434,11 @@ pub struct ScrollWrapperProps {
     pub fade_off_end: bool,
 }
 
+/// Upstream `scrollWrapper`: builds the container around the table element from the
+/// plugins' wrapper props and the table, in place of the table's own scroll region.
+pub type ScrollWrapperFn =
+    Rc<dyn Fn(ScrollWrapperProps, AnyElement, &mut Window, &mut App) -> AnyElement>;
+
 /// A table plugin (upstream `TablePlugin<T>`): every transform is optional
 /// and receives what the plugins before it produced.
 #[allow(unused_variables)]
@@ -437,6 +446,14 @@ pub trait TablePlugin<T> {
     /// The row model its body transforms keep (`Flat` for one product row
     /// per item). A body transform without one makes the model `Custom`.
     fn row_model(&self) -> Option<RowModel> {
+        None
+    }
+
+    /// The direction the table lays out in, when the plugin fixes it. Upstream sets a
+    /// `dir` attribute on the frame its `transformTableContext` wraps the table in, which
+    /// the table's layout inherits; here the table and everything it renders read it.
+    /// The first plugin with one decides.
+    fn direction(&self) -> Option<rustryx_i18n::Direction> {
         None
     }
 

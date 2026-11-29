@@ -180,3 +180,52 @@ fn scrolling_sideways_mounts_columns_and_keeps_pinned_ones(cx: &mut TestAppConte
     assert!(!shown(cx, "t-header-c5"));
     assert!(shown(cx, "t-header-c0"), "a pinned column stays mounted");
 }
+
+// ---- The hooks a two-axis window builds on (lab Table Infinity) ----------------------
+
+/// A plugin that fixes the direction and clips the body.
+struct Fixed;
+
+impl TablePlugin<Record> for Fixed {
+    fn direction(&self) -> Option<rustryx_i18n::Direction> {
+        Some(rustryx_i18n::Direction::Rtl)
+    }
+
+    fn transform_table(
+        &self,
+        mut props: TableRenderProps,
+        _: &mut Window,
+        _: &mut App,
+    ) -> TableRenderProps {
+        props.body_hooks.push(Box::new(|body| {
+            body.debug_selector(|| "clipped-body".into())
+        }));
+        props
+    }
+}
+
+#[gpui::test]
+fn a_scroll_wrapper_replaces_the_region_and_a_plugin_fixes_the_direction(cx: &mut TestAppContext) {
+    let cx = host(cx, 600., |_, _| {
+        Table::new("t")
+            .data(many(3))
+            .columns([TableColumn::new("id"), TableColumn::new("name")])
+            .id_key("id")
+            .plugin("fixed", Fixed)
+            .scroll_wrapper(|props, table, _, _| {
+                let mut el = div()
+                    .id("wrapper")
+                    .debug_selector(|| "wrapper".into())
+                    .overflow_hidden();
+                el.style().refine(&props.style);
+                el.child(table).into_any_element()
+            })
+            .into_any_element()
+    });
+    let wrapper = bounds(cx, "wrapper");
+    assert!(wrapper.contains(&bounds(cx, "t-row-sr0").center()));
+    // The body hook ran on the body row group.
+    assert!(bounds(cx, "clipped-body").contains(&bounds(cx, "t-row-sr2").center()));
+    // Right to left under the plugin: the first column holds the right edge.
+    assert!(bounds(cx, "t-header-id").left() > bounds(cx, "t-header-name").left());
+}

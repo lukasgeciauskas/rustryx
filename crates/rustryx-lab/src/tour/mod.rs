@@ -18,8 +18,12 @@
 //!   backdrop dims the page around it.
 //! - **Focus and keyboard** (FR14–FR16): without a backdrop a step never holds the keyboard:
 //!   its callout comes right before its anchor in the Tab order (through an empty focus
-//!   entry), and Escape ends the tour only while focus is in the callout or on the anchor.
+//!   entry), and Escape ends the tour only while focus is in the callout or on the anchor;
+//!   elsewhere it goes to the layer beneath (the dialog or popover that holds the anchor).
 //!   With a backdrop the step is modal. Focus follows the tour, not the app.
+//! - **Layers** (FR6): a callout beside an anchor in a dialog or a popover, and a centered
+//!   step, draw above that layer (for a centered step, the top-most layer open as it
+//!   started); a layer that opens later draws above the step.
 
 mod anchor;
 
@@ -47,7 +51,7 @@ use rustryx_components::focus::{focus_ring, with_forced_border};
 use rustryx_components::icon::{Icon, IconSize};
 use rustryx_components::text::{Heading, HeadingLevel, Text, TextColor, TextType};
 use rustryx_i18n::{LogicalStyled, use_direction};
-use rustryx_primitives::layer::MODAL_DEPTH;
+use rustryx_primitives::layer::{MODAL_DEPTH, OpenLayer, topmost_layer};
 use rustryx_primitives::size::ElementSize;
 use rustryx_primitives::{
     FocusNext, FocusPrevious, LayerAlign, LayerOptions, Placement, Politeness, announce,
@@ -430,10 +434,6 @@ enum Host {
     Center,
 }
 
-/// A deferred draw above every modal: a centered step, a backdrop step and a step whose
-/// anchor is in another layer show above the layers that opened before them.
-const TOP_DEPTH: usize = MODAL_DEPTH + 50;
-
 /// A Tour's own state, kept between frames.
 pub(crate) struct TourState {
     known_ids: Vec<SharedString>,
@@ -476,6 +476,12 @@ pub(crate) struct TourState {
     /// Where focus goes if the Tour stops drawing while focus is in its callout.
     release_target: Option<ReturnTarget>,
     focus_in_callout: bool,
+    /// Set while the Tour reads the layer stack: its own layers are then not present, so
+    /// they do not count.
+    reading_stack: Rc<Cell<bool>>,
+    /// The layer a centered step shows above, read as the start (the count) began: the
+    /// top-most layer then open, or none. Read again when that layer closes.
+    center_over: Option<(u64, Option<OpenLayer>)>,
 }
 
 impl TourState {
@@ -541,6 +547,8 @@ impl TourState {
             host: None,
             release_target: None,
             focus_in_callout: false,
+            reading_stack: Rc::default(),
+            center_over: None,
         }
     }
 
@@ -1506,26 +1514,38 @@ impl RenderOnce for Tour {
         };
 
         // Escape ends the tour: with a backdrop from anywhere; without one only while focus
-        // is in the callout, or on or inside the anchor (FR14, AST-116 FR15).
-        let present = backdrop
-            || in_callout
-            || anchor_scope
-                .as_ref()
-                .is_some_and(|scope| scope.contains_focused(window, cx));
+        // is in the callout, or on or inside the anchor (FR14, AST-116 FR15). Elsewhere the
+        // step is not present, and the press goes to the layer beneath it (upstream
+        // `isPresent`, asked at press time).
+        let reading = state.read(cx).reading_stack.clone();
+        let present = {
+            let (reading, region, scope) = (reading.clone(), region.clone(), anchor_scope.clone());
+            move |window: &Window, cx: &App| {
+                !reading.get()
+                    && (backdrop
+                        || region.contains_focused(window, cx)
+                        || scope
+                            .as_ref()
+                            .is_some_and(|scope| scope.contains_focused(window, cx)))
+            }
+        };
+        let escape = on_end.clone();
+        let on_escape =
+            move |window: &mut Window, cx: &mut App| escape(TourEndReason::Escape, window, cx);
         let mut root = root.children(tour_place_entry);
         match host {
             Host::Anchor(_) => {
                 // In the Tour's layer: a deferred draw under the layers the anchor opens,
-                // and a dismissal region only while it takes Escape.
-                let escape = on_end.clone();
+                // and a dismissal region that takes Escape while it is present.
                 root = root
-                    .when(present, |el| {
-                        el.child(layer_dismissal(
+                    .child(
+                        layer_dismissal(
                             ElementId::Name(format!("{key}-escape").into()),
                             div(),
-                            move |window, cx| escape(TourEndReason::Escape, window, cx),
-                        ))
-                    })
+                            on_escape,
+                        )
+                        .is_present(present),
+                    )
                     .child(
                         div()
                             .id("tour-flow")
@@ -1533,23 +1553,29 @@ impl RenderOnce for Tour {
                     );
             }
             Host::AnchorAbove(_) | Host::Center => {
-                let escape = on_end.clone();
-                let scope = anchor_scope.clone();
-                let region = region.clone();
+                // FR6: above the layer the step shows over, the anchor's or, for a centered
+                // step, the top-most one open as it started, and below a layer that opens
+                // later, as upstream's top layer stacks. A backdrop step is modal.
+                let over = match host {
+                    Host::AnchorAbove(_) => anchor
+                        .as_ref()
+                        .and_then(|a| a.layer_depth(window, cx))
+                        .unwrap_or(0),
+                    _ => center_over(&state, &reading, window, cx)
+                        .and_then(|layer| layer.depth())
+                        .unwrap_or(0),
+                };
+                let depth = if backdrop {
+                    (over + 1).max(MODAL_DEPTH)
+                } else {
+                    over + 1
+                };
                 root = root.child(
                     div().id("tour-top").child(
-                        layer(overlay, move |window, cx| {
-                            let present = backdrop
-                                || region.contains_focused(window, cx)
-                                || scope
-                                    .as_ref()
-                                    .is_some_and(|s| s.contains_focused(window, cx));
-                            if present {
-                                escape(TourEndReason::Escape, window, cx);
-                            }
-                        })
-                        .light_dismiss(false)
-                        .min_depth(TOP_DEPTH),
+                        layer(overlay, on_escape)
+                            .light_dismiss(false)
+                            .min_depth(depth)
+                            .is_present(present),
                     ),
                 );
             }
@@ -1567,6 +1593,32 @@ impl TourState {
             .unwrap_or_else(|| shown.step.clone())
             .anchor
     }
+}
+
+/// The layer a centered step shows above (upstream: the latest open modal it starts in,
+/// and the top layer above every layer open then): the window's top-most layer as the
+/// step started, the Tour's own left out; read again when that layer closes, as upstream's
+/// tour leaves a host that closes. `None` when no layer was open.
+fn center_over(
+    state: &Entity<TourState>,
+    reading: &Cell<bool>,
+    window: &Window,
+    cx: &mut App,
+) -> Option<OpenLayer> {
+    let start = state.read(cx).starts;
+    let kept = state
+        .read(cx)
+        .center_over
+        .clone()
+        .filter(|(at, layer)| *at == start && layer.as_ref().is_none_or(OpenLayer::is_open));
+    if let Some((_, layer)) = kept {
+        return layer;
+    }
+    reading.set(true);
+    let top = topmost_layer(window, cx);
+    reading.set(false);
+    state.update(cx, |s, _| s.center_over = Some((start, top.clone())));
+    top
 }
 
 /// How the ring around the anchor paints (upstream \`styles.ring\`).

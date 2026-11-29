@@ -1200,15 +1200,16 @@ pub(crate) const GRIP_SLOT: &str = crate::icon::LIST_REORDER_HANDLE;
 /// A handle's grip (AST-103 DEC-8): the theme's `list-reorder-handle` icon, else the
 /// shared `drag` icon at the `sm` size, in the handle's color, decoration that assistive
 /// technology never reaches; `None` when the theme maps the slot to nothing (the handle
-/// keeps its name, its place, its target and its drag).
+/// keeps its name, its place, its target and its drag). The slot's size and variant
+/// change only the icon, centred on the grip's box: the handle's box, its target and the
+/// room rows keep for it stay the same.
 pub(crate) fn grip_icon(cx: &App) -> Option<crate::icon::Icon> {
-    crate::icon::component_icon(
+    crate::icon::component_slot_icon(
         GRIP_SLOT,
         "",
-        crate::icon::IconSource::Named("drag".into()),
+        crate::icon::ResolvedComponentIcon::new("drag").size(crate::icon::IconSize::Sm),
         cx,
     )
-    .map(|source| crate::icon::Icon::new(source).size(crate::icon::IconSize::Sm))
 }
 
 /// Where a handle sits in its item and how it shows (upstream `ListReorderHandleProps`'

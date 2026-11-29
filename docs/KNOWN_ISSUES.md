@@ -490,14 +490,18 @@
   - An interrupted PageControl window slide restarts from where it is drawn without its
     velocity; CircleCheckIndicator fades its colors only when given an `id`.
 
-- **Tour, where GPUI differs (M18).** A callout above a dialog or popover that holds its
-  anchor draws above every modal, and Escape there does not pass to the layer beneath
-  while focus is elsewhere in that layer (both wait on layer presence and depth in
-  `rustryx-primitives`); the empty tab stop that hands focus to the callout sits before
-  the member a step points at, not before a toolbar's or tab list's single tab stop;
-  focus follows a show action into a layer it opened when the anchor appeared during the
-  action; scrolling an anchor into view covers its nearest scroll region only; titles are
-  text.
+- **Tour, where GPUI differs (M18).** Layers stack by depth, not by the order they open:
+  with a step's anchor inside a modal dialog, another dialog opened later from the page
+  draws below the step (one opened from inside that dialog draws above it). The empty tab
+  stop that hands focus to the callout sits before the member a step points at, not before
+  a toolbar's or tab list's single tab stop; focus follows a show action into a layer it
+  opened when the anchor appeared during the action; scrolling an anchor into view covers
+  its nearest scroll region only; titles are text.
+- **Table Infinity (M18).** The Rust Table counts the header in `aria-rowcount`, so the
+  hook passes the row count where upstream passes the count plus one (both expose
+  1,000,000,001); the hook keeps its own cells on one line with an ellipsis, since the
+  Table's truncate mode cuts only its default text cells; a touch pan does not scroll the
+  cells, as upstream listens to the wheel only.
 - **Reorder handles (M18).** A mouse drop the app does not apply glides back where
   upstream puts the rows back at once; under Reduce Motion a drop lands at once (upstream
   cross-fades it from the release).

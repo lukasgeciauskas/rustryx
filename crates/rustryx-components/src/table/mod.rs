@@ -61,9 +61,9 @@ pub use pagination::{
 pub use parts::{TableBody, TableCell, TableFooter, TableHeader, TableHeaderCell, TableRow};
 pub use plugin::{
     BodyCellProps, BodyRowProps, CellPin, ElementHook, HeaderCellProps, HeaderRowProps, PinEdge,
-    PlanRow, RowAction, RowKind, RowModel, RowPaint, ScrollWrapperProps, SyntheticRow,
-    SyntheticRowFn, SyntheticRowProps, TableContextAction, TableContextActions, TableMode,
-    TablePlugin, TableRenderContext, TableRenderProps, TableRowContext, WholeRowOwner,
+    PlanRow, RowAction, RowKind, RowModel, RowPaint, ScrollWrapperFn, ScrollWrapperProps,
+    SyntheticRow, SyntheticRowFn, SyntheticRowProps, TableContextAction, TableContextActions,
+    TableMode, TablePlugin, TableRenderContext, TableRenderProps, TableRowContext, WholeRowOwner,
 };
 pub use row_expansion::{
     EXPANSION_COLUMN_KEY, PanelVariant, TableRowExpansion, USE_TABLE_ROW_EXPANSION_DOC,

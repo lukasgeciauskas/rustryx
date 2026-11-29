@@ -27,7 +27,7 @@ use rustryx_theme::{ThemeStyled, current};
 use web_time::Instant;
 
 use crate::button::{ButtonVariant, IconButton};
-use crate::icon::{Icon, IconColor, IconSize, IconSource, component_icon};
+use crate::icon::{Icon, IconColor, IconSize, ResolvedComponentIcon, component_slot_icon};
 use crate::scrollable_area::fade::{FadeScrollbar, scroll_edge_fades};
 use crate::syntax_theme::{highlighted_line, syntax_colors, syntax_theme};
 
@@ -502,17 +502,14 @@ impl RenderOnce for CodeBlock {
             } else {
                 "copy"
             };
-            let icon = component_icon(
+            let icon = component_slot_icon(
                 CODE_BLOCK_COPY,
                 if copied && !failed { "copied" } else { "idle" },
-                IconSource::from(fallback),
+                ResolvedComponentIcon::new(fallback).size(IconSize::Sm),
                 cx,
             );
             let glyph = match icon {
-                Some(source) => Icon::new(source)
-                    .size(IconSize::Sm)
-                    .color(IconColor::Inherit)
-                    .into_any_element(),
+                Some(icon) => icon.color(IconColor::Inherit).into_any_element(),
                 // The slot hides the glyph only; the control keeps its size and name.
                 None => div().size(px(16.)).into_any_element(),
             };

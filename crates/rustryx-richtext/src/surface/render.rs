@@ -40,7 +40,7 @@ use rustryx_components::button::{ButtonVariant, IconButton};
 use rustryx_components::choice::{CheckboxList, CheckboxListItem};
 use rustryx_components::code_block::CODE_BLOCK_COPY;
 use rustryx_components::content::Blockquote;
-use rustryx_components::icon::{Icon, IconColor, IconSize, IconSource, component_icon};
+use rustryx_components::icon::{IconColor, IconSize, ResolvedComponentIcon, component_slot_icon};
 use rustryx_components::item::ItemDensity;
 use rustryx_components::list::{
     List as CoreList, ListCounterGroup, ListEdge, ListItem as CoreListItem, ListMarker, ListStyle,
@@ -853,17 +853,14 @@ fn render_code(
         .is_some_and(|at| now.saturating_duration_since(at) < COPY_FEEDBACK);
     let copy_button = {
         let fallback = if copied { "check" } else { "copy" };
-        let icon = component_icon(
+        let icon = component_slot_icon(
             CODE_BLOCK_COPY,
             if copied { "copied" } else { "idle" },
-            IconSource::from(fallback),
+            ResolvedComponentIcon::new(fallback).size(IconSize::Sm),
             app,
         );
         let glyph = match icon {
-            Some(source) => Icon::new(source)
-                .size(IconSize::Sm)
-                .color(IconColor::Inherit)
-                .into_any_element(),
+            Some(icon) => icon.color(IconColor::Inherit).into_any_element(),
             None => div().size(px(16.)).into_any_element(),
         };
         let label_text = if copied {

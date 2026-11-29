@@ -76,4 +76,5 @@ pub const REGISTRY: &[ComponentDoc] = &[
     crate::three_d::THREE_D_SCATTER_GL_DOC,
     crate::three_d::THREE_D_SURFACE_DOC,
     crate::media_player::MEDIA_PLAYER_DOC,
+    crate::table_infinity::USE_TABLE_INFINITY_VIRTUALIZATION_DOC,
 ];

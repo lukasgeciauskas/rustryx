@@ -59,6 +59,8 @@ pub(crate) struct AnchorRecord {
     pub(crate) entry: Option<FocusHandle>,
     /// The layer the anchor was drawn in, as a layer-scoped value.
     layer: Option<LayerScoped<AnchorLayer>>,
+    /// The depth of that layer on the window's stack (0 on the page).
+    depth: usize,
 }
 
 #[derive(Default)]
@@ -85,6 +87,7 @@ fn record_mut<'a>(name: &SharedString, window: &Window, cx: &'a mut App) -> &'a 
                 scope,
                 entry: None,
                 layer: None,
+                depth: 0,
             },
         );
     }
@@ -163,6 +166,16 @@ impl TourAnchor {
     /// Puts `entry` right before the element in the Tab order for this frame.
     pub(crate) fn place_entry(&self, entry: &FocusHandle, window: &Window, cx: &mut App) {
         record_mut(&self.0, window, cx).entry = Some(entry.clone());
+    }
+
+    /// The depth of the layer the anchor was drawn in (0 on the page), while it is in the
+    /// document: a callout above that layer takes a greater one.
+    pub(crate) fn layer_depth(&self, window: &Window, cx: &App) -> Option<usize> {
+        let record = cx
+            .try_global::<Anchors>()
+            .and_then(|a| a.0.get(&key(&self.0, window)))?;
+        record.alive.upgrade()?;
+        Some(record.depth)
     }
 
     /// Whether the anchor sits in the layer of the element rendering now (a dialog or a
@@ -252,6 +265,8 @@ impl Element for TourAnchorElement {
         cx: &mut App,
     ) -> (LayoutId, ()) {
         self.scroll = use_context::<ScrollRoot>(cx).map(|root| root.0);
+        let depth = rustryx_primitives::layer_depth(cx);
+        record_mut(&self.anchor.0, window, cx).depth = depth;
         // The anchor's layer, kept as a value: the provider pushes it while its child
         // renders. The element is not drawn.
         let mut capture = provide_in_layer(AnchorLayer, CaptureLayer(self.anchor.0.clone()), cx)

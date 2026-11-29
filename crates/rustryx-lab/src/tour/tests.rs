@@ -1328,3 +1328,320 @@ fn fr14_tab_wraps_through_a_focus_region_and_the_callout(cx: &mut TestAppContext
     keys(cx, "shift-tab");
     assert!(in_callout(cx));
 }
+
+// --- FR6, FR14: a step and the layers around it -----------------------------------------
+
+/// What holds the step's anchor, open before the step starts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Holder {
+    /// A modal Dialog.
+    Dialog,
+    /// A non-modal layer, as a popover is.
+    Popover,
+}
+
+/// A layer open before the step (`holder`), whose content holds a control and the
+/// step's anchor; a step beside that anchor, or a centered one; and a modal Dialog that
+/// opens after the step (`later`).
+struct LayerPage {
+    holder: Option<Holder>,
+    anchored: bool,
+    later: bool,
+    active: Option<SharedString>,
+    start: FocusHandle,
+    apply: FocusHandle,
+    log: Log,
+}
+
+impl Render for LayerPage {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let apply = TourAnchor::new("apply");
+        let this = cx.entity().downgrade();
+        let close = |entry: &'static str, closes: fn(&mut LayerPage)| {
+            let (log, this) = (self.log.clone(), this.clone());
+            move |_: &mut Window, cx: &mut App| {
+                log.borrow_mut().push(entry.to_string());
+                this.update(cx, |p, cx| {
+                    closes(p);
+                    cx.notify();
+                })
+                .ok();
+            }
+        };
+        let content = div()
+            .debug_selector(|| "holder-content".into())
+            .flex()
+            .gap(px(16.))
+            .p(px(16.))
+            .child(
+                div()
+                    .id("start-in-holder")
+                    .debug_selector(|| "start-in-holder".into())
+                    .track_focus(&self.start)
+                    .w(px(80.))
+                    .h(px(32.)),
+            )
+            .child(
+                apply
+                    .wrap(
+                        div()
+                            .id("apply")
+                            .debug_selector(|| "apply".into())
+                            .track_focus(&self.apply)
+                            .w(px(80.))
+                            .h(px(32.)),
+                    )
+                    .focus(&self.apply),
+            );
+        let holder = self.holder.map(|holder| match holder {
+            Holder::Dialog => {
+                let close = close("holder:close", |p| p.holder = None);
+                rustryx_components::overlay::Dialog::new("holder", true)
+                    .on_open_change(move |open, window, cx| {
+                        if !open {
+                            close(window, cx);
+                        }
+                    })
+                    .child(content)
+                    .into_any_element()
+            }
+            Holder::Popover => layer(content, close("holder:close", |p| p.holder = None))
+                .anchor(point(px(40.), px(120.)), gpui::Anchor::TopLeft)
+                .light_dismiss(false)
+                .into_any_element(),
+        });
+        // Before the Tour in the tree: the order it draws in is the stack's, not the tree's.
+        let later = self.later.then(|| {
+            let close = close("later:close", |p| p.later = false);
+            rustryx_components::overlay::Dialog::new("later", true)
+                .on_open_change(move |open, window, cx| {
+                    if !open {
+                        close(window, cx);
+                    }
+                })
+                .child(
+                    div()
+                        .debug_selector(|| "later-content".into())
+                        .w(px(200.))
+                        .h(px(100.)),
+                )
+        });
+        let step = if self.anchored {
+            TourStep::new("apply", "Apply step").anchor(&apply)
+        } else {
+            TourStep::new("welcome", "Welcome step")
+        };
+        let (log, this_end) = (self.log.clone(), this.clone());
+        div()
+            .size_full()
+            .children(holder)
+            .children(later)
+            .child(Tour::new(
+                "tour",
+                vec![step],
+                self.active.clone(),
+                |_, _, _| {},
+                move |reason, _, cx| {
+                    log.borrow_mut().push(format!("end:{}", reason.as_str()));
+                    this_end
+                        .update(cx, |p, cx| {
+                            p.active = None;
+                            cx.notify();
+                        })
+                        .ok();
+                },
+            ))
+    }
+}
+
+/// A [`LayerPage`] with `holder` open, then its step started.
+fn open_layers(
+    cx: &mut TestAppContext,
+    holder: Option<Holder>,
+    anchored: bool,
+) -> (Entity<LayerPage>, &mut VisualTestContext) {
+    cx.update(|cx| {
+        rustryx_theme::init(cx);
+        rustryx_primitives::focus::init(cx);
+        set_reduced_motion(true, cx);
+    });
+    let (page, cx) = cx.add_window_view(|_, cx| LayerPage {
+        holder,
+        anchored,
+        later: false,
+        active: None,
+        start: cx.focus_handle().tab_stop(true),
+        apply: cx.focus_handle().tab_stop(true),
+        log: Log::default(),
+    });
+    cx.update(|window, _| {
+        window.activate_window();
+        window.set_record_painted_elements(true);
+    });
+    settle(cx);
+    let step = if anchored { "apply" } else { "welcome" };
+    layer_page(&page, cx, |p| p.active = Some(step.into()));
+    assert!(drawn(cx, "tour-callout"), "the step shows");
+    (page, cx)
+}
+
+fn layer_page(
+    page: &Entity<LayerPage>,
+    cx: &mut VisualTestContext,
+    f: impl FnOnce(&mut LayerPage),
+) {
+    cx.update(|_, cx| {
+        page.update(cx, |p, cx| {
+            f(p);
+            cx.notify();
+        })
+    });
+    settle(cx);
+}
+
+fn layer_log(page: &Entity<LayerPage>, cx: &mut VisualTestContext) -> Vec<String> {
+    cx.update(|_, cx| page.read(cx).log.borrow().clone())
+}
+
+/// Whether the last frame painted `below` before `above`, so `above` shows over it.
+fn paints_above(cx: &mut VisualTestContext, above: &str, below: &str) -> bool {
+    let painted = cx.update(|window, _| window.painted_elements().to_vec());
+    let at = |name: &str| {
+        painted
+            .iter()
+            .position(|e| e.selector.as_deref() == Some(name))
+            .unwrap_or_else(|| panic!("{name} was not painted"))
+    };
+    at(above) > at(below)
+}
+
+fn page_focus(page: &Entity<LayerPage>, cx: &mut VisualTestContext) -> (FocusHandle, FocusHandle) {
+    cx.update(|_, cx| {
+        let p = page.read(cx);
+        (p.start.clone(), p.apply.clone())
+    })
+}
+
+fn above_its_layer(cx: &mut TestAppContext, holder: Holder) {
+    let (_, cx) = open_layers(cx, Some(holder), true);
+    let state = tour_state();
+    let host = cx.update(|_, cx| state.read(cx).host.clone());
+    assert_eq!(host, Some(Host::AnchorAbove("apply".into())));
+    assert!(
+        paints_above(cx, "tour-callout", "holder-content"),
+        "the callout shows over the layer that holds its anchor"
+    );
+}
+
+#[gpui::test]
+fn fr6_a_step_beside_an_anchor_in_a_dialog_draws_above_the_dialog(cx: &mut TestAppContext) {
+    above_its_layer(cx, Holder::Dialog);
+}
+
+#[gpui::test]
+fn fr6_a_step_beside_an_anchor_in_a_popover_draws_above_the_popover(cx: &mut TestAppContext) {
+    above_its_layer(cx, Holder::Popover);
+}
+
+fn later_dialog_above(cx: &mut TestAppContext, holder: Option<Holder>, anchored: bool) {
+    let (page, cx) = open_layers(cx, holder, anchored);
+    layer_page(&page, cx, |p| p.later = true);
+    assert!(
+        paints_above(cx, "later-content", "tour-callout"),
+        "the later dialog shows over the step"
+    );
+    // Focus is in the later dialog: its Escape closes it, and the tour keeps running.
+    let state = tour_state();
+    let region = cx.update(|_, cx| state.read(cx).region.clone());
+    assert!(!cx.update(|window, cx| region.contains_focused(window, cx)));
+    keys(cx, "escape");
+    assert_eq!(layer_log(&page, cx), ["later:close"]);
+    assert!(shown(cx).is_some());
+}
+
+#[gpui::test]
+fn fr6_a_dialog_opened_after_a_step_in_a_popover_draws_above_it(cx: &mut TestAppContext) {
+    later_dialog_above(cx, Some(Holder::Popover), true);
+}
+
+#[gpui::test]
+fn fr6_a_dialog_opened_after_a_centered_step_draws_above_it(cx: &mut TestAppContext) {
+    later_dialog_above(cx, None, false);
+}
+
+#[gpui::test]
+fn fr6_a_centered_step_shows_above_the_dialog_open_as_it_starts_until_it_closes(
+    cx: &mut TestAppContext,
+) {
+    let (page, cx) = open_layers(cx, Some(Holder::Dialog), false);
+    let state = tour_state();
+    let host = cx.update(|_, cx| state.read(cx).host.clone());
+    assert_eq!(host, Some(Host::Center));
+    assert!(
+        paints_above(cx, "tour-callout", "holder-content"),
+        "above the dialog that was open as the step started"
+    );
+    // The dialog closes: the step no longer shows over it, so a dialog that opens later
+    // shows over the step.
+    layer_page(&page, cx, |p| p.holder = None);
+    layer_page(&page, cx, |p| p.later = true);
+    assert!(paints_above(cx, "later-content", "tour-callout"));
+}
+
+fn escape_beneath(cx: &mut TestAppContext, holder: Holder, anchored: bool) {
+    let (page, cx) = open_layers(cx, Some(holder), anchored);
+    let (start, _) = page_focus(&page, cx);
+    focus(cx, &start);
+    keys(cx, "escape");
+    assert_eq!(
+        layer_log(&page, cx),
+        ["holder:close"],
+        "the layer beneath takes the press"
+    );
+}
+
+#[gpui::test]
+fn fr14_escape_goes_to_the_dialog_beneath_while_focus_is_elsewhere_in_it(cx: &mut TestAppContext) {
+    escape_beneath(cx, Holder::Dialog, true);
+}
+
+#[gpui::test]
+fn fr14_escape_goes_to_the_popover_beneath_while_focus_is_elsewhere_in_it(cx: &mut TestAppContext) {
+    escape_beneath(cx, Holder::Popover, true);
+}
+
+#[gpui::test]
+fn fr14_escape_goes_to_the_dialog_beneath_a_centered_step_while_focus_is_in_the_dialog(
+    cx: &mut TestAppContext,
+) {
+    escape_beneath(cx, Holder::Dialog, false);
+}
+
+/// Escape with focus on the anchor (`on_anchor`) or in the callout ends the tour.
+fn escape_ends(cx: &mut TestAppContext, holder: Holder, anchored: bool, on_anchor: bool) {
+    let (page, cx) = open_layers(cx, Some(holder), anchored);
+    let target = if on_anchor {
+        page_focus(&page, cx).1
+    } else {
+        let state = tour_state();
+        cx.update(|_, cx| state.read(cx).heading.clone())
+    };
+    focus(cx, &target);
+    keys(cx, "escape");
+    assert_eq!(layer_log(&page, cx), ["end:escape"]);
+}
+
+#[gpui::test]
+fn fr14_escape_ends_a_step_in_a_dialog_from_its_anchor(cx: &mut TestAppContext) {
+    escape_ends(cx, Holder::Dialog, true, true);
+}
+
+#[gpui::test]
+fn fr14_escape_ends_a_step_in_a_popover_from_its_callout(cx: &mut TestAppContext) {
+    escape_ends(cx, Holder::Popover, true, false);
+}
+
+#[gpui::test]
+fn fr14_escape_ends_a_centered_step_above_a_dialog_from_its_callout(cx: &mut TestAppContext) {
+    escape_ends(cx, Holder::Dialog, false, false);
+}

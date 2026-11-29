@@ -3,10 +3,10 @@
 pub mod examples;
 mod slots;
 
-pub use slots::component_icon;
 pub use slots::{
-    ComponentIconChoice, LIST_REORDER_HANDLE, TABLE_ROW_EXPAND, TABLE_SORT_INDICATOR,
-    clear_component_icon, set_component_icon,
+    ComponentIconChoice, ComponentIconRequest, LIST_REORDER_HANDLE, ResolvedComponentIcon,
+    TABLE_ROW_EXPAND, TABLE_SORT_INDICATOR, TIMESTAMP_COPY, clear_component_icon, component_icon,
+    component_slot_icon, resolve_component_icon, set_component_icon,
 };
 
 use gpui::{
@@ -57,6 +57,18 @@ impl IconSize {
             IconSize::Md => rems(1.25),
             IconSize::Lg => rems(1.5),
         }
+    }
+
+    /// The size upstream names `name` (`xsm`, `sm`, `md` or `lg`); `None` for any
+    /// other name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "xsm" => IconSize::Xsm,
+            "sm" => IconSize::Sm,
+            "md" => IconSize::Md,
+            "lg" => IconSize::Lg,
+            _ => return None,
+        })
     }
 
     /// The upstream name of the size: `xsm`, `sm`, `md` or `lg`.

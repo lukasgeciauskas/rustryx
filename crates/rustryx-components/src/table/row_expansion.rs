@@ -30,7 +30,7 @@ use super::plugin::{
 use crate::animated_layout::adopt::{indicator_turn, reveal_content};
 use crate::animated_layout::{AnimatedLayout, use_edge_reveal};
 use crate::doc::{ComponentDoc, PropMapping, RustApi};
-use crate::icon::{Icon, IconSize, TABLE_ROW_EXPAND, component_icon};
+use crate::icon::{IconSize, ResolvedComponentIcon, TABLE_ROW_EXPAND, component_slot_icon};
 
 /// The chevron column's key.
 pub const EXPANSION_COLUMN_KEY: &str = "__expansion";
@@ -227,17 +227,14 @@ impl RenderOnce for ExpansionChevron {
             window,
             cx,
         );
-        if let Some(icon) = component_icon(TABLE_ROW_EXPAND, state, "chevronRight".into(), cx) {
+        let own = ResolvedComponentIcon::new("chevronRight").size(IconSize::Xsm);
+        if let Some(icon) = component_slot_icon(TABLE_ROW_EXPAND, state, own, cx) {
             let (base, quarter) = if rtl {
                 (std::f32::consts::PI, -std::f32::consts::FRAC_PI_2)
             } else {
                 (0., std::f32::consts::FRAC_PI_2)
             };
-            el = el.child(
-                Icon::new(icon)
-                    .size(IconSize::Xsm)
-                    .rotation(base + quarter * turn),
-            );
+            el = el.child(icon.rotation(base + quarter * turn));
         }
         el
     }

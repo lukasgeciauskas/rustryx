@@ -403,6 +403,14 @@ mod smoke {
     use super::super::{MediaBackend, MediaEventKind, MediaKind, MediaSource};
     use super::MediaEngineBackend;
 
+    /// The engine tests take turns: several media engines decoding at once on parallel test
+    /// threads starve each other past the tests' time budgets.
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn turn() -> std::sync::MutexGuard<'static, ()> {
+        TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     /// Reads the backend until `done` holds, gathering its events.
     fn until(
         backend: &mut MediaEngineBackend,
@@ -433,6 +441,7 @@ mod smoke {
 
     #[test]
     fn media_foundation_loads_and_plays_a_wav_file() {
+        let _turn = turn();
         if on_ci() {
             return;
         }
@@ -500,6 +509,7 @@ mod smoke {
 
     #[test]
     fn frames_of_an_uncompressed_avi_reach_a_gpui_image() {
+        let _turn = turn();
         if on_ci() {
             return;
         }
@@ -530,9 +540,19 @@ mod smoke {
         assert!(backend.play());
         let start = Instant::now();
         let mut frame = None;
-        while frame.is_none() && start.elapsed() < Duration::from_secs(10) {
+        // Under load Media Foundation can hand over a black frame before the first decoded
+        // one: wait for a frame with a picture.
+        let pictured = |frame: &Option<super::super::MediaFrame>| match frame {
+            Some(super::super::MediaFrame::Image(image)) => image
+                .as_bytes(0)
+                .is_some_and(|bytes| bytes.chunks(4).any(|px| px[..3] != [0, 0, 0])),
+            _ => false,
+        };
+        while !pictured(&frame) && start.elapsed() < Duration::from_secs(10) {
             seen.extend(backend.take_events());
-            frame = backend.take_frame();
+            if let Some(next) = backend.take_frame() {
+                frame = Some(next);
+            }
             std::thread::sleep(Duration::from_millis(15));
         }
         let Some(super::super::MediaFrame::Image(image)) = frame else {
@@ -555,6 +575,7 @@ mod smoke {
 
     #[test]
     fn an_h264_mp4_with_sound_plays_with_its_frames() {
+        let _turn = turn();
         if on_ci() {
             return;
         }
@@ -602,6 +623,7 @@ mod smoke {
 
     #[test]
     fn media_foundation_reports_a_source_it_cannot_play() {
+        let _turn = turn();
         let dir = std::env::temp_dir().join(format!("astryx-media-broken-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("broken.wav");

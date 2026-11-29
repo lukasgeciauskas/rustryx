@@ -20,7 +20,7 @@ use rustryx_theme::current;
 use super::model::{TableColumn, TableColumnAlign, TableRecord, TableValue, iso_date, js_number};
 use super::plugin::{HeaderCellProps, TableContextAction, TableContextActions, TablePlugin};
 use crate::doc::{ComponentDoc, PropMapping, RustApi};
-use crate::icon::{Icon, IconColor, IconSize, TABLE_SORT_INDICATOR, component_icon};
+use crate::icon::{IconColor, IconSize, TABLE_SORT_INDICATOR, component_slot_icon};
 
 /// A sort direction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -285,16 +285,19 @@ fn sort_control<T>(
         Some(SortDirection::Descending) => "arrowDown",
         None => "arrowsUpDown",
     };
-    let icon = component_icon(TABLE_SORT_INDICATOR, state, fallback.into(), cx).map(|source| {
-        let wrapper = div().flex().flex_none().items_center().h(px(0.)).child(
-            Icon::new(source)
-                .size(IconSize::Xsm)
-                .color(if direction.is_some() {
-                    IconColor::Accent
-                } else {
-                    IconColor::Secondary
-                }),
-        );
+    // The slot's choice over the indicator's own icon and size (upstream `ComponentIcon`).
+    let own = crate::icon::ResolvedComponentIcon::new(fallback).size(IconSize::Xsm);
+    let icon = component_slot_icon(TABLE_SORT_INDICATOR, state, own, cx).map(|icon| {
+        let wrapper = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(px(0.))
+            .child(icon.color(if direction.is_some() {
+                IconColor::Accent
+            } else {
+                IconColor::Secondary
+            }));
         if direction.is_none() && !focused {
             wrapper.opacity(0.35).group_hover(group, |s| s.opacity(1.))
         } else {

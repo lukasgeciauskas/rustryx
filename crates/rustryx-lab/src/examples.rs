@@ -78,6 +78,7 @@ pub const SECTIONS: &[Section] = &[
     section!("RefreshControl", refresh_control),
     section!("TransferList", transfer_list),
     section!("ListInput", list_input),
+    section!("TableInfinity", table_infinity),
     section!("RadialChart", radial),
     section!("SankeyChart", sankey),
     section!("Chat additions", chat),

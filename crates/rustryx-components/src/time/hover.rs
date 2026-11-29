@@ -15,7 +15,7 @@ use rustryx_theme::current;
 use web_time::Instant;
 
 use crate::button::{ButtonVariant, IconButton};
-use crate::icon::{Icon, IconSize};
+use crate::icon::IconSize;
 use crate::layout::VisuallyHidden;
 use rustryx_primitives::ElementSize;
 
@@ -246,7 +246,18 @@ fn copy_button(
         )
     };
     let announcement = i18n.t("@astryx.timestamp.copied");
-    IconButton::new(button_id, label, Icon::new(icon).size(IconSize::Sm))
+    // The theme's `timestamp-copy` slot over the row's own icon; a hidden glyph keeps the
+    // button, its size and its name.
+    let glyph: gpui::AnyElement = match crate::icon::component_slot_icon(
+        crate::icon::TIMESTAMP_COPY,
+        if copied { "copied" } else { "idle" },
+        crate::icon::ResolvedComponentIcon::new(icon).size(IconSize::Sm),
+        cx,
+    ) {
+        Some(icon) => gpui::IntoElement::into_any_element(icon),
+        None => gpui::IntoElement::into_any_element(gpui::Styled::size(gpui::div(), gpui::px(16.))),
+    };
+    IconButton::new(button_id, label, glyph)
         .variant(ButtonVariant::Ghost)
         .size(ElementSize::Sm)
         .tooltip(tooltip)

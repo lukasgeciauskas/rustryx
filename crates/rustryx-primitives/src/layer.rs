@@ -10,6 +10,11 @@
 //! - closes on Escape (`EscapeBehavior::Close`), or swallows it (`Block`);
 //! - closes on a press outside it and outside the layers nested in it.
 //!
+//! A layer that is drawn but not on screen in the sense that matters (upstream
+//! `isPresent`, asked at press time) is skipped: the press goes to the layer beneath it.
+//! [`layer_depth`] reads the depth content renders at, and [`topmost_layer`] the layer an
+//! Escape would reach, so a surface can order itself against another layer.
+//!
 //! [`anchored_layer`] wraps a trigger without changing its layout and draws a
 //! layer on one side of it, placed by [`crate::anchored::position_layer`].
 //! Focus trapping and entrance motion come with the components that need
@@ -42,11 +47,19 @@ pub enum EscapeBehavior {
 
 type Dismiss = Rc<dyn Fn(&mut Window, &mut App)>;
 
+/// Whether a layer is on screen right now, asked at press time (upstream `isPresent`).
+type PresentFn = Rc<dyn Fn(&Window, &App) -> bool>;
+
 struct Entry {
-    depth: usize,
+    /// Its rank on the stack: nesting depth, or the least depth it asked for. A layer
+    /// keeps its place (`seq`) when its depth changes, as upstream's re-registration does
+    /// (an in-flow region registers again instead).
+    depth: Cell<usize>,
     seq: u64,
     escape: Cell<EscapeBehavior>,
     dismiss: RefCell<Dismiss>,
+    /// Asked at press time; none means drawn is present.
+    present: RefCell<Option<PresentFn>>,
     /// Where it was drawn last frame, in window coordinates.
     bounds: Cell<Option<Bounds<Pixels>>>,
     /// Pressing these does not count as outside (the trigger).
@@ -65,10 +78,37 @@ impl WindowStack {
         self.entries.retain(|entry| entry.strong_count() > 0);
         self.entries.iter().filter_map(Weak::upgrade).collect()
     }
+}
 
-    fn topmost(&mut self) -> Option<Rc<Entry>> {
-        self.live().into_iter().max_by_key(|e| (e.depth, e.seq))
+impl Entry {
+    /// Where it ranks: nesting depth, then registration order.
+    fn rank(&self) -> (usize, u64) {
+        (self.depth.get(), self.seq)
     }
+
+    /// Upstream `isPresentEntry`: whether it is on screen, asked now.
+    fn is_present(&self, window: &Window, cx: &App) -> bool {
+        let present = self.present.borrow().clone();
+        present.is_none_or(|present| present(window, cx))
+    }
+}
+
+/// Upstream `topPresentEntry`: the top-most present layer of `stack`. The stack is not
+/// borrowed while presence is asked.
+fn top_present(stack: &RefCell<WindowStack>, window: &Window, cx: &App) -> Option<Rc<Entry>> {
+    let live = stack.borrow_mut().live();
+    live.into_iter()
+        .filter(|e| e.is_present(window, cx))
+        .max_by_key(|e| e.rank())
+}
+
+/// Whether `point` is on a layer drawn above `entry` on the stack, present or not: a press
+/// there is not outside `entry`.
+fn above_contains(stack: &RefCell<WindowStack>, entry: &Entry, point: Point<Pixels>) -> bool {
+    let live = stack.borrow_mut().live();
+    live.iter()
+        .filter(|e| e.rank() > entry.rank())
+        .any(|e| e.bounds.get().is_some_and(|b| b.contains(&point)))
 }
 
 #[derive(Default)]
@@ -94,7 +134,7 @@ fn window_stack(window: &Window, cx: &mut App) -> Rc<RefCell<WindowStack>> {
             return;
         }
         let Some(stack) = weak.upgrade() else { return };
-        let top = stack.borrow_mut().topmost();
+        let top = top_present(&stack, window, cx);
         if let Some(top) = top
             && top.escape.get() == EscapeBehavior::Close
         {
@@ -132,6 +172,56 @@ pub fn has_open_layer(window: &Window, cx: &App) -> bool {
         .is_some_and(|stack| !stack.borrow_mut().live().is_empty())
 }
 
+/// How deep in layers the content rendering now is (upstream `useLayerDepth`): 0 outside
+/// every layer, else the depth of the innermost layer, or [`layer_dismissal`] region, it
+/// sits in. A layer's depth ranks it on the stack and orders its draw, so a surface that
+/// must show above the layer some content sits in takes this depth plus one as its
+/// [`Layer::min_depth`]. Read it during render.
+pub fn layer_depth(cx: &App) -> usize {
+    use_context::<LayerDepth>(cx).map_or(0, |d| d.0)
+}
+
+/// A layer open on a window's stack, held without keeping it open (see [`topmost_layer`]).
+#[derive(Clone)]
+pub struct OpenLayer(Weak<Entry>);
+
+impl OpenLayer {
+    /// Its depth on the stack while it is open (drawn in the last frame), `None` once it
+    /// has closed. A surface that must show above it takes this depth plus one as its
+    /// [`Layer::min_depth`].
+    pub fn depth(&self) -> Option<usize> {
+        self.0.upgrade().map(|entry| entry.depth.get())
+    }
+
+    /// Whether it is still open: drawn in the last frame.
+    pub fn is_open(&self) -> bool {
+        self.0.strong_count() > 0
+    }
+}
+
+impl PartialEq for OpenLayer {
+    fn eq(&self, other: &Self) -> bool {
+        Weak::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for OpenLayer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("OpenLayer").field(&self.depth()).finish()
+    }
+}
+
+/// The top-most present layer of `window` (upstream `topPresentEntry`), the one an Escape
+/// would reach now; `None` when no layer is on screen.
+pub fn topmost_layer(window: &Window, cx: &App) -> Option<OpenLayer> {
+    let stack = cx
+        .try_global::<LayerStacks>()?
+        .0
+        .get(&window.window_handle().window_id())?
+        .clone();
+    top_present(&stack, window, cx).map(|entry| OpenLayer(Rc::downgrade(&entry)))
+}
+
 /// Draws `content`, the layer's surface, as a layer that `on_dismiss`
 /// closes. Keep rendering it while the layer is open; stop to close it.
 ///
@@ -153,6 +243,7 @@ pub fn layer(
         depth: 0,
         min_depth: 0,
         light_dismiss: true,
+        present: None,
     }
 }
 
@@ -167,6 +258,7 @@ pub struct Layer {
     depth: usize,
     min_depth: usize,
     light_dismiss: bool,
+    present: Option<PresentFn>,
 }
 
 impl Layer {
@@ -198,9 +290,20 @@ impl Layer {
     }
 
     /// The least depth the layer takes: a surface with a stacking order of its own
-    /// (a stack of bottom sheets) ranks its layers by it, above their nesting.
+    /// (a stack of bottom sheets) ranks its layers by it, above their nesting. A layer
+    /// whose depth changes while it is open keeps its place among the layers of its
+    /// depth.
     pub fn min_depth(mut self, depth: usize) -> Self {
         self.min_depth = self.min_depth.max(depth);
+        self
+    }
+
+    /// Upstream `isPresent`: whether the layer is on screen, asked at press time. While
+    /// it answers `false` the stack skips it: Escape and outside presses go to the layer
+    /// beneath, and it dismisses on neither. A press on it is still not outside the
+    /// layers beneath it.
+    pub fn is_present(mut self, present: impl Fn(&Window, &App) -> bool + 'static) -> Self {
+        self.present = Some(Rc::new(present));
         self
     }
 
@@ -213,6 +316,30 @@ impl Layer {
 }
 
 struct Registration(Rc<Entry>);
+
+/// Puts a new entry on `window`'s stack, above the layers registered before it.
+fn register(
+    depth: usize,
+    escape: EscapeBehavior,
+    dismiss: &Dismiss,
+    window: &mut Window,
+    cx: &mut App,
+) -> Rc<Entry> {
+    let stack = window_stack(window, cx);
+    let mut stack = stack.borrow_mut();
+    let entry = Rc::new(Entry {
+        depth: Cell::new(depth),
+        seq: stack.next_seq,
+        escape: Cell::new(escape),
+        dismiss: RefCell::new(dismiss.clone()),
+        present: RefCell::new(None),
+        bounds: Cell::new(None),
+        inside: RefCell::new(Vec::new()),
+    });
+    stack.next_seq += 1;
+    stack.entries.push(Rc::downgrade(&entry));
+    entry
+}
 
 /// A layer's place on the stack, kept between its prepaint and paint.
 pub struct LayerState(Rc<Entry>);
@@ -313,23 +440,13 @@ impl Element for Layer {
         let id = id.expect("layers have an element id");
         let entry = window.with_element_state::<Registration, _>(id, |registration, window| {
             let registration = registration.unwrap_or_else(|| {
-                let stack = window_stack(window, cx);
-                let mut stack = stack.borrow_mut();
-                let entry = Rc::new(Entry {
-                    depth: self.depth,
-                    seq: stack.next_seq,
-                    escape: Cell::new(self.escape),
-                    dismiss: RefCell::new(self.dismiss.clone()),
-                    bounds: Cell::new(None),
-                    inside: RefCell::new(Vec::new()),
-                });
-                stack.next_seq += 1;
-                stack.entries.push(Rc::downgrade(&entry));
-                Registration(entry)
+                Registration(register(self.depth, self.escape, &self.dismiss, window, cx))
             });
             let entry = registration.0.clone();
+            entry.depth.set(self.depth);
             entry.escape.set(self.escape);
             *entry.dismiss.borrow_mut() = self.dismiss.clone();
+            *entry.present.borrow_mut() = self.present.clone();
             *entry.inside.borrow_mut() = std::mem::take(&mut self.inside);
             (entry, registration)
         });
@@ -394,18 +511,20 @@ impl Element for Layer {
                 return;
             }
             let Some(entry) = entry.upgrade() else { return };
-            let live = stack.borrow_mut().live();
-            let Some(top) = live.iter().max_by_key(|e| (e.depth, e.seq)) else {
+            let Some(top) = top_present(&stack, window, cx) else {
                 return;
             };
-            if !Rc::ptr_eq(top, &entry) {
+            if !Rc::ptr_eq(&top, &entry) {
                 return;
             }
             // Inside this layer, or a layer above it in the stack, or a
             // registered trigger: not outside.
             let position = event.position;
             let contains = |e: &Rc<Entry>| e.bounds.get().is_some_and(|b| b.contains(&position));
-            if contains(&entry) || entry.inside.borrow().iter().any(|b| b.contains(&position)) {
+            if contains(&entry)
+                || entry.inside.borrow().iter().any(|b| b.contains(&position))
+                || above_contains(&stack, &entry, position)
+            {
                 return;
             }
             let dismiss = entry.dismiss.borrow().clone();
@@ -437,6 +556,7 @@ pub struct AnchoredLayer {
     depth: usize,
     light_dismiss: bool,
     match_anchor_width: bool,
+    present: Option<PresentFn>,
 }
 
 /// Told the trigger's and the placed layer's boxes each frame, in window px.
@@ -458,6 +578,7 @@ pub fn anchored_layer(id: impl Into<ElementId>, trigger: impl IntoElement) -> An
         depth: 0,
         light_dismiss: true,
         match_anchor_width: false,
+        present: None,
     }
 }
 
@@ -484,6 +605,13 @@ impl AnchoredLayer {
     /// (upstream `hasLightDismiss`); on by default.
     pub fn light_dismiss(mut self, light_dismiss: bool) -> Self {
         self.light_dismiss = light_dismiss;
+        self
+    }
+
+    /// Upstream `isPresent`: whether the layer is on screen, asked at press time; see
+    /// [`Layer::is_present`].
+    pub fn is_present(mut self, present: impl Fn(&Window, &App) -> bool + 'static) -> Self {
+        self.present = Some(Rc::new(present));
         self
     }
 
@@ -561,25 +689,15 @@ impl Element for AnchoredLayer {
         let id = id.expect("anchored layers have an element id");
         let escape = self.escape;
         let depth = self.depth;
+        let present = self.present.clone();
         let entry = window.with_element_state::<Registration, _>(id, |registration, window| {
-            let registration = registration.unwrap_or_else(|| {
-                let stack = window_stack(window, cx);
-                let mut stack = stack.borrow_mut();
-                let entry = Rc::new(Entry {
-                    depth,
-                    seq: stack.next_seq,
-                    escape: Cell::new(escape),
-                    dismiss: RefCell::new(dismiss.clone()),
-                    bounds: Cell::new(None),
-                    inside: RefCell::new(Vec::new()),
-                });
-                stack.next_seq += 1;
-                stack.entries.push(Rc::downgrade(&entry));
-                Registration(entry)
-            });
+            let registration = registration
+                .unwrap_or_else(|| Registration(register(depth, escape, &dismiss, window, cx)));
             let entry = registration.0.clone();
+            entry.depth.set(depth);
             entry.escape.set(escape);
             *entry.dismiss.borrow_mut() = dismiss.clone();
+            *entry.present.borrow_mut() = present;
             (entry, registration)
         });
         // The software keyboard's cap, from the frame that measured it (upstream
@@ -694,16 +812,16 @@ fn dismiss_on_outside_press(entry: &Rc<Entry>, window: &mut Window, cx: &mut App
             return;
         }
         let Some(entry) = entry.upgrade() else { return };
-        let live = stack.borrow_mut().live();
-        let Some(top) = live.iter().max_by_key(|e| (e.depth, e.seq)) else {
+        let Some(top) = top_present(&stack, window, cx) else {
             return;
         };
-        if !Rc::ptr_eq(top, &entry) {
+        if !Rc::ptr_eq(&top, &entry) {
             return;
         }
         let position = event.position;
         let inside = entry.bounds.get().is_some_and(|b| b.contains(&position))
-            || entry.inside.borrow().iter().any(|b| b.contains(&position));
+            || entry.inside.borrow().iter().any(|b| b.contains(&position))
+            || above_contains(&stack, &entry, position);
         if inside {
             return;
         }
@@ -743,7 +861,7 @@ impl LayerDismissalHandle {
             return false;
         };
         let stack = window_stack(window, cx);
-        let top = stack.borrow_mut().topmost();
+        let top = top_present(&stack, window, cx);
         top.is_some_and(|top| Rc::ptr_eq(&top, &entry))
     }
 
@@ -769,7 +887,7 @@ impl LayerDismissalHandle {
         let stack = window_stack(window, cx);
         let live = stack.borrow_mut().live();
         live.iter()
-            .filter(|e| (e.depth, e.seq) > (entry.depth, entry.seq))
+            .filter(|e| e.rank() > entry.rank())
             .any(|e| e.bounds.get().is_some_and(|b| b.contains(&point)))
     }
 
@@ -798,6 +916,7 @@ pub fn layer_dismissal(
         dismiss: Rc::new(on_dismiss),
         escape: EscapeBehavior::Close,
         handle: None,
+        present: None,
     }
 }
 
@@ -808,12 +927,21 @@ pub struct LayerDismissal {
     dismiss: Dismiss,
     escape: EscapeBehavior,
     handle: Option<LayerDismissalHandle>,
+    present: Option<PresentFn>,
 }
 
 impl LayerDismissal {
     /// Upstream `escapeBehavior`: what Escape does while the region is top-most.
     pub fn escape(mut self, behavior: EscapeBehavior) -> Self {
         self.escape = behavior;
+        self
+    }
+
+    /// Upstream `isPresent`: whether the region is on screen, asked at press time. While
+    /// it answers `false` the stack skips it: an Escape goes to the layer beneath, and
+    /// [`LayerDismissalHandle::is_topmost`] answers `false`.
+    pub fn is_present(mut self, present: impl Fn(&Window, &App) -> bool + 'static) -> Self {
+        self.present = Some(Rc::new(present));
         self
     }
 
@@ -854,27 +982,15 @@ impl Element for LayerDismissal {
         let id = id.expect("dismissal regions have an element id");
         let escape = self.escape;
         let dismiss = self.dismiss.clone();
+        let present = self.present.clone();
         let entry = window.with_element_state::<Registration, _>(id, |registration, window| {
             let registration = registration
-                .filter(|r| r.0.depth == depth)
-                .unwrap_or_else(|| {
-                    let stack = window_stack(window, cx);
-                    let mut stack = stack.borrow_mut();
-                    let entry = Rc::new(Entry {
-                        depth,
-                        seq: stack.next_seq,
-                        escape: Cell::new(escape),
-                        dismiss: RefCell::new(dismiss.clone()),
-                        bounds: Cell::new(None),
-                        inside: RefCell::new(Vec::new()),
-                    });
-                    stack.next_seq += 1;
-                    stack.entries.push(Rc::downgrade(&entry));
-                    Registration(entry)
-                });
+                .filter(|r| r.0.depth.get() == depth)
+                .unwrap_or_else(|| Registration(register(depth, escape, &dismiss, window, cx)));
             let entry = registration.0.clone();
             entry.escape.set(escape);
             *entry.dismiss.borrow_mut() = dismiss.clone();
+            *entry.present.borrow_mut() = present;
             (entry, registration)
         });
         if let Some(handle) = &self.handle {
@@ -1072,3 +1188,7 @@ impl KeyboardClearance {
         position
     }
 }
+
+#[cfg(test)]
+#[path = "layer_tests.rs"]
+mod tests;

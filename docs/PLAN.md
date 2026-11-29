@@ -1447,6 +1447,17 @@ The remaining primitives:
       forced-colors edge with a hidden last child; EmptyState inside a live region;
       `createResizable`'s `collapsedLabel`; lab Table Infinity windowing both axes; the
       vi-VN catalog.
+    - Done (2026-11-29): stage 1 (`2b81b20`: the stray PNGs gone, `tools/browser-check.mjs`,
+      the docs' stale facts); stage 2 (the fork rebased on Zed `06e8349` with no conflicts,
+      the old tip tagged `astryx-2026-11-29`, GPUI pinned at `2537b1d`; 584 GPUI tests and
+      the DirectX headless pixel tests pass); stage 3 (the re-export, with the manifest
+      exporter reading default-exported docs, which had left the new
+      `useTableInfinityVirtualization` out; every item above ported, with Intl's date range
+      forms exported for 80 locales and matched exactly in all of them; the Tour on layer
+      presence and depth; component icon slots taking a theme's size and variant, with
+      `code-block-copy` and `timestamp-copy`). Upstream's `createResizable` exists in
+      the port as `use_resizable`'s options (no separate factory), so `collapsedLabel`
+      waits on that factory (M21).
 - **M19 Linux parity.**
   - Stage 1, the GStreamer media engine (`rustryx-primitives/src/media/linux.rs`):
     `playbin` with an `appsink` video sink (BGRA frames into GPUI images) and the default

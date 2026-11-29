@@ -32,6 +32,7 @@ pub mod stat;
 pub mod svg_icon;
 pub mod tab_bar;
 pub mod tab_bar_more_list;
+pub mod table_infinity;
 pub mod three_d;
 pub mod tour;
 pub mod transfer_list;

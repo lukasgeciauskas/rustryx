@@ -22,30 +22,82 @@ use rustryx_theme::authoring::contrast::contrast_ratio;
 use rustryx_theme::{Appearance, Pointer, ResolvedTheme, Theme, ThemeMode};
 
 use crate::doc::{ComponentDoc, PropMapping, RustApi};
-use crate::icon::IconSource;
 use crate::icon::{
-    ComponentIconChoice, LIST_REORDER_HANDLE, TABLE_ROW_EXPAND, TABLE_SORT_INDICATOR,
-    set_component_icon,
+    ComponentIconChoice, ComponentIconRequest, IconSize, IconSource, LIST_REORDER_HANDLE,
+    TABLE_ROW_EXPAND, TABLE_SORT_INDICATOR, set_component_icon,
 };
 use rustryx_theme::authoring::define::{
     DefinedTheme, ThemeComponentIcon, ThemeComponentIconRequest,
 };
 
 /// The component icon slots this crate draws, by name.
-const SLOTS: [&str; 3] = [TABLE_SORT_INDICATOR, TABLE_ROW_EXPAND, LIST_REORDER_HANDLE];
+const SLOTS: [&str; 5] = [
+    TABLE_SORT_INDICATOR,
+    TABLE_ROW_EXPAND,
+    LIST_REORDER_HANDLE,
+    crate::code_block::CODE_BLOCK_COPY,
+    crate::icon::TIMESTAMP_COPY,
+];
 
-/// What a theme's request draws: its icon, nothing, or the component's own.
-fn request_choice(request: &ThemeComponentIconRequest) -> ComponentIconChoice {
+/// Upstream `isIconName`: a built-in meaning, the names core draws that no component or
+/// library owns (no `<namespace>:` prefix).
+fn is_icon_name(name: &str) -> bool {
+    !name.contains(':') && rustryx_icons::CORE_ICONS.contains(&name)
+}
+
+/// Upstream `warnMalformedRequest`: one development warning for each malformed field,
+/// which the component keeps its own value for.
+fn warn_malformed(slot: &str, prefix: &str, value: &str, suffix: &str) {
+    let problem = format!("{prefix} \"{value}\"{suffix}");
+    rustryx_primitives::dev_warn_once(&format!("component-icons:{slot}:{problem}"), || {
+        format!(
+            "Icon: componentIcons[\"{slot}\"] {problem}. The component keeps its own value for that field."
+        )
+    });
+}
+
+/// What a theme's request draws (upstream `applyComponentIconRequest`'s checks): each
+/// field it sets, over the component's own. An unknown icon, a variant the theme does not
+/// list, and an unsupported size are left out, with one development warning each.
+fn request_choice(
+    slot: &str,
+    request: &ThemeComponentIconRequest,
+    variants: Option<&Vec<String>>,
+) -> ComponentIconChoice {
+    let mut choice = ComponentIconRequest::default();
     match &request.icon {
-        Some(Some(icon)) => ComponentIconChoice::Icon(IconSource::Named(icon.clone().into())),
-        Some(None) => ComponentIconChoice::Hidden,
-        None => ComponentIconChoice::Fallback,
+        Some(Some(icon)) if is_icon_name(icon) => {
+            choice.icon = Some(Some(IconSource::Named(icon.clone().into())));
+        }
+        Some(Some(icon)) => warn_malformed(slot, "requests the unknown icon", icon, ""),
+        Some(None) => choice.icon = Some(None),
+        None => {}
     }
+    if let Some(variant) = &request.variant {
+        if variants.is_some_and(|listed| listed.contains(variant)) {
+            choice.variant = Some(variant.clone().into());
+        } else {
+            warn_malformed(
+                slot,
+                "requests the variant",
+                variant,
+                ", which the theme does not list",
+            );
+        }
+    }
+    if let Some(size) = &request.size {
+        match IconSize::from_name(size) {
+            Some(size) => choice.size = Some(size),
+            None => warn_malformed(slot, "requests the unsupported size", size, ""),
+        }
+    }
+    ComponentIconChoice::Request(choice)
 }
 
 /// Gives the component icon slots a defined theme's `componentIcons` (upstream
 /// `defineTheme({componentIcons})`, which a Theme applies to its subtree). Here the
-/// slots are the app's, so call it when the theme becomes the app's theme. A slot
+/// slots are the app's, so call it when the theme becomes the app's theme. A request
+/// carries its icon, variant and size to the slot, each over the component's own; a slot
 /// this crate does not draw is skipped; a state a by-state entry does not list keeps
 /// the component's own icon.
 pub fn apply_component_icons(theme: &DefinedTheme, cx: &mut App) {
@@ -53,25 +105,42 @@ pub fn apply_component_icons(theme: &DefinedTheme, cx: &mut App) {
         let Some(slot) = SLOTS.into_iter().find(|known| *known == slot) else {
             continue;
         };
-        match value.clone() {
+        let variants = theme.icon_variants.as_ref();
+        match value {
+            // A shared name is a request for that icon (upstream `{icon: value}`).
             ThemeComponentIcon::Icon(icon) => {
-                let choice = ComponentIconChoice::Icon(IconSource::Named(icon.into()));
+                let request = ThemeComponentIconRequest {
+                    icon: Some(Some(icon.clone())),
+                    ..ThemeComponentIconRequest::default()
+                };
+                let choice = request_choice(slot, &request, variants);
                 set_component_icon(slot, move |_| choice.clone(), cx);
             }
             ThemeComponentIcon::Hidden => {
                 set_component_icon(slot, |_| ComponentIconChoice::Hidden, cx);
             }
             ThemeComponentIcon::Request(request) => {
-                let choice = request_choice(&request);
+                let choice = request_choice(slot, request, variants);
                 set_component_icon(slot, move |_| choice.clone(), cx);
             }
             ThemeComponentIcon::ByState(states) => {
+                let choices: HashMap<String, ComponentIconChoice> = states
+                    .iter()
+                    .map(|(state, request)| {
+                        let choice = match request {
+                            Some(request) => request_choice(slot, request, variants),
+                            None => ComponentIconChoice::Hidden,
+                        };
+                        (state.to_string(), choice)
+                    })
+                    .collect();
                 set_component_icon(
                     slot,
-                    move |state| match states.get(state) {
-                        Some(Some(request)) => request_choice(request),
-                        Some(None) => ComponentIconChoice::Hidden,
-                        None => ComponentIconChoice::Fallback,
+                    move |state| {
+                        choices
+                            .get(state)
+                            .cloned()
+                            .unwrap_or(ComponentIconChoice::Fallback)
                     },
                     cx,
                 );

@@ -655,6 +655,14 @@ mod smoke {
     use super::super::{MediaBackend, MediaEventKind, MediaFrame, MediaKind, MediaSource};
     use super::GstreamerBackend;
 
+    /// The engine tests take turns: several pipelines decoding at once on parallel test
+    /// threads starve each other past the tests' time budgets.
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn turn() -> std::sync::MutexGuard<'static, ()> {
+        TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     /// Reads the backend until `done` holds, gathering its events.
     fn until(
         backend: &mut GstreamerBackend,
@@ -680,6 +688,7 @@ mod smoke {
 
     #[test]
     fn gstreamer_loads_and_plays_a_wav_file() {
+        let _turn = turn();
         let dir = scratch("tone");
         let path = dir.join("tone.wav");
         std::fs::write(&path, tone(1.5)).unwrap();
@@ -761,6 +770,7 @@ mod smoke {
 
     #[test]
     fn frames_of_an_uncompressed_avi_reach_a_gpui_image() {
+        let _turn = turn();
         let dir = scratch("clip");
         let path = dir.join("clip.avi");
         std::fs::write(&path, clip(32, 16, 10)).unwrap();
@@ -818,6 +828,7 @@ mod smoke {
 
     #[test]
     fn an_h264_mp4_with_sound_plays_with_its_frames() {
+        let _turn = turn();
         let dir = scratch("h264");
         let Some(path) = h264_clip(&dir) else {
             eprintln!("skipped: no ffmpeg on PATH to make an H.264 clip");
@@ -866,6 +877,7 @@ mod smoke {
 
     #[test]
     fn a_looping_source_starts_over_instead_of_ending() {
+        let _turn = turn();
         let dir = scratch("loop");
         let path = dir.join("tone.wav");
         std::fs::write(&path, tone(0.4)).unwrap();
@@ -898,6 +910,7 @@ mod smoke {
 
     #[test]
     fn gstreamer_reports_a_source_it_cannot_play() {
+        let _turn = turn();
         let dir = scratch("broken");
         let path = dir.join("broken.wav");
         std::fs::write(&path, b"RIFF0000WAVEnot really a wav file").unwrap();
@@ -921,6 +934,7 @@ mod smoke {
 
     #[test]
     fn a_missing_file_is_an_unsupported_source() {
+        let _turn = turn();
         let mut backend = GstreamerBackend::new();
         backend.load(&MediaSource {
             kind: MediaKind::Video,

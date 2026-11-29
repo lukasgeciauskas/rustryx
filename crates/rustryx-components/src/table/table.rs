@@ -32,8 +32,8 @@ use super::model::{
 };
 use super::plugin::{
     BodyCellProps, BodyRowProps, HeaderCellProps, HeaderRowProps, PlanRow, RowKind,
-    ScrollWrapperProps, SyntheticRow, TableMode, TablePlugin, TableRenderContext, TableRenderProps,
-    TableRowContext, admitted_row_model, order_plugins,
+    ScrollWrapperFn, ScrollWrapperProps, SyntheticRow, TableMode, TablePlugin, TableRenderContext,
+    TableRenderProps, TableRowContext, admitted_row_model, order_plugins,
 };
 use crate::containers::EmptyState;
 use crate::layout::{ContainerChild, ContainerCorners, ContainerPadding};
@@ -70,6 +70,7 @@ pub struct Table<T: TableRecord> {
     column_widths: Vec<Option<Pixels>>,
     scroll_tab_stop: bool,
     scroll_handle: Option<ScrollHandle>,
+    scroll_wrapper: Option<ScrollWrapperFn>,
     children: SmallVec<[AnyElement; 3]>,
     style: StyleRefinement,
 }
@@ -106,6 +107,7 @@ impl<T: TableRecord> Table<T> {
             column_widths: Vec::new(),
             scroll_tab_stop: true,
             scroll_handle: None,
+            scroll_wrapper: None,
             children: SmallVec::new(),
             style: StyleRefinement::default(),
         }
@@ -268,6 +270,18 @@ impl<T: TableRecord> Table<T> {
         self.scroll_handle = Some(handle);
         self
     }
+
+    /// Upstream `scrollWrapper`: the container around the table element, in place of
+    /// the table's own scroll region (its scroll, tab stop, keys and edge fades). It
+    /// gets the plugins' wrapper props (`transform_scroll_wrapper`) and the table, and
+    /// the plugins' context transforms wrap what it returns.
+    pub fn scroll_wrapper(
+        mut self,
+        wrapper: impl Fn(ScrollWrapperProps, AnyElement, &mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        self.scroll_wrapper = Some(Rc::new(wrapper));
+        self
+    }
 }
 
 impl<T: TableRecord> Styled for Table<T> {
@@ -306,7 +320,27 @@ struct Region {
 }
 
 impl<T: TableRecord> RenderOnce for Table<T> {
-    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // A plugin that fixes the direction (upstream: a `dir` attribute on its frame)
+        // lays the table out in it, and everything the table renders reads it.
+        let fixed = order_plugins(&self.plugins)
+            .iter()
+            .find_map(|p| p.direction())
+            .filter(|dir| *dir != use_direction(cx));
+        match fixed {
+            Some(dir) => {
+                let i18n = i18n(cx).dir(dir);
+                let table =
+                    rustryx_primitives::with_context(&i18n, cx, |cx| self.render_table(window, cx));
+                provide(i18n, table).into_any_element()
+            }
+            None => self.render_table(window, cx).into_any_element(),
+        }
+    }
+}
+
+impl<T: TableRecord> Table<T> {
+    fn render_table(mut self, window: &mut Window, cx: &mut App) -> gpui::Div {
         let theme = current(window, cx);
         let t = theme.tokens();
         let rem = window.rem_size();
@@ -440,6 +474,16 @@ impl<T: TableRecord> RenderOnce for Table<T> {
         };
         for p in &plugins {
             wrapper = p.transform_scroll_wrapper(wrapper, &render_context, window, cx);
+        }
+        // Upstream `scrollWrapper`: the caller's container replaces the region.
+        if let Some(scroll_wrapper) = self.scroll_wrapper.clone() {
+            let mut out = scroll_wrapper(wrapper, table, window, cx);
+            for p in plugins.iter().rev() {
+                out = p.transform_table_context(out, window, cx);
+            }
+            let mut root = div().w_full().min_w_0();
+            root.style().refine(&self.style);
+            return root.child(out);
         }
         // A tab stop once it scrolls, with the arrows scrolling it. Windowed
         // rows scroll in the region itself (a block viewport), sized by the
@@ -1235,6 +1279,9 @@ fn render_data<T: TableRecord>(
         .w_full()
         .role(Role::RowGroup);
     theme.refine(body_el.style(), "table-body", &[], None);
+    for hook in table_props.body_hooks {
+        body_el = hook(body_el);
+    }
     let body_el = match empty {
         Some(empty) => body_el.child({
             let selector = format!("{name}-empty");

@@ -23,6 +23,7 @@ const NAMES: &[&str] = &[
     "menu",
     "moreHorizontal",
     "upload",
+    "drag",
 ];
 
 /// Builds the gallery's Icon page, which is also Icon's doc example.
