@@ -8,7 +8,6 @@ use gpui::{
     Styled, Window, div, prelude::*,
 };
 use rustryx_i18n::{Direction, LogicalStyled, use_direction};
-use rustryx_primitives::{provide, use_context};
 use rustryx_theme::{ResolvedTheme, current};
 use smallvec::SmallVec;
 
@@ -73,12 +72,6 @@ impl StackWrap {
             StackWrap::WrapReverse => "wrap-reverse",
         }
     }
-}
-
-/// The stack an item is in, for its cross-axis alignment.
-#[derive(Clone, Copy)]
-struct StackContext {
-    direction: StackDirection,
 }
 
 /// Arranges children in a row or column with token spacing.
@@ -204,19 +197,21 @@ impl Stack {
         };
         let (main, cross) = self.alignment();
         el = match main {
-            Some(StackAlign::Start) => el.justify_start(),
+            // flex-start and flex-end: a row reversed right to left packs from its right.
+            Some(StackAlign::Start) => el.justify_row_start(),
             Some(StackAlign::Center) => el.justify_center(),
-            Some(StackAlign::End) => el.justify_end(),
+            Some(StackAlign::End) => el.justify_row_end(),
             Some(StackAlign::Between) => el.justify_between(),
             Some(StackAlign::Around) => el.justify_around(),
             Some(StackAlign::Evenly) => el.justify_evenly(),
             Some(StackAlign::Stretch) | None => el,
         };
-        // A column's cross axis is the inline axis: start is the right in RTL.
-        let flip = !horizontal && dir.is_rtl();
+        // A column's cross axis is the inline axis: start is the right in RTL, which the
+        // column's direction gives its children (fork patch R27).
+        if !horizontal {
+            el = el.with_direction(dir);
+        }
         el = match cross {
-            Some(StackAlign::Start) if flip => el.items_end(),
-            Some(StackAlign::End) if flip => el.items_start(),
             Some(StackAlign::Start) => el.items_start(),
             Some(StackAlign::Center) => el.items_center(),
             Some(StackAlign::End) => el.items_end(),
@@ -264,13 +259,7 @@ impl RenderOnce for Stack {
         let theme = current(window, cx);
         let dir = use_direction(cx);
         let el = self.root(&theme, dir);
-        let context = StackContext {
-            direction: self.direction,
-        };
-        let children = self
-            .children
-            .into_iter()
-            .map(|child| provide(context, child).into_any_element());
+        let children = self.children;
         let id = self
             .id
             .clone()
@@ -399,8 +388,6 @@ impl ParentElement for StackItem {
 impl RenderOnce for StackItem {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
-        let dir = use_direction(cx);
-        let parent = use_context::<StackContext>(cx).map(|c| c.direction);
         // Flex items default to `min-width: auto`; upstream resets it so a
         // filling item can shrink below its content.
         let mut el = div().min_w_0().min_h_0();
@@ -409,10 +396,9 @@ impl RenderOnce for StackItem {
             Some(StackItemSize::Static) => el.flex_none(),
             None => el,
         };
-        let flip = parent == Some(StackDirection::Vertical) && dir.is_rtl();
+        // A vertical parent Stack lays out in the reading direction (fork patch R27), so
+        // start and end are logical there.
         el = match self.cross_align_self {
-            Some(StackAlign::Start) if flip => el.self_end(),
-            Some(StackAlign::End) if flip => el.self_start(),
             Some(StackAlign::Start) => el.self_start(),
             Some(StackAlign::Center) => el.self_center(),
             Some(StackAlign::End) => el.self_end(),

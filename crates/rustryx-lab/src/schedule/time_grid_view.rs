@@ -15,6 +15,7 @@ use gpui::{
 use rustryx_components::focus::focus_ring;
 use rustryx_components::overlay::{Popover, disclosure};
 use rustryx_i18n::date::{PlainDate, Width};
+use rustryx_i18n::{LogicalStyled, use_direction};
 use rustryx_primitives::scroll_area::{
     ScrollAxis, ScrollKeyboardAccess, ScrollRole, UseScrollableAreaOptions, use_scrollable_area,
 };
@@ -28,8 +29,8 @@ use super::date_math::{
 use super::format::{clamp, get_event_category, is_event_in_past};
 use super::scroll_memory::{TimeGridRangeKey, get_initial_time_grid_offset, is_same_range_key};
 use super::shared::{
-    event_pill, heading_text, popover_body, sr_only, supporting_leading, surface_colors,
-    title_first_pill,
+    ScheduleStyled, event_pill, heading_text, popover_body, rtl_scroll_pin, sr_only,
+    supporting_leading, surface_colors, title_first_pill,
 };
 use super::time_grid_layout::{TimedEventInterval, TimedEventPlacement, layout_timed_events};
 use super::types::{CalendarEvent, Instant, RenderPopover};
@@ -269,6 +270,10 @@ pub(crate) fn time_grid_view(
     let theme = current(window, cx);
     let t = theme.tokens().clone();
     let rem = window.rem_size();
+    // Right to left, as upstream's grid tracks under `dir="rtl"`: the hour gutter is pinned
+    // to the right edge, the day columns run leftwards from it, and the viewport opens at
+    // its inline start, the right edge.
+    let dir = use_direction(cx);
     let format = &context.format;
     let tz: &str = &context.timezone_id;
     let compare = |a: &str, b: &str| format.compare(a, b);
@@ -335,6 +340,9 @@ pub(crate) fn time_grid_view(
         hour_height,
     };
     let handle = area.scroll_handle().clone();
+    if dir.is_rtl() {
+        rtl_scroll_pin(&format!("{id}-time-grid"), &handle, window, cx);
+    }
     let is_block_scrollable = area.state.block.is_scrollable;
     let has_clock = current_time != 0.;
     let deps = (range_key.clone(), has_clock, is_block_scrollable);
@@ -427,18 +435,21 @@ pub(crate) fn time_grid_view(
     };
 
     // The header: weekday and day number of each column.
+    let border = px(1.);
+    let corner_selector = format!("{id}-time-corner");
     let mut header = div()
-        .flex()
+        .flex_row_logical(dir)
         .flex_none()
         .h(px(56.))
         .sticky_top(px(0.))
         .child(
             div()
+                .debug_selector(move || corner_selector)
                 .w(px(60.))
                 .flex_none()
-                .sticky_left(px(0.))
+                .sticky_start(dir)
                 .bg(t.color.background_card)
-                .border_r_1()
+                .border_end(dir, border)
                 .border_b_1()
                 .border_color(t.color.border),
         );
@@ -464,8 +475,10 @@ pub(crate) fn time_grid_view(
                 .text_color(t.color.on_accent)
                 .bg(t.color.accent);
         }
+        let selector = format!("{id}-time-header-{index}");
         header = header.child(
             div()
+                .debug_selector(move || selector)
                 .flex_1()
                 .flex_basis(px(0.))
                 .min_w(px(140.))
@@ -475,14 +488,14 @@ pub(crate) fn time_grid_view(
                 .justify_center()
                 .gap(t.spacing.s0_5)
                 .bg(t.color.background_card)
-                .when(index + 1 < days.len(), |d| d.border_r_1())
+                .when(index + 1 < days.len(), |d| d.border_end(dir, border))
                 .border_b_1()
                 .border_color(t.color.border)
                 .child(
                     // The painted header is decoration: the hidden grid, or the day groups,
-                    // carry the dates.
+                    // carry the dates. Right to left the weekday leads at the right.
                     heading_text(&t, context.heading_level)
-                        .flex()
+                        .flex_row_logical(dir)
                         .items_center()
                         .justify_center()
                         .gap(t.spacing.s1)
@@ -502,7 +515,7 @@ pub(crate) fn time_grid_view(
         .id(ElementId::Name(format!("{id}-all-day").into()))
         .relative()
         .flex_1()
-        .flex()
+        .flex_row_logical(dir)
         .min_h(px(row_height as f32))
         .bg(t.color.background_card)
         .border_b_1()
@@ -516,7 +529,7 @@ pub(crate) fn time_grid_view(
                 .flex_1()
                 .flex_basis(px(0.))
                 .min_w(px(140.))
-                .when(index + 1 < days.len(), |d| d.border_r_1())
+                .when(index + 1 < days.len(), |d| d.border_end(dir, border))
                 .border_color(t.color.border),
         );
     }
@@ -559,15 +572,18 @@ pub(crate) fn time_grid_view(
             is_button,
         ));
         let span = (segment.column_end - segment.column_start + 1) as f32;
-        let border = px(1.);
+        // On the day columns' tracks from the inline start, so right to left a span of
+        // several days extends leftwards from its first day.
         let place = div()
             .absolute()
             .top(px(2. + segment.level as f32 * 27.))
-            .left(relative(segment.column_start as f32 / n))
+            .inset_start(dir, relative(segment.column_start as f32 / n))
             .w(relative(span / n));
+        let selector = format!("{id}-span-{block_key}");
         let inner = div()
-            .ml(t.spacing.s0_5)
-            .mr(t.spacing.s0_5.to_pixels(rem) + border)
+            .debug_selector(move || selector)
+            .margin_start(dir, t.spacing.s0_5)
+            .margin_end(dir, t.spacing.s0_5.to_pixels(rem) + border)
             .min_w_0();
         let child: AnyElement = match content {
             None if has_popover => place
@@ -584,10 +600,8 @@ pub(crate) fn time_grid_view(
                 painted.insert(block_key.clone());
                 let button_id = ElementId::Name(format!("{id}-span-button-{block_key}").into());
                 let focus = control_focus(&button_id, window, cx);
-                let selector = format!("{id}-span-{block_key}");
                 let mut el = inner
                     .id(button_id)
-                    .debug_selector(move || selector)
                     .track_focus(&focus)
                     .relative()
                     .cursor_pointer()
@@ -604,22 +618,23 @@ pub(crate) fn time_grid_view(
         };
         all_day = all_day.child(child);
     }
+    // The zone label packs at its end, next to the day columns: the left right to left.
     let all_day_row = div()
-        .flex()
+        .flex_row_logical(dir)
         .flex_none()
         .sticky_top(px(56.))
         .child(
             div()
                 .w(px(60.))
                 .flex_none()
-                .sticky_left(px(0.))
+                .sticky_start(dir)
                 .py(t.spacing.s1)
                 .px(t.spacing.s2)
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
-                .justify_end()
+                .justify_row_end()
                 .bg(t.color.background_card)
-                .border_r_1()
+                .border_end(dir, border)
                 .border_b_1()
                 .border_color(t.color.border)
                 .font_stack(&t.font.family.body)
@@ -634,14 +649,16 @@ pub(crate) fn time_grid_view(
     // The hour gutter and the day columns.
     let grid_height = px((hours.len() as f64 * hour_height) as f32);
     let leading = supporting_leading(&t, rem);
+    let gutter_selector = format!("{id}-time-gutter");
     let mut gutter = div()
+        .debug_selector(move || gutter_selector)
         .w(px(60.))
         .flex_none()
         .h(grid_height)
         .relative()
-        .sticky_left(px(0.))
+        .sticky_start(dir)
         .bg(t.color.background_card)
-        .border_r_1()
+        .border_end(dir, border)
         .border_color(t.color.border);
     for (index, hour) in hours.iter().enumerate().skip(1) {
         let text = format.hour(*hour);
@@ -658,16 +675,20 @@ pub(crate) fn time_grid_view(
                 .text_size(t.text.supporting.size)
                 .line_height(leading)
                 .text_color(t.color.text_secondary)
-                .flex()
-                .justify_end()
+                // Upstream's `text-align: end`: next to the day columns, the left right to
+                // left.
+                .flex_row_logical(dir)
+                .justify_row_end()
                 .child(text),
         );
     }
-    let mut body = div().flex().flex_none().child(gutter);
+    let mut body = div().flex_row_logical(dir).flex_none().child(gutter);
     for (index, day) in days.iter().enumerate() {
         let day_iso = day.to_iso();
+        let selector = format!("{id}-column-{day_iso}");
         let mut column = div()
             .id(ElementId::Name(format!("{id}-column-{day_iso}").into()))
+            .debug_selector(move || selector)
             .relative()
             .flex_1()
             .flex_basis(px(0.))
@@ -675,7 +696,7 @@ pub(crate) fn time_grid_view(
             .h(grid_height)
             .flex()
             .flex_col()
-            .when(index + 1 < days.len(), |d| d.border_r_1())
+            .when(index + 1 < days.len(), |d| d.border_end(dir, border))
             .border_color(t.color.border);
         if has_popover {
             column = column
@@ -727,11 +748,12 @@ pub(crate) fn time_grid_view(
                 w * (placement.column_span as f32 / count) - t.spacing.s0_5.to_pixels(rem) * 2.
                     <= px(72.)
             });
+            // An overlap cluster's tracks run from the column's inline start.
             let place = div()
                 .absolute()
                 .top(relative((top / 100.) as f32))
                 .h(relative((height / 100.) as f32))
-                .left(relative(placement.column_start as f32 / count))
+                .inset_start(dir, relative(placement.column_start as f32 / count))
                 .w(relative(placement.column_span as f32 / count));
             let block = div()
                 .absolute()
@@ -827,7 +849,6 @@ pub(crate) fn time_grid_view(
                 drawn.now_line = Some((index, top));
             }
             let orange = t.color.border_orange;
-            let rtl = rustryx_i18n::use_direction(cx).is_rtl();
             column = column.child(
                 div()
                     .absolute()
@@ -844,8 +865,7 @@ pub(crate) fn time_grid_view(
                                 div()
                                     .absolute()
                                     .top(px(-6.))
-                                    .when(!rtl, |d| d.left(px(-6.)))
-                                    .when(rtl, |d| d.right(px(-6.)))
+                                    .inset_start(dir, px(-6.))
                                     .size(px(10.))
                                     .rounded_full()
                                     .bg(orange),
@@ -900,7 +920,9 @@ pub(crate) fn time_grid_view(
                 .flex_1()
                 .flex_basis(px(0.))
                 .min_h_0()
-                .min_w_0(),
+                .min_w_0()
+                // Right to left its vertical scrollbar runs on the left (fork patch R25).
+                .with_direction(dir),
         )
         .child(
             area.content(div().flex().flex_col().min_w(min_width))

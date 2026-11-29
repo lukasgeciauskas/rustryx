@@ -1,13 +1,14 @@
 //! Stage-3 plugins: selection with its state and toolbar, row status, row
-//! numbers and activation (the activation contract's FR items).
+//! numbers and activation (the activation contract's FR items), and the
+//! row's focus as plugins and row hooks read it.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use gpui::{
-    App, Modifiers, ScrollHandle, SharedString, TestAppContext, VisualTestContext, Window, div,
-    prelude::*,
+    App, FocusHandle, Modifiers, ScrollHandle, SharedString, TestAppContext, VisualTestContext,
+    Window, div, prelude::*, px,
 };
 
 use super::tests::{bounds, host, rows, settle, shown};
@@ -140,7 +141,12 @@ fn the_toolbar_counts_and_clears_the_whole_selection(cx: &mut TestAppContext) {
     assert!(!shown(cx, "bar-selection-count"));
 }
 
-fn row_context(key: Option<RowKey>, status: IdentityStatus, owners: usize) -> TableRowContext {
+fn row_context(
+    key: Option<RowKey>,
+    status: IdentityStatus,
+    owners: usize,
+    cx: &mut App,
+) -> TableRowContext {
     TableRowContext {
         key,
         identity_status: status,
@@ -159,6 +165,7 @@ fn row_context(key: Option<RowKey>, status: IdentityStatus, owners: usize) -> Ta
             viewport_focus: None,
             whole_row_owners: owners,
         },
+        focus: cx.focus_handle(),
     }
 }
 
@@ -175,8 +182,8 @@ fn fr21_selection_publishes_the_rows_paint(cx: &mut TestAppContext) {
         )
         .row_highlight(highlight)
     };
-    let context = row_context(Some("b".into()), IdentityStatus::Valid, 0);
     cx.update(|window, cx| {
+        let context = row_context(Some("b".into()), IdentityStatus::Valid, 0, cx);
         let item = TableItem::new(data.clone(), 1);
         let on =
             plugin(true).transform_body_row(BodyRowProps::default(), &item, &context, window, cx);
@@ -257,7 +264,7 @@ fn row_numbers_follow_positions_or_the_given_order(cx: &mut TestAppContext) {
         let column = TableColumn::new(ROW_INDEX_COLUMN_KEY);
         for i in 0..3 {
             let item = TableItem::new(shown_rows.clone(), i);
-            let mut context = row_context(None, IdentityStatus::Valid, 0);
+            let mut context = row_context(None, IdentityStatus::Valid, 0, cx);
             context.logical_index = i;
             by_position.transform_body_cell(
                 BodyCellProps::default(),
@@ -446,12 +453,12 @@ fn fr2_keys_compare_strictly(cx: &mut TestAppContext) {
     cx.update(|window, cx| {
         let item = TableItem::new(data.clone(), 0);
         // A text key "1" is not the number 1.
-        let context = row_context(Some("1".into()), IdentityStatus::Valid, 1);
+        let context = row_context(Some("1".into()), IdentityStatus::Valid, 1, cx);
         let props = plugin.transform_body_row(BodyRowProps::default(), &item, &context, window, cx);
         assert!(!props.paint.active);
         assert!(props.row_action.is_some() && props.tab_stop == Some(true));
         assert_eq!(props.key_shortcuts, ["Enter", "Space"]);
-        let context = row_context(Some(RowKey::Number(1)), IdentityStatus::Valid, 1);
+        let context = row_context(Some(RowKey::Number(1)), IdentityStatus::Valid, 1, cx);
         // An earlier `tab_stop(false)` survives (FR7).
         let earlier = BodyRowProps {
             tab_stop: Some(false),
@@ -463,8 +470,198 @@ fn fr2_keys_compare_strictly(cx: &mut TestAppContext) {
         assert_eq!(props.tab_stop, Some(false));
         assert_eq!(props.key_shortcuts, ["Enter", "Space"]);
         // A duplicate key is inert.
-        let context = row_context(Some(RowKey::Number(1)), IdentityStatus::Duplicate, 1);
+        let context = row_context(Some(RowKey::Number(1)), IdentityStatus::Duplicate, 1, cx);
         let props = plugin.transform_body_row(BodyRowProps::default(), &item, &context, window, cx);
         assert!(!props.paint.active && props.row_action.is_none());
     });
+}
+
+// ---- Row focus --------------------------------------------------------------
+
+type RowHandles = Rc<RefCell<HashMap<String, FocusHandle>>>;
+type CellReads = Rc<RefCell<HashMap<String, bool>>>;
+
+/// Reads each row's focus in its transforms: the cell transform records
+/// whether focus is in the row, and a row hook reveals `within-<key>` while
+/// it is and `focused-<key>` while the row itself has it.
+struct FocusProbe {
+    /// Rows are tab stops (upstream `tabIndex: 0`), else they take no focus.
+    tab_stop: bool,
+    handles: RowHandles,
+    cells: CellReads,
+}
+
+impl TablePlugin<Record> for FocusProbe {
+    fn transform_body_cell(
+        &self,
+        props: BodyCellProps,
+        _: &TableColumn<Record>,
+        item: &TableItem<Record>,
+        _: &[TableColumn<Record>],
+        context: &TableRowContext,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> BodyCellProps {
+        let key = id_of(&item.data()[item.index()]);
+        self.cells
+            .borrow_mut()
+            .insert(key, context.is_focus_within(window, cx));
+        props
+    }
+
+    fn transform_body_row(
+        &self,
+        mut props: BodyRowProps,
+        item: &TableItem<Record>,
+        context: &TableRowContext,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> BodyRowProps {
+        let key = id_of(&item.data()[item.index()]);
+        self.handles
+            .borrow_mut()
+            .insert(key.clone(), context.focus.clone());
+        if self.tab_stop {
+            props.tab_stop = Some(true);
+        }
+        let within = context.is_focus_within(window, cx);
+        let focused = context.is_focused(window);
+        props.hooks.push(Box::new(move |row| {
+            let marker = |name: String| {
+                div()
+                    .debug_selector(move || name.clone())
+                    .absolute()
+                    .size(px(1.))
+            };
+            row.when(within, |row| row.child(marker(format!("within-{key}"))))
+                .when(focused, |row| row.child(marker(format!("focused-{key}"))))
+        }));
+        props
+    }
+}
+
+/// A focusable control outside the table, and a table whose `go` column
+/// holds a focusable control in every row (each control's handle goes into
+/// `handles` under its id).
+fn focus_table(
+    tab_stop: bool,
+    handles: RowHandles,
+    cells: CellReads,
+) -> impl Fn(&mut Window, &mut App) -> gpui::AnyElement {
+    move |window, cx| {
+        let controls = handles.clone();
+        let control = move |id: String, window: &mut Window, cx: &mut App| {
+            let handle = window
+                .use_keyed_state(SharedString::from(format!("{id}-focus")), cx, |_, cx| {
+                    cx.focus_handle().tab_stop(true)
+                })
+                .read(cx)
+                .clone();
+            controls.borrow_mut().insert(id.clone(), handle.clone());
+            div()
+                .id(SharedString::from(id.clone()))
+                .debug_selector(move || id.clone())
+                .track_focus(&handle)
+                .w(px(40.))
+                .h(px(20.))
+                .child("Go")
+                .into_any_element()
+        };
+        let outside = control.clone()("outside".into(), window, cx);
+        div()
+            .child(outside)
+            .child(
+                Table::new("t")
+                    .data(rows())
+                    .columns([
+                        TableColumn::new("name"),
+                        TableColumn::new("go").render_cell(move |r: &Record, window, cx| {
+                            control(format!("go-{}", id_of(r)), window, cx)
+                        }),
+                    ])
+                    .id_key("id")
+                    .plugin(
+                        "probe",
+                        FocusProbe {
+                            tab_stop,
+                            handles: handles.clone(),
+                            cells: cells.clone(),
+                        },
+                    ),
+            )
+            .into_any_element()
+    }
+}
+
+fn within(cx: &mut VisualTestContext) -> Vec<&'static str> {
+    ["a", "b", "c"]
+        .into_iter()
+        .filter(|k| shown(cx, &format!("within-{k}")))
+        .collect()
+}
+
+fn cells_within(cells: &CellReads) -> Vec<String> {
+    let mut keys: Vec<String> = cells
+        .borrow()
+        .iter()
+        .filter(|(_, within)| **within)
+        .map(|(k, _)| k.clone())
+        .collect();
+    keys.sort();
+    keys
+}
+
+#[gpui::test]
+fn a_row_hook_sees_the_rows_focus_and_focus_inside_it(cx: &mut TestAppContext) {
+    let (handles, cells) = (RowHandles::default(), CellReads::default());
+    let cx = host(cx, 600., focus_table(true, handles.clone(), cells.clone()));
+    assert!(within(cx).is_empty());
+    // The row itself: its handle is the one the row tracks.
+    let b = handles.borrow()["b"].clone();
+    cx.update(|window, cx| window.focus(&b, cx));
+    settle(cx);
+    assert_eq!(within(cx), ["b"]);
+    assert!(shown(cx, "focused-b"));
+    assert_eq!(cells_within(&cells), ["b"], "cell transforms see it too");
+    // A press on the row's cell focuses the row (a tab stop).
+    click(cx, "t-cell-sa-name");
+    assert_eq!(within(cx), ["a"]);
+    assert!(shown(cx, "focused-a") && !shown(cx, "focused-b"));
+    // A control inside the row: focus within, not on, the row.
+    click(cx, "go-c");
+    assert_eq!(within(cx), ["c"]);
+    assert!(!shown(cx, "focused-c"));
+    assert_eq!(cells_within(&cells), ["c"]);
+    // Focus leaves the table: no row sees it.
+    click(cx, "outside");
+    assert!(within(cx).is_empty());
+    assert!(cells_within(&cells).is_empty());
+}
+
+#[gpui::test]
+fn a_row_that_takes_no_focus_still_sees_focus_inside_it(cx: &mut TestAppContext) {
+    let (handles, cells) = (RowHandles::default(), CellReads::default());
+    let cx = host(cx, 600., focus_table(false, handles.clone(), cells.clone()));
+    // A press on the row itself moves focus out of the outside control, to the
+    // table's region, never to the row.
+    click(cx, "outside");
+    let outside = handles.borrow()["outside"].clone();
+    assert!(cx.update(|window, _| outside.is_focused(window)));
+    click(cx, "t-cell-sb-name");
+    let b = handles.borrow()["b"].clone();
+    assert!(cx.update(|window, cx| {
+        !outside.is_focused(window)
+            && !b.contains_focused(window, cx)
+            && window.focused(cx).is_some()
+    }));
+    assert!(within(cx).is_empty());
+    // A control inside it is focus within the row.
+    click(cx, "go-b");
+    assert_eq!(within(cx), ["b"]);
+    assert!(!shown(cx, "focused-b"));
+    assert_eq!(cells_within(&cells), ["b"]);
+    // Focus leaves.
+    click(cx, "outside");
+    assert!(within(cx).is_empty());
+    assert!(cells_within(&cells).is_empty());
 }

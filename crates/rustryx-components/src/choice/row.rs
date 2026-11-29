@@ -121,7 +121,7 @@ impl ChoiceRow {
             .flex_col()
             .justify_center()
             .min_w_0()
-            .when(dir.is_rtl(), |d| d.items_end())
+            .when(dir.is_rtl(), |d| d.with_direction(dir).items_start())
             .child(label);
 
         let mut row = div()

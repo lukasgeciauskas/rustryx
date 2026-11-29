@@ -170,22 +170,13 @@ pub(crate) fn cell(theme: &ResolvedTheme, s: &TableStyle, place: CellPlace, rem:
             TableVerticalAlign::Bottom => el.justify_end(),
         }
     };
+    // The cell's column lays out in the reading direction (fork patch R27): start is the
+    // right right to left.
+    el = el.with_direction(s.dir);
     el = match place.align.unwrap_or_default() {
-        TableColumnAlign::Start => {
-            if s.dir.is_rtl() {
-                el.items_end().text_right()
-            } else {
-                el.items_start().text_left()
-            }
-        }
+        TableColumnAlign::Start => el.items_start().text_start(s.dir),
         TableColumnAlign::Center => el.items_center().text_center(),
-        TableColumnAlign::End => {
-            if s.dir.is_rtl() {
-                el.items_start().text_left()
-            } else {
-                el.items_end().text_right()
-            }
-        }
+        TableColumnAlign::End => el.items_end().text_end(s.dir),
     };
     // The header's divider always separates it from the body; a body row's
     // with row dividers, except under the last row.

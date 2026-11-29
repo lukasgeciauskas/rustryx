@@ -44,22 +44,34 @@
   from the children's boxes, not from their own overflow, so a child that should scroll
   sideways keeps its content width (`flex_none`, or a fixed width).
 
-- **Right to left: what GPUI's layout leaves to the app (M15).** GPUI's elements and its
-  layout engine (taffy) have no direction, so Rustryx mirrors each component itself. Three
-  things it cannot reach:
+- **Right to left: what GPUI leaves to the app (M15, M16).** GPUI's styles are physical
+  (left, right), so Rustryx reverses its rows itself (`flex_row_logical`); columns and
+  blocks follow the inherited `text_direction` (fork patch R27): their children start on
+  the right, as in a browser, and Rustryx's components set the direction on the columns
+  they lay out (`with_direction`), so they mirror even where the root does not. What is
+  left to the app:
   - Text has no `start` alignment: an app whose root reads right to left sets
-    `.text_direction(TextDirection::Rtl)` (fork patch R25: scrollbars on the left) and
-    `.text_right()` there, as the gallery does, so text starts on the right as CSS's
-    default `text-align: start` does.
-  - A fixed-width element in a column that stretches its children sits at the left edge,
-    where a browser puts it at the right (start) edge; give it `ml_auto()` (or wrap it in
-    a row that ends it) right to left.
-  - Single-line fields right-align their text right to left; multiline fields (TextArea,
-    CodeEditor) keep their lines left-aligned, and no text is reordered for bidirectional
-    runs (see "Inline text flow").
-  - Right-aligned truncated text keeps its end and cuts its start (GPUI truncates the side
-    away from its alignment); a browser right to left shows the start and ends it in the
-    ellipsis.
+    `.text_direction(TextDirection::Rtl)` (R25: scrollbars on the left; R27: columns and
+    blocks from the right) and `.text_right()` there, as the gallery does, so text starts
+    on the right as CSS's default `text-align: start` does.
+  - Margins and insets stay physical, as in CSS: `ml_auto()` pushes right in either
+    direction; use `LogicalStyled`'s `margin_start`, `inset_start` and the like for
+    logical ones. A grid places its columns as Rustryx's Grid does (R27 leaves grids left
+    to right).
+  - Text fields right-align their lines right to left (TextArea and the chat composer
+    included); code (CodeEditor, Code) keeps its own left-to-right direction, as upstream's
+    `dir="ltr"` does. No text is reordered for bidirectional runs (see "Inline text
+    flow"), so spaces typed before a line break push a right-aligned line left, where
+    Chrome leaves the text flush; an IME composition's underline that crosses a soft wrap
+    starts its second row at the field's left edge.
+  - Truncation right to left puts a single line's ellipsis on the left and keeps a
+    left-to-right run's end, as Chrome does (R27); a right-to-left run would keep its start
+    in Chrome, which without bidirectional reordering GPUI cannot show. A paragraph clamped
+    to several lines keeps its first lines as Chrome does, but its ellipsis ends the last
+    line on the right, where Chrome puts it on the left.
+  - A box that scrolls sideways lays out left to right (R27): its content starts at the
+    left and scrolls towards the right, where a browser starts it at the right and scrolls
+    left. Rustryx's scrolling rows order their own content logically.
 
 - **Forced colors are Chromium's rules at paint time (fork patch R25, M15).** GPUI has no
   CSS cascade, so: a text run whose color equals the inherited one counts as inherited and
@@ -111,9 +123,12 @@
   out of pointer reach but leaves its keyboard resize. An unbounded column's announced
   maximum is the window's width (upstream's window extent).
 
-- **A Table's row focus stays inside the table.** The row's focus handle is made where the
-  body row renders and is not passed to plugins or row hooks, so a page that reveals a row's
-  actions on focus (upstream's inbox template) keeps a focus handle of its own on the row.
+- **A Table's row focus is a focus handle.** Plugins and row hooks read the row's focus
+  through `TableRowContext::focus` (`is_focus_within` for upstream's `:focus-within`,
+  `is_focused` for `:focus`), so every body row tracks a handle: a row that takes no focus
+  still offers a Focus action to assistive technology (as header cells do), and a press on
+  it focuses the table's region, as a click on a browser's non-focusable `<tr>` leaves
+  focus outside it.
 
 - **Table virtualization in GPUI.** Windowed rows scroll in the table's own region, which
   takes its height from the table's parent (give the table a sized parent); a plugin that
@@ -466,6 +481,12 @@
   - An interrupted PageControl window slide restarts from where it is drawn without its
     velocity; CircleCheckIndicator fades its colors only when given an `id`.
 
+- **Schedule right to left (M16).** The month table and the time grid scroll sideways
+  left to right (R27), so they open pinned at their right edge and keep their distance
+  from it as their width changes (`rtl_scroll_pin`, a copy of the TabList's); the arrow
+  keys there stay physical, as in a browser, and sideways Home and End in
+  `ScrollableArea` go to the physical left and right.
+
 - **Comments and Schedule, where GPUI differs (M13).**
   - Comments: an outside press dismisses a thread on mouse-down, not pointer-up; with
     `on_dismiss` a thread draws as a layer above the page, so a scroller does not clip
@@ -579,6 +600,21 @@
     elements hold still under Reduce Motion, where browsers keep GIFs playing.
 
 ## Tooling
+
+- **Headless runs (M17, fork patch R26) are close to a window, not identical.**
+  `rustryx-gallery --snap` and `rustryx::headless` run on GPUI's test platform with the
+  platform's real renderer and text system:
+  - "System" mode is light: the test platform reports a light appearance (`--mode dark`
+    for dark). The system's contrast, motion and forced-colors settings aren't read; the
+    flags set them.
+  - GPUI's own `with_animation` reads the wall clock; Rustryx's motion engine, its timers
+    and anything on the executor's clock run on the virtual clock, so a run's pictures
+    repeat exactly.
+  - A Linux machine with no GPU adapter can't start wgpu's renderer: the run still takes
+    input and builds its tree, and `--snap` says why there is no picture.
+  - Only elements with an id and a role are in `--tree` and can be targeted by name; the
+    rest by debug selector or point.
+  - `--keys` and `--pointer` aren't drawn yet (M17 stage 2).
 
 - **True hot-patching needs our patched dx.** `cargo xtask dev --hot-patch` patches
   edits into the running gallery in about 0.6 s, keeping all state. That covers the

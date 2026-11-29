@@ -969,12 +969,9 @@ impl RenderOnce for CodeBlock {
                 // across the column, between min(floor, 100%) and 100%.
                 let floor = self.min_width_floor;
                 let available = state.read(cx).available.unwrap_or(floor);
-                let root = root.max_w_full().min_w(floor.min(available));
-                if rustryx_i18n::use_direction(cx).is_rtl() {
-                    root.self_end()
-                } else {
-                    root.self_start()
-                }
+                root.max_w_full()
+                    .min_w(floor.min(available))
+                    .self_start_logical(rustryx_i18n::use_direction(cx))
             }
         };
         theme.refine(

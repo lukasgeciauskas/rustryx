@@ -27,7 +27,7 @@ use rustryx_components::containers::{
 use rustryx_components::doc::{ComponentDoc, PropMapping, RustApi};
 use rustryx_components::field::Field;
 use rustryx_components::layout::SpacingStep;
-use rustryx_i18n::use_direction;
+use rustryx_i18n::{LogicalStyled as _, use_direction};
 use rustryx_primitives::{ListFocus, ListKeys};
 use rustryx_theme::current;
 
@@ -446,7 +446,9 @@ impl RenderOnce for SelectableCardGroup {
             }
         };
 
-        let mut group = div().flex().flex_wrap().gap(t.spacing.s3);
+        // A row in the reading direction (upstream's `flex-wrap` row): right to left the
+        // first card sits at the right and the cards wrap from there.
+        let mut group = div().flex_row_logical(dir).flex_wrap().gap(t.spacing.s3);
         if self.orientation == SelectableCardGroupOrientation::Vertical {
             group = group.flex_col().flex_nowrap();
         }

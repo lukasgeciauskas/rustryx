@@ -6,6 +6,7 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{AnyElement, App, AriaCurrent, ElementId, Role, SharedString, Window, div, px};
 use rustryx_i18n::date::{PlainDate, Weekday, Width};
+use rustryx_i18n::{LogicalStyled, use_direction};
 use rustryx_theme::current;
 
 use super::context::ScheduleContextValue;
@@ -287,6 +288,8 @@ impl ScheduleViewImpl for ListView {
     ) -> AnyElement {
         let theme = current(window, cx);
         let t = theme.tokens().clone();
+        // Right to left each day's heading leads at the right, as upstream's grid tracks do.
+        let dir = use_direction(cx);
         let format = &context.format;
         let tz: &str = &context.timezone_id;
         let range = context.range;
@@ -334,10 +337,12 @@ impl ScheduleViewImpl for ListView {
                 is_current,
                 rows.1.clone(),
             ));
+            // The number packs at its box's end (upstream's `flex-end` in a row), the left
+            // right to left.
             let mut number_pill = div()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
-                .justify_end()
+                .justify_row_end()
                 .w(px(30.))
                 .h(px(30.))
                 .rounded_full()
@@ -348,18 +353,20 @@ impl ScheduleViewImpl for ListView {
                     .text_color(t.color.on_accent)
                     .bg(t.color.accent);
             }
+            let selector = format!("{}-list-day-{}", context.id, day.to_iso());
             let mut heading = heading_text(&t, context.heading_level)
                 .id(ElementId::Name(
                     format!("{}-list-day-{}", context.id, day.to_iso()).into(),
                 ))
+                .debug_selector(move || selector)
                 .w(px(88.))
                 .flex_none()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
-                .justify_start()
+                .justify_row_start()
                 .gap_x(t.spacing.s2)
                 .mt(-t.spacing.s1)
-                .ml(-t.spacing.s1)
+                .margin_start(dir, -t.spacing.s1)
                 .role(Role::Heading)
                 .aria_level(context.heading_level as usize)
                 .aria_label(SharedString::from(full_date))
@@ -368,9 +375,10 @@ impl ScheduleViewImpl for ListView {
             if is_current {
                 heading = heading.aria_current(AriaCurrent::Date);
             }
+            let events_selector = format!("{}-list-events-{}", context.id, day.to_iso());
             list = list.child(
                 div()
-                    .flex()
+                    .flex_row_logical(dir)
                     .items_start()
                     .gap_x(t.spacing.s3)
                     .py(t.spacing.s3)
@@ -380,6 +388,7 @@ impl ScheduleViewImpl for ListView {
                     .child(heading)
                     .child(
                         div()
+                            .debug_selector(move || events_selector)
                             .flex_1()
                             .min_w_0()
                             .flex()
@@ -416,6 +425,7 @@ fn list_rows(
 ) -> (Vec<AnyElement>, Vec<String>) {
     let theme = current(window, cx);
     let t = theme.tokens().clone();
+    let dir = use_direction(cx);
     let tz: &str = &context.timezone_id;
     let mut rows: Vec<AnyElement> = Vec::new();
     let mut names: Vec<String> = Vec::new();
@@ -447,9 +457,10 @@ fn list_rows(
                 .border_color(orange),
         )
         .child(
+            // The dot leads the line at its inline start, the right right to left.
             div()
                 .absolute()
-                .left(px(-1.))
+                .inset_start(dir, px(-1.))
                 .top_0()
                 .size(px(10.))
                 .rounded_full()

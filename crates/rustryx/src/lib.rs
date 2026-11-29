@@ -19,6 +19,10 @@
 pub use rustryx_charts as charts;
 pub use rustryx_components as components;
 pub use rustryx_effects as effects;
+/// Headless runs for agents and tests: no window, the platform's renderer on a virtual
+/// clock, scripted input, pictures and element trees (`rustryx docs headless`).
+#[cfg(all(feature = "headless", not(target_family = "wasm")))]
+pub use rustryx_headless as headless;
 pub use rustryx_i18n as i18n;
 pub use rustryx_icons as icons;
 #[cfg(feature = "lab")]

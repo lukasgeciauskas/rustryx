@@ -36,6 +36,7 @@ and in the browser (WebAssembly), with no React or web view.
 | `rustryx-charts` | Charts: scales, shapes, `Chart` and its marks |
 | `rustryx-lab` | The lab components (upstream's experimental package) |
 | `rustryx-richtext` | Rich text: a document engine, RichTextEditor and its toolbar, RichTextView, the lossless Markdown round trip |
+| `rustryx-headless` | Headless runs for agents and tests: an app with no window on the platform's renderer and a virtual clock, scripted input, pictures and element trees (`rustryx docs headless`) |
 | `rustryx-cli` (`apps/cli`) | The `rustryx` CLI |
 
 ## Using Rustryx in your app
@@ -47,8 +48,8 @@ revision**, or Cargo builds two copies of GPUI whose types do not mix.
 ```toml
 [dependencies]
 rustryx = { git = "<this repository>", branch = "main" } # or path = "../rustryx/crates/rustryx"
-gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "50dc966593cfee3e248dc2062b713a942e04f3e3" }
-gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "50dc966593cfee3e248dc2062b713a942e04f3e3", default-features = false }
+gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "4ffae0f88fa222e1e46481d015e955fc9f914845" }
+gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "4ffae0f88fa222e1e46481d015e955fc9f914845", default-features = false }
 
 # Zed patches these crates for GPUI. Patches apply only at a workspace root,
 # so your app must repeat them.
@@ -70,7 +71,8 @@ gpui_platform::application()
     });
 ```
 
-Optional packages are cargo features of `rustryx`: `charts`, `lab` and `richtext`.
+Optional packages are cargo features of `rustryx`: `charts`, `lab`, `richtext` and
+`headless` (native targets).
 
 The `rustryx` crate enables every theme by default. To ship fewer fonts, turn
 off default features and enable `theme-neutral` (or any other `theme-*`).

@@ -6,12 +6,13 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, ElementId, FontWeight, HighlightStyle, Hsla, IntoElement, Role, SharedString,
-    StyledText, Window, div, px,
+    AnyElement, App, ElementId, FontWeight, HighlightStyle, Hsla, IntoElement, Role, ScrollHandle,
+    SharedString, StyledText, Window, div, point, px,
 };
 use rustryx_components::status::Spinner;
 use rustryx_components::text::HeadingLevel;
 use rustryx_i18n::date::{PartKind, PlainDate};
+use rustryx_i18n::{Direction, LogicalStyled, use_direction};
 use rustryx_primitives::scroll_area::{
     ScrollAxis, ScrollKeyboardAccess, ScrollRole, UseScrollableAreaOptions, use_scrollable_area,
 };
@@ -22,6 +23,64 @@ use rustryx_theme::{ThemeStyled, Tokens, current};
 use super::context::ScheduleContextValue;
 use super::format::{ScheduleFormat, get_event_category};
 use super::types::{CalendarEvent, ScheduleEventColor, ScheduleHeaderContent};
+
+/// The logical layout the views need beyond [`LogicalStyled`] (whose `justify_row_start`
+/// and `justify_row_end` pack a reversed row's items at its logical ends).
+pub(crate) trait ScheduleStyled: Styled + Sized {
+    /// Sticks to its scrollport's inline start, CSS `position: sticky;
+    /// inset-inline-start: 0`: the right edge right to left.
+    fn sticky_start(self, dir: Direction) -> Self {
+        if dir.is_rtl() {
+            self.sticky_right(px(0.))
+        } else {
+            self.sticky_left(px(0.))
+        }
+    }
+}
+
+impl<T: Styled> ScheduleStyled for T {}
+
+/// Keeps a right-to-left scroller at its inline start, the right edge: a browser opens a
+/// right-to-left scroller there and keeps its distance from that edge as the scrollable
+/// width changes, where GPUI's scroll offset is measured from the left edge (a box that
+/// scrolls sideways lays out left to right, GPUI fork patch R27). Call it on each
+/// right-to-left render, before reading the offset.
+pub(crate) fn rtl_scroll_pin(key: &str, scroll: &ScrollHandle, window: &mut Window, cx: &mut App) {
+    // (the distance scrolled from the start, the scrollable width it was measured at), and
+    // whether a frame was asked for to measure the scroller the first time.
+    let pin = window.use_keyed_state(
+        ElementId::Name(format!("{key}-rtl-pin").into()),
+        cx,
+        |_, _| (None::<(f32, f32)>, false),
+    );
+    let max = scroll.max_offset().x.as_f32();
+    let offset = scroll.offset().x.as_f32();
+    let (pinned, asked) = *pin.read(cx);
+    let next = match pinned {
+        // The first measure: open at the start.
+        None if max > 0. => {
+            scroll.set_offset(point(px(-max), scroll.offset().y));
+            window.refresh();
+            Some((0., max))
+        }
+        // Not laid out yet: draw once more to measure it, so it opens at its start even
+        // when nothing else redraws the window.
+        None if !asked && scroll.bounds().size.width <= px(0.) => {
+            window.request_animation_frame();
+            pin.update(cx, |p, _| p.1 = true);
+            None
+        }
+        None => None,
+        Some((from_start, measured)) if (measured - max).abs() > 0.5 => {
+            let x = (from_start - max).clamp(-max, 0.);
+            scroll.set_offset(point(px(x), scroll.offset().y));
+            window.refresh();
+            Some((from_start, max))
+        }
+        Some(_) => Some((max + offset, max)),
+    };
+    pin.update(cx, |p, _| p.0 = next);
+}
 
 /// The colors of an event's surface (upstream `eventSurfaceColorStyle` and
 /// `eventPastSurfaceColorStyle`): its text, border and fill.
@@ -72,11 +131,17 @@ pub(crate) fn supporting_leading(t: &Tokens, rem: gpui::Pixels) -> gpui::Pixels 
     t.text.supporting.size.to_pixels(rem) * t.text.supporting.leading
 }
 
-/// An event pill's frame (upstream `styles.eventPill`).
-fn pill_frame(t: &Tokens, colors: (Hsla, Hsla, Hsla), rem: gpui::Pixels) -> gpui::Div {
+/// An event pill's frame (upstream `styles.eventPill`): a row, so right to left its time
+/// and title run from the right.
+fn pill_frame(
+    t: &Tokens,
+    colors: (Hsla, Hsla, Hsla),
+    rem: gpui::Pixels,
+    dir: Direction,
+) -> gpui::Div {
     let (text, border, fill) = colors;
     div()
-        .flex()
+        .flex_row_logical(dir)
         .items_center()
         .gap(t.spacing.s1)
         .min_w_0()
@@ -115,16 +180,21 @@ pub(crate) fn event_pill(
         )),
         _ => None,
     };
-    pill_frame(t, surface_colors(t, category.color, is_past), rem)
-        .children(time.map(|time| div().flex_none().truncate().opacity(0.8).child(time)))
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .font_weight(t.font.weight.bold)
-                .child(event.title.clone()),
-        )
-        .into_any_element()
+    pill_frame(
+        t,
+        surface_colors(t, category.color, is_past),
+        rem,
+        use_direction(cx),
+    )
+    .children(time.map(|time| div().flex_none().truncate().opacity(0.8).child(time)))
+    .child(
+        div()
+            .min_w_0()
+            .truncate()
+            .font_weight(t.font.weight.bold)
+            .child(event.title.clone()),
+    )
+    .into_any_element()
 }
 
 /// A pill that leads with the event's title (upstream `TitleFirstPill`): its time follows on
@@ -142,9 +212,12 @@ pub(crate) fn title_first_pill(
     let theme = current(window, cx);
     let t = theme.tokens();
     let rem = window.rem_size();
+    let dir = use_direction(cx);
     let category = get_event_category(event, &context.categories);
+    // A row that wraps: right to left the title starts at the right and the time follows
+    // on its left.
     let line = div()
-        .flex()
+        .flex_row_logical(dir)
         .flex_wrap()
         .items_baseline()
         .gap_x(t.spacing.s1)
@@ -167,7 +240,7 @@ pub(crate) fn title_first_pill(
                 .opacity(0.8)
                 .child(time)
         }));
-    pill_frame(t, surface_colors(t, category.color, is_past), rem)
+    pill_frame(t, surface_colors(t, category.color, is_past), rem, dir)
         .child(line)
         .into_any_element()
 }
@@ -188,7 +261,8 @@ pub(crate) fn month_event_pill(
 }
 
 /// One event in a list (upstream `ListEventRow`): a color dot, the time or "All day", and
-/// the title. A past row is muted with the secondary text color and a faded dot.
+/// the title, a row that runs from the right right to left (upstream's grid tracks). A past
+/// row is muted with the secondary text color and a faded dot.
 pub(crate) fn list_event_row(
     context: &ScheduleContextValue,
     event: &CalendarEvent,
@@ -207,7 +281,7 @@ pub(crate) fn list_event_row(
             .event_time_range(start, end, &context.timezone_id),
     };
     div()
-        .flex()
+        .flex_row_logical(use_direction(cx))
         .items_center()
         .gap(t.spacing.s2)
         .min_w_0()
@@ -355,6 +429,7 @@ pub(crate) fn schedule_frame(
 ) -> AnyElement {
     let theme = current(window, cx);
     let t = theme.tokens().clone();
+    let dir = use_direction(cx);
     // The ring is silent; the Schedule announces its own busy start.
     announce_status(
         &context.id,
@@ -399,7 +474,7 @@ pub(crate) fn schedule_frame(
         start_content: Vec::new(),
         center_content: vec![
             div()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2)
                 .child(heading)
@@ -412,7 +487,17 @@ pub(crate) fn schedule_frame(
         .plugins
         .iter()
         .fold(initial, |content, plugin| plugin.render_header(content));
-    let slot = |items: Vec<AnyElement>| div().flex().items_center().gap(px(8.)).children(items);
+    // Upstream's header is a grid of three tracks, so right to left the start slot is on
+    // the right and the end slot on the left; each slot's items run from its start.
+    let slot = |name: &'static str, items: Vec<AnyElement>| {
+        let selector = format!("{}-header-{name}", context.id);
+        div()
+            .debug_selector(move || selector)
+            .flex_row_logical(dir)
+            .items_center()
+            .gap(px(8.))
+            .children(items)
+    };
     let selector = format!("{}-frame", context.id);
     let mut frame = div()
         .id(ElementId::Name(format!("{}-frame", context.id).into()))
@@ -433,7 +518,7 @@ pub(crate) fn schedule_frame(
     frame
         .child(
             div()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s3)
                 .py(t.spacing.s3)
@@ -441,24 +526,24 @@ pub(crate) fn schedule_frame(
                 .border_b_1()
                 .border_color(t.color.border)
                 .child(
-                    slot(header.start_content)
+                    slot("start", header.start_content)
                         .flex_1()
                         .flex_basis(px(0.))
                         .min_w_0()
-                        .justify_start(),
+                        .justify_row_start(),
                 )
                 .child(
-                    slot(header.center_content)
+                    slot("center", header.center_content)
                         .flex_none()
                         .justify_center()
                         .min_w_0(),
                 )
                 .child(
-                    slot(header.end_content)
+                    slot("end", header.end_content)
                         .flex_1()
                         .flex_basis(px(0.))
                         .min_w_0()
-                        .justify_end(),
+                        .justify_row_end(),
                 ),
         )
         .children(body)
@@ -494,7 +579,9 @@ pub(crate) fn popover_body(
     );
     let cap = window.viewport_size().height
         - (t.spacing.s4.to_pixels(rem) + t.spacing.s3.to_pixels(rem)) * 2.;
-    area.viewport(div().max_h(cap))
+    // Right to left its scrollbar runs on the left and its content starts on the right.
+    let dir = use_direction(cx);
+    area.viewport(div().max_h(cap).with_direction(dir))
         .child(area.content(div()).child(child))
         .into_any_element()
 }

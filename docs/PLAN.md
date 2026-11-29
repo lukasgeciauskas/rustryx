@@ -1326,6 +1326,63 @@ The remaining primitives:
       every renderer to blur what is already drawn behind an element.
   - M15 done (2026-11-29): core 110/110, charts 6/6, lab 47/47, richtext 4/4, page templates
     58/58.
+- **M16 Finish: backdrop blur and the last right-to-left gaps (2026-11-29).**
+  - Stage 1, right to left:
+    - Fork patch R27: a flex column or a block whose inherited text direction is right to
+      left lays out with taffy's `direction: rtl`, so its inline axis starts on the right
+      (a fixed-width child, `items_start`, `self_start`) as in a browser; rows stay
+      mirrored by each component (`flex_row_reverse`), and the components that flipped a
+      column's alignment by hand stop doing it.
+    - Multiline fields (TextArea, the rich text editor's surface) align their lines to the
+      start right to left; truncation's side follows what Chrome does right to left.
+    - A Table's row focus handle reaches plugins and row hooks.
+    - Done (2026-11-29): R27 (`8ee9a29`, `6dae1af`: columns and blocks right to left; a
+      box that scrolls sideways and a multiline clamp keep left-to-right behavior), and
+      the components that flipped a column by hand now set the direction
+      (`LogicalStyled::with_direction`, `self_start_logical`) and pack logical rows with
+      `justify_row_start`/`justify_row_end` (Stack's horizontal alignment, comment pins,
+      three templates). Multiline fields align their lines to the start right to left
+      (caret, selection, hit testing, IME, up/down); CodeEditor and Code stay left to
+      right. The Schedule mirrors in every view (month, week, day, list, header). A
+      Table's `TableRowContext::focus` (`is_focus_within`, `is_focused`) replaces the
+      inbox template's own row handle. SelectableCardGroup's row reads right to left.
+      Checked with 153 right-to-left captures before and after, every difference
+      reviewed.
+  - Stage 2, fork patch R2: backdrop blur as a scene primitive in the DirectX, Metal and wgpu
+    renderers (copy what is drawn behind, blur it with R3's layer blur, draw it clipped to
+    the element's corners), `backdrop_blur(radius)` on any element, and the components
+    upstream blurs behind: Dialog, Drawer, Lightbox, MobileNav, SegmentedControl,
+    ChatLayout, lab TabBar and VideoPlayer.
+- **M17 Headless agent tooling (2026-11-29).** What rune
+  (github.com/anomalyco/rune, MIT) gives agents, on GPUI: an app runs with no window on the
+  real renderer and a virtual clock, takes scripted input, and writes pictures, element
+  trees and accessibility trees.
+  - Stage 1: a Windows headless renderer (fork patch R26: DirectX into an offscreen target,
+    as macOS's Metal and Linux's wgpu headless renderers already do); the
+    `rustryx-headless` crate on `gpui::HeadlessAppContext` with the platform's real text
+    system, a virtual clock, and `--snap out.png [--at T] [--settle] [--size WxH]
+    [--scale S]` with the theme, mode, contrast, motion, forced-colors and direction
+    presets.
+    - Done (2026-11-29), ahead of M16 stage 2 so the blur can be checked headless: R26
+      (`75b85c6`, `4ffae0f`: `DirectXHeadlessRenderer`, headless input, frames,
+      resizing, accessibility and debug selectors in `HeadlessAppContext`, auto-hiding
+      scrollbars); `rustryx-headless` (`Headless`, `Args`/`flags`, `run`/`HeadlessApp`,
+      `Script`, `Tree`, `Presets`) behind the facade's `headless` feature, with
+      `--snap`, `--tree`, `--script`, `--out`, `--strip`, `--crop`, `--video` (ffmpeg on
+      `PATH`), marks, `--settle`, `--scroll-bars`, `--list-scenes` already in; the
+      gallery takes them (`apps/gallery/src/headless.rs`) and its toolbar chips are
+      named buttons; `rustryx docs headless`. The gallery opens headless in about 0.7 s.
+  - Stage 2: scripts (JSON: move, down, up, tap, double-click, drag, wheel, key, type,
+    resize, mark, by point or by element id), `--frames N --out dir/`, `--every`,
+    `--strip` with `--crop`, `--video` through ffmpeg when it is on `PATH`, `--at
+    mark:NAME+T`, and the keycaps and pointer overlays (`--keys`, `--pointer`).
+  - Stage 3: `--tree` (each element's id path, bounds, opacity, colors, text and text
+    style), `--a11y` (the AccessKit tree), `headless_run()` for the app, and a test API
+    for `cargo test` (`Headless::new`, `find`, `click`, `key`, `type_text`,
+    `frame`, `elements`, `snapshot`).
+  - Stage 4: the gallery and any Rustryx app take the flags (`rustryx::headless::main`);
+    `rustryx docs headless`; CLAUDE.md, HANDOFF and the capture workflow move to it; CI
+    snaps the gallery headless on Windows, Linux and macOS.
 
 ## Verification
 - On every milestone, on Windows:

@@ -1,0 +1,441 @@
+//! The harness: an app in GPUI's headless context, with one window drawn by the platform's
+//! renderer into an offscreen texture, on a virtual clock.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use anyhow::{Context as _, Result, anyhow};
+use gpui::{
+    AnyWindowHandle, App, AssetSource, Bounds, Entity, HeadlessAppContext, Modifiers, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput, Point, Render,
+    ScrollDelta, ScrollEvent, Size, TouchPhase, Window, point, px,
+};
+use image::RgbaImage;
+
+use crate::tree::Tree;
+
+/// Where an input goes.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Target {
+    /// A point in the window, in logical pixels.
+    Point(Point<Pixels>),
+    /// An element, by its accessible name (what a screen reader announces) or its debug
+    /// selector; the first match in the tree, in paint order.
+    Element(String),
+}
+
+impl From<&str> for Target {
+    fn from(name: &str) -> Self {
+        Target::Element(name.to_string())
+    }
+}
+
+impl From<String> for Target {
+    fn from(name: String) -> Self {
+        Target::Element(name)
+    }
+}
+
+impl From<Point<Pixels>> for Target {
+    fn from(point: Point<Pixels>) -> Self {
+        Target::Point(point)
+    }
+}
+
+impl From<(f32, f32)> for Target {
+    fn from((x, y): (f32, f32)) -> Self {
+        Target::Point(point(px(x), px(y)))
+    }
+}
+
+/// A Rustryx app with no window: GPUI's headless context with the platform's text system
+/// and renderer, one window, a virtual clock, and input the way the platform delivers it.
+pub struct Headless {
+    cx: HeadlessAppContext,
+    /// Why the platform's renderer couldn't start (no GPU adapter, say), if it couldn't:
+    /// the app still runs, takes input and builds its tree, but draws no pictures.
+    renderer_error: std::rc::Rc<std::cell::RefCell<Option<String>>>,
+    window: Option<AnyWindowHandle>,
+    /// Seconds on the virtual clock since the window opened.
+    time: f64,
+    pointer: Point<Pixels>,
+    pressed: Option<MouseButton>,
+    modifiers: Modifiers,
+    accessibility: bool,
+}
+
+impl Headless {
+    /// A headless app whose assets (icons, fonts, images) come from `assets`.
+    pub fn new(assets: impl AssetSource) -> Self {
+        let renderer_error = std::rc::Rc::new(std::cell::RefCell::new(None));
+        let failed = renderer_error.clone();
+        let cx = HeadlessAppContext::with_platform(
+            gpui_platform::headless_text_system(),
+            Arc::new(assets),
+            move || match gpui_platform::current_headless_renderer() {
+                Ok(renderer) => Ok(renderer),
+                Err(error) => {
+                    *failed.borrow_mut() = Some(format!("{error:#}"));
+                    Ok(None)
+                }
+            },
+        );
+        // Scrollbars hide until their element scrolls, as most desktops have them.
+        cx.set_auto_hide_scrollbars(true);
+        Headless {
+            cx,
+            renderer_error,
+            window: None,
+            time: 0.0,
+            pointer: point(px(-1.), px(-1.)),
+            pressed: None,
+            modifiers: Modifiers::default(),
+            accessibility: false,
+        }
+    }
+
+    /// Whether scrollbars show always (as with Windows' "Always show scrollbars") or hide
+    /// until their element scrolls (the default here).
+    pub fn always_show_scrollbars(&mut self, always: bool) {
+        self.cx.set_auto_hide_scrollbars(!always);
+    }
+
+    /// Runs `f` with the app: initialize libraries, register fonts, pick a theme.
+    pub fn update<R>(&mut self, f: impl FnOnce(&mut App) -> R) -> R {
+        let result = self.cx.update(f);
+        self.cx.run_until_parked();
+        result
+    }
+
+    /// Opens the window at `size` (logical pixels) and `scale` (device pixels per logical
+    /// pixel), builds its root view, and draws its first frame.
+    pub fn open<V: Render + 'static>(
+        &mut self,
+        size: Size<Pixels>,
+        scale: f32,
+        build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
+    ) -> Result<()> {
+        let window: AnyWindowHandle = self.cx.open_window(size, build)?.into();
+        self.cx.simulate_window_scale_factor_change(window, scale);
+        self.cx
+            .update_window(window, |_, window, _| window.activate_window())?;
+        self.window = Some(window);
+        self.time = 0.0;
+        self.cx.run_until_parked();
+        self.redraw();
+        self.settle(3);
+        Ok(())
+    }
+
+    /// The window, once [`Self::open`] has opened it.
+    pub fn window(&self) -> AnyWindowHandle {
+        self.window.expect("Headless::open opens the window first")
+    }
+
+    /// Seconds on the virtual clock since the window opened.
+    pub fn time(&self) -> f64 {
+        self.time
+    }
+
+    /// The window's scale factor.
+    pub fn scale_factor(&mut self) -> f32 {
+        let window = self.window();
+        self.cx
+            .update_window(window, |_, window, _| window.scale_factor())
+            .unwrap_or(1.0)
+    }
+
+    /// The window's size in logical pixels.
+    pub fn size(&mut self) -> Size<Pixels> {
+        let window = self.window();
+        self.cx
+            .update_window(window, |_, window, _| window.viewport_size())
+            .unwrap_or_default()
+    }
+
+    /// Runs `f` with the window and the app, as a handler would.
+    pub fn update_window<R>(&mut self, f: impl FnOnce(&mut Window, &mut App) -> R) -> Result<R> {
+        let window = self.window();
+        let result = self.cx.update_window(window, |_, window, cx| f(window, cx));
+        self.cx.run_until_parked();
+        result
+    }
+
+    /// Moves the virtual clock on by `dt` seconds (timers that come due fire), then draws
+    /// the frame the window asked for, if it asked for one.
+    pub fn frame(&mut self, dt: f64) {
+        if dt > 0.0 {
+            self.cx.advance_clock(Duration::from_secs_f64(dt));
+            self.time += dt;
+        }
+        self.cx.run_until_parked();
+        let window = self.window();
+        if self.cx.simulate_scheduled_frame(window) {
+            self.cx.run_until_parked();
+        }
+    }
+
+    /// Runs `frames` frames of `1 / fps` seconds each.
+    pub fn advance(&mut self, seconds: f64, fps: f64) {
+        let dt = 1.0 / fps.max(1.0);
+        let mut left = seconds;
+        while left > 1e-9 {
+            let step = dt.min(left);
+            self.frame(step);
+            left -= step;
+        }
+    }
+
+    /// Draws again without moving the clock, until the window asks for no more frames or
+    /// `passes` frames have drawn: layout that measures itself and settles (a list that
+    /// reads its height, a field that sizes to its text) lands before a capture. Returns
+    /// whether it settled.
+    pub fn settle(&mut self, passes: usize) -> bool {
+        let window = self.window();
+        for _ in 0..passes {
+            self.cx.run_until_parked();
+            if !self.cx.simulate_scheduled_frame(window) {
+                return true;
+            }
+        }
+        self.cx.run_until_parked();
+        !self.cx.simulate_scheduled_frame(window)
+    }
+
+    /// Draws a frame now, whether or not one was asked for.
+    pub fn redraw(&mut self) {
+        let window = self.window();
+        self.cx
+            .update_window(window, |_, window, _| window.refresh())
+            .ok();
+        self.cx.run_until_parked();
+        self.cx.simulate_scheduled_frame(window);
+        self.cx.run_until_parked();
+    }
+
+    /// Whether this machine's renderer started, so [`Self::snapshot`] can draw.
+    pub fn can_draw(&self) -> bool {
+        self.renderer_error.borrow().is_none()
+    }
+
+    /// The last frame as an image, in device pixels.
+    pub fn snapshot(&mut self) -> Result<RgbaImage> {
+        if let Some(error) = self.renderer_error.borrow().as_ref() {
+            return Err(anyhow!(
+                "this machine's renderer didn't start, so there are no pictures: {error}"
+            ));
+        }
+        let window = self.window();
+        self.cx
+            .capture_screenshot(window)
+            .context("rendering the window headless")
+    }
+
+    /// The accessibility tree, with every debug selector's bounds. The first call connects
+    /// a screen reader to the window, which then builds its tree on every frame.
+    pub fn tree(&mut self) -> Tree {
+        let window = self.window();
+        if !self.accessibility {
+            self.accessibility = self.cx.activate_accessibility(window);
+            self.redraw();
+        }
+        let update = self.cx.accessibility_tree(window);
+        let selectors = self.cx.all_debug_bounds(window);
+        let scale = self.scale_factor();
+        Tree::new(update, selectors, scale)
+    }
+
+    /// The bounds of the element `name` names (its accessible name or its debug selector),
+    /// in logical pixels.
+    pub fn find(&mut self, name: &str) -> Option<Bounds<Pixels>> {
+        let window = self.window();
+        if let Some(bounds) = self.cx.debug_bounds(window, name) {
+            return Some(bounds);
+        }
+        self.tree().find(name).map(|node| node.bounds)
+    }
+
+    /// Where `target` is, in window coordinates: a point, or an element's center. An
+    /// element's name may end in `@dx,dy`, an offset from its center.
+    pub fn locate(&mut self, target: impl Into<Target>) -> Result<Point<Pixels>> {
+        match target.into() {
+            Target::Point(point) => Ok(point),
+            Target::Element(name) => {
+                if let Some(bounds) = self.find(&name) {
+                    return Ok(bounds.center());
+                }
+                if let Some((element, offset)) = name.rsplit_once('@')
+                    && let Some((dx, dy)) = offset.split_once(',')
+                    && let (Ok(dx), Ok(dy)) = (dx.parse::<f32>(), dy.parse::<f32>())
+                    && let Some(bounds) = self.find(element)
+                {
+                    let center = bounds.center();
+                    return Ok(point(center.x + px(dx), center.y + px(dy)));
+                }
+                Err(anyhow!(
+                    "no element named {name:?} (an accessible name or a debug selector)"
+                ))
+            }
+        }
+    }
+
+    fn send(&mut self, event: PlatformInput) -> bool {
+        let window = self.window();
+        let handled = self.cx.simulate_event(window, event);
+        self.cx.run_until_parked();
+        handled
+    }
+
+    /// Holds these modifiers for the pointer events that follow (`cmd`, `ctrl`, `alt`,
+    /// `shift`, `platform` joined by `-` or `+`; empty lets them go).
+    pub fn hold(&mut self, modifiers: &str) {
+        let mut held = Modifiers::default();
+        for part in modifiers.split(['-', '+']).map(str::trim) {
+            match part {
+                "ctrl" | "control" => held.control = true,
+                "alt" | "option" => held.alt = true,
+                "shift" => held.shift = true,
+                "cmd" | "super" | "win" | "platform" => held.platform = true,
+                "fn" | "function" => held.function = true,
+                _ => {}
+            }
+        }
+        self.modifiers = held;
+    }
+
+    /// Moves the pointer to `target`.
+    pub fn move_to(&mut self, target: impl Into<Target>) -> Result<()> {
+        let position = self.locate(target)?;
+        self.pointer = position;
+        self.send(PlatformInput::MouseMove(MouseMoveEvent {
+            position,
+            pressed_button: self.pressed,
+            modifiers: self.modifiers,
+        }));
+        Ok(())
+    }
+
+    /// Presses `button` at `target` (`click_count` 1 for a single press).
+    pub fn mouse_down(
+        &mut self,
+        target: impl Into<Target>,
+        button: MouseButton,
+        click_count: usize,
+    ) -> Result<()> {
+        self.move_to(target)?;
+        self.pressed = Some(button);
+        self.send(PlatformInput::MouseDown(MouseDownEvent {
+            button,
+            position: self.pointer,
+            modifiers: self.modifiers,
+            click_count,
+            first_mouse: false,
+        }));
+        Ok(())
+    }
+
+    /// Releases `button` at `target`.
+    pub fn mouse_up(
+        &mut self,
+        target: impl Into<Target>,
+        button: MouseButton,
+        click_count: usize,
+    ) -> Result<()> {
+        self.move_to(target)?;
+        self.pressed = None;
+        self.send(PlatformInput::MouseUp(MouseUpEvent {
+            button,
+            position: self.pointer,
+            modifiers: self.modifiers,
+            click_count,
+        }));
+        Ok(())
+    }
+
+    /// Clicks `target` with the primary button.
+    pub fn click(&mut self, target: impl Into<Target>) -> Result<()> {
+        let position = self.locate(target)?;
+        self.mouse_down(position, MouseButton::Left, 1)?;
+        self.mouse_up(position, MouseButton::Left, 1)
+    }
+
+    /// Clicks `target` with the secondary button (a context menu).
+    pub fn right_click(&mut self, target: impl Into<Target>) -> Result<()> {
+        let position = self.locate(target)?;
+        self.mouse_down(position, MouseButton::Right, 1)?;
+        self.mouse_up(position, MouseButton::Right, 1)
+    }
+
+    /// Double-clicks `target`.
+    pub fn double_click(&mut self, target: impl Into<Target>) -> Result<()> {
+        let position = self.locate(target)?;
+        self.mouse_down(position, MouseButton::Left, 1)?;
+        self.mouse_up(position, MouseButton::Left, 1)?;
+        self.mouse_down(position, MouseButton::Left, 2)?;
+        self.mouse_up(position, MouseButton::Left, 2)
+    }
+
+    /// Drags from `from` to `to` with the primary button, in `steps` moves of
+    /// `frame_seconds` each, so pointer-driven motion can follow.
+    pub fn drag(
+        &mut self,
+        from: impl Into<Target>,
+        to: impl Into<Target>,
+        steps: usize,
+        frame_seconds: f64,
+    ) -> Result<()> {
+        let start = self.locate(from)?;
+        let end = self.locate(to)?;
+        self.mouse_down(start, MouseButton::Left, 1)?;
+        let steps = steps.max(1);
+        for step in 1..=steps {
+            let t = step as f32 / steps as f32;
+            let at = point(
+                start.x + (end.x - start.x) * t,
+                start.y + (end.y - start.y) * t,
+            );
+            self.move_to(at)?;
+            self.frame(frame_seconds);
+        }
+        self.mouse_up(end, MouseButton::Left, 1)
+    }
+
+    /// Scrolls by `(dx, dy)` pixels at `target`, as a precise trackpad or a wheel does
+    /// (positive `dy` scrolls content up, towards its end).
+    pub fn wheel(&mut self, target: impl Into<Target>, dx: f32, dy: f32) -> Result<()> {
+        self.move_to(target)?;
+        self.send(PlatformInput::Scroll(ScrollEvent {
+            position: self.pointer,
+            delta: ScrollDelta::Pixels(point(px(-dx), px(-dy))),
+            modifiers: self.modifiers,
+            touch_phase: TouchPhase::Moved,
+            ..Default::default()
+        }));
+        Ok(())
+    }
+
+    /// Presses keystrokes separated by spaces, in GPUI's notation (`"cmd-s"`,
+    /// `"shift-tab enter"`, `"down down space"`).
+    pub fn keys(&mut self, keystrokes: &str) {
+        let window = self.window();
+        self.cx.simulate_keystrokes(window, keystrokes);
+    }
+
+    /// Types `text` into whatever has focus.
+    pub fn type_text(&mut self, text: &str) {
+        let window = self.window();
+        self.cx.simulate_input(window, text);
+    }
+
+    /// Resizes the window to `size` (logical pixels), as a person dragging its corner does.
+    pub fn resize(&mut self, size: Size<Pixels>) {
+        let window = self.window();
+        self.cx.simulate_window_resize(window, size);
+        self.cx.run_until_parked();
+    }
+
+    /// The headless app context, for anything this harness doesn't wrap.
+    pub fn context(&mut self) -> &mut HeadlessAppContext {
+        &mut self.cx
+    }
+}

@@ -520,7 +520,7 @@ impl RenderOnce for CommentPin {
             gpui::SystemColor::ButtonText
         };
         if display.grouped || display.unread() {
-            el = el.justify_start().gap(t.spacing.s1);
+            el = el.justify_row_start().gap(t.spacing.s1);
         }
         // Dimmed, then selected (full prominence), then disabled; forced colors keep
         // every pin opaque (their states are colors there).

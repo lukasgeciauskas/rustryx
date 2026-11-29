@@ -533,8 +533,12 @@ fn chip(
         Some(_) => bg,
         None => rustryx::theme::color::composite(bg, t.color.overlay_hover),
     };
+    // A button by its label to assistive technology, and so to headless scripts and trees.
     div()
         .id(id)
+        .role(gpui::Role::Button)
+        .aria_label(label.clone())
+        .aria_selected(selected)
         .px(t.spacing.s3)
         .h(t.size.element_sm)
         .flex()

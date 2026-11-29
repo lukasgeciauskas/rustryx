@@ -287,7 +287,9 @@ impl RenderOnce for FieldLabel {
             .flex()
             .flex_col()
             .min_w_0()
-            .when(rustryx_i18n::use_direction(cx).is_rtl(), |d| d.items_end());
+            .when(rustryx_i18n::use_direction(cx).is_rtl(), |d| {
+                d.with_direction(rustryx_i18n::Direction::Rtl).items_start()
+            });
         if let Some(name) = self.label_id.clone() {
             root = root.debug_selector(move || name.to_string());
         }

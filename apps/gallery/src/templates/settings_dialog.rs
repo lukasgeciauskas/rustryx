@@ -2154,7 +2154,7 @@ impl Render for SettingsDialog {
                         .w_full()
                         .flex()
                         .flex_row_logical(dir)
-                        .justify_end()
+                        .justify_row_end()
                         .child(
                             div()
                                 .flex()

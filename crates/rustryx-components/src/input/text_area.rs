@@ -565,6 +565,9 @@ impl RenderOnce for TextArea {
             spelling_color: t.color.error,
         };
         let mut editor = crate::input::control::forced_text_editor("editor", &state, style, cx)
+            // The text reads in the field's direction: right to left its lines end at the
+            // right, as a `<textarea>` aligns to its start there.
+            .text_direction(crate::gpui_direction(dir))
             .py(block)
             .padding_start(dir, start_padding)
             .padding_end(dir, end_padding)

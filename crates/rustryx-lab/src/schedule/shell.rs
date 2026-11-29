@@ -7,6 +7,7 @@ use std::rc::{Rc, Weak};
 
 use gpui::prelude::*;
 use gpui::{App, ElementId, IntoElement, SharedString, StyleRefinement, Window, div};
+use rustryx_i18n::{LogicalStyled, use_direction};
 use rustryx_primitives::provide;
 use rustryx_theme::current;
 
@@ -327,12 +328,19 @@ impl RenderOnce for Schedule {
         let body = rustryx_primitives::with_context(&ScheduleContext(context.clone()), cx, |cx| {
             view.0.render(&context, window, cx)
         });
+        // Right to left the Schedule lays out as upstream's does under `dir="rtl"`: its
+        // columns and blocks start on the right (GPUI fork patch R27) and its text starts
+        // there too, CSS's default `text-align: start`, which GPUI has no form of. Left to
+        // right it sets neither, so it keeps what it inherits.
+        let dir = use_direction(cx);
         let mut root = div()
             .id(ElementId::Name(id))
             .flex()
             .flex_col()
             .min_w_0()
-            .min_h_0();
+            .min_h_0()
+            .with_direction(dir)
+            .when(dir.is_rtl(), |d| d.text_start(dir));
         theme.refine(root.style(), "schedule", &[], None);
         root.style().refine(&self.style);
         root.child(provide(ScheduleContext(context), body))

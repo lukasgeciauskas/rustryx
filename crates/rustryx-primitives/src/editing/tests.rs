@@ -5,7 +5,8 @@ use std::rc::Rc;
 
 use gpui::{
     AppContext as _, Context, Entity, EntityInputHandler, Focusable, IntoElement, Modifiers,
-    ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window, div, hsla, point, px,
+    MouseButton, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window, div,
+    hsla, point, px,
 };
 
 use super::*;
@@ -13,6 +14,8 @@ use super::*;
 struct Field {
     state: Entity<TextEditState>,
     multiline: bool,
+    /// Right-aligned text in a box reading this way, as a page's `dir` sets it.
+    right_aligned: Option<gpui::TextDirection>,
 }
 
 impl Render for Field {
@@ -30,10 +33,11 @@ impl Render for Field {
             reduced_motion: true,
             spelling_color: hsla(0., 1., 0.5, 1.),
         };
-        div()
-            .p(px(10.))
-            .w(px(300.))
-            .child(text_editor("field", &self.state, style, cx))
+        let mut root = div().p(px(10.)).w(px(300.));
+        if let Some(direction) = self.right_aligned {
+            root = root.text_direction(direction).text_right();
+        }
+        root.child(text_editor("field", &self.state, style, cx))
     }
 }
 
@@ -43,6 +47,15 @@ fn field<'a>(
     cx: &'a mut TestAppContext,
     text: &str,
     multiline: bool,
+) -> (&'a mut VisualTestContext, Entity<TextEditState>, Log) {
+    open(cx, text, multiline, None)
+}
+
+fn open<'a>(
+    cx: &'a mut TestAppContext,
+    text: &str,
+    multiline: bool,
+    right_aligned: Option<gpui::TextDirection>,
 ) -> (&'a mut VisualTestContext, Entity<TextEditState>, Log) {
     cx.update(|cx| {
         init(cx);
@@ -61,7 +74,11 @@ fn field<'a>(
                     enters.borrow_mut().push("<enter>".into())
                 }));
             });
-            Field { state, multiline }
+            Field {
+                state,
+                multiline,
+                right_aligned,
+            }
         }
     });
     let state = view.read_with(cx, |field, _| field.state.clone());
@@ -454,4 +471,218 @@ fn highlights_paint_ranges_and_ignore_ranges_past_the_text(cx: &mut TestAppConte
     // keeps working.
     cx.simulate_input("x");
     assert_eq!(text(cx, &state), "let a = 1;x");
+}
+
+// ----------------------------------------------------------------------------
+// Right to left: multiline rows align to the end
+
+/// A multiline field in a right-to-left box whose text aligns right, as a page's
+/// `dir="rtl"` aligns a `<textarea>` (`text-align: start`).
+fn rtl_field<'a>(
+    cx: &'a mut TestAppContext,
+    text: &str,
+) -> (&'a mut VisualTestContext, Entity<TextEditState>) {
+    let (cx, state, _) = open(cx, text, true, Some(gpui::TextDirection::Rtl));
+    (cx, state)
+}
+
+/// Where a right-aligned row ends: a caret's width in from the field's right edge.
+fn row_end(cx: &mut VisualTestContext, state: &Entity<TextEditState>) -> gpui::Pixels {
+    state.read_with(cx, |s, _| s.bounds().unwrap().size.width) - px(1.5)
+}
+
+/// A letter's width (the test platform's letters are all as wide).
+fn letter(cx: &mut VisualTestContext, state: &Entity<TextEditState>) -> gpui::Pixels {
+    let em = x_of(cx, state, 1) - x_of(cx, state, 0);
+    assert!(em > px(0.), "letters have a width: {em:?}");
+    em
+}
+
+fn line_height(cx: &mut VisualTestContext, state: &Entity<TextEditState>) -> gpui::Pixels {
+    state.read_with(cx, |s, _| s.layout.as_ref().unwrap().line_height)
+}
+
+#[track_caller]
+fn assert_near(actual: gpui::Pixels, expected: gpui::Pixels, what: &str) {
+    assert!(
+        (actual - expected).abs() < px(0.5),
+        "{what}: {actual:?}, expected {expected:?}"
+    );
+}
+
+fn cursor(cx: &mut VisualTestContext, state: &Entity<TextEditState>) -> usize {
+    state.read_with(cx, |s, _| s.buffer().cursor())
+}
+
+fn place_caret(cx: &mut VisualTestContext, state: &Entity<TextEditState>, at: usize) {
+    cx.update(|window, cx| state.update(cx, |s, cx| s.select_range(at..at, false, window, cx)));
+}
+
+#[gpui::test]
+fn right_to_left_each_line_ends_at_the_field_end(cx: &mut TestAppContext) {
+    let (cx, state) = rtl_field(cx, "ab\nabcdef");
+    let (end, em) = (row_end(cx, &state), letter(cx, &state));
+    assert_near(x_of(cx, &state, 2), end, "the short line's end");
+    assert_near(x_of(cx, &state, 9), end, "the long line's end");
+    assert_near(x_of(cx, &state, 0), end - em * 2., "the short line's start");
+    assert_near(x_of(cx, &state, 3), end - em * 6., "the long line's start");
+    // The caret and the IME's bounds are there on screen.
+    let bounds = state.read_with(cx, |s, _| s.bounds().unwrap());
+    let caret = state.read_with(cx, |s, _| s.offset_bounds(1).unwrap());
+    assert_near(caret.origin.x, bounds.origin.x + end - em, "the caret");
+    let ime = cx.update(|window, cx| {
+        state.update(cx, |s, cx| s.bounds_for_range(0..2, bounds, window, cx))
+    });
+    let ime = ime.expect("the IME's bounds");
+    assert_near(
+        ime.origin.x,
+        bounds.origin.x + end - em * 2.,
+        "the IME's start",
+    );
+    assert_near(ime.right(), bounds.origin.x + end, "the IME's end");
+}
+
+#[gpui::test]
+fn left_to_right_and_code_islands_keep_lines_at_the_left(cx: &mut TestAppContext) {
+    let (cx, state, _) = field(cx, "ab\nabcdef", true);
+    assert_eq!(x_of(cx, &state, 0), px(0.));
+    assert_eq!(x_of(cx, &state, 3), px(0.));
+    // A left-to-right box (a code editor's `dir="ltr"`) inside a right-aligned page.
+    let mut island = TestAppContext::single();
+    let (cx, state, _) = open(
+        &mut island,
+        "ab\nabcdef",
+        true,
+        Some(gpui::TextDirection::Ltr),
+    );
+    assert_eq!(x_of(cx, &state, 0), px(0.));
+    assert_eq!(x_of(cx, &state, 3), px(0.));
+}
+
+#[gpui::test]
+fn clicks_and_drags_find_the_text_on_right_aligned_rows(cx: &mut TestAppContext) {
+    let (cx, state) = rtl_field(cx, "ab\nabcdef");
+    let (end, em, lh) = (
+        row_end(cx, &state),
+        letter(cx, &state),
+        line_height(cx, &state),
+    );
+    let bounds = state.read_with(cx, |s, _| s.bounds().unwrap());
+    let at = |x: gpui::Pixels, row: usize| {
+        point(
+            bounds.origin.x + x,
+            bounds.origin.y + lh * (row as f32 + 0.5),
+        )
+    };
+    cx.simulate_click(at(end - em * 0.4, 0), Modifiers::none());
+    assert_eq!(cursor(cx, &state), 2, "the short line's end, at the right");
+    cx.simulate_click(at(px(5.), 0), Modifiers::none());
+    assert_eq!(cursor(cx, &state), 0, "left of the short line: its start");
+    cx.simulate_click(at(end - em * 3.9, 1), Modifiers::none());
+    assert_eq!(cursor(cx, &state), 5, "two letters into the long line");
+
+    cx.simulate_mouse_down(at(end - em * 1.1, 0), MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(at(end - em * 0.9, 1), MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(at(end - em * 0.9, 1), MouseButton::Left, Modifiers::none());
+    assert_eq!(
+        state.read_with(cx, |s, _| s.buffer().selection()),
+        1..8,
+        "from after the short line's first letter to before the long line's last"
+    );
+}
+
+#[gpui::test]
+fn a_selection_over_right_aligned_rows_covers_their_text(cx: &mut TestAppContext) {
+    let (cx, state) = rtl_field(cx, "ab\nabcdef");
+    let (end, em, lh) = (
+        row_end(cx, &state),
+        letter(cx, &state),
+        line_height(cx, &state),
+    );
+    let width = state.read_with(cx, |s, _| s.bounds().unwrap().size.width);
+    // After the short line's "a" to after the long line's "ab".
+    let rects = state.read_with(cx, |s, _| s.selection_rects(1..5));
+    assert_eq!(rects.len(), 2, "{rects:?}");
+    assert_near(
+        rects[0].left(),
+        end - em,
+        "the first row's part starts at the selection",
+    );
+    assert_near(rects[0].right(), width, "and runs on to the field's edge");
+    assert_eq!(rects[0].top(), px(0.));
+    assert_near(
+        rects[1].left(),
+        end - em * 6.,
+        "the long row's part starts with its text",
+    );
+    assert_near(rects[1].right(), end - em * 4., "and ends at the selection");
+    assert_near(rects[1].top(), lh, "a row down");
+
+    // A row between them is covered from where its text starts.
+    state.update(cx, |s, cx| s.set_text("abcdef\nab\nabcd", cx));
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let rects = state.read_with(cx, |s, _| s.selection_rects(2..12));
+    assert_eq!(rects.len(), 3, "{rects:?}");
+    assert_near(
+        rects[1].left(),
+        end - em * 2.,
+        "the middle row starts with its text",
+    );
+    assert_near(rects[1].right(), width, "and runs to the edge");
+    assert_near(
+        rects[2].left(),
+        end - em * 4.,
+        "the last row starts with its text",
+    );
+}
+
+#[gpui::test]
+fn up_and_down_keep_the_caret_s_place_across_right_aligned_rows(cx: &mut TestAppContext) {
+    let (cx, state) = rtl_field(cx, "0123456789\n01");
+    // One digit in from the long line's end, down: one digit in from the short one's.
+    place_caret(cx, &state, 9);
+    cx.simulate_keystrokes("down");
+    assert_eq!(cursor(cx, &state), 12);
+    cx.simulate_keystrokes("up");
+    assert_eq!(cursor(cx, &state), 9, "and back");
+    // From the short line's start, up: as far from the right on the long line.
+    place_caret(cx, &state, 11);
+    cx.simulate_keystrokes("up");
+    assert_eq!(cursor(cx, &state), 8);
+}
+
+#[gpui::test]
+fn white_space_at_a_soft_wrap_hangs_and_before_a_break_counts(cx: &mut TestAppContext) {
+    let words = "word ".repeat(30);
+    let (cx, state) = rtl_field(cx, words.trim_end());
+    let end = row_end(cx, &state);
+    let wrap = state.read_with(cx, |s, _| {
+        let line = &s.layout.as_ref().unwrap().lines[0].1;
+        let boundary = line.wrap_boundaries()[0];
+        line.unwrapped_layout.runs[boundary.run_ix].glyphs[boundary.glyph_ix].index
+    });
+    assert_eq!(
+        &words[wrap - 1..wrap],
+        " ",
+        "the first row ends with a space"
+    );
+    assert_near(
+        x_of(cx, &state, wrap - 1),
+        end,
+        "its last word ends at the end",
+    );
+    assert_near(
+        x_of(cx, &state, wrap),
+        end,
+        "a caret after the space stays there",
+    );
+
+    // Spaces before a line break take their room, as a browser's `pre-wrap` keeps them.
+    state.update(cx, |s, cx| s.set_text("abc  \nab", cx));
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let em = letter(cx, &state);
+    assert_near(x_of(cx, &state, 5), end, "the caret after the spaces");
+    assert_near(x_of(cx, &state, 3), end - em * 2., "the word before them");
 }

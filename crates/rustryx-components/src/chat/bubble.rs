@@ -216,18 +216,21 @@ impl RenderOnce for ChatMessageBubble {
             }
             row.child(metadata)
         });
-        // The user's side is the inline end: the left right to left.
-        let at_end = user != dir.is_rtl();
+        // The user's side is the inline end: the left right to left, where the column
+        // lays out in the reading direction (fork patch R27).
         let alignment = |d: gpui::Div| {
-            if at_end {
-                d.items_end()
-            } else {
-                d.items_start()
-            }
+            if user { d.items_end() } else { d.items_start() }
         };
-        alignment(div().flex().flex_col().w_full().min_w_0())
-            .children(name)
-            .child(el.children(self.children))
-            .children(metadata)
+        alignment(
+            div()
+                .flex()
+                .flex_col()
+                .w_full()
+                .min_w_0()
+                .with_direction(dir),
+        )
+        .children(name)
+        .child(el.children(self.children))
+        .children(metadata)
     }
 }

@@ -118,6 +118,27 @@ pub struct TableRowContext {
     pub header_row_count: usize,
     /// Facts about the whole table.
     pub render: TableRenderContext,
+    /// The row's focus. The row tracks it whether or not it takes focus
+    /// itself, so a transform, or a row hook that keeps it, reads upstream's
+    /// `:focus-within` on the row ([`Self::is_focus_within`]) and `:focus`
+    /// ([`Self::is_focused`]) from it, to style or reveal content. A row
+    /// that is no tab stop and has no whole-row action never takes focus from
+    /// a press: the press focuses the table's region, as it would without
+    /// the handle.
+    pub focus: FocusHandle,
+}
+
+impl TableRowContext {
+    /// Upstream `:focus-within` on the row: the row or anything in it has
+    /// focus (as of the last frame).
+    pub fn is_focus_within(&self, window: &Window, cx: &App) -> bool {
+        self.focus.contains_focused(window, cx)
+    }
+
+    /// Upstream `:focus` on the row: the row itself has focus.
+    pub fn is_focused(&self, window: &Window) -> bool {
+        self.focus.is_focused(window)
+    }
 }
 
 type SelectFn = Rc<dyn Fn(&mut Window, &mut App)>;

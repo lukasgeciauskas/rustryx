@@ -1032,11 +1032,7 @@ fn render_code(
     } else {
         root.flex_row()
     };
-    root = if direction.is_rtl() {
-        root.self_end()
-    } else {
-        root.self_start()
-    };
+    root = root.self_start_logical(direction);
     cx.theme.refine(
         root.style(),
         "code-block",

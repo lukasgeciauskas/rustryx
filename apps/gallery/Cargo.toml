@@ -17,7 +17,7 @@ hot-reload = ["gpui/hot-reload", "dep:backtrace"]
 
 [dependencies]
 anyhow.workspace = true
-rustryx = { workspace = true, features = ["json-themes", "charts", "lab", "richtext"] }
+rustryx = { workspace = true, features = ["json-themes", "charts", "lab", "richtext", "headless"] }
 gpui.workspace = true
 web-time.workspace = true
 

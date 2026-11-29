@@ -588,9 +588,8 @@ impl RenderOnce for SideNav {
         }
         // The presented state keeps its own width under the clip, anchored at the rail's
         // inline start, so the moving inline-end edge reveals or covers it.
-        if rustryx_i18n::use_direction(cx).is_rtl() {
-            nav = nav.items_end();
-        }
+        // (Right to left the nav lays out from the right, fork patch R27.)
+        nav = nav.with_direction(rustryx_i18n::use_direction(cx));
         let mut parts = div()
             .flex()
             .flex_col()

@@ -2218,3 +2218,352 @@ fn re_reads_the_clock_after_the_last_subscriber_unmounts(cx: &mut TestAppContext
     );
     set_test_now(None);
 }
+
+// ---- right to left ------------------------------------------------------------------------
+
+/// The element in an English catalog laid out right to left, as upstream's stories under
+/// `dir="rtl"`.
+fn rtl(el: AnyElement) -> AnyElement {
+    rustryx_i18n::provider(I18n::new("en").dir(rustryx_i18n::Direction::Rtl), el).into_any_element()
+}
+
+fn bounds(cx: &mut VisualTestContext, selector: &'static str) -> gpui::Bounds<gpui::Pixels> {
+    cx.debug_bounds(selector)
+        .unwrap_or_else(|| panic!("{selector} is not drawn"))
+}
+
+/// Within a pixel, for edges computed from fractions of a width.
+fn near(a: gpui::Pixels, b: gpui::Pixels) -> bool {
+    (a - b).abs() <= px(1.)
+}
+
+/// The theme's `--spacing-0-5`, the inset of a chip and a span.
+fn chip_inset(cx: &mut VisualTestContext) -> gpui::Pixels {
+    cx.update(|window, cx| {
+        rustryx_theme::current(window, cx)
+            .tokens()
+            .spacing
+            .s0_5
+            .to_pixels(window.rem_size())
+    })
+}
+
+fn month_in(
+    cx: &mut TestAppContext,
+    rtl_layout: bool,
+    events: Vec<CalendarEvent>,
+    width: f32,
+) -> &mut VisualTestContext {
+    let view = create_schedule_monthly_view(ScheduleMonthlyViewOptions::default());
+    let (_, cx) = host(cx, move || {
+        let el = schedule(&view, events.clone(), utc(2026, 5, 13, 0, 0))
+            .w(px(width))
+            .h(px(700.))
+            .into_any_element();
+        if rtl_layout { rtl(el) } else { el }
+    });
+    cx
+}
+
+#[gpui::test]
+fn runs_the_month_from_the_right_edge_right_to_left(cx: &mut TestAppContext) {
+    let cx = month_in(cx, true, events(), 1000.);
+    let table = bounds(cx, "s-month-table");
+    let (sunday, saturday) = (
+        bounds(cx, "s-month-weekday-0"),
+        bounds(cx, "s-month-weekday-6"),
+    );
+    // The first weekday's header is at the right edge and the last at the left.
+    assert!(
+        near(sunday.right(), table.right()),
+        "{sunday:?} in {table:?}"
+    );
+    assert!(
+        near(saturday.left(), table.left()),
+        "{saturday:?} in {table:?}"
+    );
+    // So is a week's first day, under its header, and the next day is on its left.
+    let (first, second, last) = (
+        bounds(cx, "s-month-cell-2026-05-10"),
+        bounds(cx, "s-month-cell-2026-05-11"),
+        bounds(cx, "s-month-cell-2026-05-16"),
+    );
+    assert!(near(first.right(), sunday.right()), "{first:?}");
+    assert!(
+        near(second.right(), first.left()),
+        "{second:?} after {first:?}"
+    );
+    assert!(near(last.left(), saturday.left()), "{last:?}");
+    // A day's number sits at its cell's start, the right.
+    let number = bounds(cx, "s-month-day-2026-05-10");
+    assert!(
+        near(number.right(), first.right() - chip_inset(cx)),
+        "{number:?} in {first:?}"
+    );
+}
+
+#[gpui::test]
+fn keeps_the_month_left_to_right_otherwise(cx: &mut TestAppContext) {
+    let cx = month_in(cx, false, events(), 1000.);
+    let table = bounds(cx, "s-month-table");
+    let sunday = bounds(cx, "s-month-weekday-0");
+    let first = bounds(cx, "s-month-cell-2026-05-10");
+    assert!(near(sunday.left(), table.left()), "{sunday:?} in {table:?}");
+    assert!(near(first.left(), table.left()), "{first:?}");
+    let number = bounds(cx, "s-month-day-2026-05-10");
+    assert!(
+        near(number.left(), first.left() + chip_inset(cx)),
+        "{number:?} in {first:?}"
+    );
+}
+
+#[gpui::test]
+fn extends_a_two_day_chip_leftwards_from_its_first_day_right_to_left(cx: &mut TestAppContext) {
+    let sprint = vec![iso(
+        "sprint",
+        "Sprint",
+        Some("Sync"),
+        "2026-05-12",
+        "2026-05-13",
+    )];
+    let cx = month_in(cx, true, sprint, 1000.);
+    let inset = chip_inset(cx);
+    let chip = bounds(cx, "s-chip-sprint");
+    let (tuesday, wednesday) = (
+        bounds(cx, "s-month-cell-2026-05-12"),
+        bounds(cx, "s-month-cell-2026-05-13"),
+    );
+    assert!(
+        wednesday.right() <= tuesday.left() + px(1.),
+        "Wednesday is left of Tuesday"
+    );
+    // It starts a chip inset into its first day's right edge and ends a chip inset plus a
+    // border short of its last day's left edge.
+    assert!(
+        near(chip.right(), tuesday.right() - inset),
+        "{chip:?} from {tuesday:?}"
+    );
+    assert!(
+        near(chip.left(), wednesday.left() + inset + px(1.)),
+        "{chip:?} to {wednesday:?}"
+    );
+}
+
+#[gpui::test]
+fn opens_a_scrolling_month_at_its_first_weekday_right_to_left(cx: &mut TestAppContext) {
+    // Narrower than the table's 784 px, so it scrolls sideways: right to left it opens at
+    // its inline start, the right edge, as a browser's right-to-left scroller does.
+    let cx = month_in(cx, true, events(), 600.);
+    let table = bounds(cx, "s-month-table");
+    let sunday = bounds(cx, "s-month-weekday-0");
+    assert!(
+        near(sunday.right(), table.right()),
+        "{sunday:?} in {table:?}"
+    );
+}
+
+#[gpui::test]
+fn puts_the_header_start_slot_on_the_right_right_to_left(cx: &mut TestAppContext) {
+    let cx = month_in(cx, true, events(), 1000.);
+    let (start, center, end) = (
+        bounds(cx, "s-header-start"),
+        bounds(cx, "s-header-center"),
+        bounds(cx, "s-header-end"),
+    );
+    assert!(
+        start.left() >= center.right(),
+        "{start:?} right of {center:?}"
+    );
+    assert!(center.left() >= end.right(), "{center:?} right of {end:?}");
+}
+
+#[gpui::test]
+fn keeps_the_header_start_slot_on_the_left_left_to_right(cx: &mut TestAppContext) {
+    let cx = month_in(cx, false, events(), 1000.);
+    let (start, center, end) = (
+        bounds(cx, "s-header-start"),
+        bounds(cx, "s-header-center"),
+        bounds(cx, "s-header-end"),
+    );
+    assert!(
+        start.right() <= center.left(),
+        "{start:?} left of {center:?}"
+    );
+    assert!(center.right() <= end.left(), "{center:?} left of {end:?}");
+}
+
+fn week_in(
+    cx: &mut TestAppContext,
+    rtl_layout: bool,
+    events: Vec<CalendarEvent>,
+) -> &mut VisualTestContext {
+    let view = weekly(grid_options(8., 20., 30., None));
+    let (_, cx) = host(cx, move || {
+        let el = sized(schedule(&view, events.clone(), utc(2026, 5, 13, 0, 0)));
+        if rtl_layout { rtl(el) } else { el }
+    });
+    cx
+}
+
+#[gpui::test]
+fn puts_the_time_gutter_on_the_right_and_runs_the_days_leftwards_right_to_left(
+    cx: &mut TestAppContext,
+) {
+    // 60 px of gutter and seven 140 px columns are wider than the 1000 px Schedule, so the
+    // viewport scrolls sideways and opens at its inline start, the right edge.
+    let cx = week_in(cx, true, events());
+    let viewport = bounds(cx, "s-time-grid-viewport");
+    let (gutter, corner) = (bounds(cx, "s-time-gutter"), bounds(cx, "s-time-corner"));
+    assert!(
+        near(gutter.right(), viewport.right()),
+        "{gutter:?} in {viewport:?}"
+    );
+    assert!(
+        near(corner.right(), viewport.right()),
+        "{corner:?} in {viewport:?}"
+    );
+    let (sunday, monday) = (
+        bounds(cx, "s-column-2026-05-10"),
+        bounds(cx, "s-column-2026-05-11"),
+    );
+    assert!(
+        near(sunday.right(), gutter.left()),
+        "{sunday:?} next to {gutter:?}"
+    );
+    assert!(
+        near(monday.right(), sunday.left()),
+        "{monday:?} next to {sunday:?}"
+    );
+    // The header's first day stands over its column.
+    let header = bounds(cx, "s-time-header-0");
+    assert!(
+        near(header.right(), sunday.right()),
+        "{header:?} over {sunday:?}"
+    );
+}
+
+#[gpui::test]
+fn keeps_the_time_gutter_on_the_left_left_to_right(cx: &mut TestAppContext) {
+    let cx = week_in(cx, false, events());
+    let viewport = bounds(cx, "s-time-grid-viewport");
+    let gutter = bounds(cx, "s-time-gutter");
+    assert!(
+        near(gutter.left(), viewport.left()),
+        "{gutter:?} in {viewport:?}"
+    );
+    let sunday = bounds(cx, "s-column-2026-05-10");
+    assert!(
+        near(sunday.left(), gutter.right()),
+        "{sunday:?} next to {gutter:?}"
+    );
+}
+
+#[gpui::test]
+fn extends_a_two_day_span_leftwards_from_its_first_day_right_to_left(cx: &mut TestAppContext) {
+    let offsite = vec![iso(
+        "offsite",
+        "Offsite",
+        Some("Design"),
+        "2026-05-12",
+        "2026-05-13",
+    )];
+    let cx = week_in(cx, true, offsite);
+    let inset = chip_inset(cx);
+    let span = bounds(cx, "s-span-2026-05-12/offsite");
+    let (tuesday, wednesday) = (
+        bounds(cx, "s-column-2026-05-12"),
+        bounds(cx, "s-column-2026-05-13"),
+    );
+    assert!(
+        near(span.right(), tuesday.right() - inset),
+        "{span:?} from {tuesday:?}"
+    );
+    assert!(
+        near(span.left(), wednesday.left() + inset + px(1.)),
+        "{span:?} to {wednesday:?}"
+    );
+}
+
+#[gpui::test]
+fn places_a_timed_block_in_its_day_column_right_to_left(cx: &mut TestAppContext) {
+    let view = weekly(grid_options(8., 20., 30., Some(details())));
+    let (_, cx) = host(cx, move || {
+        rtl(sized(schedule(
+            &view,
+            popover_events(),
+            utc(2026, 5, 13, 0, 0),
+        )))
+    });
+    let wednesday = bounds(cx, "s-column-2026-05-13");
+    let block = bounds(cx, "s-block-2026-05-13/earlier");
+    assert!(
+        block.left() >= wednesday.left() && block.right() <= wednesday.right(),
+        "{block:?} in {wednesday:?}"
+    );
+}
+
+#[gpui::test]
+fn puts_the_day_views_gutter_on_the_right_right_to_left(cx: &mut TestAppContext) {
+    let view = create_schedule_day_view(grid_options(8., 20., 30., None));
+    let (_, cx) = host(cx, move || {
+        rtl(sized(schedule(&view, events(), utc(2026, 5, 13, 0, 0))))
+    });
+    let viewport = bounds(cx, "s-time-grid-viewport");
+    let gutter = bounds(cx, "s-time-gutter");
+    let day = bounds(cx, "s-column-2026-05-13");
+    assert!(
+        near(gutter.right(), viewport.right()),
+        "{gutter:?} in {viewport:?}"
+    );
+    assert!(
+        near(day.right(), gutter.left()),
+        "{day:?} next to {gutter:?}"
+    );
+    assert!(
+        near(day.left(), viewport.left()),
+        "{day:?} fills {viewport:?}"
+    );
+}
+
+#[gpui::test]
+fn leads_each_list_day_with_its_heading_at_the_right_right_to_left(cx: &mut TestAppContext) {
+    let view = create_schedule_list_view(ScheduleListViewOptions::default());
+    let (_, cx) = host(cx, move || {
+        rtl(sized(schedule(&view, events(), utc(2026, 5, 13, 0, 0))))
+    });
+    let heading = bounds(cx, "s-list-day-2026-05-13");
+    let events = bounds(cx, "s-list-events-2026-05-13");
+    assert!(
+        heading.left() >= events.right(),
+        "{heading:?} right of {events:?}"
+    );
+}
+
+#[gpui::test]
+fn scrolls_a_month_the_way_the_arrows_point_and_home_to_its_start_right_to_left(
+    cx: &mut TestAppContext,
+) {
+    let cx = month_in(cx, true, events(), 600.);
+    // A press on the weekday headers focuses the table.
+    click(cx, "s-month-weekday-3");
+    let table = bounds(cx, "s-month-table");
+    press(cx, "end");
+    let saturday = bounds(cx, "s-month-weekday-6");
+    assert!(
+        near(saturday.left(), table.left()),
+        "End reaches the left edge: {saturday:?}"
+    );
+    press(cx, "home");
+    let sunday = bounds(cx, "s-month-weekday-0");
+    assert!(
+        near(sunday.right(), table.right()),
+        "Home returns to the start: {sunday:?}"
+    );
+    // The left arrow scrolls towards the left, so the content moves right.
+    press(cx, "left");
+    let moved = bounds(cx, "s-month-weekday-0");
+    assert!(
+        near(moved.right(), sunday.right() + px(40.)),
+        "{moved:?} from {sunday:?}"
+    );
+}

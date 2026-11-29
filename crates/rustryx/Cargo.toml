@@ -29,6 +29,10 @@ charts = ["dep:rustryx-charts"]
 lab = ["dep:rustryx-lab", "charts"]
 # Rich text (upstream `@astryxdesign/richtext`).
 richtext = ["dep:rustryx-richtext"]
+# Headless runs for agents and tests (`rustryx::headless`): the app with no window, on the
+# platform's renderer and a virtual clock, with scripted input, pictures and element trees.
+# Native targets only; it builds GPUI's `test-support`.
+headless = ["dep:rustryx-headless"]
 
 [dependencies]
 gpui.workspace = true
@@ -44,3 +48,6 @@ rustryx-components.workspace = true
 rustryx-charts = { workspace = true, optional = true }
 rustryx-lab = { workspace = true, optional = true }
 rustryx-richtext = { workspace = true, optional = true }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+rustryx-headless = { workspace = true, optional = true }

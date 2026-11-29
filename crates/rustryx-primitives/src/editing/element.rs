@@ -21,7 +21,7 @@ use unicode_linebreak::linebreaks;
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::buffer::ObjectId;
-use super::state::{EditorLayout, OBJECT_STAND_IN, TextEditState};
+use super::state::{EditorLayout, OBJECT_STAND_IN, RowAlign, TextEditState};
 
 /// How a field's text looks, set by its component.
 #[derive(Clone)]
@@ -75,7 +75,13 @@ pub(crate) struct Prepainted {
     /// The field's text is right-aligned (right to left).
     right_aligned: bool,
     lines: Rc<[(usize, WrappedLine)]>,
+    /// Each visual row's place in a right-aligned multiline field; empty otherwise.
+    rows: Rc<[RowAlign]>,
+    /// The lines again, to be painted row by row, when `rows` is not empty.
+    row_lines: Vec<WrappedLine>,
     placeholder: Option<WrappedLine>,
+    /// The placeholder's rows, as `rows`.
+    placeholder_rows: Rc<[RowAlign]>,
     selection: Vec<Bounds<Pixels>>,
     caret: Option<Bounds<Pixels>>,
     scroll: Point<Pixels>,
@@ -238,6 +244,125 @@ fn wrap(layout: &LineLayout, text: &str, width: Pixels) -> Vec<WrapBoundary> {
         }
     }
     out
+}
+
+/// Each visual row of a wrapped line: its byte range, and where it starts and ends in the
+/// unwrapped layout (as GPUI places a row: from the glyph that begins it).
+fn visual_rows(line: &WrappedLineLayout) -> Vec<(std::ops::Range<usize>, Pixels, Pixels)> {
+    let layout = &line.unwrapped_layout;
+    let mut rows = Vec::with_capacity(line.wrap_boundaries.len() + 1);
+    let (mut start, mut start_x) = (0, px(0.));
+    for boundary in line.wrap_boundaries.iter() {
+        // A row per boundary, as the line counts them (an empty one if the glyph is gone).
+        let (end, end_x) = layout
+            .runs
+            .get(boundary.run_ix)
+            .and_then(|run| run.glyphs.get(boundary.glyph_ix))
+            .map_or((start, start_x), |glyph| (glyph.index, glyph.position.x));
+        rows.push((start..end, start_x, end_x));
+        (start, start_x) = (end, end_x);
+    }
+    rows.push((start..layout.len, start_x, layout.width));
+    rows
+}
+
+/// White space that hangs at a soft wrap (CSS Text's preserved spaces, tabs and other
+/// space separators, not the no-break ones).
+fn hangs(c: char) -> bool {
+    matches!(
+        c,
+        ' ' | '\t' | '\u{1680}' | '\u{2000}'..='\u{2006}' | '\u{2008}'..='\u{200A}' | '\u{205F}' | '\u{3000}'
+    )
+}
+
+/// Each visual row of `line` (whose text is `text`) aligned to the right edge of `width`,
+/// as a browser aligns `text-align: right` (or `start` right to left) with `pre-wrap`:
+/// white space ending a soft-wrapped row hangs past the edge, white space before a line
+/// break counts, and a row wider than `width` stays at the left.
+fn align_rows_right(line: &WrappedLine, text: &str, width: Pixels) -> Vec<RowAlign> {
+    let rows = visual_rows(line);
+    let last = rows.len() - 1;
+    let layout = &line.unwrapped_layout;
+    rows.into_iter()
+        .enumerate()
+        .map(|(i, (range, start_x, end_x))| {
+            let visible = if i < last {
+                let kept = text
+                    .get(range.clone())
+                    .map_or(range.len(), |row| row.trim_end_matches(hangs).len());
+                layout.x_for_index(range.start + kept) - start_x
+            } else {
+                end_x - start_x
+            };
+            let offset = (width - visible).max(px(0.));
+            RowAlign {
+                offset,
+                end: offset + visible,
+            }
+        })
+        .collect()
+}
+
+/// Paints `line` with each visual row at its own offset (`rows`, one per row): each row
+/// is drawn on its own from the line's glyphs, so its colors and underlines stay with it.
+fn paint_rows(
+    line: &mut WrappedLine,
+    origin: Point<Pixels>,
+    line_height: Pixels,
+    rows: &[RowAlign],
+    bounds: Bounds<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let whole: Arc<WrappedLineLayout> = (**line).clone();
+    let layout = whole.unwrapped_layout.clone();
+    for (i, (range, start_x, end_x)) in visual_rows(&whole).into_iter().enumerate() {
+        let align = rows.get(i).copied().unwrap_or_default();
+        let runs = layout
+            .runs
+            .iter()
+            .map(|run| ShapedRun {
+                font_id: run.font_id,
+                glyphs: run
+                    .glyphs
+                    .iter()
+                    .filter(|glyph| range.contains(&glyph.index))
+                    .map(|glyph| {
+                        let mut glyph = glyph.clone();
+                        glyph.position.x -= start_x;
+                        glyph
+                    })
+                    .collect(),
+            })
+            .filter(|run| !run.glyphs.is_empty())
+            .collect();
+        // The row alone, its glyphs keeping their indices so the line's runs still
+        // color them.
+        let row: &mut Arc<WrappedLineLayout> = line;
+        *row = Arc::new(WrappedLineLayout {
+            unwrapped_layout: Arc::new(LineLayout {
+                font_size: layout.font_size,
+                width: end_x - start_x,
+                ascent: layout.ascent,
+                descent: layout.descent,
+                runs,
+                len: layout.len,
+            }),
+            wrap_boundaries: Default::default(),
+            wrap_width: None,
+        });
+        line.paint(
+            origin + point(align.offset, line_height * i as f32),
+            line_height,
+            gpui::TextAlign::Left,
+            Some(bounds),
+            window,
+            cx,
+        )
+        .ok();
+    }
+    let restored: &mut Arc<WrappedLineLayout> = line;
+    *restored = whole;
 }
 
 /// Shapes `text` into one wrapped line per logical line, with each one's start.
@@ -543,6 +668,37 @@ impl Element for EditorElement {
         let collapsed = buffer.is_collapsed();
         let previous_scroll = state.layout.as_ref().map(|l| l.scroll).unwrap_or_default();
         let right_aligned = window.text_style().text_align == gpui::TextAlign::Right;
+        // A multiline field right to left aligns each visual row to its end, as a browser
+        // aligns a `<textarea>` in a `dir="rtl"` page (`text-align: start`). Its rows end
+        // a caret's width in, so a caret at a row's end shows, as a single line's text
+        // does. A left-to-right island inside such a page (a code editor's `dir="ltr"`)
+        // inherits the right alignment, so its direction keeps its rows at the left.
+        let align_end = self.style.multiline
+            && right_aligned
+            && window.text_direction() == gpui::TextDirection::Rtl;
+        let (rows, placeholder_rows, row_lines): (Rc<[RowAlign]>, Rc<[RowAlign]>, _) = if align_end
+        {
+            let width = bounds.size.width - CARET_WIDTH;
+            let rows = lines
+                .iter()
+                .flat_map(|(start, line)| {
+                    let text = display.get(*start..*start + line.len()).unwrap_or_default();
+                    align_rows_right(line, text, width)
+                })
+                .collect();
+            let placeholder_rows = match (&placeholder, &self.style.placeholder) {
+                (Some(line), Some(text)) => align_rows_right(line, text, width).into(),
+                _ => Rc::from([]),
+            };
+            // Shaped once more (GPUI's line cache answers), to be painted row by row.
+            let row_lines = shape_lines(&display, &runs, font_size, wrap, &widths, window)
+                .into_iter()
+                .map(|(_, line)| line)
+                .collect();
+            (rows, placeholder_rows, row_lines)
+        } else {
+            (Rc::from([]), Rc::from([]), Vec::new())
+        };
 
         // Lay out first, so positions can be read from it.
         self.state.update(cx, |state, _| {
@@ -551,6 +707,7 @@ impl Element for EditorElement {
                 bounds,
                 line_height,
                 scroll: previous_scroll,
+                rows: rows.clone(),
             });
         });
         let state = self.state.read(cx);
@@ -588,35 +745,15 @@ impl Element for EditorElement {
         }
         let origin = bounds.origin - scroll;
 
-        let mut rects = Vec::new();
-        if !collapsed {
-            let start = state
-                .position_for_offset(selection.start)
-                .unwrap_or_default();
-            let end = state.position_for_offset(selection.end).unwrap_or_default();
-            if start.y == end.y {
-                rects.push(Bounds::from_corners(
-                    origin + start,
-                    origin + point(end.x, end.y + line_height),
-                ));
-            } else {
-                let right = bounds.size.width.max(content.width);
-                rects.push(Bounds::from_corners(
-                    origin + start,
-                    origin + point(right, start.y + line_height),
-                ));
-                if end.y > start.y + line_height {
-                    rects.push(Bounds::from_corners(
-                        origin + point(px(0.), start.y + line_height),
-                        origin + point(right, end.y),
-                    ));
-                }
-                rects.push(Bounds::from_corners(
-                    origin + point(px(0.), end.y),
-                    origin + point(end.x, end.y + line_height),
-                ));
-            }
-        }
+        let rects: Vec<Bounds<Pixels>> = if collapsed {
+            Vec::new()
+        } else {
+            state
+                .selection_rects(selection)
+                .into_iter()
+                .map(|rect| Bounds::new(origin + rect.origin, rect.size))
+                .collect()
+        };
         let caret =
             collapsed.then(|| Bounds::new(origin + caret_at, size(CARET_WIDTH, line_height)));
         let places: Vec<Point<Pixels>> = boxes
@@ -635,7 +772,10 @@ impl Element for EditorElement {
         });
         Prepainted {
             lines,
+            rows,
+            row_lines,
             placeholder,
+            placeholder_rows,
             selection: rects,
             caret,
             scroll,
@@ -678,29 +818,54 @@ impl Element for EditorElement {
                 }
             }
             let origin = bounds.origin - prepainted.scroll;
-            if let Some(placeholder) = &prepainted.placeholder {
-                // A right-aligned field's placeholder ends at its end.
-                let (at, align) = if prepainted.right_aligned && !self.style.multiline {
-                    (bounds.origin, gpui::TextAlign::Right)
+            if let Some(mut placeholder) = prepainted.placeholder.take() {
+                // A right-aligned field's placeholder ends at its end, row by row in a
+                // multiline one.
+                if !prepainted.placeholder_rows.is_empty() {
+                    paint_rows(
+                        &mut placeholder,
+                        origin,
+                        line_height,
+                        &prepainted.placeholder_rows,
+                        bounds,
+                        window,
+                        cx,
+                    );
                 } else {
-                    (origin, gpui::TextAlign::Left)
-                };
-                placeholder
-                    .paint(at, line_height, align, Some(bounds), window, cx)
-                    .ok();
+                    let (at, align) = if prepainted.right_aligned && !self.style.multiline {
+                        (bounds.origin, gpui::TextAlign::Right)
+                    } else {
+                        (origin, gpui::TextAlign::Left)
+                    };
+                    placeholder
+                        .paint(at, line_height, align, Some(bounds), window, cx)
+                        .ok();
+                }
             }
             let mut y = px(0.);
-            for (_, line) in prepainted.lines.iter() {
-                line.paint(
-                    origin + point(px(0.), y),
-                    line_height,
-                    gpui::TextAlign::Left,
-                    Some(bounds),
-                    window,
-                    cx,
-                )
-                .ok();
-                y += line.size(line_height).height;
+            if prepainted.rows.is_empty() {
+                for (_, line) in prepainted.lines.iter() {
+                    line.paint(
+                        origin + point(px(0.), y),
+                        line_height,
+                        gpui::TextAlign::Left,
+                        Some(bounds),
+                        window,
+                        cx,
+                    )
+                    .ok();
+                    y += line.size(line_height).height;
+                }
+            } else {
+                let mut row = 0;
+                for line in prepainted.row_lines.iter_mut() {
+                    let count = line.wrap_boundaries.len() + 1;
+                    let rows = prepainted.rows.get(row..row + count).unwrap_or_default();
+                    let at = origin + point(px(0.), y);
+                    paint_rows(line, at, line_height, rows, bounds, window, cx);
+                    y += line.size(line_height).height;
+                    row += count;
+                }
             }
             for object in boxes.iter_mut() {
                 object.element.paint(window, cx);

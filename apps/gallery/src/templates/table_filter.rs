@@ -3798,7 +3798,7 @@ impl TableFilter {
                                 })
                                 .icon(icon(glyph).size(IconSize::Sm))
                                 .w_full()
-                                .justify_start()
+                                .justify_row_start()
                                 .on_click(move |_, window, cx| {
                                     run(&act, move |s| s.view_section = key, window, cx)
                                 })

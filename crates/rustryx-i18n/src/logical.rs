@@ -3,7 +3,10 @@
 //! physical (left/right), so each method takes the [`Direction`] in effect,
 //! read with [`crate::use_direction`] during render.
 
-use gpui::{AbsoluteLength, DefiniteLength, FlexDirection, Length, Styled, TextAlign};
+use gpui::{
+    AbsoluteLength, DefiniteLength, FlexDirection, JustifyContent, Length, Styled, TextAlign,
+    TextDirection,
+};
 
 use crate::Direction;
 
@@ -161,6 +164,46 @@ pub trait LogicalStyled: Styled + Sized {
             FlexDirection::Row
         });
         self.flex()
+    }
+
+    /// Packs a row's items at its start, CSS `justify-content: flex-start`: the right edge
+    /// of a row that [`Self::flex_row_logical`] reverses right to left. GPUI's
+    /// `justify_start` is the physical left, whatever the row's order.
+    fn justify_row_start(mut self) -> Self {
+        self.style().justify_content = Some(JustifyContent::FlexStart);
+        self
+    }
+
+    /// Packs a row's items at its end, CSS `justify-content: flex-end`: the left edge of a
+    /// row that [`Self::flex_row_logical`] reverses right to left. GPUI's `justify_end` is
+    /// the physical right, whatever the row's order.
+    fn justify_row_end(mut self) -> Self {
+        self.style().justify_content = Some(JustifyContent::FlexEnd);
+        self
+    }
+
+    /// The element's inline direction, CSS `direction`: right to left, a block's or a
+    /// column's children start on the right (GPUI fork patch R27) and a scroller's bar runs
+    /// on the left (R25), inherited by everything inside. Left to right it sets nothing, so
+    /// an element keeps the direction it inherits.
+    fn with_direction(self, dir: Direction) -> Self {
+        if dir.is_rtl() {
+            self.text_direction(TextDirection::Rtl)
+        } else {
+            self
+        }
+    }
+
+    /// Aligns the element to the start of its parent column's inline axis, CSS
+    /// `align-self: start`, whatever direction the parent lays out in: right to left an
+    /// auto margin on its left puts it at the right edge.
+    fn self_start_logical(mut self, dir: Direction) -> Self {
+        if dir.is_rtl() {
+            self.style().margin.left = Some(Length::Auto);
+            self
+        } else {
+            self.self_start()
+        }
     }
 
     /// Mirrors horizontally in RTL, for directional icons (arrows, chevrons),

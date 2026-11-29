@@ -6,7 +6,7 @@
 //! attachments in a lightbox, and a compose sheet with recipients, Cc and Bcc that Reply
 //! and Reply all prefill.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
@@ -677,8 +677,6 @@ struct Inbox {
     pane_moved: Rc<Cell<bool>>,
     pane_placing: Rc<Cell<bool>>,
     pane_placed_for: Option<f32>,
-    /// Each row's focus: the row owns it, and its reveal reads focus inside it.
-    focus: HashMap<&'static str, FocusHandle>,
 }
 
 impl Inbox {
@@ -790,7 +788,7 @@ fn received_cell(
         .flex()
         .flex_row_logical(dir)
         .items_center()
-        .justify_end()
+        .justify_row_end()
         .gap(px(2.))
         .when(overlaid, |el| el.flex_basis(relative(1.)).flex_shrink_0())
         .children(actions.iter().map(|action| {
@@ -813,7 +811,7 @@ fn received_cell(
         .flex()
         .flex_row_logical(dir)
         .items_center()
-        .justify_end()
+        .justify_row_end()
         .gap(px(4.))
         .overflow_hidden()
         .when(!c.attachments.is_empty(), |el| {
@@ -878,14 +876,49 @@ impl TablePlugin<Row> for StatusGutter {
 /// Opens a conversation.
 type OpenFn = Rc<dyn Fn(&'static str, &mut Window, &mut App)>;
 
+/// Each row's reveal (upstream `useContainerReveal`, whose container is the row), made once
+/// a frame from the row's focus as the table hands it to the rows' plugin: the Received
+/// cell reveals the actions from it, and the row hook spreads its container on the row.
+#[derive(Clone, Default)]
+struct RowReveals(Rc<RefCell<HashMap<&'static str, ContainerReveal>>>);
+
+impl RowReveals {
+    /// The row's reveal this frame, reading focus inside the row (upstream
+    /// `:focus-within`) through the row's handle.
+    fn of(
+        &self,
+        id: &'static str,
+        focus: &FocusHandle,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> ContainerReveal {
+        if let Some(reveal) = self.get(id) {
+            return reveal;
+        }
+        let reveal = use_container_reveal(
+            rid(&["reveal", id]),
+            UseContainerRevealOptions::default(),
+            window,
+            cx,
+        )
+        .with_focus(focus, window, cx);
+        self.0.borrow_mut().insert(id, reveal.clone());
+        reveal
+    }
+
+    /// The reveal the rows' plugin made for the row this frame.
+    fn get(&self, id: &str) -> Option<ContainerReveal> {
+        self.0.borrow().get(id).cloned()
+    }
+}
+
 /// Upstream `useInboxRows`: every row a tab stop that opens its conversation on a click,
 /// Enter or Space (not on its controls), the container of its actions' reveal, and the
 /// open row's cells washed.
 struct InboxRows {
     open_id: Option<&'static str>,
     open: OpenFn,
-    focus: Rc<HashMap<&'static str, FocusHandle>>,
-    reveals: Rc<HashMap<&'static str, ContainerReveal>>,
+    reveals: RowReveals,
     wash: Hsla,
 }
 
@@ -896,31 +929,24 @@ impl TablePlugin<Row> for InboxRows {
 
     fn transform_body_row(
         &self,
-        props: BodyRowProps,
+        mut props: BodyRowProps,
         item: &TableItem<Row>,
-        _: &TableRowContext,
+        context: &TableRowContext,
         window: &mut Window,
         cx: &mut App,
     ) -> BodyRowProps {
         let id = item.data()[item.index()].0.id;
-        let Some(focus) = self.focus.get(id).cloned() else {
-            return props;
-        };
-        let mut props = props;
         let open = self.open.clone();
-        let reveal = self.reveals.get(id).cloned();
+        let reveal = self.reveals.of(id, &context.focus, window, cx);
         let current = self.open_id == Some(id);
-        // The row tracks its own focus, so focus anywhere inside it is the reveal's, and
-        // activates as the table's whole-row action would (FR17).
-        let ring = rustryx::primitives::is_focus_visible(&focus, window).then(|| {
-            let theme = rustryx::theme::current(window, cx);
-            rustryx::components::focus::focus_ring_inset(theme.tokens(), px(0.), window.rem_size())
-        });
+        // Upstream `tabIndex: 0`: the table tracks the row's focus (focus anywhere inside
+        // it is the reveal's) and draws its ring. The row opens as the table's whole-row
+        // action would (FR17): a press or key on the row itself, not on its controls.
+        props.tab_stop = Some(true);
+        let (click_focus, key_focus) = (context.focus.clone(), context.focus.clone());
         props.hooks.push(Box::new(move |row| {
-            let (click_focus, key_focus) = (focus.clone(), focus.clone());
             let open_key = open.clone();
             let row = row
-                .track_focus(&focus)
                 .when(current, |row| row.aria_current(gpui::AriaCurrent::True))
                 .on_click(move |event, window, cx| {
                     if event.is_keyboard() || window.default_prevented() {
@@ -945,19 +971,15 @@ impl TablePlugin<Row> for InboxRows {
                     if !event.is_held {
                         open_key(id, window, cx);
                     }
-                })
-                .children(ring);
+                });
             // Upstream `getContainerProps({hoverDelay: HOVER_INTENT_MS})` on the row.
-            match reveal {
-                Some(reveal) => reveal.apply(
-                    row,
-                    ContainerRevealOptions {
-                        hover_delay: Duration::from_millis(HOVER_INTENT_MS),
-                        ..ContainerRevealOptions::default()
-                    },
-                ),
-                None => row,
-            }
+            reveal.apply(
+                row,
+                ContainerRevealOptions {
+                    hover_delay: Duration::from_millis(HOVER_INTENT_MS),
+                    ..ContainerRevealOptions::default()
+                },
+            )
         }));
         props
     }
@@ -968,11 +990,14 @@ impl TablePlugin<Row> for InboxRows {
         _: &TableColumn<Row>,
         item: &TableItem<Row>,
         _: &[TableColumn<Row>],
-        _: &TableRowContext,
-        _: &mut Window,
-        _: &mut App,
+        context: &TableRowContext,
+        window: &mut Window,
+        cx: &mut App,
     ) -> BodyCellProps {
-        if self.open_id == Some(item.data()[item.index()].0.id) {
+        let id = item.data()[item.index()].0.id;
+        // The row's reveal, made before its cells render: the Received cell reads it.
+        self.reveals.of(id, &context.focus, window, cx);
+        if self.open_id == Some(id) {
             props.style.background = Some(self.wash.into());
         }
         props
@@ -1514,25 +1539,9 @@ impl Render for Inbox {
         let tight = list > 0. && list < TIGHTEN_COLUMNS_BELOW;
         let touch = rustryx::primitives::coarse_primary_pointer(window, cx);
 
-        // Each row's reveal (upstream `useContainerReveal`), reading focus through the row's
-        // own handle.
-        let mut reveals: HashMap<&'static str, ContainerReveal> = HashMap::new();
-        for c in &visible {
-            let focus = self
-                .focus
-                .entry(c.id)
-                .or_insert_with(|| cx.focus_handle().tab_stop(true))
-                .clone();
-            let reveal = use_container_reveal(
-                rid(&["reveal", c.id]),
-                UseContainerRevealOptions::default(),
-                window,
-                cx,
-            )
-            .with_focus(&focus, window, cx);
-            reveals.insert(c.id, reveal);
-        }
-        let reveals = Rc::new(reveals);
+        // Each row's reveal (upstream `useContainerReveal`), which the rows' plugin makes
+        // from the row's focus as the table renders it.
+        let reveals = RowReveals::default();
         let data: Rc<[Row]> = visible.iter().map(|c| Row(c)).collect();
         let selection = use_table_selection_state(
             "table-inbox-selection",
@@ -1565,7 +1574,8 @@ impl Render for Inbox {
                 .width(pixel(trailing_width(row_actions.len(), touch)))
                 .align(TableColumnAlign::End)
                 .render_cell(move |r: &Row, _, _| {
-                    received_cell(r.0, row_actions, reveals.get(r.0.id), !touch, &confirm, dir)
+                    let reveal = reveals.get(r.0.id);
+                    received_cell(r.0, row_actions, reveal.as_ref(), !touch, &confirm, dir)
                 })
         };
         let columns: Vec<TableColumn<Row>> = if stacked {
@@ -1674,7 +1684,6 @@ impl Render for Inbox {
                 let update = update.clone();
                 Rc::new(move |id, _, cx| update(Box::new(move |s| s.chosen = Chosen::Id(id)), cx))
             },
-            focus: Rc::new(self.focus.clone()),
             reveals: reveals.clone(),
             wash: t.color.accent_muted,
         };
@@ -1989,7 +1998,6 @@ pub fn page(window: &mut Window, cx: &mut App) -> AnyElement {
             pane_moved: Rc::new(Cell::new(false)),
             pane_placing: Rc::new(Cell::new(false)),
             pane_placed_for: None,
-            focus: HashMap::new(),
         })
         .into_any_element()
 }

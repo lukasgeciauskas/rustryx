@@ -17,6 +17,7 @@ Don't guess. GPUI changes often, and upstream Astryx is the specification.
 - `cargo run -q -p rustryx-cli -- docs`: guides.
   - `gpui`: a cheat sheet verified at the pinned rev, with the test patterns.
   - `conventions`, `customization`, `effects`, `porting`.
+  - `headless`: pictures, element trees and scripted input with no window.
 - `cargo run -q -p rustryx-cli -- component <Name> --dense`: upstream props and guidance,
   plus the Rust API once ported. `component --list` lists everything; `parity` shows what
   is left.
@@ -37,7 +38,8 @@ Don't guess. GPUI changes often, and upstream Astryx is the specification.
 | True hot-patching | `cargo xtask install-dx` once, then `cargo xtask dev --hot-patch`: edits patch into the running gallery in about 0.6 s; layout or dependency changes need the hot-restart loop (`docs/KNOWN_ISSUES.md`) |
 | Gallery, browser | `cargo xtask web` (http://127.0.0.1:8080; `?page=buttons&theme=butter&mode=light&scroll=400` picks the start state; `&section=` too) |
 | Publish the gallery | `cargo xtask deploy --scope lamit` (after each milestone; https://rustryx-gallery.vercel.app) |
-| Screenshot (Windows) | `powershell -File tools/capture-window.ps1 -Exe target/debug/rustryx-gallery.exe -Out shot.png`: headless by default (`GALLERY_HEADLESS=1`: the window opens off-screen, unfocused and out of the taskbar, so nothing pops up; `-Visible` opens it normally); for a running window, `tools/capture-running.ps1 -Name rustryx-gallery -Out shot.png` |
+| Look at the gallery (any OS) | `target/debug/rustryx-gallery.exe --snap shot.png --scene Buttons`: no window at all, the platform's renderer on a virtual clock (`--dir rtl --mode dark --forced-colors night-sky --scroll 800 --scale 2`, `--tree tree.json` for the accessibility tree, `--script s.json` to click and type by accessible name, `--out`, `--strip`, `--video`; `--list-scenes`, `--help-headless`; see `rustryx docs headless`). Prefer it to window captures |
+| Screenshot of the real window (Windows) | `powershell -File tools/capture-window.ps1 -Exe target/debug/rustryx-gallery.exe -Out shot.png`: the window opens off-screen, unfocused and out of the taskbar (`GALLERY_HEADLESS=1`); `-Visible` opens it normally; for a running window, `tools/capture-running.ps1 -Name rustryx-gallery -Out shot.png` |
 | Screenshots (macOS) | CI's `macos` job runs `tools/ci-macos.sh gallery|fork`; `gh run download <id> -n macos-screenshots`, then read the PNGs |
 | Type-check for macOS | `cargo check --target aarch64-apple-darwin` (see HANDOFF's macOS lessons for the Metal placeholder) |
 | Tests | `cargo test --workspace` |

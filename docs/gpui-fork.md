@@ -64,6 +64,8 @@ Each patch lands before the components that need it.
 | R23 | Raw touch listeners (**landed**, `5115fb5`) | `Window::on_touch_event` sees every `TouchEvent` of every finger, topmost listener first, before GPUI's touch recognizer; returning `true` claims the touch, which the recognizer then no longer sees (it is told the touch was cancelled if it had seen it start) | The gesture host's multi-touch: two-finger pan, pinch and tap (M11 stage 3) |
 | R24 | Window insets in tests (**landed**, `d1d2962`) | `TestAppContext::simulate_window_insets_change` and `VisualTestContext::simulate_insets_change` report new insets (system UI and the keyboard) through the test window | Tests of the keyboard module's native path (M11 stage 6) |
 | R25 | Forced colors (**landed**, `3bb8192`; canvas fix `f4ff59c`; offscreen windows `50dc966`) | A window-level forced palette (`App::set_forced_colors`, `Window::set_forced_colors`) and paint-time recoloring as Chromium's forced colors mode does it: text, backgrounds (keeping their alpha), borders, SVG fills, paths and text decorations take the system colors of the element's `forced_color_role` (Chromium's `forced_colors.css`); shadows and gradients drop; `forced_color_adjust`, and an element's own forced-colors rule colors (`forced_bg`, `forced_border_color`, `forced_text_color`). With it, the inherited `text_direction` puts a scroller's vertical bar on the left right to left (R17) | Windows high contrast and the browser's forced colors in every component (M15) |
+| R26 | Headless rendering on Windows and headless input (**landed**) | `DirectXHeadlessRenderer` draws scenes into an offscreen texture with no window (the Windows counterpart of Metal's and wgpu's headless renderers), and `HeadlessAppContext` takes input as the platform delivers it (`simulate_event`, `simulate_keystrokes`, `simulate_input`), delivers scheduled frames, resizes, connects a screen reader (`activate_accessibility`, `accessibility_tree`, `simulate_accessibility_action`) and reads debug selectors' bounds | `rustryx-headless`: agent tooling, headless pictures and scripted runs (M17) |
+| R27 | Layout direction (**landed**, `8ee9a29`, `6dae1af`) | Right to left, a flex column or a block lays out with taffy's `direction: rtl`: its inline axis starts on the right, so a child narrower than the box, `items_start` and `self_start` sit at the right edge as in a browser; rows, grids and boxes that scroll sideways stay left to right. `TextOverflow::Truncate` cuts a right-to-left single line's start, so the ellipsis takes the left edge as Chrome's does | Right to left in every column of every component without hand flips (M16) |
 
 ### How each patch works
 
@@ -281,3 +283,39 @@ Each patch lands before the components that need it.
   - Tests: `forced_colors::tests` (resolution and through a window). Example:
     `cargo run -p gpui --example astryx_forced_colors` (`ASTRYX_FORCED_COLORS=off|night-sky|desert`,
     `ASTRYX_RTL=1`).
+- **R26 (headless rendering and input), as built:**
+  - `gpui_windows`: `DirectXResources` keeps an optional swap chain; without one it draws into a
+    `RENDER_TARGET_FORMAT` texture (`create_offscreen_render_target`), `present` does nothing,
+    and resizing and device-loss recovery rebuild that texture. `DirectXRenderer::new_headless`
+    and `DirectXHeadlessRenderer` (`PlatformHeadlessRenderer`) behind `test-support`, with
+    `headless_text_system()` (DirectWrite on its own).
+  - `gpui_platform`: `current_headless_renderer()` returns it on Windows;
+    `headless_text_system()` gives each platform's text system for a headless context.
+  - `TestWindow` keeps the accessibility adapter's callbacks and last tree
+    (`simulate_a11y_activation`, `simulate_a11y_action`, `last_a11y_update`).
+  - `HeadlessAppContext`: `simulate_scheduled_frame`, `simulate_event`, `simulate_keystrokes`,
+    `simulate_input`, `simulate_window_resize`, `activate_accessibility`,
+    `accessibility_tree`, `simulate_accessibility_action`, `debug_bounds`,
+    `all_debug_bounds`.
+  - Tests: `gpui_platform::windows_headless_tests` (a scene rendered with no window, pixel
+    checked; an element found by its accessible name and debug selector, clicked through the
+    platform's input path, and the next frame read back).
+- **R27 (layout direction), as built:**
+  - `Window::request_layout` resolves each node's direction: its own `text_direction`, else
+    the nearest one an ancestor set while layout is requested (`Interactivity::request_layout`
+    pushes it for its children), else, for an element laid out while it prepaints (a list's
+    item, a deferred draw, a cached view's content), the direction it inherits there (R25).
+  - `taffy.rs`: the direction is part of the layout style (so a change converts again) and
+    becomes taffy's `direction` for `Block`, `InlineBlock` and column `Flex`/`InlineFlex`
+    nodes only. Rows stay left to right because Rustryx reverses them itself
+    (`flex_row_logical`), and grids because Rustryx places their columns itself. A box
+    that scrolls sideways (`overflow_x_scroll`) stays left to right too: a browser
+    scrolls to content overflowing on the left, but GPUI scrolls only towards content
+    past the right edge (`6dae1af`).
+    Margins and insets stay physical, as in CSS; an absolutely positioned child without
+    horizontal insets takes its static position from the right.
+  - `elements/text.rs`: a text measure records whether it lays out right to left;
+    `Truncate` then cuts a single line from the start (`TruncateFrom::Start`); a paragraph
+    clamped to more lines keeps its first lines, as Chrome does.
+  - Tests: `elements::direction_tests` (columns, blocks, inheritance, padding, `items_end`,
+    centered and stretched children, physical margins, rows, absolute insets, truncation).

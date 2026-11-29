@@ -14,6 +14,7 @@ members = [
     "crates/rustryx-charts",
     "crates/rustryx-lab",
     "crates/rustryx-richtext",
+    "crates/rustryx-headless",
     "apps/gallery",
     "apps/cli",
     "examples/consumer",
@@ -32,11 +33,11 @@ publish = false
 # docs/gpui-fork.md), pinned to one revision. Every app that uses Astryx must
 # resolve GPUI to this same revision, or Cargo builds two incompatible copies.
 # Bump it only with `cargo xtask bump-gpui <rev>` followed by a full test run.
-gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "50dc966593cfee3e248dc2062b713a942e04f3e3" }
+gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "4ffae0f88fa222e1e46481d015e955fc9f914845" }
 # `multithreaded` (the default) needs nightly Rust for wasm; we stay on stable.
-gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "50dc966593cfee3e248dc2062b713a942e04f3e3", default-features = false }
+gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "4ffae0f88fa222e1e46481d015e955fc9f914845", default-features = false }
 # Browser files (fork patch R8), for wasm builds only.
-gpui_web = { git = "https://github.com/lukasgeciauskas/zed", rev = "50dc966593cfee3e248dc2062b713a942e04f3e3", default-features = false }
+gpui_web = { git = "https://github.com/lukasgeciauskas/zed", rev = "4ffae0f88fa222e1e46481d015e955fc9f914845", default-features = false }
 
 rustryx = { path = "crates/rustryx" }
 rustryx-theme = { path = "crates/rustryx-theme" }
@@ -51,6 +52,7 @@ rustryx-markdown = { path = "crates/rustryx-markdown" }
 rustryx-charts = { path = "crates/rustryx-charts" }
 rustryx-lab = { path = "crates/rustryx-lab" }
 rustryx-richtext = { path = "crates/rustryx-richtext" }
+rustryx-headless = { path = "crates/rustryx-headless" }
 
 # The accessibility tree types GPUI uses; keep it at GPUI's version.
 accesskit = "0.24.1"

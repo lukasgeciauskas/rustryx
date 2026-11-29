@@ -214,6 +214,36 @@ pub(crate) struct EditorLayout {
     pub bounds: Bounds<Pixels>,
     pub line_height: Pixels,
     pub scroll: Point<Pixels>,
+    /// Each visual row's place across, top to bottom over every line, when a
+    /// multiline field's rows are right-aligned; empty when they start at the left.
+    pub rows: Rc<[RowAlign]>,
+}
+
+/// Where one visual row of a right-aligned multiline field sits across (a right-to-left
+/// field, as a `<textarea>` in a `dir="rtl"` page aligns to its start).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct RowAlign {
+    /// The row's left edge, from the text's left.
+    pub offset: Pixels,
+    /// The farthest right a position on the row is drawn: the end of its visible text.
+    /// White space at a soft wrap hangs past it (CSS `pre-wrap`), so a caret in it stays
+    /// at the text's end.
+    pub end: Pixels,
+}
+
+impl EditorLayout {
+    /// The alignment of visual row `row` (counted over every line), if rows are aligned.
+    fn row(&self, row: usize) -> Option<RowAlign> {
+        self.rows.get(row).copied()
+    }
+
+    /// The widest line's width.
+    fn content_width(&self) -> Pixels {
+        self.lines
+            .iter()
+            .map(|(_, line)| line.width())
+            .fold(px(0.), Pixels::max)
+    }
 }
 
 /// How a field behaves, set by its component each frame.
@@ -1066,20 +1096,79 @@ impl TextEditState {
         }
     }
 
-    /// Where `offset` is, relative to the text's top-left (before scrolling).
+    /// Where `offset` is, relative to the text's top-left (before scrolling). On a
+    /// right-aligned row it is moved by the row's offset.
     pub(crate) fn position_for_offset(&self, offset: usize) -> Option<Point<Pixels>> {
         let layout = self.layout.as_ref()?;
         let display = self.offset_to_display(offset);
         let mut y = px(0.);
+        let mut row = 0;
         for (start, line) in layout.lines.iter() {
             let end = start + line.len();
             if display <= end {
                 let p = line.position_for_index(display - start, layout.line_height)?;
-                return Some(point(p.x, y + p.y));
+                let within = (p.y / layout.line_height).round() as usize;
+                let x = match layout.row(row + within) {
+                    Some(align) => (align.offset + p.x).min(align.end),
+                    None => p.x,
+                };
+                return Some(point(x, y + p.y));
             }
             y += line.size(layout.line_height).height;
+            row += line.wrap_boundaries().len() + 1;
         }
         None
+    }
+
+    /// The selection's rectangles for `range`, relative to the text's top-left (before
+    /// scrolling): one per visual row it covers. A row the selection runs past ends at the
+    /// field's right edge, and each row after the first begins where its text does.
+    pub(crate) fn selection_rects(&self, range: Range<usize>) -> Vec<Bounds<Pixels>> {
+        let Some(layout) = self.layout.as_ref() else {
+            return Vec::new();
+        };
+        let (Some(start), Some(end)) = (
+            self.position_for_offset(range.start),
+            self.position_for_offset(range.end),
+        ) else {
+            return Vec::new();
+        };
+        let line_height = layout.line_height;
+        if start.y == end.y {
+            return vec![Bounds::from_corners(
+                start,
+                point(end.x, end.y + line_height),
+            )];
+        }
+        let right = layout.bounds.size.width.max(layout.content_width());
+        let row_of = |y: Pixels| (y / line_height).round() as usize;
+        let row_start = |row: usize| layout.row(row).map_or(px(0.), |align| align.offset);
+        let mut rects = vec![Bounds::from_corners(
+            start,
+            point(right, start.y + line_height),
+        )];
+        let (first, last) = (row_of(start.y) + 1, row_of(end.y));
+        if layout.rows.is_empty() {
+            if last > first {
+                rects.push(Bounds::from_corners(
+                    point(px(0.), start.y + line_height),
+                    point(right, end.y),
+                ));
+            }
+        } else {
+            for row in first..last {
+                let top = line_height * row as f32;
+                rects.push(Bounds::from_corners(
+                    point(row_start(row), top),
+                    point(right, top + line_height),
+                ));
+            }
+        }
+        rects.push(Bounds::from_corners(
+            point(row_start(last), end.y),
+            point(end.x, end.y + line_height),
+        ));
+        rects
     }
 
     /// The offset nearest a point relative to the text's top-left.
@@ -1088,19 +1177,26 @@ impl TextEditState {
             return 0;
         };
         let mut y = px(0.);
+        let mut row = 0;
         for (start, line) in layout.lines.iter() {
             let height = line.size(layout.line_height).height;
             if local.y < y + height || std::ptr::eq(line, &layout.lines.last().unwrap().1) {
-                let within = point(
-                    local.x.max(px(0.)),
-                    (local.y - y).max(px(0.)).min(height - px(0.5)),
-                );
+                let within_y = (local.y - y).max(px(0.)).min(height - px(0.5));
+                let in_row = (within_y / layout.line_height) as usize;
+                // A right-aligned row begins at its offset.
+                let x = match layout.row(row + in_row) {
+                    Some(align) => local.x - align.offset,
+                    None => local.x,
+                };
+                let within = point(x.max(px(0.)), within_y);
                 let index = match line.closest_index_for_position(within, layout.line_height) {
                     Ok(i) | Err(i) => i,
                 };
+                let index = nearer_last_glyph(line, in_row, within.x, index);
                 return self.display_to_offset(start + index.min(line.len()));
             }
             y += height;
+            row += line.wrap_boundaries().len() + 1;
         }
         self.buffer.text().len()
     }
@@ -1112,6 +1208,33 @@ impl TextEditState {
         };
         let local = position - layout.bounds.origin + layout.scroll;
         self.offset_for_local(local)
+    }
+}
+
+/// GPUI places a point anywhere past a line's last glyph's start at the line's end; a
+/// point nearer that glyph's start lands before it, as everywhere else in the line (a goal
+/// x a hair past a letter's start, reached through a right-aligned row's offset, stays
+/// before the letter). `x` is the point's x in visual row `row`, from the row's start.
+fn nearer_last_glyph(line: &WrappedLine, row: usize, x: Pixels, index: usize) -> usize {
+    if index != line.len() || row != line.wrap_boundaries().len() {
+        return index;
+    }
+    let layout = &line.unwrapped_layout;
+    let row_start = line
+        .wrap_boundaries()
+        .last()
+        .and_then(|b| layout.runs.get(b.run_ix)?.glyphs.get(b.glyph_ix))
+        .map_or(px(0.), |glyph| glyph.position.x);
+    let x = row_start + x;
+    match layout.runs.iter().flat_map(|run| run.glyphs.iter()).last() {
+        Some(glyph)
+            if glyph.position.x >= row_start
+                && glyph.position.x <= x
+                && x - glyph.position.x < layout.width - x =>
+        {
+            glyph.index
+        }
+        _ => index,
     }
 }
 

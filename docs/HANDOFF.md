@@ -10,7 +10,9 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
 ## State
 
 - **Milestones done:** M0, M1, M1.5, M2, M3, M4, M5, M6, M7, M8, M9, M10, M11, macOS
-  support (a first-class platform), M12, M13, M14 and M15: every milestone of the plan. Details and dates are in
+  support (a first-class platform), M12, M13, M14 and M15: every milestone of the first plan.
+  Added since: M16 (finish: the last right-to-left gaps, then backdrop blur) and M17
+  (headless agent tooling after rune); their first stages are done. Details and dates are in
   [`PLAN.md`](PLAN.md); each milestone's notes list what was pulled forward,
   invented or carried.
 - **Parity:** core 110/110, charts 6/6, lab 47/47, richtext 4/4, page templates 58/58 (`cargo run -q -p rustryx-cli -- parity`,
@@ -21,11 +23,15 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
   ubuntu, windows, macos and wasm for each push; check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `50dc966593cfee3e248dc2062b713a942e04f3e3` (patches R1, R3 and R5 to R25, with R3's Metal path and
+  `4ffae0f88fa222e1e46481d015e955fc9f914845` (patches R1, R3 and R5 to R27, with R3's Metal path and
   R16's macOS picker; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
-- **Captures are headless:** `tools/capture-window.ps1` runs the gallery with
+- **Look at the gallery headless:** `target/debug/rustryx-gallery.exe --snap shot.png --scene
+  Buttons` (and `--tree`, `--script`, `--dir rtl`, `--mode dark`; `rustryx docs headless`) draws
+  with no window at all, in under a second. Use it for every visual check; give helpers the
+  same command.
+- **Window captures are headless too:** `tools/capture-window.ps1` runs the gallery with
   `GALLERY_HEADLESS=1`: its console window starts hidden and its window opens off every
   display as a tool window that never takes focus (`WindowOptions::offscreen`). The owner
   plays full-screen games while sessions run: never launch the gallery or another windowed
@@ -286,11 +292,32 @@ time:
   SendMessage, keeping their context; a helper near its context limit stops partway, so give
   long work to a helper with room.
 
+## Lessons from M16 and M17
+
+- **Taffy knows direction; GPUI now passes it (R27).** Columns and blocks lay out right to
+  left from the inherited `text_direction`; rows stay as Rustryx mirrors them. A box that
+  scrolls sideways must stay left to right, because GPUI scrolls only towards content past
+  the right edge: the first R27 build lost the Filterable Table's columns that way, and the
+  before/after captures caught it. Set the direction on columns you lay out
+  (`with_direction`) and pack reversed rows with `justify_row_start`/`justify_row_end`.
+- **Check a layout change with before/after captures of every page.** 153 captures (pages
+  at two scrolls, every Lab, 3D and template section) and a pixel diff found two
+  regressions and two components never mirrored; reviewing diffs is fast with
+  side-by-side images.
+- **Headless runs are GPUI's test platform with a real renderer.** The test platform's
+  defaults differ from a desktop: scale 2 (the harness sets the scale), always-visible
+  scrollbars (R26 makes them auto-hide), a light appearance, and no accessibility tree
+  until a screen reader connects (`Headless::tree` connects one). Debug selectors are
+  recorded in debug builds only.
+
 ## Next
 
-Every milestone of the plan is done: core 110/110, charts 6/6, lab 47/47, richtext 4/4 and
-58/58 page templates, with right to left, forced colors, reduced motion and rustdoc
-everywhere. What remains is in the carried table above and in KNOWN_ISSUES: backdrop blur
-(fork patch R2), the Linux media engine (waiting for the owner's decision on GStreamer),
-native pickers on Linux, and the GPUI limits KNOWN_ISSUES lists. `docs/MAINTENANCE.md` is
-the monthly Zed and upstream update.
+- **M16 stage 2: backdrop blur (fork patch R2)** in DirectX, Metal and wgpu, reusing R3's
+  layer blur, checked with headless snapshots (`--snap` of the Lightbox, Dialog and
+  Drawer pages) and a pixel test per renderer; then the eight components upstream blurs
+  behind.
+- **M17 stages 2 to 4:** `--keys`/`--pointer` overlays, the remaining PLAN items, CI
+  snapping the gallery headless on each OS, and moving every visual check to `--snap`.
+- Carried as before: the Linux media engine (waiting for the owner's decision on
+  GStreamer), native pickers on Linux, and the GPUI limits KNOWN_ISSUES lists.
+  `docs/MAINTENANCE.md` is the monthly Zed and upstream update.

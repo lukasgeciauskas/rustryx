@@ -598,6 +598,17 @@ impl<T: TableRecord> RowBuilder<T> {
     ) -> (AnyElement, Vec<AnyElement>) {
         let id = &self.identity[i];
         let item = &TableItem::new(self.data.clone(), i);
+        let row_key = id.key.as_ref().map_or_else(|| format!("i{i}"), key_text);
+        // The row's focus, made before any transform so plugins and row hooks
+        // read focus inside the row.
+        let focus = window
+            .use_keyed_state(
+                ElementId::Name(format!("{}-row-{row_key}-focus", self.name).into()),
+                cx,
+                |_, cx| cx.focus_handle(),
+            )
+            .read(cx)
+            .clone();
         let row_context = TableRowContext {
             key: id.key.clone(),
             identity_status: id.status,
@@ -610,8 +621,8 @@ impl<T: TableRecord> RowBuilder<T> {
             logical_row_count: self.data.len(),
             header_row_count: self.header_rows,
             render: self.context.clone(),
+            focus: focus.clone(),
         };
-        let row_key = id.key.as_ref().map_or_else(|| format!("i{i}"), key_text);
         let last_row = if self.measure.is_some() {
             i + 1 == self.data.len()
         } else {
@@ -703,6 +714,10 @@ impl<T: TableRecord> RowBuilder<T> {
             display,
             self.tracks.clone(),
             props,
+            RowFocus {
+                row: focus,
+                region: self.context.viewport_focus.clone(),
+            },
             &self.style,
             &backdrop,
             window,
@@ -1516,6 +1531,13 @@ fn body_cell<T: TableRecord>(
     (el, pinned.is_some())
 }
 
+/// A body row's focus ([`TableRowContext::focus`]) and the table region's,
+/// which a press on a row that takes no focus focuses instead.
+struct RowFocus {
+    row: FocusHandle,
+    region: Option<FocusHandle>,
+}
+
 /// A body row: the column grid, its paint (selection's wash, the hover
 /// overlay, the even rows' stripe) and its theme rule.
 #[allow(clippy::too_many_arguments)]
@@ -1525,6 +1547,7 @@ fn body_row(
     index: usize,
     tracks: Vec<GridTrack>,
     props: BodyRowProps,
+    focus: RowFocus,
     style: &TableStyle,
     backdrop: &RowBackdrop,
     window: &mut Window,
@@ -1604,29 +1627,34 @@ fn body_row(
     if !key_shortcuts.is_empty() {
         row = row.aria_keyshortcuts(SharedString::from(key_shortcuts.join(" ")));
     }
-    // A focusable row: a tab stop, or focusable out of the tab order.
-    let focus = (tab_stop.is_some() || row_action.is_some()).then(|| {
-        let handle = window
-            .use_keyed_state(
-                ElementId::Name(format!("{table}-row-{key}-focus").into()),
-                cx,
-                |_, cx| cx.focus_handle(),
-            )
-            .read(cx)
-            .clone();
-        handle.tab_stop(tab_stop != Some(false))
-    });
-    if let Some(focus) = &focus {
-        row = row.track_focus(focus);
-        if rustryx_primitives::is_focus_visible(focus, window) {
-            row = row.child(crate::focus::focus_ring_inset(t, px(0.), rem));
-        }
+    // The row tracks its focus either way, so focus inside it is the row's
+    // (upstream `:focus-within`). A focusable row is a tab stop, or focusable
+    // out of the tab order.
+    let focusable = tab_stop.is_some() || row_action.is_some();
+    let RowFocus { row: focus, region } = focus;
+    let focus = focus.tab_stop(focusable && tab_stop != Some(false));
+    row = row.track_focus(&focus);
+    if !focusable {
+        // A row that takes no focus: a press on it, not on a control in it,
+        // focuses the table's region, as it would without the row's handle.
+        row = row.on_any_mouse_down(move |_, window, cx| {
+            if window.default_prevented() {
+                return;
+            }
+            window.prevent_default();
+            if let Some(region) = &region {
+                window.focus(region, cx);
+            }
+        });
+    }
+    if rustryx_primitives::is_focus_visible(&focus, window) {
+        row = row.child(crate::focus::focus_ring_inset(t, px(0.), rem));
     }
     for hook in hooks {
         row = hook(row);
     }
     // The whole-row action runs after every other handler of the row.
-    if let (Some(action), Some(focus)) = (row_action, focus) {
+    if let Some(action) = row_action {
         let (on_click, row_focus) = (action.clone(), focus.clone());
         row = row
             .on_click(move |event, window, cx| {

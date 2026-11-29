@@ -15,6 +15,7 @@ use rustryx_components::focus::{focus_ring, focus_ring_inset};
 use rustryx_components::overlay::{Popover, disclosure};
 use rustryx_components::text::{Heading, TextColor};
 use rustryx_i18n::date::{PlainDate, Weekday, Width};
+use rustryx_i18n::{LogicalStyled, use_direction};
 use rustryx_primitives::{LayerAlign, Placement, control_focus, is_focus_visible};
 use rustryx_theme::{ThemeStyled, current};
 
@@ -26,7 +27,7 @@ use super::month_layout::{
 };
 use super::shared::{
     heading_level, list_event_row, month_event_pill, popover_body, range_month_title,
-    schedule_frame, sr_only, supporting_leading,
+    rtl_scroll_pin, schedule_frame, sr_only, supporting_leading,
 };
 use super::types::{
     CalendarEvent, RenderPopover, ScheduleNavigationRange, ScheduleView, ScheduleViewImpl,
@@ -320,6 +321,9 @@ fn monthly_view(
     let theme = current(window, cx);
     let t = theme.tokens().clone();
     let rem = window.rem_size();
+    // Right to left the week runs from the right edge: the rows are logical, and so are a
+    // chip's anchor and insets, so a chip covering later days extends leftwards.
+    let dir = use_direction(cx);
     let format = &context.format;
     let tz: &str = &context.timezone_id;
     let id = context.id.clone();
@@ -502,7 +506,7 @@ fn monthly_view(
     let mut header_row = div()
         .id(ElementId::Name(format!("{id}-month-header").into()))
         .role(Role::Row)
-        .flex()
+        .flex_row_logical(dir)
         .border_b_1()
         .border_color(t.color.border)
         .child(sr_only(
@@ -517,11 +521,13 @@ fn monthly_view(
         drawn
             .weekday_headers
             .push((long.clone(), short.clone(), context.heading_level));
+        let selector = format!("{id}-month-weekday-{index}");
         header_row = header_row.child(
             div()
                 .id(ElementId::Name(
                     format!("{id}-month-weekday-{index}").into(),
                 ))
+                .debug_selector(move || selector)
                 .flex_1()
                 .flex_basis(px(0.))
                 .min_w_0()
@@ -554,7 +560,7 @@ fn monthly_view(
         drawn.row_headers.push(row_header.clone());
         // The cells' paint: backgrounds and borders under the cells' content, so a chip
         // crossing later days stays above them.
-        let mut backgrounds = div().absolute().inset_0().flex();
+        let mut backgrounds = div().absolute().inset_0().flex_row_logical(dir);
         for (day_index, day) in week.iter().enumerate() {
             let outside = day.month != range_date.month;
             backgrounds = backgrounds.child(
@@ -567,7 +573,7 @@ fn monthly_view(
                     } else {
                         t.color.background_card
                     })
-                    .when(day_index < 6, |d| d.border_r_1())
+                    .when(day_index < 6, |d| d.border_end(dir, border))
                     .when(week_index + 1 < week_count, |d| d.border_b_1())
                     .border_color(t.color.border),
             );
@@ -578,7 +584,7 @@ fn monthly_view(
             ))
             .role(Role::Row)
             .relative()
-            .flex()
+            .flex_row_logical(dir)
             .h(px(MONTH_ROW_HEIGHT))
             .child(backgrounds)
             .child(sr_only(
@@ -604,14 +610,17 @@ fn monthly_view(
                 is_current,
                 day.month != range_date.month,
             ));
+            // A row, so right to left the number starts at the right of its box.
+            let number_selector = format!("{id}-month-day-{day_iso}");
             let mut number = div()
-                .flex()
+                .debug_selector(move || number_selector)
+                .flex_row_logical(dir)
                 .items_center()
-                .justify_start()
+                .justify_row_start()
                 .w(px(24.))
                 .h(px(24.))
                 .m(t.spacing.s0_5)
-                .pl(t.spacing.s1)
+                .padding_start(dir, t.spacing.s1)
                 .rounded_full()
                 .text_color(t.color.text_secondary)
                 .font_stack(&t.font.family.body)
@@ -623,8 +632,12 @@ fn monthly_view(
             if is_current {
                 number = number.text_color(t.color.on_accent).bg(t.color.accent);
             }
+            let selector = format!("{id}-month-cell-{day_iso}");
+            // A column: right to left the day number sits at its right edge (fork patch
+            // R27, the direction the Schedule's root sets).
             let mut cell = div()
                 .id(cell_id)
+                .debug_selector(move || selector)
                 .track_focus(&cell_focus.clone().tab_stop(false))
                 .relative()
                 .flex_1()
@@ -669,14 +682,21 @@ fn monthly_view(
                 let span = (chip.column_end - chip.column_start + 1) as f32;
                 let is_past = is_event_in_past(&chip.event, current_time, tz);
                 let pill = month_event_pill(context, &chip.event, is_past, window, cx);
+                // Anchored at the cell's inline start, so right to left a chip covering
+                // later days extends leftwards from its first day.
                 let wrapper = div()
                     .absolute()
-                    .left_0()
+                    .inset_start(dir, px(0.))
                     .top(px(MONTH_CHIP_TOP + chip.level as f32 * MONTH_LEVEL_PITCH))
                     .w(relative(span));
                 // A chip starts a chip inset into the cell and ends a chip inset plus one
                 // border short of its last day's edge, clearing that day's end border.
-                let inner = div().ml(inset).mr(inset + border).min_w_0();
+                let selector = format!("{id}-chip-{}", chip.event.id);
+                let inner = div()
+                    .debug_selector(move || selector)
+                    .margin_start(dir, inset)
+                    .margin_end(dir, inset + border)
+                    .min_w_0();
                 #[cfg(test)]
                 let pill_time = chip
                     .event
@@ -731,10 +751,8 @@ fn monthly_view(
                             let button_id =
                                 ElementId::Name(format!("{id}-month-chip-button-{key}").into());
                             let focus = control_focus(&button_id, window, cx);
-                            let selector = format!("{id}-chip-{}", chip.event.id);
                             let mut el = inner
                                 .id(button_id)
-                                .debug_selector(move || selector)
                                 .track_focus(&focus)
                                 .relative()
                                 .cursor_pointer()
@@ -796,12 +814,12 @@ fn monthly_view(
                     .debug_selector(move || selector)
                     .track_focus(&focus)
                     .absolute()
-                    .left(inset)
-                    .right(inset + border)
+                    .inset_start(dir, inset)
+                    .inset_end(dir, inset + border)
                     .top(px(
                         MONTH_CHIP_TOP + (MONTH_VISIBLE_LEVELS - 1) as f32 * MONTH_LEVEL_PITCH
                     ))
-                    .flex()
+                    .flex_row_logical(dir)
                     .items_center()
                     .min_w_0()
                     .overflow_hidden()
@@ -862,6 +880,12 @@ fn monthly_view(
     MONTHS.with(|m| m.borrow_mut().insert(id.to_string(), drawn));
 
     let scroll = state.read(cx).scroll.clone();
+    // The table scrolls sideways at narrow widths; right to left it opens at its inline
+    // start, the right edge, where the week starts.
+    let rtl = dir.is_rtl();
+    if rtl {
+        rtl_scroll_pin(&format!("{id}-month-table"), &scroll, window, cx);
+    }
     let table_focus = control_focus(
         &ElementId::Name(format!("{id}-month-table").into()),
         window,
@@ -872,11 +896,15 @@ fn monthly_view(
         move |event: &KeyDownEvent, window: &mut Window, _: &mut App| {
             let offset = scroll.offset();
             let max = scroll.max_offset().x;
+            // The arrows scroll the way they point, as a browser's do in either direction;
+            // Home and End go to the table's inline start and end, its right and left
+            // edges right to left.
+            let (start, end) = if rtl { (-max, px(0.)) } else { (px(0.), -max) };
             let x = match event.keystroke.key.as_str() {
                 "left" => offset.x + px(40.),
                 "right" => offset.x - px(40.),
-                "home" => px(0.),
-                "end" => -max,
+                "home" => start,
+                "end" => end,
                 _ => return,
             };
             scroll.set_offset(point(x.min(px(0.)).max(-max), offset.y));
@@ -892,6 +920,7 @@ fn monthly_view(
         .relative()
         .overflow_x_scroll()
         .track_scroll(&scroll)
+        .with_direction(dir)
         .role(Role::Table)
         .aria_label(SharedString::from(month_title.clone()))
         .child(
@@ -933,6 +962,7 @@ fn month_day_events(
     let theme = current(window, cx);
     let t = theme.tokens().clone();
     let rem = window.rem_size();
+    let dir = use_direction(cx);
     let tz: &str = &context.timezone_id;
     let full_date = context.format.full_date(day);
     let day_iso = day.to_iso();
@@ -999,9 +1029,11 @@ fn month_day_events(
                 .child(item),
         );
     }
+    // The popover's content lays out in the Schedule's direction wherever its layer is.
     div()
         .flex()
         .flex_col()
+        .with_direction(dir)
         .gap(t.spacing.s2)
         .max_w(px(360.))
         .child(

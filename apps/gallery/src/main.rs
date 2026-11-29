@@ -2,6 +2,8 @@
 
 mod dev_state;
 mod gallery;
+#[cfg(not(target_family = "wasm"))]
+mod headless;
 mod live_themes;
 #[cfg(all(windows, feature = "hot-reload"))]
 mod overflow_probe;
@@ -179,6 +181,10 @@ fn application() -> gpui::Application {
 
 #[cfg(not(target_family = "wasm"))]
 fn main() {
+    // `--snap`, `--tree`, `--script` and the rest run headless, with no window.
+    if let Some(code) = headless::main() {
+        std::process::exit(code);
+    }
     run();
 }
 

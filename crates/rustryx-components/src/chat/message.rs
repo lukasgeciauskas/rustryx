@@ -10,6 +10,7 @@ use gpui::{
     AnyElement, App, ElementId, IntoElement, ParentElement, Pixels, RenderOnce, Role,
     StyleRefinement, Styled, Window, canvas, div, px, relative,
 };
+use rustryx_i18n::LogicalStyled as _;
 use rustryx_primitives::provide_in_layer;
 use rustryx_theme::ThemeStyled as _;
 use rustryx_theme::current;
@@ -175,15 +176,21 @@ impl RenderOnce for ChatMessage {
         root.style().refine(&self.style);
 
         // The column hugs the sender's side: the inline end for the user (the left right
-        // to left), the inline start otherwise.
-        let rtl = dir.is_rtl();
+        // to left), the inline start otherwise; the column lays out in the reading
+        // direction (fork patch R27).
         let align = |d: gpui::Div| match sender {
             ChatMessageSender::System => d.items_center(),
-            ChatMessageSender::User if !rtl => d.items_end(),
-            ChatMessageSender::Assistant if rtl => d.items_end(),
+            ChatMessageSender::User => d.items_end(),
             _ => d.items_start(),
         };
-        let mut column_el = align(div().flex().flex_col().flex_1().min_w_0());
+        let mut column_el = align(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .with_direction(dir),
+        );
         if system {
             column_el = column_el.max_w(relative(0.9));
         }

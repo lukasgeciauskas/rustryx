@@ -592,8 +592,10 @@ fn render(props: CodeEditor, window: &mut Window, cx: &mut App) -> AnyElement {
     let mut container = div()
         .id(ElementId::Name(format!("{id}-scroll").into()))
         .track_scroll(&scroll)
-        // Its scrollbar stays where a left-to-right scroller keeps it.
+        // Its scrollbar stays where a left-to-right scroller keeps it, and its lines
+        // start on the left, whatever alignment the page gives text.
         .text_direction(gpui::TextDirection::Ltr)
+        .text_left()
         .overflow_scroll()
         .flex()
         .flex_1()

@@ -35,11 +35,13 @@ fn alignment_resolves_like_upstream() {
         Some(JustifyContent::SpaceBetween)
     );
     assert_eq!(el.style().align_items, Some(AlignItems::Center));
-    // VStack: hAlign is the cross axis, and start is the right in RTL.
+    // VStack: hAlign is the cross axis, and start is the right in RTL: the column
+    // lays out right to left (fork patch R27), so start stays start.
     let mut el = Stack::vertical()
         .h_align(StackAlign::Start)
         .root(&theme, Direction::Rtl);
-    assert_eq!(el.style().align_items, Some(AlignItems::FlexEnd));
+    assert_eq!(el.style().align_items, Some(AlignItems::FlexStart));
+    assert_eq!(el.style().text_direction, Some(gpui::TextDirection::Rtl));
     // hAlign wins over justify/align.
     let mut el = Stack::vertical()
         .align(StackAlign::End)
