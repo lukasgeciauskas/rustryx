@@ -546,7 +546,6 @@ impl MediaBackend for GstreamerBackend {
         };
         let ranges: Vec<Range<f64>> = query
             .ranges()
-            .into_iter()
             .map(|(start, stop)| to_seconds(start)..to_seconds(stop))
             .filter(|r| r.end > r.start)
             .collect();
