@@ -37,14 +37,19 @@ impl From<&'static str> for IconSource {
 /// Upstream `size`: 12, 16, 20 or 24 px at a 16 px root.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum IconSize {
+    /// 12 px at a 16 px root.
     Xsm,
+    /// 16 px at a 16 px root.
     Sm,
+    /// 20 px at a 16 px root. The default.
     #[default]
     Md,
+    /// 24 px at a 16 px root.
     Lg,
 }
 
 impl IconSize {
+    /// The size in rems.
     pub fn rems(self) -> Rems {
         match self {
             IconSize::Xsm => rems(0.75),
@@ -54,6 +59,7 @@ impl IconSize {
         }
     }
 
+    /// The upstream name of the size: `xsm`, `sm`, `md` or `lg`.
     pub fn as_str(self) -> &'static str {
         match self {
             IconSize::Xsm => "xsm",
@@ -73,27 +79,46 @@ pub struct IconDefaultSize(pub IconSize);
 /// Upstream `color`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum IconColor {
+    /// The primary icon color.
     Primary,
+    /// The secondary icon color.
     Secondary,
+    /// The tertiary icon color (drawn with the secondary token).
     Tertiary,
+    /// The disabled icon color.
     Disabled,
+    /// The accent color.
     Accent,
+    /// The info status color.
     Info,
+    /// The success status color.
     Success,
+    /// The error status color.
     Error,
+    /// The warning status color.
     Warning,
     /// The surrounding text color. The default.
     #[default]
     Inherit,
+    /// The blue hue (the `icon-blue` token).
     Blue,
+    /// The red hue (the `icon-red` token).
     Red,
+    /// The green hue (the `icon-green` token).
     Green,
+    /// The gray hue (the `icon-gray` token).
     Gray,
+    /// The cyan hue (the `icon-cyan` token).
     Cyan,
+    /// The teal hue (the `icon-teal` token).
     Teal,
+    /// The yellow hue (the `icon-yellow` token).
     Yellow,
+    /// The orange hue (the `icon-orange` token).
     Orange,
+    /// The pink hue (the `icon-pink` token).
     Pink,
+    /// The purple hue (the `icon-purple` token).
     Purple,
 }
 
@@ -124,6 +149,7 @@ impl IconColor {
         })
     }
 
+    /// The upstream name of the color, such as `primary` or `inherit`.
     pub fn as_str(self) -> &'static str {
         match self {
             IconColor::Primary => "primary",
@@ -289,6 +315,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Icon`: its upstream props mapped to the Rust API, and its example.
 pub const ICON_DOC: ComponentDoc = ComponentDoc {
     name: "Icon",
     rust_type: "rustryx::components::icon::Icon",

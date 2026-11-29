@@ -6,8 +6,11 @@ use std::f64::consts::TAU;
 /// A spring in Core Animation's physical vocabulary.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spring {
+    /// The mass.
     pub mass: f64,
+    /// The stiffness.
     pub stiffness: f64,
+    /// The damping.
     pub damping: f64,
 }
 
@@ -17,15 +20,28 @@ pub enum SpringDescription {
     /// Mass, stiffness and damping; overdamping is clamped to critical, as
     /// SwiftUI and Core Animation do by default.
     Physics {
+        /// The mass.
         mass: f64,
+        /// The stiffness.
         stiffness: f64,
+        /// The damping.
         damping: f64,
     },
     /// SwiftUI's `Spring(duration:bounce:)`: 0 is critically damped, up to 1
     /// undamped, down to -1 overdamped.
-    DurationBounce { duration: f64, bounce: f64 },
+    DurationBounce {
+        /// The settle duration, in seconds.
+        duration: f64,
+        /// The bounce, -1 to 1 (0 is critically damped).
+        bounce: f64,
+    },
     /// WWDC18's response and damping ratio; overdamping is kept.
-    ResponseDamping { response: f64, damping_ratio: f64 },
+    ResponseDamping {
+        /// The response, in seconds (UIKit `response`).
+        response: f64,
+        /// The damping ratio (1 is critically damped).
+        damping_ratio: f64,
+    },
 }
 
 impl SpringDescription {
@@ -113,8 +129,11 @@ enum Regime {
 /// A spring released from `from` with a velocity, heading for `to`.
 #[derive(Clone, Copy, Debug)]
 pub struct SpringCurve {
+    /// The spring.
     pub spring: Spring,
+    /// Where it starts.
     pub from: f64,
+    /// Where it ends.
     pub to: f64,
     /// Units per second.
     pub initial_velocity: f64,
@@ -411,6 +430,7 @@ pub fn absolute_velocity(relative: f64, from: f64, to: f64) -> f64 {
 /// `SpringRampCurve`).
 #[derive(Clone, Copy, Debug)]
 pub struct SpringRampCurve {
+    /// The spring.
     pub spring: Spring,
     /// How far behind the moving target the spring settles: c·slope ÷ k.
     pub lag: f64,

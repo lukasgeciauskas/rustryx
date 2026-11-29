@@ -3,6 +3,8 @@
 //! round trip (spec AST-062, AST-064, AST-106), RichTextEditor with its toolbar
 //! and auto-link plugin, and RichTextView.
 
+#![deny(missing_docs)]
+
 pub mod auto_link;
 pub mod doc;
 pub mod editor;

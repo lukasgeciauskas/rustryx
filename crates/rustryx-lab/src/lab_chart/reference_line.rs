@@ -104,8 +104,11 @@ pub type Badge = ((f64, f64, f64, f64), (f64, f64));
 /// A reference line's geometry: its segment, and its badge when it has a label.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReferenceLineGeometry {
+    /// The line's start.
     pub from: (f64, f64),
+    /// Its end.
     pub to: (f64, f64),
+    /// Its label badge, if any.
     pub badge: Option<Badge>,
 }
 

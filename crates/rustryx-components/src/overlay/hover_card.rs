@@ -16,12 +16,16 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, ElementId, IntoElement, RenderOnce, SharedString, StyleRefinement, Styled,
-    Window,
+    AnyElement, App, Div, ElementId, Entity, FocusHandle, IntoElement, MouseButton, ParentElement,
+    RenderOnce, SharedString, Stateful, StyleRefinement, Styled, Window, div, prelude::*,
 };
-use rustryx_primitives::{LayerAlign, Placement};
+use rustryx_primitives::{LayerAlign, Placement, anchored_layer};
 
-use super::tooltip::{FocusTrigger, Tooltip, TooltipContent, TouchTrigger};
+use super::tooltip::{
+    FocusTrigger, Surface, SurfaceSpec, Tooltip, TooltipContent, TooltipState, TouchTrigger,
+    TriggerTiming, hide_now, is_visible, show_now, sync_focus, sync_props, sync_visibility,
+    trigger_hover, trigger_press, trigger_tap, with_surface,
+};
 
 /// Content on hover and focus of a trigger, upstream `HoverCard`.
 ///
@@ -38,6 +42,8 @@ pub struct HoverCard {
 }
 
 impl HoverCard {
+    /// A hover card with this element id, opening after 300 ms and closing 200 ms after the
+    /// pointer leaves.
     pub fn new(id: impl Into<ElementId>) -> Self {
         HoverCard {
             tooltip: Tooltip::new(id, TooltipContent::Text(SharedString::default()))
@@ -150,5 +156,218 @@ impl Styled for HoverCard {
 impl RenderOnce for HoverCard {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         self.tooltip.card(self.label)
+    }
+}
+
+type ShowFn = Rc<dyn Fn(&mut Window, &mut App)>;
+/// Builds a hover card's content while it shows.
+pub type HoverCardContentFn = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
+/// Upstream `HoverCardOptions`: how a hover card attached with [`use_hover_card`] opens.
+#[derive(Clone)]
+pub struct HoverCardOptions {
+    /// Upstream `placement` (above by default).
+    pub placement: Placement,
+    /// Upstream `alignment` (centered by default).
+    pub alignment: LayerAlign,
+    /// Upstream `delay`: hover time before it opens (300 ms).
+    pub delay: Duration,
+    /// Upstream `hideDelay`: time before it closes after the pointer or focus leaves
+    /// (200 ms).
+    pub hide_delay: Duration,
+    /// Upstream `focusTrigger`.
+    pub focus_trigger: FocusTrigger,
+    /// Upstream `touchTrigger`.
+    pub touch_trigger: TouchTrigger,
+    /// The element performs an action of its own on a tap (a row that opens something,
+    /// a button), so under `TouchTrigger::Auto` a tap leaves the card alone.
+    pub trigger_acts: bool,
+    /// Upstream `isEnabled`.
+    pub enabled: bool,
+    /// Upstream `label`: names the card, which is then a dialog (else a group).
+    pub label: Option<SharedString>,
+    /// Upstream `isOpen`: holds it open or closed.
+    pub open: Option<bool>,
+    /// Upstream `isDefaultOpen`.
+    pub default_open: bool,
+    /// Upstream `onShow`.
+    pub on_show: Option<ShowFn>,
+    /// Upstream `onHide`.
+    pub on_hide: Option<ShowFn>,
+}
+
+impl Default for HoverCardOptions {
+    fn default() -> Self {
+        HoverCardOptions {
+            placement: Placement::Above,
+            alignment: LayerAlign::Center,
+            delay: Duration::from_millis(300),
+            hide_delay: Duration::from_millis(200),
+            focus_trigger: FocusTrigger::Auto,
+            touch_trigger: TouchTrigger::Auto,
+            trigger_acts: false,
+            enabled: true,
+            label: None,
+            open: None,
+            default_open: false,
+            on_show: None,
+            on_hide: None,
+        }
+    }
+}
+
+/// A hover card that any element can carry, upstream `useHoverCard`: hover over the
+/// element opens it after `delay` and leaving closes it after `hide_delay` (the pointer
+/// may cross onto the card), focus on the element's own focus handle opens it per
+/// `focus_trigger`, a press on the element closes a preview, a tap opens it per
+/// `touch_trigger`, and Escape or a press outside closes it. The card hangs on a layer
+/// over the element, so it can carry one where a wrapper cannot go (a table row, through
+/// `BodyRowProps::hooks`).
+///
+/// ```ignore
+/// let card = use_hover_card("row-7-card", HoverCardOptions::default(), window, cx);
+/// let content: HoverCardContentFn = Rc::new(|_, _| profile().into_any_element());
+/// let attach = card.attachment(Some(&row_focus), content, window, cx);
+/// props.hooks.push(Box::new(move |row| attach.apply(row)));
+/// ```
+#[derive(Clone)]
+pub struct UseHoverCard {
+    id: ElementId,
+    state: Entity<TooltipState>,
+    options: HoverCardOptions,
+}
+
+/// The hover card's state kept between frames under `id` (upstream `useHoverCard`).
+pub fn use_hover_card(
+    id: impl Into<ElementId>,
+    options: HoverCardOptions,
+    window: &mut Window,
+    cx: &mut App,
+) -> UseHoverCard {
+    let id: ElementId = id.into();
+    let state = TooltipState::keyed(
+        ElementId::Name(format!("{id}-hover-card-state").into()),
+        options.default_open,
+        window,
+        cx,
+    );
+    let (on_show, on_hide) = (options.on_show.clone(), options.on_hide.clone());
+    let report: Option<super::tooltip::OpenFn> =
+        (on_show.is_some() || on_hide.is_some()).then(|| {
+            Rc::new(move |open: bool, window: &mut Window, cx: &mut App| {
+                let f = if open { &on_show } else { &on_hide };
+                if let Some(f) = f {
+                    f(window, cx);
+                }
+            }) as super::tooltip::OpenFn
+        });
+    sync_props(&state, options.open, options.enabled, report, cx);
+    UseHoverCard { id, state, options }
+}
+
+impl UseHoverCard {
+    /// Upstream `isOpen`: whether the card shows.
+    pub fn is_open(&self, cx: &App) -> bool {
+        is_visible(&self.state, cx)
+    }
+
+    /// Upstream `show`: opens it now, bypassing the hover delay.
+    pub fn show(&self, window: &mut Window, cx: &mut App) {
+        show_now(&self.state, window, cx);
+    }
+
+    /// Upstream `hide`: closes it now.
+    pub fn hide(&self, window: &mut Window, cx: &mut App) {
+        hide_now(&self.state, window, cx);
+    }
+
+    /// What attaches the card to an element this frame (upstream `ref`): `focus` is the
+    /// element's own focus handle, whose focus opens the card per `focus_trigger`, and
+    /// `content` builds the card while it shows. Apply it to the element with
+    /// [`HoverCardAttachment::apply`], in this frame.
+    pub fn attachment(
+        &self,
+        focus: Option<&FocusHandle>,
+        content: HoverCardContentFn,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> HoverCardAttachment {
+        let within = focus.is_some_and(|f| f.contains_focused(window, cx));
+        let in_card = sync_focus(
+            &self.state,
+            within,
+            self.options.focus_trigger,
+            false,
+            window,
+            cx,
+        );
+        let visible = sync_visibility(&self.state, false, in_card, window, cx);
+        let timing = TriggerTiming::new(
+            self.options.delay,
+            self.options.hide_delay,
+            self.options.touch_trigger,
+            self.options.trigger_acts,
+            true,
+        );
+        // The layer's anchor: a box over the element, whose hover is the element's (GPUI
+        // gives an element one hover listener, so the card listens on its own box and
+        // leaves the element's free).
+        let anchor = div()
+            .id(ElementId::Name(
+                format!("{}-hover-card-anchor", self.id).into(),
+            ))
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .on_hover(trigger_hover(&self.state, timing));
+        let layer = anchored_layer(
+            ElementId::Name(format!("{}-hover-card-layer", self.id).into()),
+            anchor,
+        );
+        let style = StyleRefinement::default();
+        let surface = Surface::Card {
+            label: self.options.label.clone(),
+        };
+        let layer = with_surface(
+            layer,
+            &self.state,
+            SurfaceSpec {
+                id: &self.id,
+                content: &TooltipContent::Element(content),
+                surface: &surface,
+                style: &style,
+                placement: self.options.placement,
+                alignment: self.options.alignment,
+                describes: None,
+                leave_delay: timing.leave_delay,
+            },
+            visible,
+            window,
+            cx,
+        );
+        HoverCardAttachment {
+            state: self.state.clone(),
+            timing,
+            layer: layer.into_any_element(),
+        }
+    }
+}
+
+/// A hover card ready to attach to one element this frame ([`UseHoverCard::attachment`]).
+pub struct HoverCardAttachment {
+    state: Entity<TooltipState>,
+    timing: TriggerTiming,
+    layer: AnyElement,
+}
+
+impl HoverCardAttachment {
+    /// Attaches the card to `el`: its press and tap listeners, and the layer over it (the
+    /// element becomes the layer's containing box: `relative`).
+    pub fn apply(self, el: Stateful<Div>) -> Stateful<Div> {
+        el.relative()
+            .on_mouse_down(MouseButton::Left, trigger_press(&self.state, self.timing))
+            .on_click(trigger_tap(&self.state, self.timing))
+            .child(self.layer)
     }
 }

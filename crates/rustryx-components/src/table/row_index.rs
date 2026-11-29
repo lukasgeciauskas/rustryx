@@ -222,6 +222,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTableRowIndex`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_TABLE_ROW_INDEX_DOC: ComponentDoc = ComponentDoc {
     name: "useTableRowIndex",
     rust_type: "rustryx::components::table::TableRowIndex",

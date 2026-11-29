@@ -4,6 +4,7 @@
 //! FR4). Inside AppShell it renders as the phone's bar (heading and end content, FR5) or
 //! as the drawer's content (FR6).
 
+use rustryx_i18n::LogicalStyled;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -23,18 +24,24 @@ use crate::mobile_nav::{MobileNav, MobileNavToggle};
 /// The slot a TopNav part sits in (FR7): a menu's panel aligns to it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TopNavSlot {
+    /// The start of the bar. The default.
     #[default]
     Start,
+    /// The middle of the bar.
     Center,
+    /// The end of the bar.
     End,
 }
 
 /// Upstream `TopNavRenderMode`: the bar, or (from AppShell) the phone's bar or its drawer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TopNavRenderMode {
+    /// The bar. The default.
     #[default]
     Default,
+    /// The phone's bar, from AppShell on narrow windows.
     MobileBar,
+    /// The phone's drawer, from AppShell.
     Drawer,
 }
 
@@ -69,6 +76,7 @@ pub struct TopNav {
 }
 
 impl TopNav {
+    /// An empty top nav with this element id.
     pub fn new(id: impl Into<ElementId>) -> Self {
         TopNav {
             id: id.into(),
@@ -127,6 +135,7 @@ impl Styled for TopNav {
 
 impl RenderOnce for TopNav {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens().clone();
         let mode = use_context::<TopNavRenderMode>(cx).unwrap_or_default();
@@ -147,7 +156,7 @@ impl RenderOnce for TopNav {
                     let s = format!("{}", self.id);
                     move || s
                 })
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .w_full()
                 .p(t.spacing.s2)
@@ -172,7 +181,7 @@ impl RenderOnce for TopNav {
                 landmark("mobile-bar")
                     .children(self.heading.map(|heading| {
                         div()
-                            .flex()
+                            .flex_row_logical(dir)
                             .items_center()
                             .flex_grow_0()
                             .flex_shrink(1.)
@@ -182,11 +191,11 @@ impl RenderOnce for TopNav {
                     }))
                     .child(
                         div()
-                            .flex()
+                            .flex_row_logical(dir)
                             .items_center()
                             .gap(t.spacing.s1)
                             .flex_none()
-                            .ml_auto()
+                            .margin_start(dir, gpui::Length::Auto)
                             .max_w_full()
                             .children(self.end)
                             .children(toggle),
@@ -248,7 +257,7 @@ impl RenderOnce for TopNav {
                 };
                 let has_start = !start.is_empty();
                 let left = div()
-                    .flex()
+                    .flex_row_logical(dir)
                     .flex_wrap()
                     .items_center()
                     .gap(t.spacing.s4)
@@ -256,7 +265,7 @@ impl RenderOnce for TopNav {
                     .flex_basis(relative(0.))
                     .children(self.heading.map(|h| {
                         div()
-                            .flex()
+                            .flex_row_logical(dir)
                             .items_center()
                             .flex_shrink(1.)
                             .min_w_0()
@@ -266,7 +275,7 @@ impl RenderOnce for TopNav {
                         el.child(provide(
                             frame(TopNavSlot::Start),
                             div()
-                                .flex()
+                                .flex_row_logical(dir)
                                 .flex_wrap()
                                 .items_center()
                                 .gap(t.spacing.s1)
@@ -279,13 +288,18 @@ impl RenderOnce for TopNav {
                         .child(left.flex_none().flex_basis(gpui::auto()))
                         .children(self.end.map(|e| {
                             div()
-                                .flex()
+                                .flex_row_logical(dir)
                                 .flex_wrap()
                                 .items_center()
-                                .justify_end()
+                                .map(|mut el| {
+                                    // Toward the row's main end, which a mirrored row puts on the left.
+                                    el.style().justify_content =
+                                        Some(gpui::JustifyContent::FlexEnd);
+                                    el
+                                })
                                 .gap(t.spacing.s1)
                                 .flex_none()
-                                .ml_auto()
+                                .margin_start(dir, gpui::Length::Auto)
                                 .max_w_full()
                                 .child(provide(frame(TopNavSlot::End), e))
                         })),
@@ -305,10 +319,15 @@ impl RenderOnce for TopNav {
                         ))
                         .child(
                             div()
-                                .flex()
+                                .flex_row_logical(dir)
                                 .flex_wrap()
                                 .items_center()
-                                .justify_end()
+                                .map(|mut el| {
+                                    // Toward the row's main end, which a mirrored row puts on the left.
+                                    el.style().justify_content =
+                                        Some(gpui::JustifyContent::FlexEnd);
+                                    el
+                                })
                                 .gap(t.spacing.s1)
                                 .flex_1()
                                 .flex_basis(relative(0.))

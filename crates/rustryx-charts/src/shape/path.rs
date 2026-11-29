@@ -9,19 +9,44 @@ use rustryx_theme::authoring::js::{js_number_to_string, js_round};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PathCommand {
     /// Starts a subpath at (x, y) (`M`).
-    MoveTo { x: f64, y: f64 },
+    MoveTo {
+        /// The point's x.
+        x: f64,
+        /// The point's y.
+        y: f64,
+    },
     /// A straight line to (x, y) (`L`).
-    LineTo { x: f64, y: f64 },
+    LineTo {
+        /// The end point's x.
+        x: f64,
+        /// The end point's y.
+        y: f64,
+    },
     /// A quadratic Bézier curve through the control point (x1, y1) to (x, y) (`Q`).
-    QuadraticCurveTo { x1: f64, y1: f64, x: f64, y: f64 },
+    QuadraticCurveTo {
+        /// The control point's x.
+        x1: f64,
+        /// The control point's y.
+        y1: f64,
+        /// The end point's x.
+        x: f64,
+        /// The end point's y.
+        y: f64,
+    },
     /// A cubic Bézier curve through the control points (x1, y1) and (x2, y2) to (x, y)
     /// (`C`).
     BezierCurveTo {
+        /// The first control point's x.
         x1: f64,
+        /// The first control point's y.
         y1: f64,
+        /// The second control point's x.
         x2: f64,
+        /// The second control point's y.
         y2: f64,
+        /// The end point's x.
         x: f64,
+        /// The end point's y.
         y: f64,
     },
     /// Closes the subpath with a line back to its start (`Z`).
@@ -140,6 +165,17 @@ impl ChartPath {
     /// coordinate that is not finite in pixels. `None` when nothing is left to draw
     /// or GPUI cannot build it.
     pub fn build(&self, origin: Point<Pixels>, style: PathStyle) -> Option<gpui::Path> {
+        self.build_dashed(origin, style, &[])
+    }
+
+    /// [`Self::build`], a stroke dashed by `dash` (SVG's `stroke-dasharray`, in pixels)
+    /// when it holds a positive length and no negative or non-finite one.
+    pub fn build_dashed(
+        &self,
+        origin: Point<Pixels>,
+        style: PathStyle,
+        dash: &[f64],
+    ) -> Option<gpui::Path> {
         let (ox, oy) = (f64::from(origin.x), f64::from(origin.y));
         let at = |x: f64, y: f64| {
             let (x, y) = ((ox + x) as f32, (oy + y) as f32);
@@ -149,7 +185,15 @@ impl ChartPath {
             PathStyle::Fill => PathBuilder::fill().with_style(gpui::PathStyle::Fill(FillOptions {
                 fill_rule: FillRule::NonZero,
             })),
-            PathStyle::Stroke { width } => PathBuilder::stroke(px(width)),
+            PathStyle::Stroke { width } => {
+                let builder = PathBuilder::stroke(px(width));
+                if dash.iter().any(|d| *d > 0.) && dash.iter().all(|d| d.is_finite() && *d >= 0.) {
+                    let dash: Vec<Pixels> = dash.iter().map(|d| px(*d as f32)).collect();
+                    builder.dash_array(&dash)
+                } else {
+                    builder
+                }
+            }
         };
         let mut drawn = false;
         for command in &self.commands {

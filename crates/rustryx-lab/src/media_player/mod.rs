@@ -60,6 +60,7 @@ const CLASS_NAME: PropMapping = p("className", RustApi::Trait("Styled"));
 const STYLE: PropMapping = p("style", RustApi::Trait("Styled"));
 const XSTYLE: PropMapping = p("xstyle", RustApi::Trait("Styled"));
 
+/// VideoPlayer's doc.
 pub const VIDEO_PLAYER_DOC: ComponentDoc = ComponentDoc {
     name: "VideoPlayer",
     rust_type: "rustryx::lab::media_player::VideoPlayer",
@@ -92,6 +93,7 @@ pub const VIDEO_PLAYER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// AudioPlayer's doc.
 pub const AUDIO_PLAYER_DOC: ComponentDoc = ComponentDoc {
     name: "AudioPlayer",
     rust_type: "rustryx::lab::media_player::AudioPlayer",
@@ -128,6 +130,7 @@ pub const AUDIO_PLAYER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// MediaPlayer's doc.
 pub const MEDIA_PLAYER_DOC: ComponentDoc = ComponentDoc {
     name: "MediaPlayer",
     rust_type: "rustryx::lab::media_player::MediaPlayer",
@@ -145,6 +148,7 @@ pub const MEDIA_PLAYER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// MediaPlayerElement's doc.
 pub const MEDIA_PLAYER_ELEMENT_DOC: ComponentDoc = ComponentDoc {
     name: "MediaPlayerElement",
     rust_type: "rustryx::lab::media_player::MediaPlayerElement",
@@ -160,6 +164,7 @@ pub const MEDIA_PLAYER_ELEMENT_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// MediaPlayButton's doc.
 pub const MEDIA_PLAY_BUTTON_DOC: ComponentDoc = ComponentDoc {
     name: "MediaPlayButton",
     rust_type: "rustryx::lab::media_player::MediaPlayButton",
@@ -173,6 +178,7 @@ pub const MEDIA_PLAY_BUTTON_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// MediaSeekButton's doc.
 pub const MEDIA_SEEK_BUTTON_DOC: ComponentDoc = ComponentDoc {
     name: "MediaSeekButton",
     rust_type: "rustryx::lab::media_player::MediaSeekButton",
@@ -186,6 +192,7 @@ pub const MEDIA_SEEK_BUTTON_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// MediaVolume's doc.
 pub const MEDIA_VOLUME_DOC: ComponentDoc = ComponentDoc {
     name: "MediaVolume",
     rust_type: "rustryx::lab::media_player::MediaVolume",
@@ -203,6 +210,7 @@ pub const MEDIA_VOLUME_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// MediaTimeSlider's doc.
 pub const MEDIA_TIME_SLIDER_DOC: ComponentDoc = ComponentDoc {
     name: "MediaTimeSlider",
     rust_type: "rustryx::lab::media_player::MediaTimeSlider",
@@ -216,6 +224,7 @@ pub const MEDIA_TIME_SLIDER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// MediaTime's doc.
 pub const MEDIA_TIME_DOC: ComponentDoc = ComponentDoc {
     name: "MediaTime",
     rust_type: "rustryx::lab::media_player::MediaTime",
@@ -228,6 +237,7 @@ pub const MEDIA_TIME_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// MediaCaptionsButton's doc.
 pub const MEDIA_CAPTIONS_BUTTON_DOC: ComponentDoc = ComponentDoc {
     name: "MediaCaptionsButton",
     rust_type: "rustryx::lab::media_player::MediaCaptionsButton",
@@ -240,6 +250,7 @@ pub const MEDIA_CAPTIONS_BUTTON_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// MediaFullscreenButton's doc.
 pub const MEDIA_FULLSCREEN_BUTTON_DOC: ComponentDoc = ComponentDoc {
     name: "MediaFullscreenButton",
     rust_type: "rustryx::lab::media_player::MediaFullscreenButton",
@@ -252,6 +263,7 @@ pub const MEDIA_FULLSCREEN_BUTTON_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// MediaPlaybackRate's doc.
 pub const MEDIA_PLAYBACK_RATE_DOC: ComponentDoc = ComponentDoc {
     name: "MediaPlaybackRate",
     rust_type: "rustryx::lab::media_player::MediaPlaybackRate",
@@ -270,6 +282,7 @@ pub const MEDIA_PLAYBACK_RATE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// useMediaPlayer's doc.
 pub const USE_MEDIA_PLAYER_DOC: ComponentDoc = ComponentDoc {
     name: "useMediaPlayer",
     rust_type: "rustryx::lab::media_player::use_media_player -> UseMediaPlayerResult",
@@ -277,6 +290,7 @@ pub const USE_MEDIA_PLAYER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// useMediaPlaybackTime's doc.
 pub const USE_MEDIA_PLAYBACK_TIME_DOC: ComponentDoc = ComponentDoc {
     name: "useMediaPlaybackTime",
     rust_type: "rustryx::lab::media_player::use_media_playback_time",

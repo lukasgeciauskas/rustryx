@@ -8,7 +8,7 @@ use gpui::{
     Pixels, RenderOnce, Role, SharedString, StyleRefinement, Styled, Window, div, point,
     prelude::*, px,
 };
-use rustryx_i18n::{current as i18n, use_direction};
+use rustryx_i18n::{LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::{
     ElementSize, LayerAlign, LayerOptions, LayerPosition, Placement, Politeness, anchored_layer,
     announce, is_focus_visible, provide, resolve_size,
@@ -38,17 +38,22 @@ type FocusFn = Rc<dyn Fn(&mut Window, &mut App)>;
 /// Upstream `TokenizerChange`'s `type`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TokenizerChangeKind {
+    /// An item was picked from the results.
     Add,
     /// An item made from typed text.
     Create,
+    /// A token was removed.
     Remove,
+    /// The tokens were reordered.
     Reorder,
 }
 
 /// What changed, upstream `TokenizerChange`.
 #[derive(Clone, Debug)]
 pub struct TokenizerChange<T> {
+    /// The item that changed.
     pub item: T,
+    /// How it changed.
     pub kind: TokenizerChangeKind,
 }
 
@@ -71,6 +76,7 @@ pub enum TokenOverflowBehavior {
 pub struct TokenizerController(TypeaheadController);
 
 impl TokenizerController {
+    /// A controller for the tokenizer with this id; make it in the render that draws it.
     pub fn new(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> Self {
         TokenizerController(TypeaheadController::new(id, window, cx))
     }
@@ -821,7 +827,7 @@ impl<T: Searchable> RenderOnce for Tokenizer<T> {
                 .flex_1()
                 // A grouped row cannot wrap: its in-flow lane needs only 40 px.
                 .min_w(px(if grouped { 40. } else { 60. }))
-                .flex()
+                .flex_row_logical(dir)
                 .child(parts.input)
                 .children(report.map(|report| {
                     // Where the input sits, for a composing popup's edge rule.
@@ -855,11 +861,11 @@ impl<T: Searchable> RenderOnce for Tokenizer<T> {
         let show_clear = self.clear && !disabled && value.iter().any(can_remove);
         if parts.busy || show_clear || self.end_content.is_some() || status.is_some() {
             let mut end = div()
-                .flex()
+                .flex_row_logical(dir)
                 .flex_none()
                 .items_center()
                 .gap(t.spacing.s1)
-                .ml_auto();
+                .margin_start(dir, gpui::Length::Auto);
             if parts.busy {
                 end = end.child(
                     div()
@@ -1111,16 +1117,22 @@ impl<T: Searchable> Tokenizer<T> {
             .viewport(
                 div()
                     .relative()
-                    .flex()
+                    .flex_row_logical(dir)
                     .items_center()
                     .gap(t.spacing.s1)
                     .self_stretch()
                     .flex_1()
                     .min_w_0(),
             )
-            .debug_selector(move || selector)
-            // A scrollbar would take most of the row; the fades show the overflow.
-            .scrollbar_none()
+            .debug_selector(move || selector);
+        // A scrollbar would take most of the row; the fades show the overflow. Forced
+        // colors restore the platform's bar, thin (upstream `scrollbarWidth`).
+        let viewport = if rustryx_primitives::forced_colors(cx).is_some() {
+            viewport.scrollbar_thin()
+        } else {
+            viewport.scrollbar_none()
+        };
+        let viewport = viewport
             .children(lane)
             .child(visible_box(area.scroll_handle()).children(std::mem::take(&mut fades.edges)));
         fades.mask(viewport).into_any_element()
@@ -1151,9 +1163,16 @@ impl<T: Searchable> Tokenizer<T> {
                 }
             })
         };
+        // Forced colors: an aria-disabled trigger gets no system disabled paint, so its
+        // border, text, placeholder and tokens take GrayText (upstream
+        // `sheetTriggerDisabled`, `sheetTriggerPlaceholderDisabled`, `sheetTokenDisabled`).
+        let gray = disabled.then_some(gpui::SystemColor::GrayText);
         let content: AnyElement = if self.value.is_empty() {
-            div()
-                .text_color(t.color.text_secondary)
+            let mut placeholder = div().text_color(t.color.text_secondary);
+            if let Some(gray) = gray {
+                placeholder = placeholder.forced_text_color(gray);
+            }
+            placeholder
                 .child(
                     self.base
                         .placeholder
@@ -1163,20 +1182,23 @@ impl<T: Searchable> Tokenizer<T> {
                 .into_any_element()
         } else {
             div()
-                .flex()
+                .flex_row_logical(dir)
                 .flex_wrap()
                 .gap(t.spacing.s1)
-                .children(self.value.iter().map(|item| {
-                    match &self.render_token {
-                        Some(f) => {
-                            let act: ActFn = Rc::new(|_, _| {});
-                            f(item, act, window, cx)
-                        }
-                        None => Token::new(
+                .children(self.value.iter().map(|item| match &self.render_token {
+                    Some(f) => {
+                        let act: ActFn = Rc::new(|_, _| {});
+                        f(item, act, window, cx)
+                    }
+                    None => {
+                        let token = Token::new(
                             ElementId::Name(format!("{id}-sheet-token-{}", item.id()).into()),
                             item.label(),
-                        )
-                        .into_any_element(),
+                        );
+                        match gray {
+                            Some(gray) => token.forced_text_color(gray).into_any_element(),
+                            None => token.into_any_element(),
+                        }
                     }
                 }))
                 .into_any_element()
@@ -1201,6 +1223,9 @@ impl<T: Searchable> Tokenizer<T> {
             .px(t.spacing.s1)
             .py(t.spacing.s1.to_pixels(rem) - px(1.))
             .min_h(crate::button::element_height(size, t));
+        if let Some(gray) = gray {
+            surface = surface.forced_border_color(gray).forced_text_color(gray);
+        }
         {
             let open = on_open.clone();
             surface = surface.on_click(move |_, window, cx| open(window, cx));
@@ -1217,7 +1242,7 @@ impl<T: Searchable> Tokenizer<T> {
             surface = surface.child(
                 div()
                     .flex_none()
-                    .ml_auto()
+                    .margin_start(dir, gpui::Length::Auto)
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(content),
             );

@@ -2231,11 +2231,17 @@ fn output_color(color: Color, notes: &mut Vec<String>) -> String {
 /// `{x, y, blur, spread, isInset, color}`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShadowLayer {
+    /// The horizontal offset.
     pub x: f64,
+    /// The vertical offset.
     pub y: f64,
+    /// The blur radius.
     pub blur: f64,
+    /// The spread radius.
     pub spread: f64,
+    /// Whether the shadow is inset.
     pub is_inset: bool,
+    /// The color.
     pub color: String,
 }
 

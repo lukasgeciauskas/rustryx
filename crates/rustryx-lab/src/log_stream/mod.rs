@@ -39,9 +39,13 @@ use rustryx_theme::{ThemeStyled, Tokens};
 /// Severity of one log entry (upstream `LogStreamLevel`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LogStreamLevel {
+    /// Information.
     Info,
+    /// A warning.
     Warn,
+    /// An error.
     Error,
+    /// Debug output.
     Debug,
 }
 
@@ -125,6 +129,7 @@ pub enum LogStreamVariant {
 }
 
 impl LogStreamVariant {
+    /// Upstream's value for the variant.
     pub fn as_str(self) -> &'static str {
         match self {
             LogStreamVariant::Default => "default",

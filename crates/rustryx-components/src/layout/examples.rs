@@ -25,6 +25,7 @@ fn tile(label: impl Into<SharedString>, window: &mut Window, cx: &mut App) -> im
         .child(label.into())
 }
 
+/// Builds the gallery's Layout page, which is also the example in each layout component's doc.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let tiles = |n: usize, window: &mut Window, cx: &mut App| -> Vec<AnyElement> {

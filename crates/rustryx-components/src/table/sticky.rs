@@ -23,6 +23,7 @@ pub struct TableStickyColumns {
 }
 
 impl TableStickyColumns {
+    /// No pinned columns.
     pub fn new() -> Self {
         Self::default()
     }
@@ -132,6 +133,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTableStickyColumns`: its upstream params mapped to the Rust API, and
+/// its example.
 pub const USE_TABLE_STICKY_COLUMNS_DOC: ComponentDoc = ComponentDoc {
     name: "useTableStickyColumns",
     rust_type: "rustryx::components::table::TableStickyColumns",

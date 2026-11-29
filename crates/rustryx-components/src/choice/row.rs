@@ -9,6 +9,7 @@ use gpui::{
     ParentElement, Pixels, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
     Toggled, Window, div, prelude::*,
 };
+use rustryx_i18n::LogicalStyled as _;
 use rustryx_primitives::{control_focus, is_focus_visible};
 use rustryx_theme::current;
 
@@ -113,19 +114,21 @@ impl ChoiceRow {
             .required(self.label.required)
             .label_icon_opt(self.label.icon)
             .label_tooltip_opt(self.label.tooltip.clone());
+        let dir = rustryx_i18n::use_direction(cx);
+        // Right to left the label leads from the right, its lines aligned to that side.
         let label = div()
             .flex()
             .flex_col()
             .justify_center()
             .min_w_0()
+            .when(dir.is_rtl(), |d| d.items_end())
             .child(label);
 
         let mut row = div()
             .id(self.id.clone())
             .group(group)
             .track_focus(&focus)
-            .flex()
-            .flex_row()
+            .flex_row_logical(dir)
             .items_center();
         if !self.label.hidden {
             row = row.gap(t.spacing.s2);
@@ -213,7 +216,8 @@ impl ChoiceRow {
             .child(row)
             .children(status);
         if let Some(width) = self.width {
-            field = field.w(width);
+            // A sized box starts from the inline start: right to left, the right.
+            field = field.w(width).when(dir.is_rtl(), |f| f.ml_auto());
         }
         field
     }

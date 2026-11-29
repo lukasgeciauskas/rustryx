@@ -2,6 +2,7 @@
 //! composer's input for attachments, context chips or previews, which a `count` makes
 //! collapsible to a one-line summary.
 
+use rustryx_i18n::LogicalStyled;
 use std::rc::Rc;
 
 use gpui::Refineable as _;
@@ -156,6 +157,7 @@ pub(crate) fn toggle_name(collapsed: bool, label: &str, cx: &App) -> SharedStrin
 
 impl RenderOnce for ChatComposerDrawer {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         let rem = window.rem_size();
@@ -260,7 +262,7 @@ impl RenderOnce for ChatComposerDrawer {
                     None => {
                         let label_key = format!("{key}-label");
                         div()
-                            .flex()
+                            .flex_row_logical(dir)
                             .items_center()
                             .gap(t.spacing.s2)
                             .child(Badge::new(count.to_string()).variant(BadgeVariant::Neutral))
@@ -282,7 +284,7 @@ impl RenderOnce for ChatComposerDrawer {
                     OutOfTabOrder,
                     div()
                         .debug_selector(move || summary_key)
-                        .flex()
+                        .flex_row_logical(dir)
                         .items_center()
                         .h(t.spacing.s5)
                         .gap(t.spacing.s2)
@@ -327,7 +329,7 @@ impl RenderOnce for ChatComposerDrawer {
                 .aria_expanded(!collapsed)
                 .aria_controls([content_name.clone()])
                 .cursor_pointer()
-                .flex()
+                .flex_row_logical(dir)
                 .flex_none()
                 .h(t.spacing.s5)
                 .px(s4)
@@ -359,7 +361,7 @@ impl RenderOnce for ChatComposerDrawer {
             // A named node, so the toggle's aria-controls resolves even while collapsed.
             .role(Role::Group)
             .aria_id(content_name)
-            .flex()
+            .flex_row_logical(dir)
             .flex_wrap()
             .items_start()
             .gap(t.spacing.s1)

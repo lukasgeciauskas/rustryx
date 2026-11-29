@@ -14,7 +14,7 @@ use gpui::{
     AnyElement, App, ElementId, Hsla, IntoElement, ParentElement, RenderOnce, SharedString,
     StyleRefinement, Styled, Window, div, prelude::*, relative,
 };
-use rustryx_i18n::current as i18n;
+use rustryx_i18n::{LogicalStyled, current as i18n};
 use rustryx_primitives::{Politeness, announce};
 use rustryx_theme::{ThemeStyled, Tokens, current};
 
@@ -25,12 +25,16 @@ use crate::layout::VisuallyHidden;
 /// Upstream `InputStatusType`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StatusType {
+    /// The value is invalid: the error colors, and the field is marked invalid.
     Error,
+    /// A warning: the warning colors.
     Warning,
+    /// The value passed: the success colors.
     Success,
 }
 
 impl StatusType {
+    /// The upstream name of the status: `error`, `warning` or `success`.
     pub fn as_str(self) -> &'static str {
         match self {
             StatusType::Error => "error",
@@ -57,11 +61,14 @@ impl StatusType {
 /// Upstream `InputStatus`: a field's validation state, `{type, message}`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InputStatus {
+    /// Upstream `type`: which status.
     pub status: StatusType,
+    /// Upstream `message`: the text under the field; `None` marks the field and shows nothing.
     pub message: Option<SharedString>,
 }
 
 impl InputStatus {
+    /// An error with this message.
     pub fn error(message: impl Into<SharedString>) -> Self {
         InputStatus {
             status: StatusType::Error,
@@ -69,6 +76,7 @@ impl InputStatus {
         }
     }
 
+    /// A warning with this message.
     pub fn warning(message: impl Into<SharedString>) -> Self {
         InputStatus {
             status: StatusType::Warning,
@@ -76,6 +84,7 @@ impl InputStatus {
         }
     }
 
+    /// A success with this message.
     pub fn success(message: impl Into<SharedString>) -> Self {
         InputStatus {
             status: StatusType::Success,
@@ -101,6 +110,10 @@ impl InputStatus {
 #[derive(IntoElement)]
 pub struct FieldLabel {
     label: SharedString,
+    /// Upstream `labelID`: names the label's node for a group to point at.
+    label_id: Option<SharedString>,
+    /// Upstream `isGroupLabel`: the label names a group of controls, not one.
+    group_label: bool,
     description: Option<SharedString>,
     label_hidden: bool,
     disabled: bool,
@@ -112,9 +125,12 @@ pub struct FieldLabel {
 }
 
 impl FieldLabel {
+    /// A label with this text: no description, marker, icon or tooltip.
     pub fn new(label: impl Into<SharedString>) -> Self {
         FieldLabel {
             label: label.into(),
+            label_id: None,
+            group_label: false,
             description: None,
             label_hidden: false,
             disabled: false,
@@ -129,6 +145,13 @@ impl FieldLabel {
     rustryx_primitives::setters! {
         /// Upstream `labelTooltip`: help in an InfoTip after the label.
         ?label_tooltip: SharedString,
+        /// Upstream `labelID`: the label's own node name (fork patch R15's
+        /// `aria_id`), for a grouping control to take as its name.
+        ?label_id: SharedString,
+        /// Upstream `isGroupLabel`: the label names a group of controls (a radio group,
+        /// a checkbox group) rather than one control: it is not a `<label>` (no label
+        /// role) and is reached through `label_id`.
+        !group_label,
         /// Upstream `description`: supporting text under the label.
         ?description: SharedString,
         /// Upstream `isLabelHidden`: kept for assistive technology only.
@@ -177,6 +200,13 @@ impl RenderOnce for FieldLabel {
         let theme = current(window, cx);
         let t = theme.tokens();
         let i18n = i18n(cx);
+        let node_id = ElementId::Name(
+            format!(
+                "field-label-{}",
+                self.label_id.clone().unwrap_or_else(|| self.label.clone())
+            )
+            .into(),
+        );
         // Upstream labelTooltip: an InfoTip named "About <label>" after the
         // label. Under a hidden label it takes no room until keyboard focus
         // reaches it.
@@ -219,8 +249,7 @@ impl RenderOnce for FieldLabel {
             t.color.text_primary
         };
         let mut label = div()
-            .flex()
-            .flex_row()
+            .flex_row_logical(rustryx_i18n::use_direction(cx))
             .items_center()
             .gap(t.spacing.s1)
             .text_size(t.text.label.size)
@@ -244,8 +273,7 @@ impl RenderOnce for FieldLabel {
         label.style().refine(&self.style);
         let label = match info {
             Some(info) => div()
-                .flex()
-                .flex_row()
+                .flex_row_logical(rustryx_i18n::use_direction(cx))
                 .items_center()
                 .gap(t.spacing.s1)
                 .child(label)
@@ -253,11 +281,29 @@ impl RenderOnce for FieldLabel {
                 .into_any_element(),
             None => label.into_any_element(),
         };
-        div()
+        // Right to left the label and its description align to the right, as text
+        // starts there.
+        let mut root = div()
             .flex()
             .flex_col()
             .min_w_0()
-            .child(label)
+            .when(rustryx_i18n::use_direction(cx).is_rtl(), |d| d.items_end());
+        if let Some(name) = self.label_id.clone() {
+            root = root.debug_selector(move || name.to_string());
+        }
+        let root = root.id(node_id);
+        // A `<label>` names one control; a group's label is plain text the group is
+        // labelled by.
+        let root = if self.group_label {
+            root
+        } else {
+            root.role(gpui::Role::Label)
+        };
+        let root = match self.label_id.clone() {
+            Some(name) => root.aria_id(name),
+            None => root,
+        };
+        root.child(label)
             .children(self.description.map(|description| {
                 div()
                     .text_style(&t.text.supporting)
@@ -345,6 +391,7 @@ impl Styled for FieldStatus {
 
 impl RenderOnce for FieldStatus {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         let rem = window.rem_size();
@@ -369,7 +416,12 @@ impl RenderOnce for FieldStatus {
         }
 
         let (bg, fg) = self.status.colors(t);
+        // Forced colors drop the status fill; a 1px CanvasText edge keeps its shape
+        // (upstream `base`'s forced-colors outline).
+        let edge = crate::focus::forced_edge(cx);
         let mut el = div()
+            .relative()
+            .text_start(dir)
             .text_size(t.text.supporting.size)
             .line_height(relative(t.text.supporting.leading))
             .bg(bg)
@@ -384,6 +436,7 @@ impl RenderOnce for FieldStatus {
                     .pb(t.spacing.s2)
                     .rounded_b(t.radius.element)
                     .child(self.message)
+                    .children(edge.map(|e| e.rounded_b(t.radius.element)))
             }
             FieldStatusVariant::Detached => {
                 let line = t.text.supporting.size.to_pixels(rem) * t.text.supporting.leading;
@@ -399,13 +452,13 @@ impl RenderOnce for FieldStatus {
                     .rounded(t.radius.element)
                     .child(
                         div()
-                            .flex()
-                            .flex_row()
+                            .flex_row_logical(dir)
                             .items_start()
                             .gap(t.spacing.s1)
                             .child(div().flex().flex_none().items_center().h(line).child(icon))
                             .child(div().min_w_0().child(self.message)),
                     )
+                    .children(edge.map(|e| e.rounded(t.radius.element)))
             }
         };
         theme.refine(
@@ -447,6 +500,8 @@ pub struct Field {
     label: SharedString,
     description: Option<SharedString>,
     label_hidden: bool,
+    label_id: Option<SharedString>,
+    group_label: bool,
     disabled: bool,
     optional: bool,
     required: bool,
@@ -467,6 +522,8 @@ impl Field {
             label: label.into(),
             description: None,
             label_hidden: false,
+            label_id: None,
+            group_label: false,
             disabled: false,
             optional: false,
             required: false,
@@ -485,6 +542,11 @@ impl Field {
         ?description: SharedString,
         /// Upstream `isLabelHidden`.
         !label_hidden,
+        /// Upstream `labelID`: the label's own node name, for a grouping control.
+        ?label_id: SharedString,
+        /// Upstream `isGroupLabel`: the field wraps a group of controls, so its label
+        /// is the group's name rather than one control's `<label>`.
+        !group_label,
         /// Upstream `isDisabled`: greys the label.
         !disabled,
         /// Upstream `isOptional`.
@@ -538,14 +600,18 @@ impl RenderOnce for Field {
         } else {
             (self.description.clone(), None)
         };
-        let label = FieldLabel::new(self.label)
+        let mut label = FieldLabel::new(self.label)
             .description_opt(label_description)
+            .group_label(self.group_label)
             .label_hidden(self.label_hidden)
             .disabled(self.disabled)
             .optional(self.optional)
             .required(self.required)
             .label_icon_opt(self.label_icon)
             .label_tooltip_opt(self.label_tooltip.clone());
+        if let Some(name) = self.label_id.clone() {
+            label = label.label_id(name);
+        }
         let status = self.status.and_then(|status| {
             let message = status.message?;
             Some(
@@ -603,7 +669,9 @@ impl RenderOnce for Field {
             el = el.gap(t.spacing.s1);
         }
         if let Some(width) = self.width {
-            el = el.w(width);
+            // A sized field starts from the inline start: right to left, the right.
+            let rtl = rustryx_i18n::use_direction(cx).is_rtl();
+            el = el.w(width).when(rtl, |el| el.ml_auto());
         }
         theme.refine(el.style(), "field", &[], None);
         el.style().refine(&self.style);
@@ -672,14 +740,15 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
 
 const NO_IDS: &str = "GPUI ties labels to controls through the accessibility tree, not ids";
 
+/// The docs entry of `Field`: its upstream props mapped to the Rust API, and its example.
 pub const FIELD_DOC: ComponentDoc = ComponentDoc {
     name: "Field",
     rust_type: "rustryx::components::field::Field",
     props: &[
         p("label", RustApi::Argument("label")),
         p("inputID", RustApi::Waived(NO_IDS)),
-        p("labelID", RustApi::Waived(NO_IDS)),
-        p("isGroupLabel", RustApi::Waived(NO_IDS)),
+        p("labelID", RustApi::Method("label_id")),
+        p("isGroupLabel", RustApi::Method("group_label")),
         p("children", RustApi::Trait("ParentElement")),
         p("isLabelHidden", RustApi::Method("label_hidden")),
         p("isDisabled", RustApi::Method("disabled")),
@@ -700,6 +769,7 @@ pub const FIELD_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("../choice/examples.rs"),
 };
 
+/// The docs entry of `FieldStatus`: its upstream props mapped to the Rust API, and its example.
 pub const FIELD_STATUS_DOC: ComponentDoc = ComponentDoc {
     name: "FieldStatus",
     rust_type: "rustryx::components::field::FieldStatus",
@@ -712,6 +782,7 @@ pub const FIELD_STATUS_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("../choice/examples.rs"),
 };
 
+/// The docs entry of `FormLayout`: its upstream props mapped to the Rust API, and its example.
 pub const FORM_LAYOUT_DOC: ComponentDoc = ComponentDoc {
     name: "FormLayout",
     rust_type: "rustryx::components::field::FormLayout",

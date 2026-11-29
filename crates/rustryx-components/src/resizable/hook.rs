@@ -84,6 +84,7 @@ pub struct UseResizable {
 }
 
 impl UseResizable {
+    /// A region with the defaults: 250 px, at least 50 px, unbounded, not collapsible.
     pub fn new() -> Self {
         Self::default()
     }
@@ -258,12 +259,19 @@ pub(crate) enum Driver {
 /// Upstream `ResizableProps`: what a `resizable` slot takes.
 #[derive(Clone)]
 pub struct ResizableProps {
+    /// The region's size, px.
     pub size: f32,
+    /// Whether the region is collapsed.
     pub is_collapsed: bool,
+    /// The smallest size a drag reaches, px.
     pub min_size_px: f32,
+    /// The largest size a drag reaches, px.
     pub max_size_px: f32,
+    /// The sizes the region rests on, px.
     pub snaps: Rc<[f32]>,
+    /// Under this size, px, a lift or a key step collapses the region.
     pub collapsed_size: f32,
+    /// Whether the region can collapse.
     pub collapsible: bool,
     /// The hook's axis, so a handle can flag a mismatch.
     pub direction: Option<ResizeDirection>,
@@ -653,6 +661,7 @@ impl SlideCurve {
 pub struct ResizableRegion {
     /// The size in pixels, 0 while collapsed.
     pub size: f32,
+    /// Whether the region is collapsed.
     pub is_collapsed: bool,
     /// For a `resizable` slot.
     pub props: ResizableProps,
@@ -761,20 +770,24 @@ pub struct UseResizableRegions {
 }
 
 impl UseResizableRegions {
+    /// No regions yet: horizontal, with no container or storage key.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Upstream `direction`: the axis every region resizes along.
     pub fn direction(mut self, direction: ResizeDirection) -> Self {
         self.direction = direction;
         self
     }
 
+    /// Upstream `containerRef`: the container percentages resolve against.
     pub fn container(mut self, basis: ResizableBasis) -> Self {
         self.container = Some(basis);
         self
     }
 
+    /// Upstream `autoSaveId`: each region persists under `{autoSaveId}:{name}`.
     pub fn auto_save_id(mut self, id: impl Into<SharedString>) -> Self {
         self.auto_save_id = Some(id.into());
         self
@@ -792,6 +805,7 @@ impl UseResizableRegions {
 pub struct ResizableRegions(Vec<(SharedString, ResizableRegion)>);
 
 impl ResizableRegions {
+    /// The region named `name`, if any.
     pub fn get(&self, name: &str) -> Option<&ResizableRegion> {
         self.0
             .iter()
@@ -799,6 +813,7 @@ impl ResizableRegions {
             .map(|(_, r)| r)
     }
 
+    /// The regions with their names, in the order they were given.
     pub fn iter(&self) -> impl Iterator<Item = (&SharedString, &ResizableRegion)> {
         self.0.iter().map(|(n, r)| (n, r))
     }

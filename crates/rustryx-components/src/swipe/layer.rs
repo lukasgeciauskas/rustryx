@@ -262,9 +262,11 @@ pub(crate) fn decorate(
             }
             let focus = control_focus(&entry_id, window, cx);
             focus_handles[side.index()].push(focus.clone());
+            // A <button>: forced colors paint it as the platform's button.
             let mut button = el
                 .id(entry_id)
                 .track_focus(&focus)
+                .forced_color_role(gpui::ForcedColorRole::Button)
                 .role(Role::Button)
                 .aria_label(entry.label.clone());
             if is_focus_visible(&focus, window) {
@@ -357,6 +359,16 @@ fn entry_element(entry: &SwipeEntry, look: EntryLook, window: &mut Window, cx: &
         .line_height(relative(t.text.supporting.leading))
         .font_weight(t.font.weight.medium)
         .whitespace_nowrap();
+    // Forced colors replace the destructive fill with Canvas; a CanvasText border keeps
+    // its shape (a border, so the focus ring stays).
+    if entry.variant == ItemSwipeActionVariant::Destructive
+        && rustryx_primitives::forced_colors(cx).is_some()
+    {
+        el = el
+            .border_1()
+            .border_color(gpui::transparent_black())
+            .forced_border_color(gpui::SystemColor::CanvasText);
+    }
     if look.x != 0. {
         el = el.translate(px(look.x as f32), px(0.));
     }

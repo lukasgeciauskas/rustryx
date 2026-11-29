@@ -134,14 +134,18 @@ impl std::fmt::Debug for AtomicBox {
 /// A run of text in one set of formats (a Lexical text node).
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextRun {
+    /// The document node it maps back to.
     pub id: NodeId,
+    /// Its text.
     pub text: SharedString,
+    /// Its formats.
     pub format: TextFormat,
 }
 
 /// A link (a Lexical link or autolink node) around inline content.
 #[derive(Clone, Debug)]
 pub struct Link {
+    /// The document node it maps back to.
     pub id: NodeId,
     /// The destination; a link's title never joins it (AST-061 FR7).
     pub href: SharedString,
@@ -152,6 +156,7 @@ pub struct Link {
     /// A disabled link (a disabled editor's, DisabledLinkGuardPlugin): it keeps
     /// its look but takes no tab stop, no pointer and never navigates.
     pub disabled: bool,
+    /// Its content.
     pub children: Vec<Inline>,
 }
 
@@ -211,13 +216,18 @@ impl Inline {
 /// which its reconciler draws as the block's text-align.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BlockAlign {
+    /// Left aligned.
     Left,
+    /// Centered.
     Center,
+    /// Right aligned.
     Right,
     /// Drawn at the block's start: the paragraph layout has no justified
     /// lines.
     Justify,
+    /// Aligned to the block's start.
     Start,
+    /// Aligned to the block's end.
     End,
 }
 
@@ -261,7 +271,9 @@ impl BlockLayout {
 /// A paragraph.
 #[derive(Clone, Debug)]
 pub struct Paragraph {
+    /// The document node it maps back to.
     pub id: NodeId,
+    /// Its inline content.
     pub inlines: Vec<Inline>,
     /// The direction stored on the node (BlockDirectionPlugin writes one); when
     /// `None` the surface reads its first strong character (FR6).
@@ -273,10 +285,13 @@ pub struct Paragraph {
 /// A heading, levels 1 to 6.
 #[derive(Clone, Debug)]
 pub struct Heading {
+    /// The document node it maps back to.
     pub id: NodeId,
     /// 1 to 6; other values are clamped.
     pub level: u8,
+    /// Its inline content.
     pub inlines: Vec<Inline>,
+    /// The direction stored on the node; `None` reads its first strong character (AST-061 FR6).
     pub direction: Option<Direction>,
     /// Its indent and alignment.
     pub layout: BlockLayout,
@@ -285,8 +300,11 @@ pub struct Heading {
 /// A block quote holding blocks.
 #[derive(Clone, Debug)]
 pub struct Quote {
+    /// The document node it maps back to.
     pub id: NodeId,
+    /// Its blocks.
     pub blocks: Vec<Block>,
+    /// The direction stored on the node; `None` reads its first strong character (AST-061 FR6).
     pub direction: Option<Direction>,
     /// Its indent (its text carries its alignment).
     pub layout: BlockLayout,
@@ -308,11 +326,14 @@ pub enum ListKind {
 /// block inside it) and, for a task item, whether it is checked.
 #[derive(Clone, Debug)]
 pub struct ListItem {
+    /// The document node it maps back to.
     pub id: NodeId,
     /// `Some` for a task item (or any item of a checklist): it shows a
     /// checkbox in its marker's place.
     pub checked: Option<bool>,
+    /// Its blocks.
     pub blocks: Vec<Block>,
+    /// The direction stored on the node; `None` reads its first strong character (AST-061 FR6).
     pub direction: Option<Direction>,
     /// Its indent (its text carries its alignment).
     pub layout: BlockLayout,
@@ -321,16 +342,20 @@ pub struct ListItem {
 /// A bulleted, numbered or check list.
 #[derive(Clone, Debug)]
 pub struct List {
+    /// The document node it maps back to.
     pub id: NodeId,
+    /// Its markers.
     pub kind: ListKind,
     /// The first number of a numbered list.
     pub start: i64,
+    /// Its items.
     pub items: Vec<ListItem>,
 }
 
 /// A fenced code block.
 #[derive(Clone, Debug)]
 pub struct CodeBlock {
+    /// The document node it maps back to.
     pub id: NodeId,
     /// The fence's whole first word (RichText keeps it whole: `c++`, `rust,ignore`);
     /// `None`, empty or `plaintext` names none.
@@ -347,24 +372,31 @@ pub struct CodeBlock {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CellAlign {
     #[default]
+    /// At the cell's start.
     Start,
+    /// Centered.
     Center,
+    /// At the cell's end.
     End,
 }
 
 /// A table cell: its blocks (usually one paragraph).
 #[derive(Clone, Debug)]
 pub struct TableCell {
+    /// The document node it maps back to.
     pub id: NodeId,
     /// A header cell: semibold secondary text.
     pub header: bool,
+    /// Its blocks.
     pub blocks: Vec<Block>,
 }
 
 /// A table row.
 #[derive(Clone, Debug)]
 pub struct TableRow {
+    /// The document node it maps back to.
     pub id: NodeId,
+    /// Its cells.
     pub cells: Vec<TableCell>,
     /// A row height the writer set (AST-106 DEC-3): the row is at least this tall.
     pub min_height: Option<Pixels>,
@@ -373,7 +405,9 @@ pub struct TableRow {
 /// A GFM table. Its first row is the header row when its cells are header cells.
 #[derive(Clone, Debug)]
 pub struct Table {
+    /// The document node it maps back to.
     pub id: NodeId,
+    /// Its rows.
     pub rows: Vec<TableRow>,
     /// Each column's alignment.
     pub align: Vec<CellAlign>,
@@ -385,6 +419,7 @@ pub struct Table {
 /// A thematic break.
 #[derive(Clone, Copy, Debug)]
 pub struct Rule {
+    /// The document node it maps back to.
     pub id: NodeId,
 }
 
@@ -392,7 +427,9 @@ pub struct Rule {
 /// spaced and measured as a paragraph.
 #[derive(Clone, Debug)]
 pub struct AtomicBlock {
+    /// The document node it maps back to.
     pub id: NodeId,
+    /// What it draws.
     pub content: AtomicBox,
 }
 
@@ -461,6 +498,7 @@ impl Block {
 /// A whole document: its top-level blocks.
 #[derive(Clone, Debug, Default)]
 pub struct Document {
+    /// Its blocks.
     pub blocks: Vec<Block>,
 }
 

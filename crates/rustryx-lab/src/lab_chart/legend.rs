@@ -15,7 +15,9 @@ use super::context::use_chart;
 /// One discrete item (upstream `ChartLegendItem`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChartLegendItem {
+    /// The series' name.
     pub label: SharedString,
+    /// Its swatch color.
     pub color: Hsla,
 }
 

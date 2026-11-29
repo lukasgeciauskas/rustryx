@@ -488,14 +488,19 @@ impl RenderOnce for RadioList {
 
 type CheckFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
-/// One box of a [`CheckboxList`], upstream `CheckboxListItem`.
+/// One box of a [`CheckboxList`], upstream `CheckboxListItem`. Rendered on its own (in a
+/// List, or anywhere) it is a standalone checkbox row: its own [`checked`](Self::checked)
+/// and [`on_check`](Self::on_check).
+#[derive(IntoElement)]
 pub struct CheckboxListItem {
+    /// The standalone row's element id; a CheckboxList names its rows itself.
+    id: Option<ElementId>,
     value: Option<SharedString>,
     label: SharedString,
     /// Upstream's `ReactNode` label, when it is more than text.
     label_element: Option<AnyElement>,
     aria_label: Option<SharedString>,
-    description: Option<SharedString>,
+    description: Option<AnyElement>,
     end_content: Option<AnyElement>,
     align: ItemAlign,
     disabled: bool,
@@ -508,6 +513,7 @@ impl CheckboxListItem {
     /// Upstream `label`.
     pub fn new(label: impl Into<SharedString>) -> Self {
         CheckboxListItem {
+            id: None,
             value: None,
             label: label.into(),
             label_element: None,
@@ -535,14 +541,26 @@ impl CheckboxListItem {
         ?value: SharedString,
         /// Upstream `aria-label`.
         ?aria_label: SharedString,
-        /// Upstream `description`: one line, cut with an ellipsis.
-        ?description: SharedString,
         /// Upstream `align`.
         align: ItemAlign,
         /// Upstream `isDisabled`.
         !disabled,
         /// Upstream `isLoading`.
         !loading,
+    }
+
+    /// The element id of a standalone row (inside a CheckboxList the list names its
+    /// rows); by default one from the label.
+    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
+
+    /// Upstream `description`: text or any element below the label, the checkbox's
+    /// accessible description; text keeps to one line, cut with an ellipsis.
+    pub fn description(mut self, description: impl IntoElement) -> Self {
+        self.description = Some(description.into_any_element());
+        self
     }
 
     /// Upstream `isChecked`, without a list `value`.
@@ -561,6 +579,179 @@ impl CheckboxListItem {
     pub fn end_content(mut self, content: impl IntoElement) -> Self {
         self.end_content = Some(content.into_any_element());
         self
+    }
+}
+
+/// What a checkbox row shows and does.
+struct RowSpec {
+    row_id: ElementId,
+    state: IndicatorState,
+    busy: bool,
+    disabled: bool,
+    read_only: bool,
+    density: ItemDensity,
+    /// A divider below it (a list with dividers, before its last row).
+    divider: bool,
+    toggle: ToggleFn,
+}
+
+/// One checkbox row, in a [`CheckboxList`] or standing alone.
+fn checkbox_row(
+    item: CheckboxListItem,
+    spec: RowSpec,
+    window: &mut Window,
+    cx: &mut App,
+) -> gpui::Stateful<gpui::Div> {
+    let theme = current(window, cx);
+    let t = theme.tokens();
+    let rem = window.rem_size();
+    let (pressed, hover, muted) = (
+        t.color.overlay_pressed,
+        t.color.overlay_hover,
+        t.color.accent_muted,
+    );
+    let RowSpec {
+        row_id,
+        state,
+        busy,
+        disabled,
+        read_only,
+        density,
+        divider,
+        toggle,
+    } = spec;
+    let inert = disabled || busy || read_only;
+    let group: SharedString = format!("{row_id:?}-row").into();
+    let focus = rustryx_primitives::control_focus(&row_id, window, cx);
+
+    let mut indicator = CheckboxIndicator::new(state)
+        .disabled(disabled)
+        .hover_group(group.clone());
+    if busy {
+        indicator = indicator.child(
+            Spinner::new(ElementId::Name(format!("{row_id:?}-spinner").into()))
+                .size(SpinnerSize::Sm)
+                .shade(SpinnerShade::Inherit),
+        );
+    }
+    let indicator = div()
+        .relative()
+        .flex()
+        .flex_none()
+        .child(indicator)
+        .when(is_focus_visible(&focus, window), |el| {
+            el.child(focus_ring(t, t.radius.inner.to_pixels(rem), rem))
+        });
+    let rich = item.label_element.is_some();
+    let row_item = match item.label_element {
+        Some(label) => Item::new(row_id.clone(), label),
+        None => Item::new(row_id.clone(), item.label.clone()).label_lines(1usize),
+    };
+    let row_item = row_item
+        .bare(true)
+        .disabled(disabled)
+        .align(if rich { ItemAlign::Start } else { item.align })
+        .description_lines(1usize)
+        .start_content(indicator)
+        .end_content_opt(item.end_content)
+        .description_opt(item.description);
+
+    let (block, inline) = match density {
+        ItemDensity::Compact => (t.spacing.s1, t.spacing.s2),
+        ItemDensity::Balanced => (t.spacing.s2, t.spacing.s2),
+        ItemDensity::Spacious => (t.spacing.s3, t.spacing.s3),
+    };
+    let checked = state.is_on();
+    let rest = if checked {
+        muted
+    } else {
+        gpui::transparent_black()
+    };
+    let row_press_id = format!("{row_id:?}");
+    let mut row = div()
+        .id(row_id)
+        .group(group)
+        .track_focus(&focus)
+        .py(block)
+        .px(inline)
+        .rounded(t.radius.element)
+        .bg(rest)
+        .child(row_item);
+    if divider {
+        row = row.border_b(t.border.width).border_color(t.color.border);
+    }
+    if inert {
+        row = row.on_click(|_, _, cx| cx.stop_propagation());
+    } else {
+        let row_feedback = crate::gestures::use_press_feedback(
+            ElementId::Name(format!("{row_press_id}-press").into()),
+            window,
+            cx,
+        );
+        row = crate::press::touch_press_with(row, &row_feedback, rest, pressed, window, cx);
+        // Upstream CheckboxInput's row `useTouchHitArea`; a finger on the grown
+        // area shows the row's press paint.
+        row = row
+            .relative()
+            .children(crate::gestures::touch_hit_area::hit_area_with(
+                &ElementId::Name(format!("{row_press_id}-hit").into()),
+                true,
+                Some(toggle.clone()),
+                None,
+                crate::gestures::touch_hit_area::HitLinks {
+                    gestures: None,
+                    press: Some(&row_feedback),
+                },
+                window,
+                cx,
+            ));
+        row = row
+            .cursor_pointer()
+            .hover(move |s| s.bg(composite(rest, hover)))
+            .on_click(move |event, window, cx| {
+                cx.stop_propagation();
+                if toggles(event) {
+                    toggle(window, cx);
+                }
+            });
+    }
+    row.role(Role::CheckBox)
+        .aria_disabled(disabled)
+        .aria_busy(busy)
+        .aria_read_only(read_only)
+        .aria_label(item.aria_label.unwrap_or(item.label))
+        .aria_toggled(match state {
+            IndicatorState::Unchecked => Toggled::False,
+            IndicatorState::Checked => Toggled::True,
+            IndicatorState::Indeterminate => Toggled::Mixed,
+        })
+}
+
+impl RenderOnce for CheckboxListItem {
+    /// Standalone mode (upstream: an item inside List, or alone): its own
+    /// `isChecked` and `onCheck`, at the List's density.
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let next = !(self.checked == IndicatorState::Checked);
+        let toggle: ToggleFn = match self.on_check.clone() {
+            Some(on_check) => Rc::new(move |window, cx| on_check(next, window, cx)),
+            None => Rc::new(|_, _| {}),
+        };
+        let row_id = self.id.take().unwrap_or_else(|| {
+            ElementId::Name(format!("checkbox-list-item-{}", self.label).into())
+        });
+        let density = rustryx_primitives::use_context::<crate::list::ListContext>(cx)
+            .map_or(ItemDensity::Balanced, |c| c.density);
+        let spec = RowSpec {
+            row_id,
+            state: self.checked,
+            busy: self.loading,
+            disabled: self.disabled,
+            read_only: false,
+            density,
+            divider: false,
+            toggle,
+        };
+        checkbox_row(self, spec, window, cx)
     }
 }
 
@@ -673,7 +864,6 @@ impl RenderOnce for CheckboxList {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
         let t = theme.tokens();
-        let rem = window.rem_size();
         let optimistic = Optimistic::<Vec<SharedString>>::new(&self.id, window, cx);
         let pending = optimistic.pending(cx);
         let committed = self.value.clone();
@@ -683,11 +873,6 @@ impl RenderOnce for CheckboxList {
             Rc::new(optimistic.change(self.on_change.clone(), self.change_action.clone()));
 
         let count = self.items.len();
-        let (pressed, hover, muted) = (
-            t.color.overlay_pressed,
-            t.color.overlay_hover,
-            t.color.accent_muted,
-        );
         let rows = self.items.into_iter().enumerate().map(|(i, item)| {
             let state = match (&shown, &item.value) {
                 (Some(values), Some(value)) => IndicatorState::from(values.contains(value)),
@@ -700,123 +885,26 @@ impl RenderOnce for CheckboxList {
                     (Some(values), Some(value)) => values.contains(value) != state.is_on(),
                     _ => false,
                 };
-            let busy = item.loading || saving;
-            let disabled = item.disabled || self.field.disabled;
-            let inert = disabled || busy || self.read_only;
-            let row_id = ElementId::Name(format!("{:?}-{i}", self.id).into());
-            let group: SharedString = format!("{row_id:?}-row").into();
-            let focus = rustryx_primitives::control_focus(&row_id, window, cx);
-
-            let mut indicator = CheckboxIndicator::new(state)
-                .disabled(disabled)
-                .hover_group(group.clone());
-            if busy {
-                indicator = indicator.child(
-                    Spinner::new(ElementId::Name(format!("{row_id:?}-spinner").into()))
-                        .size(SpinnerSize::Sm)
-                        .shade(SpinnerShade::Inherit),
-                );
-            }
-            let indicator = div()
-                .relative()
-                .flex()
-                .flex_none()
-                .child(indicator)
-                .when(is_focus_visible(&focus, window), |el| {
-                    el.child(focus_ring(t, t.radius.inner.to_pixels(rem), rem))
-                });
-            let rich = item.label_element.is_some();
-            let row_item = match item.label_element {
-                Some(label) => Item::new(row_id.clone(), label),
-                None => Item::new(row_id.clone(), item.label.clone()).label_lines(1usize),
+            let next = !(state == IndicatorState::Checked);
+            let toggle: ToggleFn = match (&shown, item.value.clone(), item.on_check.clone()) {
+                (Some(values), Some(value), _) => {
+                    let (values, change) = (values.clone(), change.clone());
+                    Rc::new(move |window, cx| change(toggle_value(&values, &value), window, cx))
+                }
+                (_, _, Some(on_check)) => Rc::new(move |window, cx| on_check(next, window, cx)),
+                _ => Rc::new(|_, _| {}),
             };
-            let row_item = row_item
-                .bare(true)
-                .disabled(disabled)
-                .align(if rich { ItemAlign::Start } else { item.align })
-                .description_lines(1usize)
-                .start_content(indicator)
-                .end_content_opt(item.end_content)
-                .description_opt(item.description.map(|d| d.into_any_element()));
-
-            let (block, inline) = match self.density {
-                ItemDensity::Compact => (t.spacing.s1, t.spacing.s2),
-                ItemDensity::Balanced => (t.spacing.s2, t.spacing.s2),
-                ItemDensity::Spacious => (t.spacing.s3, t.spacing.s3),
+            let spec = RowSpec {
+                row_id: ElementId::Name(format!("{:?}-{i}", self.id).into()),
+                state,
+                busy: item.loading || saving,
+                disabled: item.disabled || self.field.disabled,
+                read_only: self.read_only,
+                density: self.density,
+                divider: self.dividers && i + 1 < count,
+                toggle,
             };
-            let checked = state.is_on();
-            let rest = if checked {
-                muted
-            } else {
-                gpui::transparent_black()
-            };
-            let row_press_id = format!("{row_id:?}");
-            let mut row = div()
-                .id(row_id)
-                .group(group)
-                .track_focus(&focus)
-                .py(block)
-                .px(inline)
-                .rounded(t.radius.element)
-                .bg(rest)
-                .child(row_item);
-            if self.dividers && i + 1 < count {
-                row = row.border_b(t.border.width).border_color(t.color.border);
-            }
-            if inert {
-                row = row.on_click(|_, _, cx| cx.stop_propagation());
-            } else {
-                let next = !(state == IndicatorState::Checked);
-                let toggle: ToggleFn = match (&shown, item.value.clone(), item.on_check.clone()) {
-                    (Some(values), Some(value), _) => {
-                        let (values, change) = (values.clone(), change.clone());
-                        Rc::new(move |window, cx| change(toggle_value(&values, &value), window, cx))
-                    }
-                    (_, _, Some(on_check)) => Rc::new(move |window, cx| on_check(next, window, cx)),
-                    _ => Rc::new(|_, _| {}),
-                };
-                let row_feedback = crate::gestures::use_press_feedback(
-                    ElementId::Name(format!("{row_press_id}-press").into()),
-                    window,
-                    cx,
-                );
-                row = crate::press::touch_press_with(row, &row_feedback, rest, pressed, window, cx);
-                // Upstream CheckboxInput's row `useTouchHitArea`; a finger on the grown
-                // area shows the row's press paint.
-                row = row
-                    .relative()
-                    .children(crate::gestures::touch_hit_area::hit_area_with(
-                        &ElementId::Name(format!("{row_press_id}-hit").into()),
-                        true,
-                        Some(toggle.clone()),
-                        None,
-                        crate::gestures::touch_hit_area::HitLinks {
-                            gestures: None,
-                            press: Some(&row_feedback),
-                        },
-                        window,
-                        cx,
-                    ));
-                row = row
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(composite(rest, hover)))
-                    .on_click(move |event, window, cx| {
-                        cx.stop_propagation();
-                        if toggles(event) {
-                            toggle(window, cx);
-                        }
-                    });
-            }
-            row.role(Role::CheckBox)
-                .aria_disabled(disabled)
-                .aria_busy(busy)
-                .aria_read_only(self.read_only)
-                .aria_label(item.aria_label.unwrap_or(item.label))
-                .aria_toggled(match state {
-                    IndicatorState::Unchecked => Toggled::False,
-                    IndicatorState::Checked => Toggled::True,
-                    IndicatorState::Indeterminate => Toggled::Mixed,
-                })
+            checkbox_row(item, spec, window, cx)
         });
 
         let mut list = div().flex().flex_col();

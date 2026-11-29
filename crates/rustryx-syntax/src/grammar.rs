@@ -7,6 +7,7 @@ use std::sync::Arc;
 /// type, and the default type (the element's own text color) is left out of the output.
 #[derive(Debug)]
 pub struct GrammarDef {
+    /// The type of text no rule matches, left out of the output.
     pub default_type: &'static str,
     /// Each rule's type and its regex (the `fancy-regex` dialect).
     pub patterns: &'static [(&'static str, &'static str)],
@@ -15,25 +16,35 @@ pub struct GrammarDef {
 /// A built-in grammar and the identifiers that select it.
 #[derive(Debug)]
 pub struct BuiltinGrammar {
+    /// The language names that select it, such as `js` and `javascript`.
     pub identifiers: &'static [&'static str],
+    /// Its rules.
     pub grammar: GrammarDef,
 }
 
 /// An importable language module, upstream `CodeBlock/languages/<name>`.
 #[derive(Debug)]
 pub struct ModuleLanguage {
+    /// The language's display name.
     pub name: &'static str,
+    /// The names that select it in a fence or a `language` prop.
     pub identifiers: &'static [&'static str],
+    /// The file extensions it claims, without the dot.
     pub file_extensions: &'static [&'static str],
+    /// Whole file names it claims, such as `Dockerfile`.
     pub file_names: &'static [&'static str],
+    /// Its rules.
     pub grammar: GrammarDef,
 }
 
 /// A flat token from a custom tokenize function: byte offsets in the whole source.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlatToken {
+    /// The token's type, a syntax theme slot such as `keyword`.
     pub ty: Cow<'static, str>,
+    /// Its first byte.
     pub start: usize,
+    /// The byte after its last.
     pub end: usize,
 }
 
@@ -50,9 +61,13 @@ pub(crate) enum Painter {
 /// [`create_code_language`].
 #[derive(Clone)]
 pub struct CodeLanguage {
+    /// The language's display name.
     pub name: Cow<'static, str>,
+    /// The names that select it in a fence or a `language` prop.
     pub identifiers: Vec<Cow<'static, str>>,
+    /// The file extensions it claims, without the dot.
     pub file_extensions: Vec<Cow<'static, str>>,
+    /// Whole file names it claims.
     pub file_names: Vec<Cow<'static, str>>,
     pub(crate) painter: Painter,
 }
@@ -122,7 +137,9 @@ pub fn create_code_language(
 /// Upstream `CodeLanguageInput`: a built-in identifier or a language value.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CodeLanguageInput {
+    /// A built-in language's identifier, such as `"rust"`.
     Name(Cow<'static, str>),
+    /// A language value (an imported module or a custom language).
     Language(CodeLanguage),
 }
 

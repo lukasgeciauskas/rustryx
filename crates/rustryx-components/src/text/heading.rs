@@ -14,11 +14,17 @@ use super::typography::*;
 /// Upstream `level`: the heading level, 1 to 6.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HeadingLevel {
+    /// Level 1, the page title.
     H1 = 1,
+    /// Level 2.
     H2 = 2,
+    /// Level 3.
     H3 = 3,
+    /// Level 4.
     H4 = 4,
+    /// Level 5.
     H5 = 5,
+    /// Level 6.
     H6 = 6,
 }
 
@@ -35,8 +41,11 @@ impl HeadingLevel {
 /// Upstream `type` on Heading: a display style instead of the level's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DisplayType {
+    /// The largest display style.
     Display1,
+    /// The middle display style.
     Display2,
+    /// The smallest display style.
     Display3,
 }
 
@@ -156,7 +165,7 @@ impl Heading {
         cx: &mut App,
     ) {
         let theme = current(window, cx);
-        let root = self.root(&theme);
+        let root = self.root_in(&theme, rustryx_i18n::use_direction(cx));
         self.common.inline(root, flow, window, cx);
     }
 }
@@ -176,6 +185,11 @@ impl ParentElement for Heading {
 impl Heading {
     /// The styled root, before content; see `Text::root`.
     pub fn root(&self, theme: &ResolvedTheme) -> Div {
+        self.root_in(theme, rustryx_i18n::Direction::Ltr)
+    }
+
+    /// [`Self::root`] in `dir`: `justify`'s start and end follow it.
+    pub fn root_in(&self, theme: &ResolvedTheme, dir: rustryx_i18n::Direction) -> Div {
         let t = theme.tokens();
         let style = match self.display_type {
             Some(DisplayType::Display1) => &t.text.display_1,
@@ -191,7 +205,7 @@ impl Heading {
             },
         };
         let mut el = div().font_stack(&t.font.family.heading).text_style(style);
-        el = self.common.apply(el, TextColor::Primary, theme);
+        el = self.common.apply(el, TextColor::Primary, theme, dir);
 
         let color = self.common.color.unwrap_or(TextColor::Primary);
         let mut props = vec![("level", self.level.as_str()), ("color", color.as_str())];
@@ -214,7 +228,7 @@ impl Heading {
 impl RenderOnce for Heading {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
-        let mut el = self.root(&theme);
+        let mut el = self.root_in(&theme, rustryx_i18n::use_direction(cx));
         let trim = self.common.text_box_trim(&mut el, window);
         let id = self.common.id.clone();
         let label = self.common.text.clone();

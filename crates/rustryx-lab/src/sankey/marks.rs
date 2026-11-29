@@ -126,13 +126,25 @@ pub fn default_format(value: f64, number: impl Fn(f64) -> String) -> String {
 #[derive(Clone, Debug, PartialEq)]
 pub enum LabelPlacement {
     /// On a bar tall enough for the text: turned a quarter counterclockwise and centered.
-    Rotated { cx: f64, cy: f64, dark: bool },
+    Rotated {
+        /// The label's center x.
+        cx: f64,
+        /// Its center y.
+        cy: f64,
+        /// Whether it is drawn in the dark text color.
+        dark: bool,
+    },
     /// Beside a short bar on a surface pill: after it, or before it in the last column.
     Beside {
+        /// The label's x.
         label_x: f64,
+        /// Its center y.
         cy: f64,
+        /// How it is anchored.
         anchor: TextAnchor,
+        /// The pill's left edge.
         pill_x: f64,
+        /// The pill's width.
         pill_width: f64,
     },
 }
@@ -140,9 +152,11 @@ pub enum LabelPlacement {
 /// A node's label (upstream `SankeyLabel`'s per-node computation).
 #[derive(Clone, Debug, PartialEq)]
 pub struct NodeLabel {
+    /// The node's id.
     pub id: SharedString,
     /// `label = value`.
     pub text: SharedString,
+    /// Where it sits.
     pub placement: LabelPlacement,
     /// The share of the largest column below the node, past the first column.
     pub percent: Option<(f64, f64, SharedString)>,

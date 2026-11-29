@@ -8,10 +8,11 @@ mod tests;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, IntoElement, KeyboardButton, ParentElement, RenderOnce,
-    Role, SharedString, StyleRefinement, Styled, Window, div, prelude::*, px, relative,
+    AnyElement, App, ClickEvent, ElementId, ForcedColorRole, IntoElement, KeyboardButton,
+    ParentElement, RenderOnce, Role, SharedString, StyleRefinement, Styled, Window, div,
+    prelude::*, px, relative,
 };
-use rustryx_i18n::current as i18n;
+use rustryx_i18n::{LogicalStyled, current as i18n};
 use rustryx_primitives::{control_focus, is_focus_visible, use_link_handler};
 use rustryx_theme::color::mix_srgb;
 use rustryx_theme::{RuleState, current};
@@ -360,10 +361,12 @@ impl RenderOnce for Link {
         };
         let external_icon = self.external && form != LinkForm::Button;
 
+        let dir = rustryx_i18n::use_direction(cx);
+        // Right to left the external icon sits before the text, on its left.
         let mut el = div()
             .relative()
+            .flex_row_logical(dir)
             .inline_flex()
-            .flex_row()
             .items_center()
             .gap(t.spacing.s0_5)
             .max_w_full()
@@ -382,6 +385,13 @@ impl RenderOnce for Link {
         let props = [("color", self.color.as_str())];
         theme.refine(el.style(), "link", &props, None);
         el.style().refine(&self.style);
+        // Forced colors: an <a href> draws in LinkText, a link rendered as a <button> as
+        // the platform's button, and an <a> without an href in the page's colors.
+        el = match form {
+            LinkForm::Anchor => el.forced_color_role(ForcedColorRole::Link),
+            LinkForm::Button => el.forced_color_role(ForcedColorRole::Button),
+            LinkForm::DisabledAnchor => el,
+        };
 
         let mut text = Text::new(self.text.clone())
             .text_type(self.text_type)
@@ -468,6 +478,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Link`: its upstream props mapped to the Rust API, and its example.
 pub const LINK_DOC: ComponentDoc = ComponentDoc {
     name: "Link",
     rust_type: "rustryx::components::link::Link",

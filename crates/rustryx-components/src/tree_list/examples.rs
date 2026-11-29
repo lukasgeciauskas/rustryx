@@ -33,6 +33,7 @@ fn files() -> Vec<TreeListItemData> {
     ]
 }
 
+/// Builds the TreeList examples: part of the gallery's Collections page, and the doc example.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     // An animatedLayout handle: expanding a folder glides the note after the tree.

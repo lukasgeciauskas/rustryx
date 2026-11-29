@@ -82,6 +82,7 @@ pub struct TokenizerInput<'a> {
     pub end: usize,
     /// Whether more source may follow (false while streaming).
     pub is_final: bool,
+    /// Whether the match is read inline or as a block.
     pub context: ExtensionDisplay,
     /// Where the candidate's line starts.
     pub line_start: usize,
@@ -101,7 +102,12 @@ pub enum TokenizeResult {
     Defer,
     /// The syntax spans `offset..end` and reads as `node`. The node's `source` and `position` are
     /// Core's to assign and are ignored.
-    Match { end: usize, node: ExtensionNode },
+    Match {
+        /// Where the match ends.
+        end: usize,
+        /// The node it makes.
+        node: ExtensionNode,
+    },
 }
 
 /// A tokenizer. An `Err` is a failure (upstream: a throw); its text is never reported.
@@ -114,10 +120,12 @@ pub struct SyntaxContribution {
     pub starts_with: Vec<String>,
     /// The most bytes Core exposes from a candidate offset (upstream: UTF-16 units).
     pub max_span: usize,
+    /// Reads the syntax at a position.
     pub tokenize: Rc<Tokenizer>,
 }
 
 impl SyntaxContribution {
+    /// A syntax contribution: its name, trigger characters and tokenizer.
     pub fn new<S: Into<String>>(
         starts_with: impl IntoIterator<Item = S>,
         max_span: usize,
@@ -145,7 +153,9 @@ impl fmt::Debug for SyntaxContribution {
 /// inline text except link text and image descriptions, after the built-ins.
 #[derive(Clone, Debug, Default)]
 pub struct SyntaxCapability {
+    /// Contributions read inside lines of text.
     pub inline: Vec<SyntaxContribution>,
+    /// Contributions read as top-level blocks.
     pub block: Vec<SyntaxContribution>,
 }
 
@@ -259,6 +269,7 @@ pub type TransformFn = dyn Fn(&Root, &TransformContext<'_>) -> TransformResult;
 pub type SourceClaim = dyn Fn(&str) -> bool;
 
 #[derive(Clone)]
+/// Upstream `transform`: rewrites the parsed tree after parsing.
 pub struct Transform {
     run: Rc<TransformFn>,
     /// Upstream `markMarkdownTransformClaim`: a cheap check that the source may hold
@@ -271,6 +282,7 @@ pub struct Transform {
 }
 
 impl Transform {
+    /// A transform running `run` over the parsed tree.
     pub fn new(run: impl Fn(&Root, &TransformContext<'_>) -> TransformResult + 'static) -> Self {
         Transform {
             run: Rc::new(run),
@@ -317,7 +329,9 @@ pub type ToText = dyn Fn(&ExtensionNode) -> Result<String, String>;
 /// fallback (its `to_text` or source), as upstream does for a renderer that throws.
 #[derive(Clone)]
 pub struct ExtensionRenderer {
+    /// The node's readable text, for a fallback and for text exports.
     pub to_text: Rc<ToText>,
+    /// The renderer a drawing surface downcasts and calls.
     pub render: Option<Rc<dyn Any>>,
 }
 
@@ -350,12 +364,15 @@ impl fmt::Debug for ExtensionRenderer {
 /// [`create_markdown_plugin`].
 #[derive(Clone, Debug)]
 pub struct PluginDefinition {
+    /// The plugin's name, used in diagnostics.
     pub name: String,
     /// Must be [`MARKDOWN_PLUGIN_API_VERSION`].
     pub api_version: u32,
     /// Required with `syntax`: the syntax's version in parse identity (FR15).
     pub parse_key: Option<String>,
+    /// The syntax it adds, if any.
     pub syntax: Option<SyntaxCapability>,
+    /// Its transform, if any.
     pub transform: Option<Transform>,
     /// By extension node name. Required (non-empty) with `syntax`; every extension node a
     /// plugin creates must have one.
@@ -409,10 +426,12 @@ pub struct MarkdownPlugin {
 }
 
 impl MarkdownPlugin {
+    /// The plugin's name.
     pub fn name(&self) -> &str {
         &self.definition.name
     }
 
+    /// The plugin protocol version it targets (upstream `apiVersion`).
     pub fn api_version(&self) -> u32 {
         self.definition.api_version
     }

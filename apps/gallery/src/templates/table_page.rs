@@ -3,6 +3,8 @@
 //! filter popovers on its columns and a detail card on each description, the subtotal, tax
 //! and total for the lines shown, and a warning when a filter makes those totals partial.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::{
@@ -21,7 +23,9 @@ use rustryx::components::layout::{
 use rustryx::components::metadata::{
     MetadataColumns, MetadataLabelPosition, MetadataList, MetadataListItem, MetadataOrientation,
 };
-use rustryx::components::overlay::{FocusTrigger, HoverCard};
+use rustryx::components::overlay::{
+    FocusTrigger, HoverCardAttachment, HoverCardContentFn, HoverCardOptions, use_hover_card,
+};
 use rustryx::components::power_search::{
     EnumItem, FieldDefinition, FieldKind, FilterRow, PowerSearchConfigured, RowValue,
     create_power_search_config,
@@ -342,7 +346,9 @@ fn columns() -> Vec<TableColumn<InvoiceRow>> {
             .width(proportional(3.))
             .sortable(true)
             .filter(TableFilterRef::Field("description".into()))
-            .render_cell(|item: &InvoiceRow, _, _| description_cell(item)),
+            .render_cell(|item: &InvoiceRow, _, _| {
+                Text::new(item.description).max_lines(1).into_any_element()
+            }),
         TableColumn::new("category")
             .header("Category")
             .width(pixel(160.))
@@ -376,75 +382,93 @@ fn columns() -> Vec<TableColumn<InvoiceRow>> {
     ]
 }
 
-/// Upstream `DescriptionCell`: the description, and the line's detail in a hover card.
-fn description_cell(item: &InvoiceRow) -> AnyElement {
+/// Upstream `DescriptionCell`'s card: the line's detail, shown over its row.
+fn detail_card(item: &InvoiceRow) -> AnyElement {
     let subtotal: i64 = ROWS.iter().map(|r| r.amount_cents).sum();
     let share = item.amount_cents as f64 / subtotal as f64 * 100.;
     let (id, description) = (item.id, item.description);
-    HoverCard::new(ElementId::Name(format!("table-page-detail-{id}").into()))
-        .placement(Placement::Below)
-        .alignment(LayerAlign::Start)
-        .label(format!("{description} details"))
-        .focus_trigger(FocusTrigger::Always)
-        .content(
-            Stack::vertical()
-                .gap(SpacingStep::S3)
-                .width(px(280.))
-                // h3 sizing, h2 in the outline, under the invoice's h1.
-                .child(
-                    Heading::new(HeadingLevel::H3, description)
-                        .accessibility_level(HeadingLevel::H2),
-                )
-                .child(
-                    MetadataList::new(ElementId::Name(
-                        format!("table-page-detail-list-{id}").into(),
-                    ))
-                    .label_position(MetadataLabelPosition::Start)
-                    .child(MetadataListItem::new(
-                        "Category",
-                        Text::new(item.category.label()),
-                    ))
-                    .child(MetadataListItem::new(
-                        "Billing",
-                        Text::new(if item.hourly { "Hourly" } else { "Fixed fee" }),
-                    ))
-                    .child(MetadataListItem::new(
-                        "Calculation",
-                        Text::new(format!(
-                            "{} \u{d7} {}",
-                            locale_int(item.quantity),
-                            format_cents(item.unit_price_cents)
-                        )),
-                    ))
-                    .child(MetadataListItem::new(
-                        "Amount",
-                        Text::new(format_cents(item.amount_cents)),
-                    ))
-                    .child(MetadataListItem::new(
-                        "Share of invoice",
-                        Text::new(format!("{}%", to_fixed(share, 1))),
-                    )),
-                )
-                .child(
-                    Button::new(
-                        ElementId::Name(format!("table-page-dispute-{id}").into()),
-                        "Dispute this line",
-                    )
-                    .variant(ButtonVariant::Secondary)
-                    .width(relative(1.))
-                    .on_click(move |_, window, cx| {
-                        // Demo only: replace this toast with the call that performs the action.
-                        toast(
-                            format!("Demo: a dispute for {description} would open here"),
-                            format!("dispute-{id}"),
-                            window,
-                            cx,
-                        )
-                    }),
-                ),
+    Stack::vertical()
+        .gap(SpacingStep::S3)
+        .width(px(280.))
+        // h3 sizing, h2 in the outline, under the invoice's h1.
+        .child(Heading::new(HeadingLevel::H3, description).accessibility_level(HeadingLevel::H2))
+        .child(
+            MetadataList::new(ElementId::Name(
+                format!("table-page-detail-list-{id}").into(),
+            ))
+            .label_position(MetadataLabelPosition::Start)
+            .child(MetadataListItem::new(
+                "Category",
+                Text::new(item.category.label()),
+            ))
+            .child(MetadataListItem::new(
+                "Billing",
+                Text::new(if item.hourly { "Hourly" } else { "Fixed fee" }),
+            ))
+            .child(MetadataListItem::new(
+                "Calculation",
+                Text::new(format!(
+                    "{} \u{d7} {}",
+                    locale_int(item.quantity),
+                    format_cents(item.unit_price_cents)
+                )),
+            ))
+            .child(MetadataListItem::new(
+                "Amount",
+                Text::new(format_cents(item.amount_cents)),
+            ))
+            .child(MetadataListItem::new(
+                "Share of invoice",
+                Text::new(format!("{}%", to_fixed(share, 1))),
+            )),
         )
-        .child(Text::new(description).max_lines(1))
+        .child(
+            Button::new(
+                ElementId::Name(format!("table-page-dispute-{id}").into()),
+                "Dispute this line",
+            )
+            .variant(ButtonVariant::Secondary)
+            .width(relative(1.))
+            .on_click(move |_, window, cx| {
+                // Demo only: replace this toast with the call that performs the action.
+                toast(
+                    format!("Demo: a dispute for {description} would open here"),
+                    format!("dispute-{id}"),
+                    window,
+                    cx,
+                )
+            }),
+        )
         .into_any_element()
+}
+
+/// Upstream `DescriptionCell`'s hook: one hover card per row, triggered by the whole
+/// row (a tab stop for it, so the card is reachable without a pointer).
+struct RowDetail {
+    cards: Rc<RefCell<HashMap<&'static str, (gpui::FocusHandle, HoverCardAttachment)>>>,
+}
+
+impl TablePlugin<InvoiceRow> for RowDetail {
+    fn transforms_body(&self) -> bool {
+        true
+    }
+
+    fn transform_body_row(
+        &self,
+        mut props: rustryx::components::table::BodyRowProps,
+        item: &TableItem<InvoiceRow>,
+        _: &TableRowContext,
+        _: &mut Window,
+        _: &mut App,
+    ) -> rustryx::components::table::BodyRowProps {
+        let id = item.data()[item.index()].id;
+        if let Some((focus, card)) = self.cards.borrow_mut().remove(id) {
+            props
+                .hooks
+                .push(Box::new(move |row| card.apply(row.track_focus(&focus))));
+        }
+        props
+    }
 }
 
 /// Upstream `useFlushEdges`: the outer cells lose their inline padding, so the table's
@@ -655,6 +679,35 @@ impl Render for InvoicePage {
                         }),
                 ),
             );
+        // Upstream `useHoverCard` per row, attached to the row.
+        let cards = Rc::new(RefCell::new(HashMap::new()));
+        for item in sorted.sorted_data.iter() {
+            let id = item.id;
+            let card = use_hover_card(
+                ElementId::Name(format!("table-page-detail-{id}").into()),
+                HoverCardOptions {
+                    placement: Placement::Below,
+                    alignment: LayerAlign::Start,
+                    label: Some(format!("{} details", item.description).into()),
+                    focus_trigger: FocusTrigger::Always,
+                    ..HoverCardOptions::default()
+                },
+                window,
+                cx,
+            );
+            let focus = window
+                .use_keyed_state(
+                    ElementId::Name(format!("table-page-row-focus-{id}").into()),
+                    cx,
+                    |_, cx| cx.focus_handle().tab_stop(true),
+                )
+                .read(cx)
+                .clone();
+            let row = item.clone();
+            let content: HoverCardContentFn = Rc::new(move |_, _| detail_card(&row));
+            let attach = card.attachment(Some(&focus), content, window, cx);
+            cards.borrow_mut().insert(id, (focus, attach));
+        }
         let lines = if visible.is_empty() {
             EmptyState::new("No matching line items")
                 .description("No line on this invoice matches the current filters.")
@@ -678,7 +731,8 @@ impl Render for InvoicePage {
                         .text_overflow(TableTextOverflow::Truncate)
                         .plugin("sort", sorted.plugin.clone())
                         .plugin("filter", filtering)
-                        .plugin("flush", FlushEdges),
+                        .plugin("flush", FlushEdges)
+                        .plugin("detail", RowDetail { cards }),
                 )
                 .child(
                     Stack::vertical()

@@ -2,6 +2,8 @@
 //! marks need (the d3 subset upstream uses), `Chart` and its axis, grid, legend, swatch
 //! and tooltip, and the marks.
 
+#![deny(missing_docs)]
+
 mod axis;
 mod chart;
 pub mod colors;
@@ -18,6 +20,7 @@ pub mod marks;
 pub mod scale;
 pub mod shape;
 mod swatch;
+pub mod sync;
 mod tooltip;
 mod types;
 mod utils;

@@ -341,7 +341,9 @@ pub enum ThemeIconEntry {
     /// variant only when the theme's `icon_variants` lists it and, for an entry the
     /// theme inherits, so does the list of the theme that defined it.
     Variants {
+        /// The artwork for no variant, or one the entry cannot receive.
         icon: String,
+        /// The artwork by variant name.
         variants: OrderedMap<String>,
     },
 }

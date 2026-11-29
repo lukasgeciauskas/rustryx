@@ -38,7 +38,9 @@ const MARK_LABEL_OFFSET: f32 = 14.;
 /// Upstream `value`: one thumb, or a range of two.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SliderValue {
+    /// One thumb at this value.
     Single(f64),
+    /// Two thumbs: the range's start and end.
     Range(f64, f64),
 }
 
@@ -78,15 +80,19 @@ pub enum ValueDisplay {
 /// Upstream `marks`: a tick, with an optional label.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SliderMark {
+    /// Where the tick sits on the slider's scale.
     pub value: f64,
+    /// The label under the tick.
     pub label: Option<SharedString>,
 }
 
 impl SliderMark {
+    /// A tick at `value`, with no label.
     pub fn new(value: f64) -> Self {
         SliderMark { value, label: None }
     }
 
+    /// The label under the tick.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
@@ -711,7 +717,7 @@ impl RenderOnce for Slider {
                 .text_color(t.color.text_primary)
                 .whitespace_nowrap()
                 .min_w(t.text.label.size.to_pixels(rem) * (reserve as f32 * 0.6))
-                .text_right()
+                .text_end(dir)
                 .child(shown)
         });
         let has_labels = self.marks.iter().any(|m| m.label.is_some());
@@ -719,7 +725,7 @@ impl RenderOnce for Slider {
         row = if vertical {
             row.flex_col()
         } else {
-            row.flex_row()
+            row.flex_row_logical(dir)
         };
         if has_labels && !vertical {
             let line = t.text.supporting.size.to_pixels(rem) * t.text.supporting.leading;
@@ -769,6 +775,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Slider`: its upstream props mapped to the Rust API, and its example.
 pub const SLIDER_DOC: ComponentDoc = ComponentDoc {
     name: "Slider",
     rust_type: "rustryx::components::slider::Slider",

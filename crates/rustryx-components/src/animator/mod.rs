@@ -184,6 +184,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `createAnimator`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const CREATE_ANIMATOR_DOC: ComponentDoc = ComponentDoc {
     name: "createAnimator",
     rust_type: "rustryx::primitives::motion::Animator (GPUI: rustryx::components::animator::use_animator)",
@@ -196,6 +198,8 @@ pub const CREATE_ANIMATOR_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useAnimator`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_ANIMATOR_DOC: ComponentDoc = ComponentDoc {
     name: "useAnimator",
     rust_type: "rustryx::components::animator::use_animator -> AnimatorHandle",
@@ -206,6 +210,8 @@ pub const USE_ANIMATOR_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useEntryAnimation`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_ENTRY_ANIMATION_DOC: ComponentDoc = ComponentDoc {
     name: "useEntryAnimation",
     rust_type: "rustryx::components::animator::use_entry_animation -> EntryAnimation",

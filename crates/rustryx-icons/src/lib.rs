@@ -8,6 +8,8 @@
 //! GPUI loads SVGs through the app's [`AssetSource`], so an app serves these
 //! files through [`IconAssets`], alone or in front of its own source.
 
+#![deny(missing_docs)]
+
 use std::borrow::Cow;
 
 use anyhow::Result;
@@ -31,6 +33,7 @@ pub struct IconAssets<A = ()> {
 }
 
 impl IconAssets<()> {
+    /// Serves the icons alone: any other path is not found.
     pub fn new() -> Self {
         IconAssets { fallback: () }
     }

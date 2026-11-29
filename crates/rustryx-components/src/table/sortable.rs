@@ -13,7 +13,7 @@ use gpui::{
     AnyElement, App, Context, ElementId, InteractiveElement, IntoElement, ParentElement, Role,
     SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
-use rustryx_i18n::{Arg, I18n, current as i18n};
+use rustryx_i18n::{Arg, I18n, LogicalStyled, current as i18n};
 use rustryx_primitives::{control_focus, is_focus_visible};
 use rustryx_theme::current;
 
@@ -25,11 +25,14 @@ use crate::icon::{Icon, IconColor, IconSize, TABLE_SORT_INDICATOR, component_ico
 /// A sort direction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SortDirection {
+    /// Smallest first.
     Ascending,
+    /// Largest first.
     Descending,
 }
 
 impl SortDirection {
+    /// The upstream name of the direction: `ascending` or `descending`.
     pub fn as_str(self) -> &'static str {
         match self {
             SortDirection::Ascending => "ascending",
@@ -41,11 +44,14 @@ impl SortDirection {
 /// One key of the sort state: rows sort by it in its direction.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SortEntry {
+    /// The key the rows sort by.
     pub sort_key: SharedString,
+    /// The direction they sort in.
     pub direction: SortDirection,
 }
 
 impl SortEntry {
+    /// Sorts by `key`, smallest first.
     pub fn ascending(key: impl Into<SharedString>) -> Self {
         Self {
             sort_key: key.into(),
@@ -53,6 +59,7 @@ impl SortEntry {
         }
     }
 
+    /// Sorts by `key`, largest first.
     pub fn descending(key: impl Into<SharedString>) -> Self {
         Self {
             sort_key: key.into(),
@@ -120,6 +127,7 @@ pub struct TableSortable {
 }
 
 impl TableSortable {
+    /// A plugin that shows `sort` and reports the next state to `on_sort_change`.
     pub fn new(
         sort: Vec<SortEntry>,
         on_sort_change: impl Fn(Vec<SortEntry>, &mut Window, &mut App) + 'static,
@@ -145,6 +153,7 @@ impl TableSortable {
         self
     }
 
+    /// The sort state it shows.
     pub fn sort(&self) -> &[SortEntry] {
         &self.sort
     }
@@ -263,6 +272,7 @@ fn sort_control<T>(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = current(window, cx);
     let t = theme.tokens();
     let rem = window.rem_size();
@@ -307,7 +317,7 @@ fn sort_control<T>(
         .id(id)
         .track_focus(&focus)
         .relative()
-        .flex()
+        .flex_row_logical(dir)
         .items_center()
         .gap(t.spacing.s1.to_pixels(rem))
         .w_full()
@@ -316,10 +326,11 @@ fn sort_control<T>(
         .cursor_pointer()
         .role(Role::Button)
         .aria_label(name);
-    el = match column.align.unwrap_or_default() {
-        TableColumnAlign::Start => el,
-        TableColumnAlign::Center => el.justify_center(),
-        TableColumnAlign::End => el.justify_end(),
+    // Along the row, which runs in the reading direction.
+    el.style().justify_content = match column.align.unwrap_or_default() {
+        TableColumnAlign::Start => None,
+        TableColumnAlign::Center => Some(gpui::JustifyContent::Center),
+        TableColumnAlign::End => Some(gpui::JustifyContent::FlexEnd),
     };
     if let Some(r) = rank {
         el = el.aria_description(i18n(cx).format(
@@ -416,11 +427,13 @@ impl<T> SortableStateConfig<T> {
         self
     }
 
+    /// Upstream `allowUnsortedState`: a third press returns to unsorted (on by default).
     pub fn allow_unsorted_state(mut self, allow: bool) -> Self {
         self.allow_unsorted = allow;
         self
     }
 
+    /// Upstream `isMultiSortEnabled`: Shift+press adds a key.
     pub fn multi_sort(mut self, multi: bool) -> Self {
         self.multi_sort = multi;
         self
@@ -431,6 +444,7 @@ impl<T> SortableStateConfig<T> {
 pub struct SortableState<T> {
     /// A sorted copy of the rows.
     pub sorted_data: Rc<[T]>,
+    /// The sort state.
     pub sort: Vec<SortEntry>,
     /// The plugin, ready to pass to the table (upstream `sortConfig`).
     pub plugin: TableSortable,
@@ -557,6 +571,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTableSortable`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_TABLE_SORTABLE_DOC: ComponentDoc = ComponentDoc {
     name: "useTableSortable",
     rust_type: "rustryx::components::table::TableSortable",
@@ -572,6 +588,8 @@ pub const USE_TABLE_SORTABLE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useTableSortableState`: its upstream params mapped to the Rust API, and
+/// its example.
 pub const USE_TABLE_SORTABLE_STATE_DOC: ComponentDoc = ComponentDoc {
     name: "useTableSortableState",
     rust_type: "rustryx::components::table::use_table_sortable_state",

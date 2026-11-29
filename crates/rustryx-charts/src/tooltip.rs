@@ -3,6 +3,7 @@
 //! datum changes: a band highlight (bars on a band scale) or a crosshair, a hover dot
 //! on each series' point, and a card listing each series' value there.
 
+use rustryx_i18n::LogicalStyled;
 use std::rc::Rc;
 
 use gpui::prelude::*;
@@ -88,8 +89,11 @@ pub enum ChartTooltipPlacement {
     /// Right of the point, flipping left when it would overflow.
     #[default]
     Auto,
+    /// To the pointer's right.
     Right,
+    /// To the pointer's left.
     Left,
+    /// Above the pointer.
     Top,
 }
 
@@ -123,6 +127,7 @@ impl Default for ChartTooltip {
 }
 
 impl ChartTooltip {
+    /// A tooltip with upstream's defaults.
     pub fn new() -> Self {
         Self::default()
     }
@@ -286,7 +291,12 @@ impl DefaultCard {
         out
     }
 
-    fn into_element(self, gap: gpui::AbsoluteLength, row_gap: gpui::AbsoluteLength) -> AnyElement {
+    fn into_element(
+        self,
+        gap: gpui::AbsoluteLength,
+        row_gap: gpui::AbsoluteLength,
+        dir: rustryx_i18n::Direction,
+    ) -> AnyElement {
         let title = Text::new(self.title)
             .text_type(TextType::Body)
             .weight(TextWeight::Semibold);
@@ -300,8 +310,7 @@ impl DefaultCard {
                 .gap(gap)
                 .children(rows.into_iter().map(|row| {
                     div()
-                        .flex()
-                        .flex_row()
+                        .flex_row_logical(dir)
                         .items_center()
                         .gap(row_gap)
                         .child(
@@ -439,9 +448,31 @@ impl RenderOnce for ChartTooltip {
             }
         });
         let Hover {
-            index,
-            px: anchor_px,
+            mut index,
+            px: mut anchor_px,
         } = *hover.read(cx);
+        // A synced chart shows the row another chart of its group points at (recharts'
+        // `syncId`, by index), its own pointer being elsewhere.
+        if let Some(group) = chart.sync_id.as_ref() {
+            let synced = crate::sync::synced_index(group, cx);
+            if synced
+                .source
+                .as_ref()
+                .is_some_and(|source| *source != chart.id)
+            {
+                index = synced.index.filter(|i| *i < chart.data.len());
+                anchor_px = index
+                    .and_then(|i| {
+                        chart.resolved.iter().find_map(|(_, points)| {
+                            points
+                                .iter()
+                                .find(|p| p.data_index == i && p.px.is_finite())
+                                .map(|p| p.px)
+                        })
+                    })
+                    .unwrap_or(anchor_px);
+            }
+        }
         let datum = index.and_then(|i| chart.data.get(i));
         let x_value = datum.and_then(|d| d.get(&chart.x_key)).cloned();
         let accent = t.color.accent;
@@ -494,8 +525,11 @@ impl RenderOnce for ChartTooltip {
             (Some(_), Some(_)) => match &self.render {
                 Some(render) => render(x_value.as_ref(), &rows, window, cx),
                 None => Some(
-                    DefaultCard::new(x_value.as_ref(), &rows, label_rows)
-                        .into_element(t.spacing.s1, t.spacing.s2),
+                    DefaultCard::new(x_value.as_ref(), &rows, label_rows).into_element(
+                        t.spacing.s1,
+                        t.spacing.s2,
+                        rustryx_i18n::use_direction(cx),
+                    ),
                 ),
             },
             _ => None,
@@ -518,12 +552,15 @@ impl RenderOnce for ChartTooltip {
                 .rounded(t.radius.container)
                 .pt(t.spacing.s2)
                 .pb(t.spacing.s2)
-                .pl(t.spacing.s3)
-                .pr(t.spacing.s3)
+                .px(t.spacing.s3)
                 .shadow_token(&t.shadow.med)
                 .whitespace_nowrap()
                 .font_stack(&t.font.family.body)
-                .child(content);
+                .child(content)
+                .child({
+                    let marker = format!("{}-tooltip-card", chart.id);
+                    div().size_0().debug_selector(move || marker)
+                });
             let hover_dismiss = hover.clone();
             layer = layer.surface(card, LayerOptions::default(), move |_, cx| {
                 hover_dismiss.update(cx, |h, cx| {

@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, ElementId, IntoElement, Length, ParentElement, RenderOnce, Role, SharedString,
-    StyleRefinement, Styled, Task, Toggled, Window, div, prelude::*, px,
+    StyleRefinement, Styled, SystemColor, Task, Toggled, Window, div, prelude::*, px,
 };
 use rustryx_i18n::{current as i18n, use_direction};
 use rustryx_theme::color::{composite, mix_srgb};
@@ -117,6 +117,8 @@ fn toggled(state: IndicatorState) -> Toggled {
 #[derive(IntoElement)]
 pub struct CheckboxInput {
     id: ElementId,
+    on_focus: Option<crate::focus::FocusCallback>,
+    on_blur: Option<crate::focus::FocusCallback>,
     label: LabelProps,
     value: IndicatorState,
     on_change: Option<ChangeFn<bool>>,
@@ -132,6 +134,18 @@ pub struct CheckboxInput {
 }
 
 impl CheckboxInput {
+    /// Upstream `onFocus`: focus came into the checkbox.
+    pub fn on_focus(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_focus = Some(std::rc::Rc::new(f));
+        self
+    }
+
+    /// Upstream `onBlur`: focus left the checkbox.
+    pub fn on_blur(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_blur = Some(std::rc::Rc::new(f));
+        self
+    }
+
     /// Upstream `label` and `value` (a bool, or an [`IndicatorState`] for
     /// indeterminate).
     pub fn new(
@@ -141,6 +155,8 @@ impl CheckboxInput {
     ) -> Self {
         CheckboxInput {
             id: id.into(),
+            on_focus: None,
+            on_blur: None,
             label: LabelProps::new(label.into()),
             value: value.into(),
             on_change: None,
@@ -204,6 +220,16 @@ impl RenderOnce for CheckboxInput {
         let theme = current(window, cx);
         let t = theme.tokens();
         let rem = window.rem_size();
+        // The row's control takes the same handle (keyed by the id).
+        let focus = rustryx_primitives::control_focus(&self.id, window, cx);
+        crate::focus::focus_events(
+            &self.id,
+            &focus,
+            self.on_focus.clone(),
+            self.on_blur.clone(),
+            window,
+            cx,
+        );
         let optimistic = Optimistic::<bool>::new(&self.id, window, cx);
         let shown = match optimistic.shown(self.value.is_on(), cx) {
             _ if !optimistic.pending(cx) => self.value,
@@ -472,6 +498,13 @@ impl RenderOnce for Switch {
             .justify_center()
             .rounded_full()
             .bg(c.background_surface)
+            // Forced colors: CanvasText off, HighlightText on the Highlight track
+            // (upstream `thumbOff`, `thumbOn`).
+            .forced_bg(if on {
+                SystemColor::HighlightText
+            } else {
+                SystemColor::CanvasText
+            })
             .text_color(if on { c.accent } else { c.text_secondary })
             .when(!inert && mouse_active, |el| {
                 el.group_active(group.clone(), move |s| s.bg(thumb_pressed))
@@ -494,6 +527,22 @@ impl RenderOnce for Switch {
             .h(px(h))
             .rounded_full()
             .bg(track)
+            // Forced colors drop the fill: an empty (Canvas) track off, a Highlight one
+            // on, inside a 1px CanvasText border (GrayText disabled), upstream
+            // `trackOff`, `trackOn`, `trackDisabled`.
+            .forced_bg(if on {
+                SystemColor::Highlight
+            } else {
+                SystemColor::Canvas
+            })
+            .forced_border_color(if self.disabled {
+                SystemColor::GrayText
+            } else {
+                SystemColor::CanvasText
+            })
+            .when(rustryx_primitives::forced_colors(cx).is_some(), |el| {
+                el.border_1()
+            })
             .child(thumb);
         if self.disabled {
             control = control.opacity(0.5);
@@ -560,6 +609,8 @@ const NO_REFS: &str = "GPUI elements have no refs";
 const FOCUS_EVENTS: &str =
     "observe the window's focus instead (GPUI has no per-element focus events here)";
 
+/// The docs entry of `CheckboxInput`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CHECKBOX_INPUT_DOC: ComponentDoc = ComponentDoc {
     name: "CheckboxInput",
     rust_type: "rustryx::components::choice::CheckboxInput",
@@ -579,8 +630,8 @@ pub const CHECKBOX_INPUT_DOC: ComponentDoc = ComponentDoc {
         p("isOptional", RustApi::Method("optional")),
         p("isRequired", RustApi::Method("required")),
         p("size", RustApi::Method("size")),
-        p("onFocus", RustApi::Waived(FOCUS_EVENTS)),
-        p("onBlur", RustApi::Waived(FOCUS_EVENTS)),
+        p("onFocus", RustApi::Method("on_focus")),
+        p("onBlur", RustApi::Method("on_blur")),
         p("labelIcon", RustApi::Method("label_icon")),
         p("status", RustApi::Method("status")),
         p("width", RustApi::Method("width")),
@@ -588,6 +639,7 @@ pub const CHECKBOX_INPUT_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `RadioList`: its upstream props mapped to the Rust API, and its example.
 pub const RADIO_LIST_DOC: ComponentDoc = ComponentDoc {
     name: "RadioList",
     rust_type: "rustryx::components::choice::RadioList",
@@ -619,6 +671,8 @@ pub const RADIO_LIST_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `RadioListItem`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const RADIO_LIST_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "RadioListItem",
     rust_type: "rustryx::components::choice::RadioListItem",
@@ -636,6 +690,8 @@ pub const RADIO_LIST_ITEM_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `CheckboxList`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CHECKBOX_LIST_DOC: ComponentDoc = ComponentDoc {
     name: "CheckboxList",
     rust_type: "rustryx::components::choice::CheckboxList",
@@ -666,6 +722,8 @@ pub const CHECKBOX_LIST_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `CheckboxListItem`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CHECKBOX_LIST_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "CheckboxListItem",
     rust_type: "rustryx::components::choice::CheckboxListItem",
@@ -684,6 +742,7 @@ pub const CHECKBOX_LIST_ITEM_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Switch`: its upstream props mapped to the Rust API, and its example.
 pub const SWITCH_DOC: ComponentDoc = ComponentDoc {
     name: "Switch",
     rust_type: "rustryx::components::choice::Switch",

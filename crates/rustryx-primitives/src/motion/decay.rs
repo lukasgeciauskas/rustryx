@@ -18,7 +18,9 @@ pub fn decay_rest_distance(velocity: f64, rate: f64) -> f64 {
 /// A coast released at `from` with `initial_velocity` units/s.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DecayCurve {
+    /// Where it starts.
     pub from: f64,
+    /// Its starting velocity.
     pub initial_velocity: f64,
     /// Per-millisecond velocity factor.
     pub rate: f64,

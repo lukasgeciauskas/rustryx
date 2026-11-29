@@ -155,6 +155,7 @@ pub struct DropdownMenu {
 }
 
 impl DropdownMenu {
+    /// A menu with this element id and a secondary trigger button, with no rows yet.
     pub fn new(id: impl Into<ElementId>) -> Self {
         DropdownMenu {
             id: id.into(),

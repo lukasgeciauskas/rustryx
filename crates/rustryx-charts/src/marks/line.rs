@@ -26,6 +26,7 @@ pub enum CurveType {
     Monotone,
     /// A natural spline.
     Natural,
+    /// Steps: horizontal, then vertical, at each point.
     Step,
 }
 
@@ -43,44 +44,74 @@ impl CurveType {
 /// A line series' options (upstream `LineOptions`).
 #[derive(Clone, Debug, Default)]
 pub struct LineOptions {
+    /// Upstream `color`; a palette color when unset.
     pub color: Option<Hsla>,
+    /// Upstream `curve`: how points are joined.
     pub curve: CurveType,
     /// 2 by default.
     pub stroke_width: Option<f64>,
     /// A dot at each point.
     pub dots: bool,
+    /// Upstream `label`: the series' name in the legend and tooltip.
     pub label: Option<SharedString>,
+    /// The line's dash pattern in pixels (recharts' `strokeDasharray`, `"4 4"` as
+    /// `[4., 4.]`); solid when empty.
+    pub stroke_dasharray: Vec<f64>,
 }
 
 impl LineOptions {
+    /// The defaults, as upstream's.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Sets `color`.
     pub fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
     }
 
+    /// Sets `curve`: how points are joined.
     pub fn curve(mut self, curve: CurveType) -> Self {
         self.curve = curve;
         self
     }
 
+    /// Sets `strokeWidth`, in pixels.
     pub fn stroke_width(mut self, width: f64) -> Self {
         self.stroke_width = Some(width);
         self
     }
 
+    /// Sets `dots`: whether each point draws a dot.
     pub fn dots(mut self, dots: bool) -> Self {
         self.dots = dots;
         self
     }
 
+    /// Sets `label`: the series' name in the legend and tooltip.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
+
+    /// Dashes the line (recharts' `strokeDasharray`): lengths in pixels, alternately
+    /// drawn and skipped.
+    pub fn stroke_dasharray(mut self, dash: impl Into<Vec<f64>>) -> Self {
+        self.stroke_dasharray = dash.into();
+        self
+    }
+}
+
+/// A dash pattern written as SVG does (`"4 4"`, `"6, 3"`): its lengths, or empty when
+/// any is not a number.
+pub fn parse_dasharray(text: &str) -> Vec<f64> {
+    let lengths: Option<Vec<f64>> = text
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.parse::<f64>().ok())
+        .collect();
+    lengths.unwrap_or_default()
 }
 
 /// The dots' radius.
@@ -93,6 +124,7 @@ struct LineMark {
     stroke_width: f64,
     dots: bool,
     label: SharedString,
+    dash: Vec<f64>,
 }
 
 /// A line series of `data_key` (upstream `line`).
@@ -108,6 +140,7 @@ pub fn line(data_key: impl Into<SharedString>, options: LineOptions) -> SeriesDe
             .filter(|w| w.is_finite())
             .map_or(2., |w| w.max(0.)),
         dots: options.dots,
+        dash: options.stroke_dasharray,
     })
 }
 
@@ -187,6 +220,7 @@ impl Series for LineMark {
             path,
             color,
             width: self.stroke_width,
+            dash: self.dash.clone(),
         }];
         if self.dots {
             shapes.extend(resolved.iter().filter(|p| is_finite_point(p)).map(|p| {

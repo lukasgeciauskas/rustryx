@@ -13,7 +13,7 @@ use gpui::{
     ParentElement, Pixels, RenderOnce, Role, SharedString, StyleRefinement, Styled, Window, canvas,
     div, prelude::*, px,
 };
-use rustryx_i18n::current as i18n;
+use rustryx_i18n::{LogicalStyled, current as i18n};
 use rustryx_primitives::scroll_area::{
     ScrollAxis, ScrollKeyboardAccess, ScrollRole, ScrollStickyContainment,
     UseScrollableAreaOptions, use_scrollable_area,
@@ -43,7 +43,9 @@ type CopyErrorFn = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
 /// Upstream `size`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CodeBlockSize {
+    /// The small text size.
     Sm,
+    /// The medium text size. The default.
     #[default]
     Md,
 }
@@ -62,9 +64,12 @@ pub enum CodeBlockContainer {
 /// modes look alike; the prop is kept for parity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum HighlightMode {
+    /// Upstream `auto`. The default.
     #[default]
     Auto,
+    /// Upstream `ranges`.
     Ranges,
+    /// Upstream `spans`.
     Spans,
 }
 
@@ -115,6 +120,7 @@ pub struct CodeBlock {
 }
 
 impl CodeBlock {
+    /// A block showing `code` with this element id: no language, title or line numbers.
     pub fn new(id: impl Into<ElementId>, code: impl Into<SharedString>) -> Self {
         CodeBlock {
             id: id.into(),
@@ -699,6 +705,10 @@ impl RenderOnce for CodeBlock {
         let gutter = ch * digits as f32;
         let gap = t.spacing.s3.to_pixels(rem) + px(1.) + t.spacing.s4.to_pixels(rem);
         let pad_x = t.spacing.s4.to_pixels(rem);
+        // FR16: the rows follow the page's direction (the gutter, its divider and the
+        // diff marker mirror) inside the left-to-right viewport, and each line's code
+        // takes its own direction from its first strong character (`dir="auto"`).
+        let page_dir = rustryx_i18n::use_direction(cx);
         let rows = lines.iter().enumerate().map(|(i, line)| {
             let number = start + i as i64;
             let kind = diff.as_ref().map(|(kinds, _, _)| kinds[i]);
@@ -741,14 +751,23 @@ impl RenderOnce for CodeBlock {
                 )
                 .into_any_element(),
             };
+            // A line with no strong character falls back to the viewport's left to right.
+            let line_text = match &diff {
+                Some((_, _, content)) if kind != Some(DiffLineKind::Header) => content[i].as_str(),
+                _ => line,
+            };
+            let line_rtl =
+                rustryx_i18n::first_strong_direction(line_text).is_some_and(|d| d.is_rtl());
             let content = div()
                 .min_w_0()
                 .when(!self.wrapped, |d| d.whitespace_nowrap())
+                .when(line_rtl, |d| d.text_right())
                 .child(content);
             let selector = format!("{}-line-{number}", self.id);
             let mut row = div()
                 .debug_selector(move || selector)
                 .flex()
+                .flex_row_logical(page_dir)
                 .items_start()
                 .mx(-pad_x)
                 .px(pad_x);
@@ -771,7 +790,9 @@ impl RenderOnce for CodeBlock {
                         .flex_none()
                         .w(gutter)
                         .flex()
-                        .justify_end()
+                        // The numbers sit at the gutter's end, beside the code.
+                        .when(page_dir.is_rtl(), |d| d.justify_start())
+                        .when(!page_dir.is_rtl(), |d| d.justify_end())
                         .text_color(marker_color.unwrap_or(colors.punctuation))
                         .child(number.to_string()),
                 );
@@ -786,15 +807,15 @@ impl RenderOnce for CodeBlock {
                     div()
                         .flex_none()
                         .w(ch)
-                        .when(self.line_numbers, |d| d.ml(gap))
-                        .mr(t.spacing.s2)
+                        .when(self.line_numbers, |d| d.margin_start(page_dir, gap))
+                        .margin_end(page_dir, t.spacing.s2)
                         .whitespace_nowrap()
                         .text_color(marker_color.unwrap_or(t.color.text_secondary))
                         .child(glyph),
                 );
                 row.child(content.flex_1())
             } else if self.line_numbers {
-                row.child(content.ml(gap).flex_1())
+                row.child(content.margin_start(page_dir, gap).flex_1())
             } else {
                 row.child(content.flex_1())
             }
@@ -851,7 +872,9 @@ impl RenderOnce for CodeBlock {
             area.state.inline,
             FadeScrollbar::Native,
             rustryx_primitives::coarse_primary_pointer(window, cx),
-            area.is_focus_visible(window),
+            // Forced colors drop the fade as a ring does: a mask would hide text the
+            // reader set to show (upstream `scrollEdgeFade`).
+            area.is_focus_visible(window) || rustryx_primitives::forced_colors(cx).is_some(),
             (false, false),
             &rustryx_effects::edge_fade_stops(px(0.), t.spacing.s4.to_pixels(rem)),
             rustryx_i18n::use_direction(cx),

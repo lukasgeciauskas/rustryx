@@ -1,6 +1,8 @@
 //! Rustryx's lab components for GPUI (upstream `@astryxdesign/lab`): components upstream
 //! ships before they graduate to core.
 
+#![deny(missing_docs)]
+
 pub mod chat;
 pub mod chat_reasoning;
 pub mod circle_check_indicator;
@@ -34,5 +36,8 @@ pub mod three_d;
 pub mod tour;
 pub mod transfer_list;
 pub(crate) mod trig;
+
+#[cfg(test)]
+mod m15_tests;
 
 pub use stat::{Stat, StatDelta, StatDeltaDirection, StatDeltaSentiment, StatSize};

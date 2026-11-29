@@ -74,7 +74,9 @@ pub fn resolve_duration_ms(role: Option<&str>, ms: f64, tempo: f64) -> f64 {
 /// `SpringMove`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SpringMove {
+    /// Where it starts.
     pub from: f64,
+    /// Where it ends.
     pub to: f64,
     /// The start velocity, units/s.
     pub velocity: f64,
@@ -96,6 +98,7 @@ pub fn resolve_settle_ms(spring: MotionSpring, tempo: f64, motion: Option<Spring
 /// How one move plays (upstream `resolveMoveTiming`'s result).
 #[derive(Clone, Debug, PartialEq)]
 pub struct MoveTiming {
+    /// The duration, in milliseconds.
     pub duration_ms: f64,
     /// The progress over the duration as CSS `linear()` easing.
     pub easing: String,

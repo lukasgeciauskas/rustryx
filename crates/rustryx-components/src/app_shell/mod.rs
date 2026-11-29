@@ -19,6 +19,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `AppShell`: its upstream props mapped to the Rust API, and its example.
 pub const APP_SHELL_DOC: ComponentDoc = ComponentDoc {
     name: "AppShell",
     rust_type: "rustryx::components::app_shell::AppShell",
@@ -36,6 +37,8 @@ pub const APP_SHELL_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useAppShellMobile`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_APP_SHELL_MOBILE_DOC: ComponentDoc = ComponentDoc {
     name: "useAppShellMobile",
     rust_type: "rustryx::components::app_shell::use_app_shell_mobile -> AppShellMobile",

@@ -31,6 +31,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
 
 const NO_FORMS: &str = "GPUI apps have no HTML forms; read the value from your state";
 
+/// The docs entry of `TextInput`: its upstream props mapped to the Rust API, and its example.
 pub const TEXT_INPUT_DOC: ComponentDoc = ComponentDoc {
     name: "TextInput",
     rust_type: "rustryx::components::input::TextInput",
@@ -83,6 +84,7 @@ pub const TEXT_INPUT_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TextArea`: its upstream props mapped to the Rust API, and its example.
 pub const TEXT_AREA_DOC: ComponentDoc = ComponentDoc {
     name: "TextArea",
     rust_type: "rustryx::components::input::TextArea",
@@ -134,6 +136,7 @@ pub const TEXT_AREA_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `NumberInput`: its upstream props mapped to the Rust API, and its example.
 pub const NUMBER_INPUT_DOC: ComponentDoc = ComponentDoc {
     name: "NumberInput",
     rust_type: "rustryx::components::input::NumberInput",
@@ -196,6 +199,7 @@ pub const NUMBER_INPUT_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `InputGroup`: its upstream props mapped to the Rust API, and its example.
 pub const INPUT_GROUP_DOC: ComponentDoc = ComponentDoc {
     name: "InputGroup",
     rust_type: "rustryx::components::input::InputGroup",
@@ -219,6 +223,8 @@ pub const INPUT_GROUP_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `InputGroupText`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const INPUT_GROUP_TEXT_DOC: ComponentDoc = ComponentDoc {
     name: "InputGroupText",
     rust_type: "rustryx::components::input::InputGroupText",
@@ -232,6 +238,7 @@ pub const INPUT_GROUP_TEXT_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `FileInput`: its upstream props mapped to the Rust API, and its example.
 pub const FILE_INPUT_DOC: ComponentDoc = ComponentDoc {
     name: "FileInput",
     rust_type: "rustryx::components::input::FileInput",

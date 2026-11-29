@@ -25,7 +25,9 @@ use rustryx::components::layout::{
     LayoutHeight, SpacingStep, Stack, StackAlign, StackWrap,
 };
 use rustryx::components::list::{List, ListItem};
-use rustryx::components::overlay::{FocusTrigger, HoverCard};
+use rustryx::components::overlay::{
+    FocusTrigger, HoverCardContentFn, HoverCardOptions, use_hover_card,
+};
 use rustryx::components::people::{Avatar, AvatarSize};
 use rustryx::components::segmented::{SegmentedControl, SegmentedControlItem};
 use rustryx::components::status::{Badge, BadgeVariant};
@@ -936,15 +938,14 @@ impl ProjectStatus {
                     .x_domain(0., last)
                     .y_domain(lo, hi)
                     .series(grid_lines(&y_ticks, t.color.border))
-                    // Upstream dashes the ideal line (`strokeDasharray="4 4"`); a line series
-                    // here is solid.
                     .series([
                         line(
                             "ideal",
                             LineOptions::new()
                                 .label("Ideal")
                                 .color(ideal_color)
-                                .stroke_width(1.),
+                                .stroke_width(1.)
+                                .stroke_dasharray(vec![4., 4.]),
                         ),
                         line(
                             "actual",
@@ -998,51 +999,75 @@ fn tip_card(at: Point<Pixels>, body: AnyElement, t: &rustryx::theme::Tokens) -> 
     .into_any_element()
 }
 
-/// Upstream `RiskRow`: the row, and its detail in a hover card below it.
-fn risk_row(index: usize, risk: &'static Risk) -> AnyElement {
-    HoverCard::new(("progress-risk", index))
-        .placement(Placement::Below)
-        .alignment(LayerAlign::Start)
-        .focus_trigger(FocusTrigger::Always)
-        .content(
-            Stack::vertical()
-                .gap(SpacingStep::S2)
-                .max_w(px(320.))
+/// Upstream `RiskRow`: the row, and its detail in a hover card below it (upstream
+/// `useHoverCard` on the row itself, a tab stop so the detail is reachable by keyboard).
+fn risk_row(index: usize, risk: &'static Risk, window: &mut Window, cx: &mut App) -> AnyElement {
+    let card = use_hover_card(
+        ("progress-risk", index),
+        HoverCardOptions {
+            placement: Placement::Below,
+            alignment: LayerAlign::Start,
+            focus_trigger: FocusTrigger::Always,
+            ..HoverCardOptions::default()
+        },
+        window,
+        cx,
+    );
+    let focus = window
+        .use_keyed_state(("progress-risk-focus", index), cx, |_, cx| {
+            cx.focus_handle().tab_stop(true)
+        })
+        .read(cx)
+        .clone();
+    let content: HoverCardContentFn = Rc::new(move |_, _| {
+        Stack::vertical()
+            .gap(SpacingStep::S2)
+            .max_w(px(320.))
+            .child(
+                Text::new(risk.title)
+                    .text_type(TextType::Body)
+                    .weight(TextWeight::Semibold),
+            )
+            .child(
+                Text::new(risk.detail)
+                    .text_type(TextType::Supporting)
+                    .color(TextColor::Secondary),
+            )
+            .child(
+                Stack::horizontal()
+                    .gap(SpacingStep::S2)
+                    .v_align(StackAlign::Center)
+                    .child(
+                        Avatar::new(("progress-risk-owner", index))
+                            .name(risk.owner)
+                            .size(AvatarSize::Sm),
+                    )
+                    .child(
+                        Text::new(risk.owner)
+                            .text_type(TextType::Supporting)
+                            .color(TextColor::Secondary),
+                    ),
+            )
+            .into_any_element()
+    });
+    let attach = card.attachment(Some(&focus), content, window, cx);
+    attach
+        .apply(
+            div()
+                .id(("progress-risk-trigger", index))
+                .track_focus(&focus)
                 .child(
-                    Text::new(risk.title)
-                        .text_type(TextType::Body)
-                        .weight(TextWeight::Semibold),
-                )
-                .child(
-                    Text::new(risk.detail)
-                        .text_type(TextType::Supporting)
-                        .color(TextColor::Secondary),
-                )
-                .child(
-                    Stack::horizontal()
-                        .gap(SpacingStep::S2)
-                        .v_align(StackAlign::Center)
-                        .child(
-                            Avatar::new(("progress-risk-owner", index))
-                                .name(risk.owner)
-                                .size(AvatarSize::Sm),
-                        )
-                        .child(
-                            Text::new(risk.owner)
-                                .text_type(TextType::Supporting)
-                                .color(TextColor::Secondary),
+                    ListItem::new(("progress-risk-row", index), risk.title)
+                        .description(format!(
+                            "{} \u{b7} {} \u{b7} {}",
+                            risk.workstream,
+                            risk.phase.label(),
+                            risk.owner
+                        ))
+                        .end_content(
+                            Badge::new(risk.severity.label()).variant(risk.severity.badge()),
                         ),
                 ),
-        )
-        .child(
-            ListItem::new(("progress-risk-row", index), risk.title)
-                .description(format!(
-                    "{} \u{b7} {} \u{b7} {}",
-                    risk.workstream,
-                    risk.phase.label(),
-                    risk.owner
-                ))
-                .end_content(Badge::new(risk.severity.label()).variant(risk.severity.badge())),
         )
         .into_any_element()
 }
@@ -1168,7 +1193,7 @@ impl Render for ProjectStatus {
             } else {
                 List::new("progress-risks")
                     .dividers(true)
-                    .children(risks.iter().map(|(i, r)| risk_row(*i, r)))
+                    .children(risks.iter().map(|(i, r)| risk_row(*i, r, window, cx)))
                     .into_any_element()
             });
         let task_count: u32 = TASK_STATUS.iter().map(|s| s.1).sum();

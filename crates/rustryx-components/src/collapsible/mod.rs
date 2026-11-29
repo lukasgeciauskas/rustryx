@@ -16,7 +16,7 @@ use gpui::{
     AnyElement, App, ElementId, IntoElement, ParentElement, RenderOnce, Role, SharedString,
     StyleRefinement, Styled, Window, div, prelude::*, px, relative,
 };
-use rustryx_i18n::use_direction;
+use rustryx_i18n::{LogicalStyled, use_direction};
 use rustryx_primitives::{control_focus, is_focus_visible};
 use rustryx_theme::current;
 use smallvec::SmallVec;
@@ -193,7 +193,9 @@ impl RenderOnce for Collapsible {
                 .items_center()
                 .justify_center()
                 .size(size)
-                .when(position == ChevronPosition::Start, |el| el.mr(t.spacing.s2))
+                .when(position == ChevronPosition::Start, |el| {
+                    el.margin_end(dir, t.spacing.s2)
+                })
                 .child(icon)
         };
         let label = div().flex_grow(1.).min_w_0().child(self.trigger);
@@ -207,8 +209,7 @@ impl RenderOnce for Collapsible {
         };
         let mut trigger = div()
             .relative()
-            .flex()
-            .flex_row()
+            .flex_row_logical(dir)
             .items_center()
             .justify_between()
             .w_full()
@@ -506,6 +507,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
 const NO_REFS: &str = "GPUI elements have no refs";
 const TEST_IDS: &str = "GPUI tests find elements by id";
 
+/// The docs entry of `Collapsible`: its upstream props mapped to the Rust API, and its example.
 pub const COLLAPSIBLE_DOC: ComponentDoc = ComponentDoc {
     name: "Collapsible",
     rust_type: "rustryx::components::collapsible::Collapsible",
@@ -528,6 +530,8 @@ pub const COLLAPSIBLE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("../containers/examples.rs"),
 };
 
+/// The docs entry of `CollapsibleGroup`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const COLLAPSIBLE_GROUP_DOC: ComponentDoc = ComponentDoc {
     name: "CollapsibleGroup",
     rust_type: "rustryx::components::collapsible::CollapsibleGroup",

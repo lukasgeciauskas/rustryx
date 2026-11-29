@@ -5,6 +5,8 @@
 //!
 //! Offsets are byte offsets into the UTF-8 source (upstream's are UTF-16 units).
 
+#![deny(missing_docs)]
+
 mod grammar;
 mod theme;
 mod tokenizer;

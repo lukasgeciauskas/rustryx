@@ -61,7 +61,9 @@ pub struct BuildWeightedIconOptions {
 /// One weight's drawing: SVG markup to read the paths from, or the paths themselves.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WeightedDrawing {
+    /// An SVG document.
     Svg(String),
+    /// Weighted paths.
     Paths(Vec<WeightedIconPath>),
 }
 

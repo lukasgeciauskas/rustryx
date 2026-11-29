@@ -15,7 +15,9 @@ use crate::shape::ChartPath;
 /// categories.
 #[derive(Clone, Debug)]
 pub enum ChartScale {
+    /// A continuous scale.
     Linear(LinearScale),
+    /// A band scale for categories.
     Band(BandScale),
 }
 
@@ -49,7 +51,9 @@ pub type ColorFn = Rc<dyn Fn(&Datum, usize) -> Option<Hsla>>;
 /// A mark's color (upstream `ColorAccessor`): one color, or one per datum.
 #[derive(Clone)]
 pub enum ColorAccessor {
+    /// One color for every row.
     Color(Hsla),
+    /// A color computed per row.
     PerDatum(ColorFn),
 }
 
@@ -99,9 +103,13 @@ pub enum YBaseline {
 /// The plot's inset inside the chart, in pixels (upstream `ChartMargin`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChartMargin {
+    /// Top, in pixels.
     pub top: f64,
+    /// Right, in pixels.
     pub right: f64,
+    /// Bottom, in pixels.
     pub bottom: f64,
+    /// Left, in pixels.
     pub left: f64,
 }
 
@@ -121,28 +129,36 @@ impl Default for ChartMargin {
 /// default's.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MarginOverride {
+    /// The top margin, if overridden.
     pub top: Option<f64>,
+    /// The right margin, if overridden.
     pub right: Option<f64>,
+    /// The bottom margin, if overridden.
     pub bottom: Option<f64>,
+    /// The left margin, if overridden.
     pub left: Option<f64>,
 }
 
 impl MarginOverride {
+    /// Overrides the top margin.
     pub fn top(mut self, top: f64) -> Self {
         self.top = Some(top);
         self
     }
 
+    /// Overrides the right margin.
     pub fn right(mut self, right: f64) -> Self {
         self.right = Some(right);
         self
     }
 
+    /// Overrides the bottom margin.
     pub fn bottom(mut self, bottom: f64) -> Self {
         self.bottom = Some(bottom);
         self
     }
 
+    /// Overrides the left margin.
     pub fn left(mut self, left: f64) -> Self {
         self.left = Some(left);
         self
@@ -188,9 +204,13 @@ pub struct ResolvedPoint {
 /// What a series resolves and renders against (upstream `SeriesContext`).
 #[derive(Clone, Debug)]
 pub struct SeriesContext {
+    /// The chart's rows.
     pub data: Rc<[Datum]>,
+    /// The field the x axis reads.
     pub x_key: SharedString,
+    /// The x scale.
     pub x_scale: ChartScale,
+    /// The y scale.
     pub y_scale: LinearScale,
     /// The categorical y band scale of row-based marks (a heatmap), present when a
     /// series sets `SeriesLayout::y_band_key`; the linear `y_scale` is then unused.
@@ -204,14 +224,18 @@ pub struct SeriesContext {
 /// A stacked series' bounds at one row (d3's `[y0, y1]`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StackOffset {
+    /// The segment's lower edge.
     pub y0: f64,
+    /// Its upper edge.
     pub y1: f64,
 }
 
 /// A grouped bar's slot among its group's (upstream `groupInfo`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GroupInfo {
+    /// The series' place in its group.
     pub index: usize,
+    /// How many series the group holds.
     pub count: usize,
 }
 
@@ -259,15 +283,20 @@ pub enum MarkShape {
         /// What the color's alpha is multiplied by (`fill-opacity`).
         opacity: f64,
     },
-    /// A path filled from `color` at `opacity` at its top to transparent at its
-    /// bottom (an area's `linearGradient` fill).
+    /// A path filled top to bottom by a gradient of `color` (an area's `linearGradient`
+    /// fill): `opacity` at the top stop, `end_opacity` at the bottom one, at `stops`
+    /// (fractions of the path's box; 0 and 1 by default).
     GradientFill {
         /// The outline.
         path: ChartPath,
         /// The gradient's color.
         color: Hsla,
-        /// The gradient's opacity at the top.
+        /// The gradient's opacity at its top stop.
         opacity: f64,
+        /// The gradient's opacity at its bottom stop (0 by default).
+        end_opacity: f64,
+        /// Where the two stops sit, from the top of the path's box (SVG's `offset`).
+        stops: (f64, f64),
     },
     /// A stroked path (`<path fill="none" stroke>`).
     Stroke {
@@ -277,6 +306,8 @@ pub enum MarkShape {
         color: Hsla,
         /// The stroke's width (`stroke-width`).
         width: f64,
+        /// The dash pattern (`stroke-dasharray`); empty for a solid line.
+        dash: Vec<f64>,
     },
     /// A filled circle (`<circle>`).
     Circle {
@@ -404,14 +435,18 @@ pub type ResolvedPositions = Vec<(SharedString, Vec<ResolvedPoint>)>;
 /// The point nearest the pointer, with its series' uid.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NearestPoint {
+    /// The point.
     pub point: ResolvedPoint,
+    /// The series it belongs to.
     pub series_key: SharedString,
 }
 
 /// A pointer event in plot coordinates (upstream `ChartPointerEvent`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChartPointerEvent {
+    /// The pointer's x, in plot coordinates.
     pub x: f64,
+    /// Its y.
     pub y: f64,
     /// The point nearest by x (the whole column is its hover zone).
     pub nearest: Option<NearestPoint>,

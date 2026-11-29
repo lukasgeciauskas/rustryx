@@ -182,7 +182,9 @@ pub fn end_motion(scrolled: f64) -> EndMotion {
 /// The end's duration and curve (upstream `endTiming`'s result).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EndTiming {
+    /// The settle's duration, in milliseconds.
     pub ms: f64,
+    /// Its cubic Bézier curve's control points.
     pub points: [f64; 4],
 }
 

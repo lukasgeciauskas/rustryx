@@ -20,9 +20,11 @@ use crate::utils::x_pixel;
 /// An area series' options (upstream `AreaOptions`).
 #[derive(Clone, Debug, Default)]
 pub struct AreaOptions {
+    /// Upstream `color`; a palette color when unset.
     pub color: Option<Hsla>,
     /// The fill's opacity, 0.3 by default.
     pub opacity: Option<f64>,
+    /// Upstream `curve`: how points are joined.
     pub curve: CurveType,
     /// Areas with the same stack accumulate.
     pub stack: Option<SharedString>,
@@ -30,46 +32,92 @@ pub struct AreaOptions {
     pub gradient: bool,
     /// Draws the area's top line (on by default).
     pub stroke: Option<bool>,
+    /// Upstream `label`: the series' name in the legend and tooltip.
     pub label: Option<SharedString>,
+    /// The top line's width, 2 by default (recharts' `strokeWidth`).
+    pub stroke_width: Option<f64>,
+    /// The top line's dash pattern in pixels (recharts' `strokeDasharray`).
+    pub stroke_dasharray: Vec<f64>,
+    /// The gradient's opacity at its bottom stop, 0 by default (with `gradient`; its
+    /// top stop takes `opacity`).
+    pub gradient_end_opacity: Option<f64>,
+    /// Where the gradient's two stops sit, as fractions from the top of the area's box
+    /// (SVG's stop `offset`), `(0, 1)` by default.
+    pub gradient_stops: Option<(f64, f64)>,
 }
 
 impl AreaOptions {
+    /// The defaults, as upstream's.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Sets `color`.
     pub fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
     }
 
+    /// Sets `opacity`, 0 to 1.
     pub fn opacity(mut self, opacity: f64) -> Self {
         self.opacity = Some(opacity);
         self
     }
 
+    /// Sets `curve`: how points are joined.
     pub fn curve(mut self, curve: CurveType) -> Self {
         self.curve = curve;
         self
     }
 
+    /// Sets `stack`: series with the same stack id stack on each other.
     pub fn stack(mut self, stack: impl Into<SharedString>) -> Self {
         self.stack = Some(stack.into());
         self
     }
 
+    /// Sets `gradient`: whether the fill fades toward the baseline.
     pub fn gradient(mut self, gradient: bool) -> Self {
         self.gradient = gradient;
         self
     }
 
+    /// Sets `stroke`: whether the area's top edge is drawn.
     pub fn stroke(mut self, stroke: bool) -> Self {
         self.stroke = Some(stroke);
         self
     }
 
+    /// Sets `label`: the series' name in the legend and tooltip.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    /// The top line's width (recharts' `strokeWidth`).
+    pub fn stroke_width(mut self, width: f64) -> Self {
+        self.stroke_width = Some(width);
+        self
+    }
+
+    /// Dashes the top line (recharts' `strokeDasharray`).
+    pub fn stroke_dasharray(mut self, dash: impl Into<Vec<f64>>) -> Self {
+        self.stroke_dasharray = dash.into();
+        self
+    }
+
+    /// The gradient's opacities at its top and bottom stops, as an app's
+    /// `<linearGradient>` writes them (`stopOpacity`).
+    pub fn gradient_opacity(mut self, top: f64, bottom: f64) -> Self {
+        self.opacity = Some(top);
+        self.gradient_end_opacity = Some(bottom);
+        self
+    }
+
+    /// Where the gradient's stops sit (`offset`, as fractions: `0.05, 0.95` for
+    /// `5%` and `95%`).
+    pub fn gradient_stops(mut self, top: f64, bottom: f64) -> Self {
+        self.gradient_stops = Some((top, bottom));
         self
     }
 }
@@ -83,6 +131,10 @@ struct AreaMark {
     gradient: bool,
     stroke: bool,
     label: SharedString,
+    stroke_width: f64,
+    dash: Vec<f64>,
+    end_opacity: f64,
+    stops: (f64, f64),
 }
 
 /// An area series of `data_key` (upstream `area`).
@@ -97,6 +149,13 @@ pub fn area(data_key: impl Into<SharedString>, options: AreaOptions) -> SeriesDe
         stack: options.stack,
         gradient: options.gradient,
         stroke: options.stroke.unwrap_or(true),
+        stroke_width: super::non_negative(options.stroke_width, 2.),
+        dash: options.stroke_dasharray,
+        end_opacity: super::clamp_opacity(options.gradient_end_opacity, 0.),
+        stops: options
+            .gradient_stops
+            .filter(|(a, b)| a.is_finite() && b.is_finite())
+            .map_or((0., 1.), |(a, b)| (a.clamp(0., 1.), b.clamp(0., 1.))),
     })
 }
 
@@ -192,6 +251,8 @@ impl Series for AreaMark {
                 path,
                 color,
                 opacity: self.opacity,
+                end_opacity: self.end_opacity,
+                stops: self.stops,
             }
         } else {
             MarkShape::Fill {
@@ -210,7 +271,8 @@ impl Series for AreaMark {
             shapes.push(MarkShape::Stroke {
                 path,
                 color,
-                width: 2.,
+                width: self.stroke_width,
+                dash: self.dash.clone(),
             });
         }
         shapes

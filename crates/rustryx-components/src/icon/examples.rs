@@ -25,6 +25,7 @@ const NAMES: &[&str] = &[
     "upload",
 ];
 
+/// Builds the gallery's Icon page, which is also Icon's doc example.
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let row = || {

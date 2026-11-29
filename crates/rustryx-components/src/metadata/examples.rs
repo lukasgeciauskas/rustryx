@@ -8,6 +8,8 @@ use crate::metadata::{MetadataColumns, MetadataList, MetadataListItem, MetadataO
 use crate::status::Badge;
 use crate::text::{Heading, HeadingLevel, Text, TextType};
 
+/// Builds the MetadataList examples: part of the gallery's Collections page, and the doc
+/// example.
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let item = |l: &'static str, v: &'static str| MetadataListItem::new(l, v);

@@ -1,6 +1,7 @@
 //! Upstream lab `MediaPlayer/AudioPlayer.tsx`: a ready-made player for spoken
 //! audio and music, in a Section container.
 
+use rustryx_i18n::LogicalStyled;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -262,6 +263,7 @@ struct AudioParts {
 
 impl RenderOnce for AudioParts {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens().clone();
         let context = use_player_context("AudioPlayer", cx);
@@ -297,7 +299,7 @@ impl RenderOnce for AudioParts {
         theme.refine(art.style(), "media-artwork", &[], None);
         let title_selector = format!("{key}-titles");
         let header = div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s3)
             .min_w_0()
@@ -341,7 +343,7 @@ impl RenderOnce for AudioParts {
                     .display(MediaTimeDisplay::Remaining)
                     .text_color(secondary),
             );
-        let mut transport = div().flex().items_center().gap(t.spacing.s2);
+        let mut transport = div().flex_row_logical(dir).items_center().gap(t.spacing.s2);
         if let Some(previous) = self.on_previous_track {
             transport = transport.child(track_button(
                 context.part("previous-track"),
@@ -364,22 +366,28 @@ impl RenderOnce for AudioParts {
         // A grid of 1fr, auto and 1fr: the transport centered, speed at the start and
         // volume at the end.
         let controls = div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s2)
             .child(
                 div()
                     .flex_1()
-                    .flex()
-                    .justify_start()
+                    .flex_row_logical(dir)
+                    .map(|mut el| {
+                        el.style().justify_content = Some(gpui::JustifyContent::FlexStart);
+                        el
+                    })
                     .child(MediaPlaybackRate::new()),
             )
             .child(transport)
             .child(
                 div()
                     .flex_1()
-                    .flex()
-                    .justify_end()
+                    .flex_row_logical(dir)
+                    .map(|mut el| {
+                        el.style().justify_content = Some(gpui::JustifyContent::FlexEnd);
+                        el
+                    })
                     .child(MediaVolume::new()),
             );
         let width = self.width.get();

@@ -19,12 +19,14 @@ mod generated {
 mod ai_chat;
 mod ai_chat_landing;
 mod blank;
+mod canvas_editor;
 mod centered_hero;
 mod checkout_wizard;
 mod classic_gallery;
 mod contact_form;
 mod course_detail;
 mod dashboard;
+mod dashboard_alert_rail;
 mod dashboard_cohort_funnel;
 mod dashboard_comparison;
 mod dashboard_composition;
@@ -40,6 +42,7 @@ mod form_two_column;
 mod form_wizard;
 mod form_wizard_dialog;
 mod form_wizard_inline;
+mod form_wizard_vertical;
 mod gallery_hero;
 mod ide;
 mod incident_console;
@@ -56,13 +59,21 @@ mod payment_form;
 mod product_detail;
 mod product_gallery;
 mod settings;
+mod settings_dialog;
 mod settings_sidebar;
 mod shell_nav;
 mod shell_side_nav;
 mod shell_top_nav;
 mod side_gallery;
 mod table;
+mod table_collapsible;
+mod table_comparison;
+mod table_filter;
+mod table_grouped;
+mod table_inbox;
 mod table_page;
+mod table_tree;
+mod theme_showcase;
 mod work_item_detail;
 
 use std::time::Duration;
@@ -90,12 +101,18 @@ pub const SECTIONS: &[Section] = &[
     template!("AI Chat Conversation", "ai-chat", ai_chat),
     template!("AI Chat Landing", "ai-chat-landing", ai_chat_landing),
     template!("Blank", "blank", blank),
+    template!("Canvas Editor", "canvas-editor", canvas_editor),
     template!("Centered Hero", "centered-hero", centered_hero),
     template!("Checkout Wizard", "checkout-wizard", checkout_wizard),
     template!("Classic Gallery", "classic-gallery", classic_gallery),
     template!("Contact Form", "contact-form", contact_form),
     template!("Course Detail", "course-detail", course_detail),
     template!("Analytics Dashboard", "dashboard", dashboard),
+    template!(
+        "Service Monitoring Dashboard",
+        "dashboard-alert-rail",
+        dashboard_alert_rail
+    ),
     template!(
         "Funnel & Cohort Dashboard",
         "dashboard-cohort-funnel",
@@ -139,6 +156,11 @@ pub const SECTIONS: &[Section] = &[
     template!("Form Wizard", "form-wizard", form_wizard),
     template!("Dialog Wizard", "form-wizard-dialog", form_wizard_dialog),
     template!("Inline Wizard", "form-wizard-inline", form_wizard_inline),
+    template!(
+        "Vertical Wizard",
+        "form-wizard-vertical",
+        form_wizard_vertical
+    ),
     template!("Gallery Hero", "gallery-hero", gallery_hero),
     template!("IDE", "ide", ide),
     template!("Incident Console", "incident-console", incident_console),
@@ -154,13 +176,21 @@ pub const SECTIONS: &[Section] = &[
     template!("Product Detail", "product-detail", product_detail),
     template!("Product Gallery", "product-gallery", product_gallery),
     template!("Settings Form", "settings", settings),
+    template!("Settings Dialog", "settings-dialog", settings_dialog),
     template!("Settings Panels", "settings-sidebar", settings_sidebar),
     template!("Shell Nav", "shell-nav", shell_nav),
     template!("Side Nav", "shell-side-nav", shell_side_nav),
     template!("Top Nav", "shell-top-nav", shell_top_nav),
     template!("Side Gallery", "side-gallery", side_gallery),
     template!("Simple Table", "table", table),
+    template!("Collapsible Table", "table-collapsible", table_collapsible),
+    template!("Comparison Table", "table-comparison", table_comparison),
+    template!("Filterable Table", "table-filter", table_filter),
+    template!("Grouped Table", "table-grouped", table_grouped),
+    template!("Inbox Table", "table-inbox", table_inbox),
     template!("Searchable Table", "table-page", table_page),
+    template!("Tree Table", "table-tree", table_tree),
+    ("Theme Showcase", theme_showcase::section),
     template!("Work Item Detail", "work-item-detail", work_item_detail),
 ];
 
@@ -184,6 +214,11 @@ pub struct Viewport {
 /// The template's viewport width; the gallery's page width before the frame is measured.
 pub fn viewport_width(cx: &App) -> f32 {
     use_context::<Viewport>(cx).map_or(1016., |v| v.width)
+}
+
+/// The template's viewport height (upstream `100dvh`): the frame's.
+pub fn viewport_height(cx: &App) -> f32 {
+    use_context::<Viewport>(cx).map_or(FRAME_HEIGHT, |v| v.height)
 }
 
 /// Upstream `useMediaQuery('(max-width: <width>px)')`: whether the viewport is at most
@@ -280,6 +315,31 @@ pub fn container_width(
     (width, probe)
 }
 
+/// A page as tall as its content (upstream `height="auto"`), scrolled as a browser scrolls
+/// a document: the frame gives a page its height, so a taller one scrolls here.
+pub fn scrolling_page(
+    id: &'static str,
+    page: impl IntoElement,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let scroll = window
+        .use_keyed_state(
+            ElementId::Name(format!("{id}-page-scroll").into()),
+            cx,
+            |_, _| ScrollHandle::new(),
+        )
+        .read(cx)
+        .clone();
+    div()
+        .id(ElementId::Name(format!("{id}-page").into()))
+        .size_full()
+        .overflow_y_scroll()
+        .track_scroll(&scroll)
+        .child(div().w_full().flex_shrink_0().child(page))
+        .into_any_element()
+}
+
 /// Upstream `setTimeout(f, ms)`: runs `f` after `ms` milliseconds.
 pub fn after(
     ms: u64,
@@ -352,7 +412,9 @@ impl RenderOnce for TemplateImage {
                     .text_color(fg)
                     .text_style(&label)
                     .text_center()
-                    .child(alt.clone())
+                    // A block of the box's width, so a long name wraps instead of
+                    // overflowing a narrow image.
+                    .child(div().w_full().child(alt.clone()))
                     .into_any_element()
             });
         el.style().refine(&self.style);

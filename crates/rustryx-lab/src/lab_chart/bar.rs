@@ -36,9 +36,13 @@ impl ChartBar {
 /// One bar: its rectangle (x, y, width, height) and corner radius.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BarRect {
+    /// Its left edge.
     pub x: f64,
+    /// Its top edge.
     pub y: f64,
+    /// Its width.
     pub width: f64,
+    /// Its height.
     pub height: f64,
 }
 

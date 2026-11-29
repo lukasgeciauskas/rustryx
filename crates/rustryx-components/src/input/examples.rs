@@ -44,6 +44,8 @@ fn slow_save(
     }
 }
 
+/// Builds the gallery's Inputs page, which is also the doc example of TextInput, TextArea,
+/// NumberInput, InputGroup, FormLayout and FileInput.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let text = |key: &'static str, initial: &'static str, window: &mut Window, cx: &mut App| {

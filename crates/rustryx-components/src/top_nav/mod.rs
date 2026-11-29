@@ -29,6 +29,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
 
 const NO_AS: &str = "GPUI has no link components; links go through the link provider";
 
+/// The docs entry of `TopNav`: its upstream props mapped to the Rust API, and its example.
 pub const TOP_NAV_DOC: ComponentDoc = ComponentDoc {
     name: "TopNav",
     rust_type: "rustryx::components::top_nav::TopNav",
@@ -44,6 +45,8 @@ pub const TOP_NAV_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TopNavHeading`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const TOP_NAV_HEADING_DOC: ComponentDoc = ComponentDoc {
     name: "TopNavHeading",
     rust_type: "rustryx::components::top_nav::TopNavHeading",
@@ -64,6 +67,7 @@ pub const TOP_NAV_HEADING_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TopNavItem`: its upstream props mapped to the Rust API, and its example.
 pub const TOP_NAV_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "TopNavItem",
     rust_type: "rustryx::components::top_nav::TopNavItem",
@@ -81,6 +85,7 @@ pub const TOP_NAV_ITEM_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TopNavMenu`: its upstream props mapped to the Rust API, and its example.
 pub const TOP_NAV_MENU_DOC: ComponentDoc = ComponentDoc {
     name: "TopNavMenu",
     rust_type: "rustryx::components::top_nav::TopNavMenu",
@@ -93,6 +98,8 @@ pub const TOP_NAV_MENU_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TopNavMegaMenu`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const TOP_NAV_MEGA_MENU_DOC: ComponentDoc = ComponentDoc {
     name: "TopNavMegaMenu",
     rust_type: "rustryx::components::top_nav::TopNavMegaMenu",
@@ -107,6 +114,8 @@ pub const TOP_NAV_MEGA_MENU_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TopNavMegaMenuItem`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const TOP_NAV_MEGA_MENU_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "TopNavMegaMenuItem",
     rust_type: "rustryx::components::top_nav::TopNavMegaMenuItem",
@@ -122,6 +131,8 @@ pub const TOP_NAV_MEGA_MENU_ITEM_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TopNavMegaMenuFeaturedCard`: its upstream props mapped to the Rust API,
+/// and its example.
 pub const TOP_NAV_MEGA_MENU_FEATURED_CARD_DOC: ComponentDoc = ComponentDoc {
     name: "TopNavMegaMenuFeaturedCard",
     rust_type: "rustryx::components::top_nav::TopNavMegaMenuFeaturedCard",

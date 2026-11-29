@@ -18,12 +18,18 @@ use crate::text::{Text, TextType};
 /// The verbs of a mail row.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Mail {
+    /// Marks the mail unread.
     Unread,
+    /// Flags the mail.
     Flag,
+    /// Archives the mail.
     Archive,
+    /// Deletes the mail.
     Delete,
 }
 
+/// Builds the swipe examples: mail rows whose actions a sideways swipe uncovers, each also in
+/// the row's own menu.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let inbox = window.use_keyed_state("swipe-example-inbox", cx, |_, _| {
         vec![

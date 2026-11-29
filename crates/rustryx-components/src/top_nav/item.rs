@@ -4,6 +4,7 @@
 //! nothing (FR3). In AppShell's drawer it is a full-width row whose activation closes
 //! the drawer (FR5).
 
+use rustryx_i18n::LogicalStyled;
 use std::rc::Rc;
 
 use gpui::{
@@ -16,7 +17,7 @@ use rustryx_primitives::{
 use rustryx_theme::{ThemeStyled, current};
 
 use super::TopNavRenderMode;
-use crate::icon::{Icon, IconColor, IconSize};
+use crate::icon::{IconColor, IconSize};
 use crate::nav::{close_drawer_after, drawer_close, nav_item_row};
 
 type Action = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -30,7 +31,7 @@ pub struct TopNavItem {
     selected: bool,
     disabled: bool,
     icon_only: bool,
-    icon: Option<&'static str>,
+    icon: Option<crate::nav::NavItemIcon>,
     size: ElementSize,
     children: Vec<AnyElement>,
     on_click: Option<Action>,
@@ -38,6 +39,7 @@ pub struct TopNavItem {
 }
 
 impl TopNavItem {
+    /// An item with this element id and label.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         TopNavItem {
             id: id.into(),
@@ -78,9 +80,10 @@ impl TopNavItem {
         self
     }
 
-    /// Upstream `icon`.
-    pub fn icon(mut self, icon: &'static str) -> Self {
-        self.icon = Some(icon);
+    /// Upstream `icon`: a built-in name, an [`IconSource`](crate::icon::IconSource) or any
+    /// element ([`NavItemIcon`](crate::nav::NavItemIcon)).
+    pub fn icon(mut self, icon: impl Into<crate::nav::NavItemIcon>) -> Self {
+        self.icon = Some(icon.into());
         self
     }
 
@@ -111,6 +114,7 @@ impl Styled for TopNavItem {
 
 impl RenderOnce for TopNavItem {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens().clone();
         let rem = window.rem_size();
@@ -125,6 +129,11 @@ impl RenderOnce for TopNavItem {
             .debug_selector(move || selector)
             .track_focus(&focus)
             .relative()
+            .forced_color_role(if self.href.is_some() {
+                gpui::ForcedColorRole::Link
+            } else {
+                gpui::ForcedColorRole::Button
+            })
             .role(if self.href.is_some() {
                 Role::Link
             } else {
@@ -133,10 +142,17 @@ impl RenderOnce for TopNavItem {
             .aria_label(self.label.clone())
             .aria_disabled(self.disabled);
         let mut el = if in_drawer {
-            nav_item_row(el, &t, self.size, self.selected, self.disabled)
+            nav_item_row(
+                el,
+                &t,
+                self.size,
+                self.selected,
+                self.disabled,
+                rustryx_i18n::use_direction(cx),
+            )
         } else {
             let el = el
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2)
                 .py(t.spacing.s1_5)
@@ -211,7 +227,7 @@ impl RenderOnce for TopNavItem {
         };
         let el = el.children(
             self.icon
-                .map(|i| Icon::new(i).size(IconSize::Sm).color(icon_color)),
+                .map(|i| i.render(IconSize::Sm, icon_color, window, cx)),
         );
         // FR4: an icon-only item hides its text.
         let el = if self.icon_only {

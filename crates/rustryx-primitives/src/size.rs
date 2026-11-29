@@ -11,9 +11,12 @@ use crate::context::use_context;
 /// The shared `sm | md | lg` element size axis.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ElementSize {
+    /// Small.
     Sm,
     #[default]
+    /// Medium.
     Md,
+    /// Large.
     Lg,
 }
 

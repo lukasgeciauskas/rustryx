@@ -9,6 +9,7 @@
 //! bar, nothing (FR9).
 
 use crate::press::TouchPress as _;
+use rustryx_i18n::LogicalStyled;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -36,10 +37,15 @@ type Action = Rc<dyn Fn(&mut Window, &mut App)>;
 /// Upstream `TopNavMenuItemData`.
 #[derive(Clone)]
 pub struct TopNavMenuItemData {
+    /// The item's title.
     pub title: SharedString,
+    /// Secondary text under the title.
     pub description: Option<SharedString>,
+    /// The name of an icon shown before the title.
     pub icon: Option<&'static str>,
+    /// A URL the item links to.
     pub href: Option<SharedString>,
+    /// Called when the item is picked.
     pub on_click: Option<Action>,
     /// Upstream `hasCloseOnSelect`: a keyboard, finger or pen pick closes the menu and
     /// returns focus to the trigger. Default true.
@@ -47,6 +53,7 @@ pub struct TopNavMenuItemData {
 }
 
 impl TopNavMenuItemData {
+    /// An item with this title; a pick closes the menu.
     pub fn new(title: impl Into<SharedString>) -> Self {
         TopNavMenuItemData {
             title: title.into(),
@@ -58,26 +65,31 @@ impl TopNavMenuItemData {
         }
     }
 
+    /// Secondary text under the title.
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
     }
 
+    /// The name of an icon shown before the title.
     pub fn icon(mut self, icon: &'static str) -> Self {
         self.icon = Some(icon);
         self
     }
 
+    /// A URL the item links to.
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         self.href = Some(href.into());
         self
     }
 
+    /// Called when the item is picked.
     pub fn on_click(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(Rc::new(f));
         self
     }
 
+    /// Upstream `hasCloseOnSelect`: whether a keyboard, finger or pen pick closes the menu.
     pub fn close_on_select(mut self, close: bool) -> Self {
         self.close_on_select = close;
         self
@@ -122,6 +134,8 @@ pub struct TopNavMenu {
 }
 
 impl TopNavMenu {
+    /// A menu with this element id, trigger label and items, opening on the default hover
+    /// delays.
     pub fn new(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,
@@ -161,6 +175,7 @@ impl RenderOnce for TopNavMenu {
 
 impl TopNavMenu {
     fn render_bar(self, window: &mut Window, cx: &mut App) -> AnyElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens().clone();
         let rem = window.rem_size();
@@ -208,7 +223,7 @@ impl TopNavMenu {
                 .debug_selector(move || selector)
                 .track_focus(&trigger_focus)
                 .relative()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2)
                 .py(t.spacing.s1_5)
@@ -225,6 +240,7 @@ impl TopNavMenu {
                 .when(open, |el| el.bg(hover_color))
                 .hover(move |s| s.bg(hover_color))
                 .cursor_pointer()
+                .forced_color_role(gpui::ForcedColorRole::Button)
                 .role(Role::Button)
                 .aria_label(self.label.clone())
                 .aria_expanded(open)
@@ -322,6 +338,7 @@ impl TopNavMenu {
 
     /// FR7, FR8: a full-width disclosure; its rows close the drawer when chosen.
     fn render_drawer(self, window: &mut Window, cx: &mut App) -> AnyElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens().clone();
         let rem = window.rem_size();
@@ -360,6 +377,7 @@ impl TopNavMenu {
             rustryx_primitives::ElementSize::Md,
             false,
             false,
+            rustryx_i18n::use_direction(cx),
         )
         .justify_between()
         .cursor_pointer()
@@ -371,6 +389,7 @@ impl TopNavMenu {
             window,
             cx,
         )
+        .forced_color_role(gpui::ForcedColorRole::Button)
         .role(Role::Button)
         .aria_label(self.label.clone())
         .aria_expanded(is_expanded)
@@ -414,11 +433,17 @@ impl TopNavMenu {
                         rustryx_primitives::ElementSize::Md,
                         false,
                         false,
+                        rustryx_i18n::use_direction(cx),
                     )
-                    .pl(t.spacing.s6)
+                    .padding_start(dir, t.spacing.s6)
                     .cursor_pointer()
                     .hover(move |s| s.bg(hover))
                     .touch_press(press_id, gpui::transparent_black(), pressed, window, cx)
+                    .forced_color_role(if href.is_some() {
+                        gpui::ForcedColorRole::Link
+                    } else {
+                        gpui::ForcedColorRole::Button
+                    })
                     .role(if href.is_some() {
                         Role::Link
                     } else {

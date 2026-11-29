@@ -2,6 +2,7 @@
 //! or Reopen, Add reaction, Reply and Copy link as icon buttons in the header's top-end
 //! corner, then the more menu; the reaction summary and the reaction picker.
 
+use rustryx_i18n::LogicalStyled;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -99,13 +100,14 @@ pub(crate) fn reaction_summary(
     busy: bool,
     cx: &App,
 ) -> Option<AnyElement> {
+    let dir = rustryx_i18n::use_direction(cx);
     if comment.reactions.is_empty() {
         return None;
     }
     let i18n = rustryx_i18n::current(cx);
     let reactions_selector = format!("comment-reactions-{}", comment.id);
     let mut row = div()
-        .flex()
+        .flex_row_logical(dir)
         .items_center()
         .gap(gpui::px(4.))
         .debug_selector(move || reactions_selector);
@@ -132,9 +134,9 @@ pub(crate) fn reaction_summary(
             .size(ElementSize::Sm)
             .pressed(reaction.reacted_by_viewer)
             .disabled(!can_react)
-            .icon(
+            .child(
                 div()
-                    .flex()
+                    .flex_row_logical(dir)
                     .items_center()
                     .gap(gpui::px(4.))
                     .child(
@@ -201,6 +203,7 @@ pub(crate) fn comment_actions(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let i18n = rustryx_i18n::current(cx);
     let comment_id = props.comment.id.clone();
     let state = window.use_keyed_state(
@@ -534,7 +537,7 @@ pub(crate) fn comment_actions(
         )
     });
     let cluster = div()
-        .flex()
+        .flex_row_logical(dir)
         .items_center()
         .gap(gpui::px(2.))
         .w_full()
@@ -542,7 +545,17 @@ pub(crate) fn comment_actions(
             let s = format!("comment-actions-{comment_id}");
             move || s
         })
-        .child(div().flex().flex_1().min_w_0().justify_end().child(list))
+        .child(
+            div()
+                .flex_row_logical(dir)
+                .flex_1()
+                .min_w_0()
+                .map(|mut el| {
+                    el.style().justify_content = Some(gpui::JustifyContent::FlexEnd);
+                    el
+                })
+                .child(list),
+        )
         .children(props.additional)
         .children(more);
     if !props.can_react {
@@ -551,7 +564,7 @@ pub(crate) fn comment_actions(
     // Only while open: a closed picker leaves no buttons in the page.
     let picker = picker_open.then(|| {
         let mut row = div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(gpui::px(2.))
             .debug_selector(|| "reaction-picker".into());

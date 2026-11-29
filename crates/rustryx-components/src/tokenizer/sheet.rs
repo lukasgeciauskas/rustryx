@@ -18,8 +18,8 @@ use gpui::{
     AnyElement, App, ElementId, Entity, Focusable, IntoElement, ParentElement, Pixels, RenderOnce,
     Role, ScrollHandle, SharedString, Styled, Window, canvas, div, prelude::*, px, relative,
 };
-use rustryx_i18n::{Arg, current as i18n};
-use rustryx_primitives::editing::{EditorStyle, FieldSettings, TextEditState, text_editor};
+use rustryx_i18n::{Arg, LogicalStyled, current as i18n};
+use rustryx_primitives::editing::{EditorStyle, FieldSettings, TextEditState};
 use rustryx_primitives::{ElementSize, Politeness, announce, prefers_reduced_motion};
 use rustryx_theme::current;
 
@@ -185,6 +185,7 @@ pub(crate) fn sheet<T: Searchable>(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = current(window, cx);
     let t = theme.tokens();
     let rem = window.rem_size();
@@ -328,7 +329,7 @@ pub(crate) fn sheet<T: Searchable>(
         });
     }
     let search_label = t18.t("@astryx.tokenizer.search");
-    let field = text_editor(
+    let field = crate::input::control::forced_text_editor(
         "sheet-search",
         &editor,
         EditorStyle {
@@ -354,7 +355,7 @@ pub(crate) fn sheet<T: Searchable>(
     .aria_label(search_label);
     let search_row = div().pb(t.spacing.s2).child(
         div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s2)
             .min_h(t.size.element_lg)
@@ -458,7 +459,7 @@ pub(crate) fn sheet<T: Searchable>(
                     let s = format!("{id}-sheet-create");
                     move || s
                 })
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2)
                 .w_full()
@@ -501,7 +502,7 @@ pub(crate) fn sheet<T: Searchable>(
             div()
                 .id(ElementId::Name(format!("{id}-sheet-row-{at}").into()))
                 .debug_selector(move || selector)
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .justify_between()
                 .gap(t.spacing.s2)
@@ -511,6 +512,7 @@ pub(crate) fn sheet<T: Searchable>(
                 .px(t.spacing.s1)
                 .rounded(t.radius.element)
                 .text_color(t.color.text_primary)
+                .forced_color_role(gpui::ForcedColorRole::Button)
                 .role(Role::CheckBox)
                 .aria_label(item.label())
                 .aria_toggled(if checked {
@@ -527,8 +529,20 @@ pub(crate) fn sheet<T: Searchable>(
                         toggle(item_c.clone(), window, cx)
                     }
                 })
+                // Forced colors: an aria-disabled row gets no system disabled paint, so
+                // its text and its box's border take GrayText (upstream `rowDisabled`,
+                // `indicatorDisabled`).
+                .when(inert, |el| {
+                    el.forced_text_color(gpui::SystemColor::GrayText)
+                })
                 .child(div().flex_1().min_w_0().child(item.label()))
-                .child(CheckboxIndicator::new(checked).disabled(inert))
+                .child(
+                    CheckboxIndicator::new(checked)
+                        .disabled(inert)
+                        .when(inert, |el| {
+                            el.forced_border_color(gpui::SystemColor::GrayText)
+                        }),
+                )
                 .into_any_element(),
         );
     }
@@ -544,6 +558,8 @@ pub(crate) fn sheet<T: Searchable>(
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        // The vertical bar runs along the start edge right to left.
+        .text_direction(crate::gpui_direction(rustryx_i18n::use_direction(cx)))
         .track_scroll(&scroll)
         .role(Role::List)
         .aria_busy(pending)
@@ -654,7 +670,7 @@ pub(crate) fn sheet<T: Searchable>(
             .child(b.w_full())
     };
     let footer = div()
-        .flex()
+        .flex_row_logical(dir)
         .items_center()
         .gap(t.spacing.s2)
         .pt(t.spacing.s3)
@@ -840,6 +856,7 @@ impl RenderOnce for SheetTrigger {
             .flex_1()
             .min_w_0()
             .track_focus(&focus)
+            .forced_color_role(gpui::ForcedColorRole::Button)
             .role(Role::Button)
             .aria_label(self.label)
             .aria_has_popup(gpui::HasPopup::Dialog)

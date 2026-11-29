@@ -17,7 +17,7 @@ use gpui::{
     RenderOnce, Role, SharedString, StyleRefinement, Styled, Window, canvas, div, prelude::*, px,
     relative,
 };
-use rustryx_i18n::current as i18n;
+use rustryx_i18n::{LogicalStyled, current as i18n};
 use rustryx_primitives::{control_focus, is_focus_visible, provide, use_context};
 use rustryx_theme::current;
 use smallvec::SmallVec;
@@ -29,6 +29,7 @@ use crate::layout::GridColumns;
 /// Upstream `columns`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MetadataColumns {
+    /// One column. The default.
     #[default]
     Single,
     /// As many 280px columns as fit.
@@ -67,6 +68,7 @@ pub enum MetadataLabelPosition {
 /// Upstream `orientation`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MetadataOrientation {
+    /// One item per line. The default.
     #[default]
     Vertical,
     /// One wrapping row, labels on top.
@@ -85,6 +87,35 @@ impl MetadataOrientation {
 /// What a MetadataList tells its items: whether labels stack.
 #[derive(Clone, Copy, Debug)]
 struct Stacked(bool);
+
+/// Right to left, a grid list's cell for one item: the list places every cell itself,
+/// mirrored, since GPUI's grid flows its columns left to right (CSS's run right to left
+/// in a right-to-left list).
+#[derive(Clone, Copy)]
+struct RtlCell {
+    /// The item's place in the list.
+    index: usize,
+    /// Items per grid row.
+    per_row: usize,
+    /// Whether each item takes two tracks (a term beside its value).
+    pairs: bool,
+}
+
+impl RtlCell {
+    /// The 1-based grid row and the column of the item's first cell (its term, or the
+    /// stacked item), counted from the left.
+    fn place(self) -> (i16, i16) {
+        let row = (self.index / self.per_row) as i16 + 1;
+        let k = (self.index % self.per_row) as i16;
+        let per_row = self.per_row as i16;
+        let column = if self.pairs {
+            2 * per_row - 2 * k
+        } else {
+            per_row - k
+        };
+        (row, column)
+    }
+}
 
 /// The least width of a `multi` column.
 const COLUMN_MIN: f32 = 280.;
@@ -111,6 +142,7 @@ pub struct MetadataList {
 }
 
 impl MetadataList {
+    /// An empty list with this element id.
     pub fn new(id: impl Into<ElementId>) -> Self {
         MetadataList {
             id: id.into(),
@@ -180,6 +212,7 @@ impl Styled for MetadataList {
 
 impl RenderOnce for MetadataList {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         let rem = window.rem_size();
@@ -238,43 +271,59 @@ impl RenderOnce for MetadataList {
         let mut list = div()
             .id(ElementId::Name(format!("{}-list", self.id).into()))
             .relative()
+            // Terms and values read from the start edge (CSS's `text-align: start`).
+            .text_start(dir)
             .role(Role::DescriptionList);
         if let Some(label) = self.label.clone() {
             list = list.aria_label(label);
         }
+        // Right to left a grid's tracks and cells mirror (see `RtlCell`).
+        let rtl_grid = !horizontal && dir.is_rtl();
+        let mut rtl_layout: Option<(usize, bool)> = None;
         list = if horizontal {
-            list.flex().flex_row().flex_wrap().gap(s4)
+            list.flex().flex_row_logical(dir).flex_wrap().gap(s4)
         } else {
             let label_track = || match self.label_width {
                 Some(w) => GridTrack::Length(w),
                 None => GridTrack::Auto,
             };
             match (self.columns, stacked) {
-                (MetadataColumns::Count(n), true) if n > 1 => list
-                    .grid()
-                    .grid_template_columns(vec![GridTrack::Fr(1.); n as usize])
-                    .gap(s4),
-                (MetadataColumns::Count(n), false) if n > 1 => list
-                    .grid()
-                    .grid_template_columns(
-                        (0..n)
-                            .flat_map(|_| pair(GridTrack::Auto))
-                            .collect::<Vec<_>>(),
-                    )
-                    .gap(s4),
+                (MetadataColumns::Count(n), true) if n > 1 => {
+                    rtl_layout = Some((n as usize, false));
+                    list.grid()
+                        .grid_template_columns(vec![GridTrack::Fr(1.); n as usize])
+                        .gap(s4)
+                }
+                (MetadataColumns::Count(n), false) if n > 1 => {
+                    rtl_layout = Some((n as usize, true));
+                    let mut tracks = (0..n)
+                        .flat_map(|_| pair(GridTrack::Auto))
+                        .collect::<Vec<_>>();
+                    if rtl_grid {
+                        tracks.reverse();
+                    }
+                    list.grid().grid_template_columns(tracks).gap(s4)
+                }
                 (columns, true) if columns.is_single() => list
                     .grid()
                     .grid_template_columns([GridTrack::Fr(1.)])
                     .gap(s3),
-                (columns, false) if columns.is_single() || self.label_width.is_some() => list
-                    .grid()
-                    .grid_template_columns(pair(label_track()))
-                    .gap_y(s2)
-                    .gap_x(s4)
-                    .items_baseline(),
+                (columns, false) if columns.is_single() || self.label_width.is_some() => {
+                    rtl_layout = Some((1, true));
+                    let mut tracks = pair(label_track()).to_vec();
+                    if rtl_grid {
+                        tracks.reverse();
+                    }
+                    list.grid()
+                        .grid_template_columns(tracks)
+                        .gap_y(s2)
+                        .gap_x(s4)
+                        .items_baseline()
+                }
                 // Multi: as many 280px columns as fit.
                 _ => {
                     let n = auto_fill(*width.read(cx));
+                    rtl_layout = Some((n.max(1) as usize, false));
                     list.grid()
                         .grid_template_columns(vec![GridTrack::Fr(1.); n as usize])
                         .gap(s4)
@@ -294,6 +343,21 @@ impl RenderOnce for MetadataList {
                         )
                 }
             }
+        };
+        let children: Vec<AnyElement> = match rtl_layout.filter(|_| rtl_grid) {
+            Some((per_row, pairs)) => children
+                .into_iter()
+                .enumerate()
+                .map(|(index, child)| {
+                    let cell = RtlCell {
+                        index,
+                        per_row: per_row.max(1),
+                        pairs,
+                    };
+                    provide(cell, child).into_any_element()
+                })
+                .collect(),
+            None => children,
         };
         let list = provide(Stacked(stacked), list.children(children));
 
@@ -335,6 +399,7 @@ impl RenderOnce for MetadataList {
                 .text_size(t.text.body.size)
                 .line_height(relative(t.text.body.leading))
                 .font_weight(t.font.weight.medium)
+                .forced_color_role(gpui::ForcedColorRole::Button)
                 .role(Role::Button)
                 .aria_expanded(shown_all)
                 .aria_label(text.clone())
@@ -389,14 +454,17 @@ impl Styled for MetadataListItem {
 
 impl RenderOnce for MetadataListItem {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         let stacked = use_context::<Stacked>(cx).is_some_and(|s| s.0);
+        let term_selector = format!("metadata-term-{}", self.label);
         let mut term = div()
             .id(ElementId::Name(
                 format!("metadata-term-{}", self.label).into(),
             ))
-            .flex()
+            .debug_selector(move || term_selector)
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s2)
             .min_h(px(24.))
@@ -418,8 +486,12 @@ impl RenderOnce for MetadataListItem {
             .text_color(t.color.text_primary)
             .role(Role::Definition)
             .child(self.value);
+        let cell = use_context::<RtlCell>(cx).map(RtlCell::place);
         if stacked {
             let mut wrapper = div().flex().flex_col().gap(t.spacing.s0_5).min_w_0();
+            if let Some((row, column)) = cell {
+                wrapper = wrapper.row_start(row).col_start(column);
+            }
             theme.refine(wrapper.style(), "metadata-list-item", &[], None);
             wrapper.style().refine(&self.style);
             wrapper.child(term).child(value).into_any_element()
@@ -427,6 +499,14 @@ impl RenderOnce for MetadataListItem {
             // FR1: the term and value are the list grid's cells.
             theme.refine(term.style(), "metadata-list-item", &[], None);
             term.style().refine(&self.style);
+            let (term, value) = match cell {
+                // Right to left the value's track is left of the term's.
+                Some((row, column)) => (
+                    term.row_start(row).col_start(column),
+                    value.row_start(row).col_start(column - 1),
+                ),
+                None => (term, value),
+            };
             div()
                 .display_contents()
                 .child(term)
@@ -443,6 +523,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `MetadataList`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const METADATA_LIST_DOC: ComponentDoc = ComponentDoc {
     name: "MetadataList",
     rust_type: "rustryx::components::metadata::MetadataList",
@@ -460,6 +542,8 @@ pub const METADATA_LIST_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `MetadataListItem`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const METADATA_LIST_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "MetadataListItem",
     rust_type: "rustryx::components::metadata::MetadataListItem",

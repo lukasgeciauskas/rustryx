@@ -33,14 +33,18 @@ pub enum CrossfadeAs {
 /// A point of the opacity fade: ms after the call's start, and the value.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FadePoint {
+    /// When, as a fraction of the duration.
     pub at: f64,
+    /// The value there.
     pub value: f64,
 }
 
 /// The fade back in that follows a landing (a dip).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FadeIn {
+    /// The opacity it fades to.
     pub to: f64,
+    /// How long it takes, in milliseconds.
     pub ms: f64,
     /// It returns to the element's own opacity, which owns it again once it
     /// ends.
@@ -53,7 +57,9 @@ pub struct FadeIn {
 pub struct PlannedLanding {
     /// ms after the call's start.
     pub at: f64,
+    /// Each property's value where it lands.
     pub values: BTreeMap<MotionProperty, f64>,
+    /// The fade in, if any.
     pub fade_in: Option<FadeIn>,
     /// The opacity written with the landing (an exit by role).
     pub restore: Option<f64>,
@@ -64,6 +70,7 @@ pub struct PlannedLanding {
 /// What the planner reads of the animator at the call's time (upstream
 /// `ReducedMotionView`).
 pub trait ReducedMotionView {
+    /// The property's value at a time.
     fn value_at(&self, property: MotionProperty, time: f64) -> f64;
     /// Where the opacity is heading (a running fade's end, else its value).
     fn opacity_heading(&self) -> f64;
@@ -73,7 +80,9 @@ pub trait ReducedMotionView {
     fn writes_own_opacity(&self) -> bool;
     /// The element's own opacity a running dip borrowed, if any.
     fn borrowed_opacity(&self) -> Option<f64>;
+    /// Whether opacity has its own curve.
     fn has_opacity_curve(&self) -> bool;
+    /// The opacity at rest.
     fn resting_opacity(&self) -> f64;
     /// Whether a move of an earlier call still waits to land.
     fn has_pending_landing(&self) -> bool;
@@ -90,6 +99,7 @@ pub struct ReducedMotionPlan {
     pub opacity_fade: Option<Vec<FadePoint>>,
     /// Values that stay where they are until the landing writes them.
     pub holds: BTreeMap<MotionProperty, f64>,
+    /// Where the motion lands, if it moves.
     pub landing: Option<PlannedLanding>,
     /// The element's own opacity a dip borrowed (no call owns opacity).
     pub borrowed: Option<f64>,

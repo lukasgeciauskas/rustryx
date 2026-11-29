@@ -29,14 +29,18 @@ const EDGE_ZONE_TOLERANCE: f64 = 0.5;
 /// An edge by writing direction: under RTL the leading edge is the right one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScreenEdge {
+    /// The leading edge (left, or right right to left).
     Leading,
+    /// The trailing edge.
     Trailing,
 }
 
 /// A physical horizontal edge of the viewport.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PhysicalEdge {
+    /// The left edge.
     Left,
+    /// The right edge.
     Right,
 }
 
@@ -52,6 +56,7 @@ struct EdgeLayout {
 /// hysteresis.
 #[derive(Clone)]
 pub struct ScreenEdgePanOptions {
+    /// The options every recognizer takes.
     pub base: RecognizerOptions,
     /// @default [Leading]
     pub edges: Vec<ScreenEdge>,
@@ -63,9 +68,13 @@ pub struct ScreenEdgePanOptions {
     pub minimum_number_of_touches: usize,
     /// @default 1
     pub maximum_number_of_touches: usize,
+    /// How much the movement must favor its axis to count.
     pub axis_ratio: f64,
+    /// Whether it keeps to the axis it began on.
     pub lock_axis: bool,
+    /// Whether it begins only at a scroller's edge.
     pub scroll_edge: bool,
+    /// Whether the first move alone decides.
     pub first_move_decides: bool,
 }
 
@@ -98,8 +107,11 @@ impl ScreenEdgePanOptions {
 
 /// The screen-edge pan's behavior: a pan with edges.
 pub struct ScreenEdgePan {
+    /// The pan it runs.
     pub pan: Pan,
+    /// The edges it starts from.
     pub edges: Vec<ScreenEdge>,
+    /// How far from an edge a touch may start, in points.
     pub edge_region: f64,
     /// The physical edge the current gesture started from.
     pub active_edge: Option<PhysicalEdge>,

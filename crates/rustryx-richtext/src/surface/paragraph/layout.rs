@@ -83,10 +83,15 @@ pub(crate) struct Item {
 /// A link's place in a paragraph.
 #[derive(Clone, Debug)]
 pub struct LinkSpan {
+    /// The document node it maps back to.
     pub id: NodeId,
+    /// Its destination.
     pub href: SharedString,
+    /// Its title, exposed as its description.
     pub title: Option<SharedString>,
+    /// Its `target` attribute (`_blank` opens a new tab).
     pub target: Option<SharedString>,
+    /// Whether it is disabled: it keeps its look but never navigates.
     pub disabled: bool,
     /// Its text's range in the paragraph.
     pub range: Range<usize>,
@@ -1064,13 +1069,17 @@ pub(crate) fn lay_out_code(
 pub struct LineInfo {
     /// Its text range (a hard break that ends it lies just after `end`).
     pub start: usize,
+    /// The end of its text range.
     pub end: usize,
+    /// Its top, from the paragraph's top.
     pub top: Pixels,
+    /// Its height.
     pub height: Pixels,
     /// The baseline, from the paragraph's top.
     pub baseline: Pixels,
     /// Where its content starts (after alignment) and its width.
     pub left: Pixels,
+    /// The width of its content.
     pub width: Pixels,
     /// It ends at a hard break or the paragraph's end, not a soft wrap.
     pub hard_end: bool,
@@ -1079,9 +1088,13 @@ pub struct LineInfo {
 /// A caret's place: its x, its line's top and height, and the line.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CaretPosition {
+    /// The caret's x, from the paragraph's left.
     pub x: Pixels,
+    /// Its line's top.
     pub top: Pixels,
+    /// Its line's height.
     pub height: Pixels,
+    /// The line's index.
     pub line: usize,
 }
 

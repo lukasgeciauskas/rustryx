@@ -26,6 +26,7 @@ use web_time::Instant;
 /// Upstream `showOn`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OverlayShowOn {
+    /// Always shown. The default.
     #[default]
     Always,
     /// On hover, and while focus is within (keyboard access).
@@ -39,8 +40,10 @@ pub enum OverlayShowOn {
 /// Upstream `scrim`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OverlayScrim {
+    /// A dark scrim, for light content. The default.
     #[default]
     Dark,
+    /// A light scrim, for dark content.
     Light,
     /// No scrim: the content alone.
     None,
@@ -49,17 +52,23 @@ pub enum OverlayScrim {
 /// Upstream `position`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OverlayPosition {
+    /// Over the whole area. The default.
     #[default]
     Fill,
+    /// Along the bottom edge.
     Bottom,
+    /// Along the top edge.
     Top,
 }
 
 /// Upstream `align`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OverlayAlign {
+    /// At the inline start.
     Start,
+    /// Centered.
     Center,
+    /// At the inline end. The default.
     #[default]
     End,
 }
@@ -96,6 +105,7 @@ pub struct Overlay {
 }
 
 impl Overlay {
+    /// An overlay with this element id, always shown, with a dark scrim over the whole area.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Overlay {
             id: id.into(),

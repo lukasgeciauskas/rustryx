@@ -21,6 +21,10 @@ const SOURCES: &[(&str, &str)] = &[
         include_str!("../../gallery/src/templates/blank.rs"),
     ),
     (
+        "canvas-editor",
+        include_str!("../../gallery/src/templates/canvas_editor.rs"),
+    ),
+    (
         "centered-hero",
         include_str!("../../gallery/src/templates/centered_hero.rs"),
     ),
@@ -43,6 +47,10 @@ const SOURCES: &[(&str, &str)] = &[
     (
         "dashboard",
         include_str!("../../gallery/src/templates/dashboard.rs"),
+    ),
+    (
+        "dashboard-alert-rail",
+        include_str!("../../gallery/src/templates/dashboard_alert_rail.rs"),
     ),
     (
         "dashboard-cohort-funnel",
@@ -105,6 +113,10 @@ const SOURCES: &[(&str, &str)] = &[
         include_str!("../../gallery/src/templates/form_wizard_inline.rs"),
     ),
     (
+        "form-wizard-vertical",
+        include_str!("../../gallery/src/templates/form_wizard_vertical.rs"),
+    ),
+    (
         "gallery-hero",
         include_str!("../../gallery/src/templates/gallery_hero.rs"),
     ),
@@ -162,6 +174,10 @@ const SOURCES: &[(&str, &str)] = &[
         include_str!("../../gallery/src/templates/settings.rs"),
     ),
     (
+        "settings-dialog",
+        include_str!("../../gallery/src/templates/settings_dialog.rs"),
+    ),
+    (
         "settings-sidebar",
         include_str!("../../gallery/src/templates/settings_sidebar.rs"),
     ),
@@ -186,8 +202,36 @@ const SOURCES: &[(&str, &str)] = &[
         include_str!("../../gallery/src/templates/table.rs"),
     ),
     (
+        "table-collapsible",
+        include_str!("../../gallery/src/templates/table_collapsible.rs"),
+    ),
+    (
+        "table-comparison",
+        include_str!("../../gallery/src/templates/table_comparison.rs"),
+    ),
+    (
+        "table-filter",
+        include_str!("../../gallery/src/templates/table_filter.rs"),
+    ),
+    (
+        "table-grouped",
+        include_str!("../../gallery/src/templates/table_grouped.rs"),
+    ),
+    (
+        "table-inbox",
+        include_str!("../../gallery/src/templates/table_inbox.rs"),
+    ),
+    (
         "table-page",
         include_str!("../../gallery/src/templates/table_page.rs"),
+    ),
+    (
+        "table-tree",
+        include_str!("../../gallery/src/templates/table_tree.rs"),
+    ),
+    (
+        "theme-showcase",
+        include_str!("../../gallery/src/templates/theme_showcase.rs"),
     ),
     (
         "work-item-detail",

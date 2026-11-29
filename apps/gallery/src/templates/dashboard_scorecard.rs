@@ -612,13 +612,13 @@ impl ExecutiveReview {
                 .collect();
             Some(tooltip_card(week, rows))
         });
-        // Upstream dashes the prior line (`strokeDasharray="4 4"`); a line series here is solid.
         let prior_series = line(
             "prior",
             LineOptions::new()
                 .label("Prior")
                 .color(prior_color)
-                .stroke_width(1.),
+                .stroke_width(1.)
+                .stroke_dasharray(vec![4., 4.]),
         );
         let current_series: SeriesDef = if trend.area {
             area(
@@ -626,7 +626,9 @@ impl ExecutiveReview {
                 AreaOptions::new()
                     .label("Current")
                     .color(color)
-                    .gradient(true),
+                    .stroke_width(2.)
+                    .gradient(true)
+                    .gradient_opacity(0.3, 0.04),
             )
         } else {
             line(

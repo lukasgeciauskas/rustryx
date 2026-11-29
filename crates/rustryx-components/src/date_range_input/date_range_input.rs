@@ -12,7 +12,7 @@ use rustryx_i18n::date::{
     DateRange, DateStyle, PlainDate, Weekday, calendar_month_of, calendar_year_month_of,
     format_calendar_date,
 };
-use rustryx_i18n::{CalendarSystem, I18n, current as i18n, use_direction};
+use rustryx_i18n::{CalendarSystem, I18n, LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::{
     ElementSize, LayerAlign, Placement, control_focus, is_focus_visible, provide, resolve_size,
 };
@@ -38,7 +38,10 @@ type IsDisabled = Rc<dyn Fn(PlainDate) -> bool>;
 /// `DateRangePreset`.
 #[derive(Clone)]
 pub struct DateRangePreset {
+    /// The preset's label in the list.
     pub label: SharedString,
+    /// Computes the range when the preset is chosen, so a relative range (the last 7 days)
+    /// stays current.
     pub get_range: GetRange,
 }
 
@@ -352,6 +355,7 @@ struct Content {
 
 impl Content {
     fn render(self, window: &mut Window, cx: &mut App) -> gpui::AnyElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens().clone();
         let rem = window.rem_size();
@@ -364,7 +368,11 @@ impl Content {
         // do not fit side by side, the presets stack above. The group draws
         // a divider on its inline end and its block end, each moved past its
         // margin box; the row clips, so only the one between the parts shows.
-        let mut row = div().flex().flex_row().flex_wrap().overflow_hidden();
+        let mut row = div()
+            .flex()
+            .flex_row_logical(dir)
+            .flex_wrap()
+            .overflow_hidden();
         if !self.presets.is_empty() {
             let mut group = div()
                 .id(ElementId::Name(format!("{}-presets", self.id).into()))
@@ -406,7 +414,7 @@ impl Content {
                     .id(id)
                     .debug_selector(move || selector.clone())
                     .track_focus(&focus)
-                    .flex()
+                    .flex_row_logical(dir)
                     .w_full()
                     .py(t.spacing.s1)
                     .px(t.spacing.s2)

@@ -7,6 +7,7 @@
 //! one sideways offset the viewer keeps (wheel and trackpad move it): the gutters stay
 //! put, both sides move together, and every row stays as tall as its taller side.
 
+use rustryx_i18n::LogicalStyled;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -53,6 +54,7 @@ pub enum DiffViewerChangeIndicator {
     Classic,
     /// A solid bar for added lines, a dashed one for removed lines.
     Bars,
+    /// No change indicator.
     None,
 }
 
@@ -62,7 +64,9 @@ pub enum DiffViewerInlineHighlight {
     /// The changed words (the default).
     #[default]
     Word,
+    /// By characters.
     Char,
+    /// No inline highlight.
     None,
 }
 
@@ -800,6 +804,7 @@ fn text_button(
 
 #[allow(clippy::too_many_lines)]
 fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = current(window, cx);
     let t = theme.tokens();
     let rem = window.rem_size();
@@ -948,6 +953,10 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
         DiffViewerChangeIndicator::None => s2,
     };
     let bar_width = t.border.width.to_pixels(rem) * 3.;
+    // Forced colors drop the bars' fills and the row tint: the bar draws as a CanvasText
+    // start border there (solid added, dashed removed), with no indicator too (upstream
+    // `bar`, `barWhenForced`).
+    let forced_bar = rustryx_primitives::forced_colors(cx).map(|colors| colors.canvas_text);
     let wrapped = props.wrapped;
     let (scroll_x, _) = {
         let s = state.read(cx);
@@ -1085,7 +1094,35 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
                 i18n.t("@astryx.diffViewer.removed")
             };
             el = el.role(Role::Image).aria_label(label);
+            let bars = match props.change_indicator {
+                DiffViewerChangeIndicator::Bars => true,
+                DiffViewerChangeIndicator::None => forced_bar.is_some(),
+                DiffViewerChangeIndicator::Classic => false,
+            };
             match props.change_indicator {
+                _ if bars => {
+                    let added = kind == Some(DiffViewerLineKind::Added);
+                    let dash = t.border.width.to_pixels(rem) * 2.;
+                    let color = forced_bar.unwrap_or(marker_color);
+                    el = el.child(
+                        canvas(
+                            |_, _, _| {},
+                            move |bounds: Bounds<Pixels>, _, window, _| {
+                                // Painted as given: forced colors' CanvasText is chosen above.
+                                window.with_forced_color_adjust(
+                                    gpui::ForcedColorAdjust::None,
+                                    |window| {
+                                        paint_bar(window, bounds, bar_width, dash, added, color)
+                                    },
+                                );
+                            },
+                        )
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full(),
+                    );
+                }
                 DiffViewerChangeIndicator::Classic => {
                     el = el.child(div().relative().child(
                         if kind == Some(DiffViewerLineKind::Added) {
@@ -1095,44 +1132,7 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
                         },
                     ));
                 }
-                DiffViewerChangeIndicator::Bars => {
-                    let added = kind == Some(DiffViewerLineKind::Added);
-                    let dash = t.border.width.to_pixels(rem) * 2.;
-                    let color = marker_color;
-                    el = el.child(
-                        canvas(
-                            |_, _, _| {},
-                            move |bounds: Bounds<Pixels>, _, window, _| {
-                                let bar = Bounds::new(
-                                    bounds.origin,
-                                    gpui::size(bar_width, bounds.size.height),
-                                );
-                                if added {
-                                    window.paint_quad(gpui::fill(bar, color));
-                                    return;
-                                }
-                                // A dashed bar: on and off in steps of twice the border width.
-                                let mut y = bar.origin.y;
-                                while y < bar.bottom() {
-                                    let h = dash.min(bar.bottom() - y);
-                                    window.paint_quad(gpui::fill(
-                                        Bounds::new(
-                                            gpui::point(bar.origin.x, y),
-                                            gpui::size(bar_width, h),
-                                        ),
-                                        color,
-                                    ));
-                                    y += dash * 2.;
-                                }
-                            },
-                        )
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .size_full(),
-                    );
-                }
-                DiffViewerChangeIndicator::None => {}
+                DiffViewerChangeIndicator::Bars | DiffViewerChangeIndicator::None => {}
             }
         }
         el.into_any_element()
@@ -1210,12 +1210,15 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
             let render = props.render_line_annotation.as_ref()?;
             render(&cell.line_ref, window, cx)
         };
+    // The caller's content reads in the page's direction inside the left-to-right hunk
+    // area (upstream's annotation `direction`).
     let annotation_row = |note: Option<AnyElement>| -> AnyElement {
         div()
             .flex_1()
             .min_w_0()
             .py(s2)
             .px(s3)
+            .text_start(dir)
             .font_stack(&t.font.family.body)
             .text_style(&t.text.body)
             .text_color(t.color.text_primary)
@@ -1438,8 +1441,11 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
         });
         let viewport = (!is_file_folded).then(|| {
             let wheel_state = state.clone();
+            // The hunk area reads left to right in every page direction, as code does: its
+            // bar stays on the right (upstream's `direction: ltr`).
             let mut viewport = div()
                 .id(ElementId::Name(format!("{id}-viewport").into()))
+                .text_direction(gpui::TextDirection::Ltr)
                 .overflow_y_scroll()
                 .w_full()
                 .debug_selector({
@@ -1527,8 +1533,9 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
         el
     });
     let header = (display_path.is_some() || props.header_end.is_some()).then(|| {
+        // The header reads in the page's direction.
         let mut header = div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(s2)
             .min_w_0()
@@ -1567,19 +1574,23 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
                 )
                 .debug_selector(move || selector)
                 .aria_expanded(!is_collapsed)
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(s1)
                 .min_w_0()
                 .child(
-                    Icon::new("chevronRight")
-                        .size(IconSize::Xsm)
-                        .color(IconColor::Secondary)
-                        .rotation(if is_collapsed {
-                            0.
-                        } else {
-                            std::f32::consts::FRAC_PI_2
-                        }),
+                    // Points along the reading direction while folded (upstream's
+                    // `rtlStyles.mirror`).
+                    div().flex().mirror_in_rtl(dir).child(
+                        Icon::new("chevronRight")
+                            .size(IconSize::Xsm)
+                            .color(IconColor::Secondary)
+                            .rotation(if is_collapsed {
+                                0.
+                            } else {
+                                std::f32::consts::FRAC_PI_2
+                            }),
+                    ),
                 )
                 .children(path_el),
             );
@@ -1597,7 +1608,7 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
             header = header.child(
                 div()
                     .id(ElementId::Name(format!("{id}-stats").into()))
-                    .flex()
+                    .flex_row_logical(dir)
                     .flex_none()
                     .gap(s1)
                     .font_stack(&t.font.family.code)
@@ -1621,10 +1632,10 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
         if let Some(end) = props.header_end {
             header = header.child(
                 div()
-                    .flex()
+                    .flex_row_logical(dir)
                     .items_center()
                     .gap(s2)
-                    .ml_auto()
+                    .margin_start(dir, gpui::Length::Auto)
                     .flex_none()
                     .child(end),
             );
@@ -1669,4 +1680,30 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
     root.children(header)
         .children((!is_collapsed).then_some(body))
         .into_any_element()
+}
+
+/// A change bar down the marker cell's start edge: solid for an added line, dashed (on
+/// and off in steps of `dash`) for a removed one.
+fn paint_bar(
+    window: &mut Window,
+    bounds: Bounds<Pixels>,
+    width: Pixels,
+    dash: Pixels,
+    added: bool,
+    color: Hsla,
+) {
+    let bar = Bounds::new(bounds.origin, gpui::size(width, bounds.size.height));
+    if added {
+        window.paint_quad(gpui::fill(bar, color));
+        return;
+    }
+    let mut y = bar.origin.y;
+    while y < bar.bottom() {
+        let h = dash.min(bar.bottom() - y);
+        window.paint_quad(gpui::fill(
+            Bounds::new(gpui::point(bar.origin.x, y), gpui::size(width, h)),
+            color,
+        ));
+        y += dash * 2.;
+    }
 }

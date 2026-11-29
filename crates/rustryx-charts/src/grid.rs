@@ -32,6 +32,7 @@ impl Default for ChartGrid {
 }
 
 impl ChartGrid {
+    /// Grid lines with upstream's defaults: horizontal lines at the y ticks.
     pub fn new() -> Self {
         Self::default()
     }

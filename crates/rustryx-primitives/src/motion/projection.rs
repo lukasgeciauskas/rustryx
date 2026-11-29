@@ -28,7 +28,9 @@ pub struct SnapSelection {
 /// What [`select_snap_point`] reads of a release.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SnapRelease {
+    /// Where the release happened.
     pub position: f64,
+    /// Its velocity.
     pub velocity: f64,
     /// The deceleration rate; UIScrollView's normal rate by default.
     pub rate: f64,

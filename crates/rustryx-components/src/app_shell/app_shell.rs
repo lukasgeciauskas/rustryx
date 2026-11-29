@@ -19,6 +19,7 @@
 //! Under Reduce Motion it cross-fades with a coarse pointer and lands at once with a fine
 //! one.
 
+use rustryx_i18n::LogicalStyled;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -71,10 +72,14 @@ impl AppShellVariant {
 /// Upstream `AppShellBreakpoint`: the theme's width point below which the mobile layout applies.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AppShellBreakpoint {
+    /// The theme's `sm` width.
     Sm,
+    /// The theme's `md` width. The default.
     #[default]
     Md,
+    /// The theme's `lg` width.
     Lg,
+    /// The theme's `xl` width.
     Xl,
     /// Upstream `2xl`.
     Xl2,
@@ -169,6 +174,7 @@ pub struct AppShell {
 }
 
 impl AppShell {
+    /// A shell with this element id: the elevated variant, with no navigation or content yet.
     pub fn new(id: impl Into<ElementId>) -> Self {
         AppShell {
             id: id.into(),
@@ -241,6 +247,7 @@ impl Styled for AppShell {
 
 impl RenderOnce for AppShell {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens().clone();
         let rem = window.rem_size();
@@ -388,7 +395,7 @@ impl RenderOnce for AppShell {
             let side = self.side_nav.clone().unwrap();
             let mut el = div()
                 .id(ElementId::Name(format!("{}-mobile-bar", self.id).into()))
-                .flex()
+                .flex_row_logical(dir)
                 .flex_none()
                 .items_center()
                 .h(t.spacing.s12)
@@ -565,7 +572,7 @@ impl RenderOnce for AppShell {
         let content = if elevated {
             div()
                 .relative()
-                .flex()
+                .flex_row_logical(dir)
                 .flex_1()
                 .min_h_0()
                 .h_full()
@@ -574,7 +581,9 @@ impl RenderOnce for AppShell {
                         .absolute()
                         .inset_0()
                         .bg(surface)
-                        .rounded_tl(page_radius),
+                        // Upstream `borderStartStartRadius`: the top-right corner right to left.
+                        .when(!dir.is_rtl(), |el| el.rounded_tl(page_radius))
+                        .when(dir.is_rtl(), |el| el.rounded_tr(page_radius)),
                 )
                 .child(MainSwap {
                     main,

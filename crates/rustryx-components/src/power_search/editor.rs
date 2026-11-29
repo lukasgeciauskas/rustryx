@@ -9,7 +9,7 @@ use gpui::{
     AnyElement, App, ElementId, Entity, IntoElement, KeyDownEvent, ParentElement, RenderOnce,
     SharedString, Styled, Window, div, prelude::*, px,
 };
-use rustryx_i18n::current as i18n;
+use rustryx_i18n::{LogicalStyled, current as i18n};
 
 use super::model::{
     FilterValue, OperatorValue, PartialFilter, PowerSearchConfig, PowerSearchFilter,
@@ -29,7 +29,9 @@ pub(crate) type NestedValueFn = Rc<dyn Fn(Option<FilterValue>, &mut Window, &mut
 /// Whether the editor adds a filter or edits one (upstream `mode`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EditorMode {
+    /// Builds a new filter.
     Create,
+    /// Changes an existing filter.
     Edit,
 }
 
@@ -251,6 +253,7 @@ fn operator_options(config: &PowerSearchConfig, field: &str, cx: &App) -> Vec<Se
 
 impl RenderOnce for PowerSearchFilterEditor {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = rustryx_theme::current(window, cx);
         let t = theme.tokens();
         let t18 = i18n(cx);
@@ -447,7 +450,7 @@ impl RenderOnce for PowerSearchFilterEditor {
             let cancel = on_cancel.clone();
             let save_btn = save.clone();
             div()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .justify_between()
                 .gap(t.spacing.s2)
@@ -456,7 +459,7 @@ impl RenderOnce for PowerSearchFilterEditor {
                 .child(left)
                 .child(
                     div()
-                        .flex()
+                        .flex_row_logical(dir)
                         .gap(t.spacing.s2)
                         .child(
                             Button::new(
@@ -508,7 +511,7 @@ impl RenderOnce for PowerSearchFilterEditor {
                 .gap(t.spacing.s2)
                 .child(
                     div()
-                        .flex()
+                        .flex_row_logical(dir)
                         .gap(t.spacing.s2)
                         .child(div().flex_1().min_w_0().child(field_selector)),
                 )
@@ -516,7 +519,7 @@ impl RenderOnce for PowerSearchFilterEditor {
                 .into_any_element()
         } else {
             let mut row = div()
-                .flex()
+                .flex_row_logical(dir)
                 .flex_wrap()
                 .items_center()
                 .gap(t.spacing.s2)
@@ -839,6 +842,7 @@ fn sub_row(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = rustryx_theme::current(window, cx);
     let t = theme.tokens();
     let t18 = i18n(cx);
@@ -905,7 +909,7 @@ fn sub_row(
     };
     let operators = operator_options(config, &sub.field, cx);
     let mut row = div()
-        .flex()
+        .flex_row_logical(dir)
         .flex_wrap()
         .items_center()
         .gap(t.spacing.s2)

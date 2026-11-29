@@ -63,6 +63,7 @@ pub struct Chart {
     children: Vec<AnyElement>,
     title: Option<SharedString>,
     subtitle: Option<SharedString>,
+    sync_id: Option<SharedString>,
     style: StyleRefinement,
     source: &'static Location<'static>,
 }
@@ -94,9 +95,18 @@ impl Chart {
             children: Vec::new(),
             title: None,
             subtitle: None,
+            sync_id: None,
             style: StyleRefinement::default(),
             source: Location::caller(),
         }
+    }
+
+    /// Recharts' `syncId`: charts with the same id share a cursor. Pointing at a row in
+    /// one shows every other chart's tooltip and cursor at that row's index (charts in
+    /// a group should hold the same rows, as recharts syncs on the index).
+    pub fn sync_id(mut self, id: impl Into<SharedString>) -> Self {
+        self.sync_id = Some(id.into());
+        self
     }
 
     /// Upstream `series`: the marks drawn on the shared scales, in order.
@@ -382,6 +392,7 @@ impl RenderOnce for Chart {
             children: self.children,
             label: accessible_label,
             subtitle: self.subtitle.clone(),
+            sync_id: self.sync_id.clone(),
             state,
         };
         let plot = PlotArea {
@@ -528,6 +539,7 @@ struct PlotInput {
     children: Vec<AnyElement>,
     label: SharedString,
     subtitle: Option<SharedString>,
+    sync_id: Option<SharedString>,
     state: gpui::Entity<ChartState>,
 }
 
@@ -628,6 +640,7 @@ fn build_plot(
         children,
         label,
         subtitle,
+        sync_id,
         state,
     } = input;
     let width = f64::from(bounds.size.width);
@@ -702,8 +715,17 @@ fn build_plot(
         y_band_scale: layout.y_band_scale.clone(),
         resolved: resolved.clone(),
         series: series.iter().cloned().zip(infos.iter().cloned()).collect(),
+        sync_id: sync_id.clone(),
         handlers: Default::default(),
     };
+    // A synced chart reports where its pointer is, for the rest of its group.
+    if let Some(group) = sync_id {
+        let source = chart.id.clone();
+        chart.on_pointer(move |e, _, cx| {
+            let index = e.nearest.as_ref().map(|n| n.point.data_index);
+            crate::sync::report(&group, &source, index, cx);
+        });
+    }
 
     let (ml, mt) = (px(margin.left as f32), px(margin.top as f32));
     let (iw, ih) = (px(inner_width as f32), px(inner_height as f32));

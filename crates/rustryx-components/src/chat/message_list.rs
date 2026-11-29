@@ -23,6 +23,7 @@ use crate::status::Spinner;
 /// Upstream `align`: where a short list rests.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChatListAlign {
+    /// At the top of the scroller.
     Top,
     /// At the block end, under a spacer (FR5).
     #[default]
@@ -51,6 +52,7 @@ pub struct ChatMessageList {
 }
 
 impl ChatMessageList {
+    /// An empty list with this element id, resting at the bottom.
     pub fn new(id: impl Into<ElementId>) -> Self {
         ChatMessageList {
             id: id.into(),

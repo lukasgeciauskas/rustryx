@@ -735,9 +735,7 @@ impl PaymentForm {
                                         Stack::horizontal()
                                             .gap(SpacingStep::S2)
                                             .v_align(StackAlign::Center)
-                                            // A browser sizes the input by its own width; this one takes
-                                            // a fixed share of the row.
-                                            .child(gpui::div().w(px(100.)).flex_none().child(
+                                            .child(
                                                 NumberInput::new(("payment-form-qty", i), "Qty", self.quantities[i].or(Some(f64::from(item.qty))))
                                                     .label_hidden(true)
                                                     .on_change(move |v, _, cx| this.update(cx, |s, cx| {
@@ -747,7 +745,7 @@ impl PaymentForm {
                                                     .min(1.)
                                                     .max(10.)
                                                     .integer_only(true),
-                                            ))
+                                            )
                                             .child(Link::new(("payment-form-remove", i), "Remove").text_type(TextType::Supporting).on_click(remove))
                                             .child(
                                                 Link::new(("payment-form-save-later", i), "Save")

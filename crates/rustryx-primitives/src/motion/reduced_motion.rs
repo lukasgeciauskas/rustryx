@@ -22,6 +22,7 @@ pub const REDUCED_MOTION_INSTANT_QUERY: &str =
 /// `duration_ms` 0 means at once.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ReducedMotionFade {
+    /// The fade's duration, in milliseconds.
     pub duration_ms: f64,
     /// The easing's control points (linear for an instant change).
     pub curve: BezierPoints,

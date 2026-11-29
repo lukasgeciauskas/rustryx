@@ -24,6 +24,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Resizable`: its upstream props mapped to the Rust API, and its example.
 pub const RESIZABLE_DOC: ComponentDoc = ComponentDoc {
     name: "Resizable",
     rust_type: "rustryx::components::resizable (use_resizable, ResizeHandle)",
@@ -31,6 +32,8 @@ pub const RESIZABLE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useResizable`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_RESIZABLE_DOC: ComponentDoc = ComponentDoc {
     name: "useResizable",
     rust_type: "rustryx::components::resizable::use_resizable (use_resizable_regions for named regions)",

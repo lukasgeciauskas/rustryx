@@ -447,6 +447,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `createDragToSnapPoints`: its upstream params mapped to the Rust API, and
+/// its example.
 pub const CREATE_DRAG_TO_SNAP_POINTS_DOC: ComponentDoc = ComponentDoc {
     name: "createDragToSnapPoints",
     rust_type: "rustryx::components::drag_to_snap_points::create_drag_to_snap_points -> DragToSnapPoints",
@@ -477,6 +479,8 @@ pub const CREATE_DRAG_TO_SNAP_POINTS_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useDragToSnapPoints`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_DRAG_TO_SNAP_POINTS_DOC: ComponentDoc = ComponentDoc {
     name: "useDragToSnapPoints",
     rust_type: "rustryx::components::drag_to_snap_points::use_drag_to_snap_points -> UseDragToSnapPointsResult",

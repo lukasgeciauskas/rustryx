@@ -119,7 +119,9 @@ impl MediaPlayerActions {
 /// Upstream `UseMediaPlayerResult`: the nearest player's state and its actions.
 #[derive(Clone)]
 pub struct UseMediaPlayerResult {
+    /// The player's state.
     pub state: MediaPlayerState,
+    /// Its actions.
     pub actions: MediaPlayerActions,
 }
 

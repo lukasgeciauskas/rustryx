@@ -290,7 +290,9 @@ pub type DateConstraint = Rc<dyn Fn(PlainDate) -> bool>;
 /// `UseCalendarConstraintsOptions`.
 #[derive(Clone, Default)]
 pub struct CalendarConstraintsOptions {
+    /// Upstream `min`: the earliest date that may be chosen.
     pub min: Option<PlainDate>,
+    /// Upstream `max`: the latest date that may be chosen.
     pub max: Option<PlainDate>,
     /// A date is disabled when any rule returns `false`.
     pub date_constraints: Vec<DateConstraint>,

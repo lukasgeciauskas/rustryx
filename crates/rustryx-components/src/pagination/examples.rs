@@ -21,6 +21,8 @@ fn store(entity: Entity<usize>) -> impl Fn(usize, &mut Window, &mut App) + 'stat
     }
 }
 
+/// Builds the gallery's Wayfinding page, which is also the doc example of Breadcrumbs,
+/// Pagination and Stepper.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let pages = window.use_keyed_state("pages", cx, |_, _| 5usize);

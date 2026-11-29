@@ -1,6 +1,7 @@
 //! Upstream lab `MediaPlayer/MediaPlayerControls.tsx`: the control parts. Each reads
 //! the nearest MediaPlayer; arrange them in any layout inside one.
 
+use rustryx_i18n::LogicalStyled;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -31,7 +32,9 @@ pub type MediaControlSize = ElementSize;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MediaSliderPlacement {
     #[default]
+    /// At the start.
     Start,
+    /// At the end.
     End,
 }
 
@@ -132,6 +135,7 @@ impl Default for MediaPlayButton {
 }
 
 impl MediaPlayButton {
+    /// A play button with upstream's defaults.
     pub fn new() -> Self {
         MediaPlayButton {
             id: None,
@@ -472,6 +476,7 @@ fn reveal_group(
     window: &mut Window,
     cx: &mut App,
 ) -> gpui::Stateful<gpui::Div> {
+    let dir = rustryx_i18n::use_direction(cx);
     let t = current(window, cx).tokens().clone();
     let reveal = use_container_reveal(
         ElementId::Name(format!("{}-reveal", element_key(id)).into()),
@@ -499,7 +504,11 @@ fn reveal_group(
         if open < 1. {
             column = column.overflow_hidden();
         }
-        let inner = if before { div().pr(gap) } else { div().pl(gap) };
+        let inner = if before {
+            div().padding_end(dir, gap)
+        } else {
+            div().padding_start(dir, gap)
+        };
         column.child(content.child(inner.child(slider(window, cx))))
     });
     let (start, end) = if before { (slot, None) } else { (None, slot) };
@@ -530,6 +539,7 @@ impl Default for MediaVolume {
 }
 
 impl MediaVolume {
+    /// A volume control with upstream's defaults.
     pub fn new() -> Self {
         MediaVolume {
             size: None,
@@ -593,8 +603,11 @@ impl RenderOnce for MediaVolume {
 /// Upstream `MediaTime`'s `display`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MediaTimeDisplay {
+    /// The current time.
     Current,
+    /// The media's duration.
     Duration,
+    /// The time left.
     Remaining,
     /// The default.
     #[default]
@@ -665,6 +678,7 @@ impl Default for MediaTime {
 }
 
 impl MediaTime {
+    /// A time display with upstream's defaults.
     pub fn new() -> Self {
         MediaTime {
             id: None,
@@ -747,6 +761,7 @@ impl Default for MediaCaptionsButton {
 }
 
 impl MediaCaptionsButton {
+    /// A captions button with upstream's defaults.
     pub fn new() -> Self {
         MediaCaptionsButton {
             size: None,
@@ -813,6 +828,7 @@ impl Default for MediaFullscreenButton {
 }
 
 impl MediaFullscreenButton {
+    /// A fullscreen button with upstream's defaults.
     pub fn new() -> Self {
         MediaFullscreenButton {
             size: None,
@@ -1119,6 +1135,7 @@ impl Default for MediaPlaybackRate {
 }
 
 impl MediaPlaybackRate {
+    /// A playback rate menu with upstream's defaults.
     pub fn new() -> Self {
         MediaPlaybackRate {
             variant: MediaPlaybackRateVariant::Slider,

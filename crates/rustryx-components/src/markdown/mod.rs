@@ -25,6 +25,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Markdown`: its upstream props mapped to the Rust API, and its example.
 pub const MARKDOWN_DOC: ComponentDoc = ComponentDoc {
     name: "Markdown",
     rust_type: "rustryx::components::markdown::Markdown",
@@ -58,6 +59,8 @@ pub const MARKDOWN_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useStreamingText`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_STREAMING_TEXT_DOC: ComponentDoc = ComponentDoc {
     name: "useStreamingText",
     rust_type: "rustryx::components::markdown::use_streaming_text -> SharedString",

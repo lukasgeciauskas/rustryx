@@ -238,7 +238,10 @@ fn a_line_draws_one_stroke_in_its_color_and_width() {
         )],
     );
     assert_eq!(all[0].len(), 1);
-    let MarkShape::Stroke { path, color, width } = &all[0][0] else {
+    let MarkShape::Stroke {
+        path, color, width, ..
+    } = &all[0][0]
+    else {
         panic!("{:?}", all[0][0]);
     };
     assert_eq!((*color, *width), (hex(0xff0000), 3.));
@@ -716,4 +719,72 @@ fn marks_with_no_data_draw_nothing() {
         error_bar(ErrorBarOptions::new("a", "b")),
     ];
     assert!(shapes(empty, &series).iter().all(Vec::is_empty));
+}
+
+// Recharts' `strokeDasharray` on a line (the templates' "Ideal" and "Prior" series).
+#[test]
+fn a_dashed_line_carries_its_dash_pattern() {
+    let all = shapes(
+        data(),
+        &[line(
+            "v",
+            LineOptions::new().stroke_dasharray(parse_dasharray("4 4")),
+        )],
+    );
+    let MarkShape::Stroke { dash, .. } = &all[0][0] else {
+        panic!("{:?}", all[0][0]);
+    };
+    assert_eq!(dash, &vec![4., 4.]);
+    // Solid by default.
+    let all = shapes(data(), &[line("v", LineOptions::new())]);
+    assert!(matches!(&all[0][0], MarkShape::Stroke { dash, .. } if dash.is_empty()));
+}
+
+#[test]
+fn dash_patterns_parse_as_svg_writes_them() {
+    assert_eq!(parse_dasharray("4 4"), vec![4., 4.]);
+    assert_eq!(parse_dasharray("6, 3"), vec![6., 3.]);
+    assert_eq!(parse_dasharray(" 2  1 0.5 "), vec![2., 1., 0.5]);
+    assert!(parse_dasharray("4 x").is_empty());
+    assert!(parse_dasharray("").is_empty());
+}
+
+// Recharts' `strokeWidth` on an area, and an app's `<linearGradient>` stops (5% at 0.3,
+// 95% at 0.04 in the scorecard template).
+#[test]
+fn an_area_takes_its_stroke_width_and_gradient_stops() {
+    let all = shapes(
+        data(),
+        &[area(
+            "v",
+            AreaOptions::new()
+                .gradient(true)
+                .gradient_opacity(0.3, 0.04)
+                .gradient_stops(0.05, 0.95)
+                .stroke_width(1.5)
+                .stroke_dasharray(vec![4., 4.]),
+        )],
+    );
+    let MarkShape::GradientFill {
+        opacity,
+        end_opacity,
+        stops,
+        ..
+    } = &all[0][0]
+    else {
+        panic!("{:?}", all[0][0]);
+    };
+    assert_eq!((*opacity, *end_opacity, *stops), (0.3, 0.04, (0.05, 0.95)));
+    let MarkShape::Stroke { width, dash, .. } = &all[0][1] else {
+        panic!("{:?}", all[0][1]);
+    };
+    assert_eq!((*width, dash.clone()), (1.5, vec![4., 4.]));
+    // Upstream's defaults: a 2 px edge, the gradient fading to nothing over the box.
+    let all = shapes(data(), &[area("v", AreaOptions::new().gradient(true))]);
+    assert!(matches!(
+        &all[0][0],
+        MarkShape::GradientFill { opacity, end_opacity, stops, .. }
+            if *opacity == 0.3 && *end_opacity == 0. && *stops == (0., 1.)
+    ));
+    assert!(matches!(&all[0][1], MarkShape::Stroke { width, .. } if *width == 2.));
 }

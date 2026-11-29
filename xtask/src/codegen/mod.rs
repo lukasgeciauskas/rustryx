@@ -146,7 +146,7 @@ fn generate(root: &Path) -> Result<Vec<(PathBuf, String)>> {
             ))?,
         ));
         mod_rs.push_str(&format!(
-            "#[cfg(feature = \"{name}\")]\n#[rustfmt::skip]\npub mod {name};\n"
+            "/// Upstream's `{name}` theme, generated from its resolved tokens and rules.\n#[cfg(feature = \"{name}\")]\n#[rustfmt::skip]\npub mod {name};\n"
         ));
     }
     mod_rs.push_str("\n/// Every theme compiled in through cargo features.\npub fn all() -> Vec<rustryx_theme::Theme> {\n    vec![\n");

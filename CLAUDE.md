@@ -32,12 +32,12 @@ Don't guess. GPUI changes often, and upstream Astryx is the specification.
 | Task | Command |
 |---|---|
 | Inner loop | `cargo check -p <crate>` (~1–2 s incremental) |
-| Gallery, native | `cargo run -p rustryx-gallery` (`GALLERY_THEME=butter GALLERY_MODE=light GALLERY_PAGE=buttons GALLERY_SCROLL=400` to pick a start state; `GALLERY_SECTION=Schedule` picks a section of the Lab, 3D or Templates page; `GALLERY_CONTRAST=more`, `GALLERY_MOTION=reduce` and `GALLERY_FORCED_COLORS=night-sky` simulate the system's settings) |
+| Gallery, native | `cargo run -p rustryx-gallery` (`GALLERY_THEME=butter GALLERY_MODE=light GALLERY_PAGE=buttons GALLERY_SCROLL=400` to pick a start state; `GALLERY_SECTION=Schedule` picks a section of the Lab, 3D or Templates page; `GALLERY_CONTRAST=more`, `GALLERY_MOTION=reduce` and `GALLERY_FORCED_COLORS=night-sky` simulate the system's settings; `GALLERY_DIR=rtl` lays pages out right to left) |
 | Gallery edit loop | `cargo xtask dev`: a save rebuilds and relaunches the gallery in place (same page, theme, mode, window, scroll) in about 4 s; editing `spec/themes/*.json` re-applies the theme live with no rebuild |
 | True hot-patching | `cargo xtask install-dx` once, then `cargo xtask dev --hot-patch`: edits patch into the running gallery in about 0.6 s; layout or dependency changes need the hot-restart loop (`docs/KNOWN_ISSUES.md`) |
 | Gallery, browser | `cargo xtask web` (http://127.0.0.1:8080; `?page=buttons&theme=butter&mode=light&scroll=400` picks the start state; `&section=` too) |
 | Publish the gallery | `cargo xtask deploy --scope lamit` (after each milestone; https://rustryx-gallery.vercel.app) |
-| Screenshot (Windows) | `powershell -File tools/capture-window.ps1 -Exe target/debug/rustryx-gallery.exe -Out shot.png`; for a running window, `tools/capture-running.ps1 -Name rustryx-gallery -Out shot.png` |
+| Screenshot (Windows) | `powershell -File tools/capture-window.ps1 -Exe target/debug/rustryx-gallery.exe -Out shot.png`: headless by default (`GALLERY_HEADLESS=1`: the window opens off-screen, unfocused and out of the taskbar, so nothing pops up; `-Visible` opens it normally); for a running window, `tools/capture-running.ps1 -Name rustryx-gallery -Out shot.png` |
 | Screenshots (macOS) | CI's `macos` job runs `tools/ci-macos.sh gallery|fork`; `gh run download <id> -n macos-screenshots`, then read the PNGs |
 | Type-check for macOS | `cargo check --target aarch64-apple-darwin` (see HANDOFF's macOS lessons for the Metal placeholder) |
 | Tests | `cargo test --workspace` |

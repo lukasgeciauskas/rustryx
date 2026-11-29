@@ -63,6 +63,7 @@ Each patch lands before the components that need it.
 | R22 | The browser's context menu (**landed**, `05754b3`) | On the web, a right click, the context menu key or Shift-F10 opens the browser's own menu (with Inspect) unless the app took the press or key; a touchscreen long press never opens it | The web gallery; every app whose right clicks are not its own |
 | R23 | Raw touch listeners (**landed**, `5115fb5`) | `Window::on_touch_event` sees every `TouchEvent` of every finger, topmost listener first, before GPUI's touch recognizer; returning `true` claims the touch, which the recognizer then no longer sees (it is told the touch was cancelled if it had seen it start) | The gesture host's multi-touch: two-finger pan, pinch and tap (M11 stage 3) |
 | R24 | Window insets in tests (**landed**, `d1d2962`) | `TestAppContext::simulate_window_insets_change` and `VisualTestContext::simulate_insets_change` report new insets (system UI and the keyboard) through the test window | Tests of the keyboard module's native path (M11 stage 6) |
+| R25 | Forced colors (**landed**, `3bb8192`; canvas fix `f4ff59c`; offscreen windows `50dc966`) | A window-level forced palette (`App::set_forced_colors`, `Window::set_forced_colors`) and paint-time recoloring as Chromium's forced colors mode does it: text, backgrounds (keeping their alpha), borders, SVG fills, paths and text decorations take the system colors of the element's `forced_color_role` (Chromium's `forced_colors.css`); shadows and gradients drop; `forced_color_adjust`, and an element's own forced-colors rule colors (`forced_bg`, `forced_border_color`, `forced_text_color`). With it, the inherited `text_direction` puts a scroller's vertical bar on the left right to left (R17) | Windows high contrast and the browser's forced colors in every component (M15) |
 
 ### How each patch works
 
@@ -257,3 +258,26 @@ Each patch lands before the components that need it.
     on macOS, run by this repo's macOS CI job), plus a layer away from the corner.
   - Example: `cargo run -p gpui --example astryx_layers` (`GPUI_DISABLE_OFFSCREEN_LAYERS=1`
     shows the fallback).
+- **R25 (forced colors), as built:**
+  - `crates/gpui/src/forced_colors.rs`: `SystemColor` (CSS's 19 system colors), `ForcedColors`
+    (a palette), `ForcedColorRole` (a native element's UA forced colors: Canvas, Button,
+    Field, Select, Link, Highlight, Mark, Placeholder, FocusVisible and their hovered and
+    disabled forms), `ForcedColorAdjust` (auto, none, preserve-parent-color) and the
+    resolution, after Chromium's `StyleAdjuster::AdjustForForcedColorsMode`,
+    `ComputedStyle::ShouldForceColor` and the `-internal-forced-*` longhands.
+  - Window: the palette (the window's own or the app's), a per-element scope pushed in
+    prepaint and paint (captured by deferred draws), and the remap in `paint_quad`,
+    `paint_path`, `paint_glyph`, `paint_svg` and text decorations; shadows drop. Custom
+    painting reads `Window::forced_color(property, color)`. A cached view's key includes the
+    scope and direction it inherits.
+  - Scrollbars draw Chromium's Fluent forced-colors bars (a ButtonText thumb on a
+    ButtonFace track), and run on the left under `text_direction(Rtl)`.
+  - GPUI has no cascade: a glyph run in another color than the one inherited counts as
+    authored; a `canvas` paints as part of its nearest styled element; one border color
+    per element; emoji keep their color glyphs.
+  - `WindowOptions::offscreen` (Windows, `50dc966`): the window opens off every display as a
+    tool window that is never activated, so it can be drawn and captured with PrintWindow
+    without appearing on screen or taking focus; the gallery's `GALLERY_HEADLESS` uses it.
+  - Tests: `forced_colors::tests` (resolution and through a window). Example:
+    `cargo run -p gpui --example astryx_forced_colors` (`ASTRYX_FORCED_COLORS=off|night-sky|desert`,
+    `ASTRYX_RTL=1`).

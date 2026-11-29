@@ -17,7 +17,9 @@ use super::spacing::{Padding, Sizing, SpacingStep, padding_setters, size_setters
 /// Upstream `direction`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StackDirection {
+    /// Children in a row, in the reading direction.
     Horizontal,
+    /// Children in a column. The default.
     #[default]
     Vertical,
 }
@@ -36,20 +38,30 @@ impl StackDirection {
 /// only on their axis.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StackAlign {
+    /// At the start of the axis.
     Start,
+    /// In the middle of the axis.
     Center,
+    /// At the end of the axis.
     End,
+    /// Stretched across the axis (cross axis only).
     Stretch,
+    /// The free space between the children (main axis only).
     Between,
+    /// The free space around each child (main axis only).
     Around,
+    /// The free space spread evenly, the ends included (main axis only).
     Evenly,
 }
 
 /// Upstream `wrap`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StackWrap {
+    /// One line; children shrink.
     NoWrap,
+    /// Children wrap onto more lines.
     Wrap,
+    /// Children wrap onto more lines, stacked in reverse.
     WrapReverse,
 }
 
@@ -87,6 +99,8 @@ pub struct Stack {
     scrollable: bool,
     wrap: Option<StackWrap>,
     id: Option<ElementId>,
+    on_focus: Option<crate::focus::FocusCallback>,
+    on_blur: Option<crate::focus::FocusCallback>,
     source: &'static Location<'static>,
     style: StyleRefinement,
     children: SmallVec<[AnyElement; 4]>,
@@ -108,6 +122,8 @@ impl Stack {
             scrollable: false,
             wrap: None,
             id: None,
+            on_focus: None,
+            on_blur: None,
             source: Location::caller(),
             style: StyleRefinement::default(),
             children: SmallVec::new(),
@@ -149,6 +165,19 @@ impl Stack {
     /// Upstream `id`: the element id, for tests, accessibility and scroll state.
     pub fn id(mut self, id: impl Into<ElementId>) -> Self {
         self.id = Some(id.into());
+        self
+    }
+
+    /// Upstream `onFocus` (React's bubbling focus event): focus came into the stack,
+    /// on any element inside it.
+    pub fn on_focus(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_focus = Some(std::rc::Rc::new(f));
+        self
+    }
+
+    /// Upstream `onBlur` (React's bubbling blur event): focus left the stack.
+    pub fn on_blur(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_blur = Some(std::rc::Rc::new(f));
         self
     }
 
@@ -246,6 +275,34 @@ impl RenderOnce for Stack {
             .id
             .clone()
             .unwrap_or(ElementId::CodeLocation(*self.source));
+        // Focus events: the stack tracks a handle of its own that holds no focus itself
+        // (a press on its background moves no focus), so focus inside it is its focus.
+        if self.on_focus.is_some() || self.on_blur.is_some() {
+            let handle = window
+                .use_keyed_state(
+                    ElementId::Name(format!("{id:?}-focus-within").into()),
+                    cx,
+                    |_, cx| cx.focus_handle().tab_stop(false),
+                )
+                .read(cx)
+                .clone();
+            crate::focus::focus_events(
+                &id,
+                &handle,
+                self.on_focus.clone(),
+                self.on_blur.clone(),
+                window,
+                cx,
+            );
+            return el
+                .id(id)
+                .track_focus(&handle)
+                .on_mouse_down(gpui::MouseButton::Left, |_, window, _| {
+                    window.prevent_default()
+                })
+                .children(children)
+                .into_any_element();
+        }
         if self.scrollable {
             let scroller_handle =
                 crate::gestures::scroller::use_scroll_handle(id.clone(), window, cx);
@@ -290,6 +347,7 @@ pub struct StackItem {
 }
 
 impl StackItem {
+    /// An item that takes its content's size.
     #[track_caller]
     pub fn new() -> Self {
         StackItem {

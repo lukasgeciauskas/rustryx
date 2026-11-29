@@ -6,6 +6,7 @@ use gpui::{
     AnyElement, App, ElementId, FontWeight, IntoElement, ParentElement, RenderOnce, Role,
     SharedString, StyleRefinement, Styled, Window, div, prelude::*,
 };
+use rustryx_i18n::LogicalStyled;
 use rustryx_theme::{ThemeStyled, current};
 
 use super::SideNavCollapse;
@@ -24,6 +25,7 @@ pub struct SideNavSection {
 }
 
 impl SideNavSection {
+    /// An empty section with this element id and title.
     pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self {
         SideNavSection {
             id: id.into(),
@@ -70,6 +72,7 @@ impl Styled for SideNavSection {
 impl RenderOnce for SideNavSection {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
+        let dir = rustryx_i18n::use_direction(cx);
         let t = theme.tokens().clone();
         let rail = use_context::<SideNavCollapse>(cx);
         let collapsed = rail.as_ref().is_some_and(|c| c.collapsed);
@@ -88,7 +91,7 @@ impl RenderOnce for SideNavSection {
         };
         let header = (!self.header_hidden && !collapsed).then(|| {
             div()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2)
                 .px(t.spacing.s2)

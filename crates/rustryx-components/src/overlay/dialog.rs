@@ -44,6 +44,7 @@ type OpenFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 /// Upstream `variant`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DialogVariant {
+    /// A centered dialog of the theme's width. The default.
     #[default]
     Standard,
     /// Covers the whole window.
@@ -66,10 +67,13 @@ pub enum DialogPurpose {
 /// neither offset is centered.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DialogPosition {
+    /// From the window's top edge.
     pub top: Option<Pixels>,
+    /// From the window's bottom edge.
     pub bottom: Option<Pixels>,
     /// From the reading direction's start edge.
     pub start: Option<Pixels>,
+    /// From the reading direction's end edge.
     pub end: Option<Pixels>,
 }
 
@@ -290,6 +294,9 @@ impl RenderOnce for Dialog {
                 .text_color(t.color.text_primary)
                 .rounded(t.radius.container)
                 .shadow_token(&t.shadow.high)
+                // Forced colors drop the shadow, the surface's only edge: a 1px CanvasText
+                // border (upstream `surfaceEdgeStyles`, Dialog's forced-colors border).
+                .map(|el| crate::focus::with_forced_border(el, cx))
                 .font_stack(&t.font.family.body)
                 .text_style(&t.text.body)
                 .role(Role::Group)
@@ -413,7 +420,10 @@ impl RenderOnce for Dialog {
                 .max_w((viewport.width - gutter * 2.).max(px(0.)))
                 .max_h(self.max_height.unwrap_or((viewport.height * 0.75).into()))
                 .rounded(t.radius.container)
-                .shadow_token(&t.shadow.high);
+                .shadow_token(&t.shadow.high)
+                // Forced colors drop the shadow, the surface's only edge: a 1px CanvasText
+                // border (upstream `surfaceEdgeStyles`, Dialog's forced-colors border).
+                .map(|el| crate::focus::with_forced_border(el, cx));
             if let Some(scale) = motion_scale {
                 surface = surface.scale(scale);
             } else if !reduced {
@@ -683,6 +693,7 @@ struct ImperativeDialog {
 }
 
 impl DialogController {
+    /// A controller for the dialog with this id; render its `element` in the tree.
     pub fn new(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> Self {
         let id: ElementId = id.into();
         let state = window.use_keyed_state(
@@ -707,11 +718,13 @@ impl DialogController {
         window.refresh();
     }
 
+    /// Closes the dialog.
     pub fn hide(&self, window: &mut Window, cx: &mut App) {
         self.state.update(cx, |s, _| s.content = None);
         window.refresh();
     }
 
+    /// Whether the dialog is open.
     pub fn is_open(&self, cx: &App) -> bool {
         self.state.read(cx).content.is_some()
     }

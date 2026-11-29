@@ -14,10 +14,13 @@ use crate::search::Searchable;
 /// What a row does when chosen (upstream `PowerSearchAuxData`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct RowData {
+    /// The key of the field the row picks.
     pub field_key: SharedString,
+    /// The key of the operator the row picks, if it names one.
     pub operator_key: Option<SharedString>,
     /// A row that carries its value commits it.
     pub filter_value: Option<FilterValue>,
+    /// The group the row is listed under.
     pub group: Option<SharedString>,
     /// A "More" row: opens the editor with the typed text (FR29).
     pub more_query: Option<SharedString>,
@@ -28,8 +31,11 @@ pub struct RowData {
 /// One row of the main field's list (upstream `PowerSearchItem`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct PowerSearchItem {
+    /// The row's id, unique in the list.
     pub id: SharedString,
+    /// The row's visible text.
     pub label: SharedString,
+    /// What the row does when chosen.
     pub data: RowData,
 }
 

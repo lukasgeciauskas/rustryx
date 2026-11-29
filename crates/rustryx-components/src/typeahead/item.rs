@@ -5,6 +5,7 @@ use gpui::{
     AnyElement, App, IntoElement, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled,
     Window, div, prelude::*, relative,
 };
+use rustryx_i18n::LogicalStyled;
 use rustryx_theme::current;
 
 use crate::search::Searchable;
@@ -66,6 +67,7 @@ impl Styled for TypeaheadItem {
 
 impl RenderOnce for TypeaheadItem {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         if let Some(element) = self.element {
@@ -93,7 +95,7 @@ impl RenderOnce for TypeaheadItem {
                     .child(d)
             }));
         let mut el = div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s2)
             .min_w_0()

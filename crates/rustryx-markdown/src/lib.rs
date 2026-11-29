@@ -77,6 +77,8 @@
 //! assert_eq!(nodes.len(), 2);
 //! ```
 
+#![deny(missing_docs)]
+
 pub mod ast;
 mod character_references;
 mod heading_projection;

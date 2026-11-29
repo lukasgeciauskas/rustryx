@@ -8,7 +8,7 @@ use gpui::{
     App, BoxShadow, Div, ElementId, Hsla, InteractiveElement, ParentElement, Pixels, SharedString,
     Stateful, Styled, Window, div, point, px,
 };
-use rustryx_i18n::Direction;
+use rustryx_i18n::{Direction, LogicalStyled as _};
 use rustryx_primitives::ElementSize;
 use rustryx_theme::color::mix_srgb;
 use rustryx_theme::{ResolvedTheme, Tokens};
@@ -21,14 +21,19 @@ use crate::motion::transition;
 
 /// The state a control box draws.
 pub struct Chrome {
+    /// The control's element id.
     pub id: ElementId,
     /// The theming target: `text-input`, `text-area`, `number-input`.
     pub target: &'static str,
     /// A `variant` theming prop, for a target that has one (`selector`).
     pub variant: Option<&'static str>,
+    /// The control's size, which sets its height.
     pub size: ElementSize,
+    /// The validation status, which colors the border.
     pub status: Option<StatusType>,
+    /// The control takes no input and draws dimmed.
     pub disabled: bool,
+    /// The value shows but cannot be edited.
     pub read_only: bool,
     /// Focus is in the field.
     pub focused: bool,
@@ -38,6 +43,7 @@ pub struct Chrome {
     pub row: bool,
     /// Its place among an InputGroup's members, if it is one.
     pub place: Option<GroupPlace>,
+    /// The reading direction, which sets the order of its parts.
     pub dir: Direction,
 }
 
@@ -129,8 +135,10 @@ pub fn control_box(
         .id(chrome.id.clone())
         .debug_selector(|| selector)
         .relative()
-        .flex()
-        .flex_row()
+        // Right to left the contents run from the right (start icon, text, end controls),
+        // and the text reads from the start edge (CSS's `text-align: start`).
+        .flex_row_logical(chrome.dir)
+        .text_start(chrome.dir)
         .gap(t.spacing.s2)
         .py(t.spacing.s1)
         .px(t.spacing.s2)
@@ -139,6 +147,12 @@ pub fn control_box(
         .rounded(t.radius.element)
         .bg(t.color.background_surface)
         .min_w_0();
+    // Forced colors repaint the border in the text color and drop the inset ring, so a
+    // focused field (a disabled one with keyboard focus) takes a Highlight border
+    // (upstream `inputStyles`' `:focus-within` and `inputDisabledFocus`).
+    if ring {
+        el = el.forced_border_color(gpui::SystemColor::Highlight);
+    }
     if chrome.row {
         el = el.items_center().h(row_height(chrome.size, t, rem));
     } else {
@@ -276,4 +290,33 @@ pub fn status_indicator(
     .trigger_acts(false)
     .child(button)
     .into_any_element()
+}
+
+/// A text editor ([`text_editor`](rustryx_primitives::editing::text_editor)) painted as
+/// forced colors paint an `<input>` (fork patch R25). The editor's caret and selection
+/// are quads it paints itself, which forced colors would force as fills (`Canvas`, so
+/// unseen), so while they are on the editor opts out of forcing and paints the browser's
+/// forced colors: `CanvasText` text and caret (`caret-color` follows the forced text
+/// color), a `GrayText` placeholder (`::placeholder`) and a `Highlight` selection
+/// (`::selection`).
+pub(crate) fn forced_text_editor(
+    id: impl Into<gpui::ElementId>,
+    state: &gpui::Entity<rustryx_primitives::editing::TextEditState>,
+    mut style: rustryx_primitives::editing::EditorStyle,
+    cx: &App,
+) -> Stateful<Div> {
+    let forced = rustryx_primitives::forced_colors(cx).copied();
+    if let Some(colors) = forced {
+        style.text_color = colors.canvas_text;
+        style.caret_color = colors.canvas_text;
+        style.placeholder_color = colors.gray_text;
+        style.selection_color = colors.highlight;
+        style.spelling_color = colors.canvas_text;
+    }
+    let editor = rustryx_primitives::editing::text_editor(id, state, style, cx);
+    if forced.is_some() {
+        editor.forced_color_adjust_none()
+    } else {
+        editor
+    }
 }

@@ -20,6 +20,7 @@ fn section(id: &'static str, level: HeadingLevel, title: &'static str) -> impl I
         }))
 }
 
+/// Builds the Outline examples, which the gallery shows on its Shell page.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let theme = rustryx_theme::current(window, cx);
     let t = theme.tokens().clone();

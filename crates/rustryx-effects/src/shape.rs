@@ -33,9 +33,13 @@ pub fn polygon(
 /// Which way a triangle points.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pointing {
+    /// The apex at the top.
     Up,
+    /// The apex at the bottom.
     Down,
+    /// The apex on the left.
     Left,
+    /// The apex on the right.
     Right,
 }
 

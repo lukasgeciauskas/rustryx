@@ -1292,6 +1292,39 @@ The remaining primitives:
     - Carried to stage 4: each component's `forced-colors` rules (until then forced colors
       change only the gallery's shell) and the reduced-motion audit, on `forced_colors(cx)`
       and `prefers_reduced_motion(cx)`.
+  - Stages 3 to 5 (done together, since the template gaps, the audit and the rustdoc pass
+    touched the same components):
+    - Stage 3: the last 11 page templates (table-grouped, theme-showcase, form-wizard-vertical,
+      table-comparison, table-collapsible, dashboard-alert-rail, table-tree, settings-dialog,
+      table-inbox, canvas-editor, table-filter; 58/58), checked against upstream under Node
+      (Intl number formats, recharts' ticks, the inbox and filter data, PowerSearch results),
+      and every gap in components the templates exposed: ToggleButton's icon-only rule, field
+      focus handles and focus callbacks, LayoutContent and Section filling and bleeding,
+      CheckboxListItem on its own, NumberInput's natural width, Field's group label, menu
+      and nav item element icons, Selector option icons, Timestamp's date-only strings,
+      HoverCard on any element (`use_hover_card`), ContainerReveal on any element with its
+      hover delay, Stack focus callbacks, and rustryx-charts' dashed lines, area styling and
+      `sync_id`. The idle redraws the AI Chat template exposed are gone: Spinner and the
+      pulsing StatusDot animate in the scene (no full redraw), and a motion engine whose
+      settle check read the clock twice no longer asks for frames at rest.
+    - Stage 4: fork patch R25 (`3bb8192`, `f4ff59c`): forced colors as Chromium applies them,
+      by property at paint time, with forced-color roles and `forced-color-adjust`, and
+      scrollbars on the start edge right to left; every component's `forced-colors` rules
+      and roles, the reduced-motion audit (every upstream rule mapped to a motion primitive
+      that snaps), and right-to-left mirroring across core, lab, charts and rich text
+      (Carousel, Layout's regions, Grid placement, Table columns and pinning, CodeBlock's
+      per-line direction, core Markdown's list direction, DiffViewer, overlays, every row of
+      every component), with single-line fields right-aligned right to left. The gallery
+      gained a Direction control (`GALLERY_DIR`).
+    - Stage 5: rustdoc on every public item of every library crate, each under
+      `#![deny(missing_docs)]` (checked on the host, wasm, macOS and Linux); the README;
+      KNOWN_ISSUES and HANDOFF brought up to date; headless captures
+      (`WindowOptions::offscreen`, fork `50dc966`, and `GALLERY_HEADLESS`): the capture
+      script never shows a window or takes focus.
+    - Not built: backdrop blur (fork patch R2) stays recorded with no milestone; it needs
+      every renderer to blur what is already drawn behind an element.
+  - M15 done (2026-11-29): core 110/110, charts 6/6, lab 47/47, richtext 4/4, page templates
+    58/58.
 
 ## Verification
 - On every milestone, on Windows:

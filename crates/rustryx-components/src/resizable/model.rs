@@ -26,6 +26,7 @@ pub enum ResizeDirection {
 }
 
 impl ResizeDirection {
+    /// The upstream name of the direction: `horizontal` or `vertical`.
     pub fn as_str(self) -> &'static str {
         match self {
             ResizeDirection::Horizontal => "horizontal",
@@ -38,10 +39,15 @@ impl ResizeDirection {
 /// one pixel floor or ceiling (`percent(value, {min | max: pixel(value)})`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ResizableSize {
+    /// A fixed number of pixels.
     Pixels(f32),
+    /// A share of the basis, with an optional pixel floor or ceiling.
     Percent {
+        /// The share, in percent.
         value: f32,
+        /// The floor, px.
         min: Option<f32>,
+        /// The ceiling, px.
         max: Option<f32>,
     },
 }

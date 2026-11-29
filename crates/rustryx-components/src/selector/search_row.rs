@@ -8,8 +8,8 @@ use gpui::{
     AnyElement, App, Div, ElementId, Entity, Focusable, KeyDownEvent, ParentElement, Pixels, Role,
     SharedString, Stateful, Styled, Window, div, point, prelude::*, px, relative,
 };
-use rustryx_i18n::current as i18n;
-use rustryx_primitives::editing::{EditorStyle, FieldSettings, TextEditState, text_editor};
+use rustryx_i18n::{LogicalStyled, current as i18n};
+use rustryx_primitives::editing::{EditorStyle, FieldSettings, TextEditState};
 use rustryx_primitives::{
     ElementSize, FocusNext, FocusPrevious, is_focus_visible, prefers_reduced_motion,
 };
@@ -48,6 +48,7 @@ pub(crate) struct PanelSearch {
 
 /// The row, before the panel places it.
 pub(crate) fn panel_search(p: PanelSearch, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = current(window, cx);
     let t = theme.tokens();
     let t18 = i18n(cx);
@@ -85,7 +86,7 @@ pub(crate) fn panel_search(p: PanelSearch, window: &mut Window, cx: &mut App) ->
         reduced_motion: prefers_reduced_motion(cx),
         spelling_color: t.color.error,
     };
-    let field = text_editor("query", &editor, style, cx)
+    let field = crate::input::control::forced_text_editor("query", &editor, style, cx)
         .flex_1()
         .min_w_0()
         .font_stack(&t.font.family.body)
@@ -122,7 +123,7 @@ pub(crate) fn panel_search(p: PanelSearch, window: &mut Window, cx: &mut App) ->
     });
     let mut input_box = div()
         .relative()
-        .flex()
+        .flex_row_logical(dir)
         .items_center()
         .gap(t.spacing.s2)
         .w_full()

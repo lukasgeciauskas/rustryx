@@ -54,10 +54,12 @@ impl AvatarSize {
 /// Upstream `shape`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AvatarShape {
+    /// A circle. The default.
     #[default]
     Circle,
     /// The element radius token.
     Rounded,
+    /// Square corners.
     Square,
 }
 
@@ -127,6 +129,7 @@ pub struct Avatar {
 }
 
 impl Avatar {
+    /// An avatar with this element id and no image or name: medium and round.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Avatar {
             id: id.into(),
@@ -191,28 +194,44 @@ impl Styled for Avatar {
 /// Upstream's `DefaultIcon`: a person silhouette for avatars without a name.
 const PERSON_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>"#;
 
+/// The fallback face's text color: the token, or (a lone avatar in forced colors,
+/// upstream `loneFallback`'s `currentColor`) the color around it, which the
+/// browser forces to the surrounding control's system color.
+#[derive(Clone, Copy)]
+enum FaceColor {
+    Token,
+    Inherit(gpui::Hsla),
+}
+
 fn fallback_face(
     initials_text: String,
     size: f32,
     radius: gpui::AbsoluteLength,
+    color: FaceColor,
     t: &Tokens,
 ) -> AnyElement {
-    let face = div()
+    let mut face = div()
         .flex()
         .items_center()
         .justify_center()
         .size_full()
         .rounded(radius)
         .bg(t.color.neutral)
-        .text_color(t.color.text_primary)
         .font_stack(&t.font.family.body)
         .font_weight(t.font.weight.medium);
+    let icon_color = match color {
+        FaceColor::Token => {
+            face = face.text_color(t.color.text_primary);
+            t.color.text_primary
+        }
+        FaceColor::Inherit(around) => around,
+    };
     if initials_text.is_empty() {
         face.child(
             gpui::svg()
                 .data(PERSON_SVG)
                 .size(px(size * 0.6))
-                .text_color(t.color.text_primary),
+                .text_color(icon_color),
         )
         .into_any_element()
     } else {
@@ -234,10 +253,18 @@ impl RenderOnce for Avatar {
         let radius = shape.radius(t);
         let initials_text = self.name.as_deref().map(initials).unwrap_or_default();
 
+        // Forced colors: a lone face's initials and icon take the color around them
+        // (`currentColor`), so a disabled or selected control carries them; a grouped
+        // face keeps CanvasText on its ring's Canvas.
+        let face_color = if group.is_none() && rustryx_primitives::forced_colors(cx).is_some() {
+            FaceColor::Inherit(window.text_style().color)
+        } else {
+            FaceColor::Token
+        };
         let fallback = {
             let t = t.clone();
             let initials_text = initials_text.clone();
-            move || fallback_face(initials_text.clone(), size, radius, &t)
+            move || fallback_face(initials_text.clone(), size, radius, face_color, &t)
         };
         let content: AnyElement = match (self.src.clone(), self.fallback_src.clone()) {
             (Some(src), Some(second)) => {
@@ -328,12 +355,14 @@ impl RenderOnce for Avatar {
         let el = if let Some(href) = self.href {
             let handler = use_link_handler(cx);
             let target = self.target;
-            el.role(Role::Link)
+            el.forced_color_role(gpui::ForcedColorRole::Link)
+                .role(Role::Link)
                 .cursor_pointer()
                 .on_click(move |_, window, cx| handler.open(&href, target.clone(), window, cx))
                 .into_any_element()
         } else if let Some(on_click) = self.on_click {
-            el.role(Role::Button)
+            el.forced_color_role(gpui::ForcedColorRole::Button)
+                .role(Role::Button)
                 .cursor_pointer()
                 .on_click(on_click)
                 .into_any_element()
@@ -347,6 +376,7 @@ impl RenderOnce for Avatar {
 /// Upstream `AvatarStatusDot` `variant`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AvatarStatusVariant {
+    /// Success: the success color.
     Success,
     /// Drawn with a ring, so it reads without color.
     Neutral,
@@ -365,6 +395,7 @@ pub struct AvatarStatusDot {
 }
 
 impl AvatarStatusDot {
+    /// A status dot of this variant, with this element id.
     pub fn new(id: impl Into<ElementId>, variant: AvatarStatusVariant) -> Self {
         AvatarStatusDot {
             id: id.into(),
@@ -477,6 +508,7 @@ pub struct AvatarGroup {
 }
 
 impl AvatarGroup {
+    /// An empty group with this element id, at the medium size.
     pub fn new(id: impl Into<ElementId>) -> Self {
         AvatarGroup {
             id: id.into(),
@@ -654,6 +686,7 @@ impl RenderOnce for AvatarGroupOverflow {
                 let el = el
                     .id(id)
                     .track_focus(&focus)
+                    .forced_color_role(gpui::ForcedColorRole::Button)
                     .role(Role::Button)
                     .aria_label(label)
                     .cursor_pointer();
@@ -682,6 +715,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
 
 const NO_LINK_COMPONENT: &str = "the link handler (link_provider) routes every href";
 
+/// The docs entry of `Avatar`: its upstream props mapped to the Rust API, and its example.
 pub const AVATAR_DOC: ComponentDoc = ComponentDoc {
     name: "Avatar",
     rust_type: "rustryx::components::people::Avatar",
@@ -703,6 +737,7 @@ pub const AVATAR_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `AvatarGroup`: its upstream props mapped to the Rust API, and its example.
 pub const AVATAR_GROUP_DOC: ComponentDoc = ComponentDoc {
     name: "AvatarGroup",
     rust_type: "rustryx::components::people::AvatarGroup",
@@ -720,6 +755,8 @@ pub const AVATAR_GROUP_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `AvatarGroupOverflow`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const AVATAR_GROUP_OVERFLOW_DOC: ComponentDoc = ComponentDoc {
     name: "AvatarGroupOverflow",
     rust_type: "rustryx::components::people::AvatarGroupOverflow",

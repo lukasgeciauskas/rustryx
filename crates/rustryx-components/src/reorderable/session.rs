@@ -40,7 +40,7 @@ use gpui::{
     ParentElement, Pixels, Point, RenderOnce, Role, ScrollHandle, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Task, Toggled, Window, canvas, div, point, px, relative,
 };
-use rustryx_i18n::{Arg, current as i18n, use_direction};
+use rustryx_i18n::{Arg, LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::{
     LayerAlign, LayerOptions, Placement, Politeness, ScrollHost, anchored_layer, announce,
     is_focus_visible, prefers_reduced_motion, use_context,
@@ -1173,11 +1173,25 @@ pub(crate) fn drag_source(
 
 // ---- The handle ----------------------------------------------------------
 
-/// The handle's box and its three lines: 28px square, taking only the
-/// lines' 14px in its row (the negative block margins), reaching 8px into
-/// the row's end padding.
-pub(crate) fn grip(color: Hsla) -> gpui::Div {
-    let bar = || div().w(px(20.)).h(px(2.)).rounded(px(1.)).bg(color);
+/// The handle's box and its three lines: 28px square, taking only the lines' 14px in
+/// its row (the negative block margins), reaching 8px into the row's end padding in
+/// `dir`. Forced
+/// colors keep its lines (upstream's `::before` with `forced-color-adjust: none` in
+/// `currentColor`): the button's text color, or HighlightText while `pressed`.
+pub(crate) fn grip_in(color: Hsla, dir: rustryx_i18n::Direction, pressed: bool) -> gpui::Div {
+    let forced = if pressed {
+        gpui::SystemColor::HighlightText
+    } else {
+        gpui::SystemColor::ButtonText
+    };
+    let bar = || {
+        div()
+            .w(px(20.))
+            .h(px(2.))
+            .rounded(px(1.))
+            .bg(color)
+            .forced_bg(forced)
+    };
     div()
         .relative()
         .flex()
@@ -1189,8 +1203,18 @@ pub(crate) fn grip(color: Hsla) -> gpui::Div {
         .w(px(28.))
         .h(px(28.))
         .my(px(-7.))
-        .mr(px(-8.))
+        .margin_end(dir, px(-8.))
         .rounded(px(4.))
+        // Pressed, forced colors' Highlight fill as the first layer, under the lines
+        // (it paints only while forced colors are on; see `crate::status::forced_fill`).
+        .children(pressed.then(|| {
+            div()
+                .absolute()
+                .inset_0()
+                .rounded(px(4.))
+                .forced_color_adjust_none()
+                .forced_bg(gpui::SystemColor::Highlight)
+        }))
         .child(bar())
         .child(bar())
         .child(bar())
@@ -1217,7 +1241,9 @@ pub(crate) fn handle(
     } else {
         t.color.icon_secondary
     };
-    let body = grip(color).id(ElementId::Name(handle_id(rc, key).into()));
+    let pressed = rc.session.read(cx).mode.as_ref() == Some(key);
+    let body = grip_in(color, rustryx_i18n::use_direction(cx), pressed)
+        .id(ElementId::Name(handle_id(rc, key).into()));
     handle_on(rc, key, label, position, disabled, body, window, cx)
 }
 
@@ -1262,6 +1288,7 @@ pub(crate) fn handle_on(
         .debug_selector(move || selector.clone())
         .track_focus(&focus)
         .relative()
+        .forced_color_role(gpui::ForcedColorRole::Button)
         .role(Role::Button)
         .aria_label(m.handle(label.as_deref(), position))
         .aria_description(m.hint())
@@ -1280,7 +1307,11 @@ pub(crate) fn handle_on(
         });
     }
     if in_mode {
-        el = el.bg(t.color.overlay_pressed);
+        // Pressed, as a pressed toggle: the system's highlight in forced colors.
+        el = el
+            .bg(t.color.overlay_pressed)
+            .forced_color_adjust_none()
+            .forced_text_color(gpui::SystemColor::HighlightText);
     }
     if is_focus_visible(&focus, window) {
         el = el.child(crate::focus::focus_ring_inset(t, px(4.), rem));
@@ -1499,6 +1530,7 @@ fn mode_hint(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = current(window, cx);
     let t = theme.tokens();
     let rem = window.rem_size();
@@ -1515,6 +1547,7 @@ fn mode_hint(
             .justify_center()
             .rounded(px(4.))
             .cursor_pointer()
+            .forced_color_role(gpui::ForcedColorRole::Button)
             .role(Role::Button)
             .child(child)
             .on_mouse_down(MouseButton::Left, |_, window, cx| {
@@ -1544,7 +1577,7 @@ fn mode_hint(
         ],
     };
     let mut hint = div()
-        .flex()
+        .flex_row_logical(dir)
         .items_center()
         .gap(t.spacing.s1)
         .bg(t.color.background_popover)
@@ -1636,6 +1669,9 @@ impl RenderOnce for Overlay {
                 .h(px(h))
                 .rounded(px(INSERTION_LINE_THICKNESS / 2.))
                 .bg(accent)
+                // Forced colors: the system's highlight, kept (upstream's line).
+                .forced_color_adjust_none()
+                .forced_bg(gpui::SystemColor::Highlight)
         };
         let across = |rect: Rect, center: f32| {
             (

@@ -27,6 +27,7 @@ pub struct MobileNavToggle {
 }
 
 impl MobileNavToggle {
+    /// A toggle with this element id, with the catalog's label and the menu icon.
     pub fn new(id: impl Into<ElementId>) -> Self {
         MobileNavToggle {
             id: id.into(),

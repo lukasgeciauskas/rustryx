@@ -15,8 +15,11 @@ pub use rustryx_primitives::ListWindowKey as RowKey;
 pub enum TableValue {
     /// `null` or `undefined`: an empty cell.
     Null,
+    /// Text.
     Text(SharedString),
+    /// A number.
     Number(f64),
+    /// A boolean.
     Bool(bool),
     /// A `Date` as milliseconds since the Unix epoch; `None` is an Invalid
     /// Date, which Table treats as missing (FR25).
@@ -163,6 +166,7 @@ pub trait TableRecord: 'static {
 pub struct Record(Vec<(SharedString, TableValue)>);
 
 impl Record {
+    /// An empty record.
     pub fn new() -> Self {
         Self::default()
     }
@@ -177,6 +181,7 @@ impl Record {
         self
     }
 
+    /// The value under `key`, if set.
     pub fn get(&self, key: &str) -> Option<&TableValue> {
         self.0
             .iter()
@@ -207,7 +212,12 @@ pub const DEFAULT_FLEXIBLE_COLUMN_MIN_WIDTH: f32 = 60.;
 pub enum ColumnWidth {
     /// Shares the space with other flexible columns by `value`, never
     /// narrower than `min_width`.
-    Proportional { value: f32, min_width: Option<f32> },
+    Proportional {
+        /// Its share of the free space.
+        value: f32,
+        /// The narrowest it gets, px; `None` for no floor.
+        min_width: Option<f32>,
+    },
     /// A fixed width.
     Pixel(f32),
 }
@@ -237,9 +247,12 @@ pub fn pixel(value: f32) -> ColumnWidth {
 /// A column's horizontal alignment, on its header and its cells.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TableColumnAlign {
+    /// At the inline start. The default.
     #[default]
     Start,
+    /// Centered.
     Center,
+    /// At the inline end (numbers).
     End,
 }
 
@@ -254,9 +267,13 @@ pub struct SortableColumn {
 /// given one (upstream `filter`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TableFilterRef {
+    /// The PowerSearch field with this key, with its default operator.
     Field(SharedString),
+    /// A PowerSearch field with a given operator.
     FieldOperator {
+        /// The field's key.
         field: SharedString,
+        /// The operator's key.
         operator: SharedString,
     },
 }
@@ -317,20 +334,27 @@ pub(crate) type HeaderFn = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 /// A column's header: text, or any element.
 #[derive(Clone)]
 pub enum ColumnHeader {
+    /// Text, drawn in the header style.
     Text(SharedString),
+    /// Any element, built each frame.
     Element(HeaderFn),
 }
 
 /// A column of a data-driven table (upstream `TableColumn<T>`).
 pub struct TableColumn<T> {
+    /// The record key its cells read, and the column's identity.
     pub key: SharedString,
     pub(crate) header: Option<ColumnHeader>,
+    /// Its width; flexible with the compact floor when unset.
     pub width: Option<ColumnWidth>,
+    /// Its alignment on the header and the cells; the start when unset.
     pub align: Option<TableColumnAlign>,
+    /// Its sort configuration, when it sorts.
     pub sortable: Option<SortableColumn>,
     /// Whether its header border resizes it (upstream `resizable`, true by
     /// default).
     pub resizable: bool,
+    /// Its filter, when the table filters through PowerSearch.
     pub filter: Option<TableFilterRef>,
     pub(crate) render_cell: Option<CellFn<T>>,
     pub(crate) wrappers: Vec<CellWrapFn<T>>,
@@ -647,7 +671,9 @@ type KeyFn<T> = Rc<dyn Fn(&T) -> TableValue>;
 /// finite number is projected to a string, or a function, whose string or
 /// finite number keeps its type.
 pub enum IdKey<T> {
+    /// The value of this field, projected to a string.
     Field(SharedString),
+    /// The value a function computes from the row.
     Fn(KeyFn<T>),
 }
 
@@ -708,9 +734,13 @@ impl<T> Clone for IdKey<T> {
 /// Whether a row's key is a usable identity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IdentityStatus {
+    /// A usable key.
     Valid,
+    /// The row has no key.
     Missing,
+    /// The key is neither a string nor a finite number.
     Invalid,
+    /// Another row has the same key.
     Duplicate,
 }
 

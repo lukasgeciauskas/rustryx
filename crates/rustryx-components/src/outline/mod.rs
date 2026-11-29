@@ -22,6 +22,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Outline`: its upstream props mapped to the Rust API, and its example.
 pub const OUTLINE_DOC: ComponentDoc = ComponentDoc {
     name: "Outline",
     rust_type: "rustryx::components::outline::Outline",
@@ -45,6 +46,8 @@ pub const OUTLINE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useOutlineFromDOM`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_OUTLINE_FROM_DOM_DOC: ComponentDoc = ComponentDoc {
     name: "useOutlineFromDOM",
     rust_type: "rustryx::components::outline::use_outline_from_container -> OutlineSource",
@@ -55,6 +58,8 @@ pub const USE_OUTLINE_FROM_DOM_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useOutlineFromMarkdown`: its upstream params mapped to the Rust API, and
+/// its example.
 pub const USE_OUTLINE_FROM_MARKDOWN_DOC: ComponentDoc = ComponentDoc {
     name: "useOutlineFromMarkdown",
     rust_type: "rustryx::components::outline::use_outline_from_markdown -> Vec<OutlineItem>",

@@ -29,6 +29,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Tokenizer`: its upstream props mapped to the Rust API, and its example.
 pub const TOKENIZER_DOC: ComponentDoc = ComponentDoc {
     name: "Tokenizer",
     rust_type: "rustryx::components::tokenizer::Tokenizer",

@@ -2,6 +2,7 @@
 //! and `TableSelectionToolbar`): a checkbox column with select-all, each
 //! row's selected state and wash, and the bulk-actions toolbar.
 
+use rustryx_i18n::LogicalStyled;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -234,8 +235,11 @@ impl<T: 'static> TablePlugin<T> for TableSelection<T> {
 /// view included, and a command that clears all of it.
 #[derive(Clone)]
 pub struct TableSelectionState {
+    /// The keys of every selected row, those outside the current view included.
     pub selected_keys: Rc<HashSet<SharedString>>,
+    /// How many rows are selected.
     pub selected_count: usize,
+    /// Whether any row is selected.
     pub has_selection: bool,
     clear: ClearFn,
 }
@@ -534,6 +538,7 @@ impl Styled for TableSelectionToolbar {
 
 impl RenderOnce for TableSelectionToolbar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         if !self.selection.has_selection {
             return gpui::Empty.into_any_element();
         }
@@ -566,7 +571,7 @@ impl RenderOnce for TableSelectionToolbar {
             .variant(self.variant)
             .end_content(
                 div()
-                    .flex()
+                    .flex_row_logical(dir)
                     .items_center()
                     .gap(t.spacing.s1.to_pixels(window.rem_size()))
                     .child(
@@ -612,6 +617,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTableSelection`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_TABLE_SELECTION_DOC: ComponentDoc = ComponentDoc {
     name: "useTableSelection",
     rust_type: "rustryx::components::table::TableSelection",
@@ -641,6 +648,8 @@ pub const USE_TABLE_SELECTION_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useTableSelectionState`: its upstream params mapped to the Rust API, and
+/// its example.
 pub const USE_TABLE_SELECTION_STATE_DOC: ComponentDoc = ComponentDoc {
     name: "useTableSelectionState",
     rust_type: "rustryx::components::table::use_table_selection_state",
@@ -661,6 +670,8 @@ pub const USE_TABLE_SELECTION_STATE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TableSelectionToolbar`: its upstream props mapped to the Rust API, and
+/// its example.
 pub const TABLE_SELECTION_TOOLBAR_DOC: ComponentDoc = ComponentDoc {
     name: "TableSelectionToolbar",
     rust_type: "rustryx::components::table::TableSelectionToolbar",

@@ -21,7 +21,7 @@ use gpui::{
     Role, SharedString, Styled, Window, anchored, canvas, deferred, div, img, point, prelude::*,
     px,
 };
-use rustryx_i18n::{current as i18n, use_direction};
+use rustryx_i18n::{LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::{
     ElementSize, control_focus, is_focus_visible, prefers_reduced_motion, provide, use_context,
     use_link_handler,
@@ -73,6 +73,7 @@ pub struct TopNavMegaMenu {
 }
 
 impl TopNavMegaMenu {
+    /// A mega menu with this element id and trigger label, with no items yet.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         TopNavMegaMenu {
             id: id.into(),
@@ -189,6 +190,7 @@ impl RenderOnce for TopNavMegaMenu {
 
 impl TopNavMegaMenu {
     fn render_bar(self, window: &mut Window, cx: &mut App) -> AnyElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens().clone();
         let rem = window.rem_size();
@@ -254,7 +256,7 @@ impl TopNavMegaMenu {
             .debug_selector(move || selector)
             .track_focus(&trigger_focus)
             .relative()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s2)
             .py(t.spacing.s1_5)
@@ -271,6 +273,7 @@ impl TopNavMegaMenu {
             .when(open, |el| el.bg(hover_color))
             .hover(move |s| s.bg(hover_color))
             .cursor_pointer()
+            .forced_color_role(gpui::ForcedColorRole::Button)
             .role(Role::Button)
             .aria_label(self.label.clone())
             .aria_expanded(open)
@@ -412,11 +415,13 @@ impl TopNavMegaMenu {
                     ))
                     .role(Role::Group)
                     .aria_label(self.label.clone())
-                    .flex()
+                    .flex_row_logical(dir)
                     .flex_wrap()
                     .gap(t.spacing.s6)
                     .p(t.spacing.s3)
                     .overflow_y_scroll()
+                    // The vertical bar runs along the start edge right to left.
+                    .text_direction(crate::gpui_direction(rustryx_i18n::use_direction(cx)))
                     .overscroll_contain()
                     .child(provide(
                         scope.clone(),
@@ -498,6 +503,7 @@ impl TopNavMegaMenu {
     /// FR9: a full-width disclosure holding the items' drawer forms, then the featured
     /// content.
     fn render_drawer(self, window: &mut Window, cx: &mut App) -> AnyElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens().clone();
         let rem = window.rem_size();
@@ -536,6 +542,7 @@ impl TopNavMegaMenu {
             ElementSize::Md,
             false,
             false,
+            rustryx_i18n::use_direction(cx),
         )
         .justify_between()
         .cursor_pointer()
@@ -547,6 +554,7 @@ impl TopNavMegaMenu {
             window,
             cx,
         )
+        .forced_color_role(gpui::ForcedColorRole::Button)
         .role(Role::Button)
         .aria_label(self.label.clone())
         .aria_expanded(is_expanded)
@@ -578,7 +586,7 @@ impl TopNavMegaMenu {
                 .children(featured.map(|f| {
                     div()
                         .mt(t.spacing.s2)
-                        .ml(t.spacing.s6)
+                        .margin_start(dir, t.spacing.s6)
                         .rounded(t.radius.container)
                         .bg(t.color.background_muted)
                         .overflow_hidden()
@@ -610,6 +618,7 @@ pub struct TopNavMegaMenuItem {
 }
 
 impl TopNavMegaMenuItem {
+    /// An item with this element id and title.
     pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self {
         TopNavMegaMenuItem {
             id: id.into(),
@@ -628,14 +637,21 @@ impl TopNavMegaMenuItem {
         self
     }
 
-    /// Upstream `icon`: an icon name, in the icon box.
-    pub fn icon(mut self, icon: &'static str) -> Self {
-        self.icon = Some(
-            crate::icon::Icon::new(icon)
+    /// Upstream `icon`, in the icon box: a built-in name, an
+    /// [`IconSource`](crate::icon::IconSource) or any element
+    /// ([`NavItemIcon`](crate::nav::NavItemIcon)).
+    pub fn icon(mut self, icon: impl Into<crate::nav::NavItemIcon>) -> Self {
+        self.icon = Some(match icon.into() {
+            crate::nav::NavItemIcon::Source(source) => crate::icon::Icon::new(source)
                 .size(crate::icon::IconSize::Sm)
                 .color(crate::icon::IconColor::Inherit)
                 .into_any_element(),
-        );
+            crate::nav::NavItemIcon::Element(element) => rustryx_primitives::provide(
+                crate::icon::IconDefaultSize(crate::icon::IconSize::Sm),
+                element,
+            )
+            .into_any_element(),
+        });
         self
     }
 
@@ -667,6 +683,7 @@ impl TopNavMegaMenuItem {
 
 impl RenderOnce for TopNavMegaMenuItem {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens().clone();
         let rem = window.rem_size();
@@ -698,33 +715,40 @@ impl RenderOnce for TopNavMegaMenuItem {
                 .child(d)
         });
         let mut el = if in_drawer {
-            nav_item_row(el, &t, ElementSize::Md, false, false)
-                .pl(t.spacing.s6)
-                .items_start()
-                .children(self.icon.map(|icon| {
-                    div()
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .justify_center()
-                        .size(px(32.))
-                        .mt(t.spacing.s0_5)
-                        .rounded(t.radius.element)
-                        .bg(t.color.neutral)
-                        .text_color(t.color.icon_secondary)
-                        .child(icon)
-                }))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(t.spacing.s0_5)
-                        .min_w_0()
-                        .child(self.title.clone())
-                        .children(description),
-                )
+            nav_item_row(
+                el,
+                &t,
+                ElementSize::Md,
+                false,
+                false,
+                rustryx_i18n::use_direction(cx),
+            )
+            .padding_start(dir, t.spacing.s6)
+            .items_start()
+            .children(self.icon.map(|icon| {
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(px(32.))
+                    .mt(t.spacing.s0_5)
+                    .rounded(t.radius.element)
+                    .bg(t.color.neutral)
+                    .text_color(t.color.icon_secondary)
+                    .child(icon)
+            }))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(t.spacing.s0_5)
+                    .min_w_0()
+                    .child(self.title.clone())
+                    .children(description),
+            )
         } else {
-            el.flex()
+            el.flex_row_logical(dir)
                 .items_start()
                 .gap(t.spacing.s3)
                 .w_full()
@@ -776,6 +800,11 @@ impl RenderOnce for TopNavMegaMenuItem {
                     window,
                     cx,
                 )
+                .forced_color_role(if href.is_some() {
+                    gpui::ForcedColorRole::Link
+                } else {
+                    gpui::ForcedColorRole::Button
+                })
                 .role(if href.is_some() {
                     Role::Link
                 } else {
@@ -818,6 +847,7 @@ pub struct TopNavMegaMenuFeaturedCard {
 }
 
 impl TopNavMegaMenuFeaturedCard {
+    /// A featured card with this element id and title.
     pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self {
         TopNavMegaMenuFeaturedCard {
             id: id.into(),
@@ -870,6 +900,7 @@ impl ParentElement for TopNavMegaMenuFeaturedCard {
 
 impl RenderOnce for TopNavMegaMenuFeaturedCard {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens().clone();
         let rem = window.rem_size();
@@ -912,12 +943,13 @@ impl RenderOnce for TopNavMegaMenuFeaturedCard {
                         .debug_selector(move || selector)
                         .track_focus(&focus)
                         .relative()
-                        .flex()
+                        .flex_row_logical(dir)
                         .gap(px(4.))
                         .text_style(&t.text.supporting)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(t.color.text_accent)
                         .cursor_pointer()
+                        .forced_color_role(gpui::ForcedColorRole::Link)
                         .role(Role::Link)
                         .aria_label(label.clone())
                         .child(label)

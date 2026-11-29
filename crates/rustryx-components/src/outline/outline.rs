@@ -5,6 +5,7 @@
 //! (FR4); uncontrolled, the current heading follows the reader's scroll (FR5).
 
 use crate::press::TouchPress as _;
+use rustryx_i18n::LogicalStyled;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -27,12 +28,14 @@ type IdFn = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
 pub struct OutlineItem {
     /// The heading's id (its anchor).
     pub id: SharedString,
+    /// The heading's text.
     pub label: SharedString,
     /// The heading level, 1 to 6.
     pub level: u8,
 }
 
 impl OutlineItem {
+    /// An entry for the heading with this anchor id, text and level (1 to 6).
     pub fn new(id: impl Into<SharedString>, label: impl Into<SharedString>, level: u8) -> Self {
         OutlineItem {
             id: id.into(),
@@ -45,8 +48,10 @@ impl OutlineItem {
 /// Upstream `density`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OutlineDensity {
+    /// The standard spacing. The default.
     #[default]
     Default,
+    /// Tighter spacing.
     Compact,
 }
 
@@ -97,6 +102,7 @@ pub struct Outline {
 }
 
 impl Outline {
+    /// An outline with this element id over these headings.
     pub fn new(id: impl Into<ElementId>, items: impl IntoIterator<Item = OutlineItem>) -> Self {
         Outline {
             id: id.into(),
@@ -215,6 +221,7 @@ fn end_navigation(
 
 impl RenderOnce for Outline {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens().clone();
         let rem = window.rem_size();
@@ -472,12 +479,12 @@ impl RenderOnce for Outline {
                     })
                     .track_focus(&focus)
                     .relative()
-                    .flex()
+                    .flex_row_logical(dir)
                     .items_center()
                     .w_full()
                     .py(pad_y)
-                    .pr(t.spacing.s2)
-                    .pl(indent(item.level, &t))
+                    .padding_end(dir, t.spacing.s2)
+                    .padding_start(dir, indent(item.level, &t))
                     .rounded(t.radius.element)
                     .font_stack(&t.font.family.body)
                     .text_style(&t.text.body)
@@ -494,6 +501,7 @@ impl RenderOnce for Outline {
                         window,
                         cx,
                     )
+                    .forced_color_role(gpui::ForcedColorRole::Link)
                     .role(Role::Link)
                     .aria_label(item.label.clone())
                     .on_click(move |event, window, cx| {
@@ -566,7 +574,7 @@ impl RenderOnce for Outline {
             })
             .relative()
             .flex()
-            .flex_row()
+            .flex_row_logical(dir)
             .gap(t.spacing.s0_5)
             .w_full()
             .role(Role::Navigation)

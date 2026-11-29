@@ -24,6 +24,7 @@ pub enum StreamingTextSpeed {
 /// Upstream `UseStreamingTextOptions`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct UseStreamingTextOptions {
+    /// Upstream `speed`: how fast new text appears.
     pub speed: StreamingTextSpeed,
 }
 

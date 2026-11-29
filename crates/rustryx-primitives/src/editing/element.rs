@@ -26,14 +26,21 @@ use super::state::{EditorLayout, OBJECT_STAND_IN, TextEditState};
 /// How a field's text looks, set by its component.
 #[derive(Clone)]
 pub struct EditorStyle {
+    /// The text's color.
     pub text_color: Hsla,
+    /// The placeholder, shown while the field is empty.
     pub placeholder: Option<SharedString>,
+    /// The placeholder's color.
     pub placeholder_color: Hsla,
+    /// The selection's color.
     pub selection_color: Hsla,
+    /// The caret's color.
     pub caret_color: Hsla,
     /// Wraps and breaks lines; grows from `min_lines` to `max_lines`.
     pub multiline: bool,
+    /// The fewest lines a multiline field shows.
     pub min_lines: usize,
+    /// The most lines it grows to before scrolling; `None` grows without limit.
     pub max_lines: Option<usize>,
     /// A multiline field's height, overriding its lines (a field the user
     /// resized). It scrolls when its text is taller.
@@ -65,6 +72,8 @@ pub(crate) struct ObjectBox {
 type ObjectWidths = Rc<[(usize, Pixels)]>;
 
 pub(crate) struct Prepainted {
+    /// The field's text is right-aligned (right to left).
+    right_aligned: bool,
     lines: Rc<[(usize, WrappedLine)]>,
     placeholder: Option<WrappedLine>,
     selection: Vec<Bounds<Pixels>>,
@@ -465,10 +474,24 @@ impl Element for EditorElement {
                 )
             })
             .collect();
+        // Forced colors paint selected text in HighlightText over the Highlight
+        // selection, as a browser paints `::selection` there (fork patch R25).
+        let selected: Option<(std::ops::Range<usize>, Hsla)> = window
+            .forced_colors()
+            .map(|palette| palette.get(gpui::SystemColor::HighlightText))
+            .filter(|_| focused && !buffer.is_collapsed())
+            .map(|color| {
+                let s = buffer.selection();
+                (
+                    state.offset_to_display(s.start)..state.offset_to_display(s.end),
+                    color,
+                )
+            });
         let mut cuts: Vec<usize> = decorations
             .iter()
             .flat_map(|(r, _)| [r.start, r.end])
             .chain(painted.iter().flat_map(|(r, _)| [r.start, r.end]))
+            .chain(selected.iter().flat_map(|(r, _)| [r.start, r.end]))
             .chain([0, display.len()])
             .filter(|at| *at <= display.len())
             .collect();
@@ -479,8 +502,9 @@ impl Element for EditorElement {
             .map(|pair| {
                 let (from, to) = (pair[0], pair[1]);
                 TextRun {
-                    color: painted
+                    color: selected
                         .iter()
+                        .chain(painted.iter())
                         .find(|(r, _)| r.start <= from && to <= r.end)
                         .map_or(self.style.text_color, |(_, color)| *color),
                     underline: decorations
@@ -518,6 +542,7 @@ impl Element for EditorElement {
         let cursor = buffer.cursor();
         let collapsed = buffer.is_collapsed();
         let previous_scroll = state.layout.as_ref().map(|l| l.scroll).unwrap_or_default();
+        let right_aligned = window.text_style().text_align == gpui::TextAlign::Right;
 
         // Lay out first, so positions can be read from it.
         self.state.update(cx, |state, _| {
@@ -550,6 +575,15 @@ impl Element for EditorElement {
                 scroll.x = caret_at.x + CARET_WIDTH - bounds.size.width;
             }
             scroll.x = scroll.x.clamp(px(0.), max);
+            // Right-aligned text (a right-to-left field, as CSS's `text-align: start`
+            // reads there): text that fits ends at the field's end. Shifting the origin
+            // keeps the caret, the selection and hit testing on the same place.
+            if right_aligned {
+                let slack = bounds.size.width - content.width - CARET_WIDTH;
+                if slack > px(0.) {
+                    scroll.x = -slack;
+                }
+            }
             scroll.y = px(0.);
         }
         let origin = bounds.origin - scroll;
@@ -606,6 +640,7 @@ impl Element for EditorElement {
             caret,
             scroll,
             line_height,
+            right_aligned,
         }
     }
 
@@ -644,15 +679,14 @@ impl Element for EditorElement {
             }
             let origin = bounds.origin - prepainted.scroll;
             if let Some(placeholder) = &prepainted.placeholder {
+                // A right-aligned field's placeholder ends at its end.
+                let (at, align) = if prepainted.right_aligned && !self.style.multiline {
+                    (bounds.origin, gpui::TextAlign::Right)
+                } else {
+                    (origin, gpui::TextAlign::Left)
+                };
                 placeholder
-                    .paint(
-                        origin,
-                        line_height,
-                        gpui::TextAlign::Left,
-                        Some(bounds),
-                        window,
-                        cx,
-                    )
+                    .paint(at, line_height, align, Some(bounds), window, cx)
                     .ok();
             }
             let mut y = px(0.);

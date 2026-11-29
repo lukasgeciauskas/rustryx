@@ -191,7 +191,9 @@ impl RichTextEditorRef {
 /// edits. Read it with [use_rich_text_editor] while rendering.
 #[derive(Clone)]
 pub struct RichTextEditorContext {
+    /// The editor's handle.
     pub handle: RichTextEditorHandle,
+    /// Whether the editor takes edits (neither read-only nor disabled).
     pub editable: bool,
     /// The editor's element id.
     pub id: ElementId,

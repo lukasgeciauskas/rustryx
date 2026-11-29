@@ -20,6 +20,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useContainerReveal`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_CONTAINER_REVEAL_DOC: ComponentDoc = ComponentDoc {
     name: "useContainerReveal",
     rust_type: "rustryx::components::container_reveal::use_container_reveal -> ContainerReveal",

@@ -74,10 +74,15 @@ pub fn sample_ramp(ramp: &[[f64; 3]], t: f64) -> Option<[f64; 3]> {
 /// One cell: its rectangle (x0, y0, x1, y1) and color.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HeatmapCell {
+    /// The left edge.
     pub x0: f64,
+    /// The top edge.
     pub y0: f64,
+    /// The right edge.
     pub x1: f64,
+    /// The bottom edge.
     pub y1: f64,
+    /// Its color, as linear RGB.
     pub color: [f64; 3],
 }
 

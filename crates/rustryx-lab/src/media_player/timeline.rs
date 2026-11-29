@@ -243,6 +243,7 @@ impl Default for MediaTimeSlider {
 }
 
 impl MediaTimeSlider {
+    /// A time slider with upstream's defaults.
     pub fn new() -> Self {
         MediaTimeSlider {
             chapters: Vec::new(),

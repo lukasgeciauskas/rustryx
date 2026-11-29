@@ -145,7 +145,9 @@ pub fn timeline_time(value: &CommentTime) -> f64 {
 /// composer; a key press keeps focus where it is, so the same key can close it again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActivationSource {
+    /// A pointer press.
     Pointer,
+    /// A key press.
     Keyboard,
 }
 

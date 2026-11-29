@@ -481,10 +481,6 @@ impl Render for AiChatLanding {
             )
             .value(*key)
             .icon(icon(glyph).size(IconSize::Sm))
-            // Rustryx's ToggleButton makes a button with an icon and no children
-            // icon-only, where upstream shows the label unless `isIconOnly`; the
-            // label as its child keeps it visible.
-            .child(*label)
         }));
         let cards = suggestions.map(|list| {
             Grid::new(GridColumns::Responsive {

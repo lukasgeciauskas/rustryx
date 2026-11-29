@@ -30,10 +30,12 @@ function resetDir(dir) {
   fs.mkdirSync(dir, {recursive: true});
 }
 
-/** The SVG markup of a rendered icon, sized by its viewBox alone. */
+/** The SVG markup of a rendered icon, sized by its viewBox alone. Only the root's width
+ * and height go: a shape's own (Lucide's `<rect>`s) draw it. */
 function cleanSvg(markup) {
   return markup
-    .replace(/\s(width|height|class|aria-hidden|data-slot)="[^"]*"/g, '')
+    .replace(/<svg\b[^>]*>/, tag => tag.replace(/\s(width|height)="[^"]*"/g, ''))
+    .replace(/\s(class|aria-hidden|data-slot)="[^"]*"/g, '')
     .replace(/<svg(?![^>]*xmlns=)/, '<svg xmlns="http://www.w3.org/2000/svg"');
 }
 

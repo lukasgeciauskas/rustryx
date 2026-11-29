@@ -10,7 +10,7 @@ use gpui::{
     AnyElement, App, AriaCurrent, ElementId, FontWeight, IntoElement, ParentElement, RenderOnce,
     Role, SharedString, StyleRefinement, Styled, Window, div, prelude::*, px,
 };
-use rustryx_i18n::current as i18n;
+use rustryx_i18n::{LogicalStyled, current as i18n};
 use rustryx_primitives::{
     ElementSize, LayerAlign, Placement, control_focus, is_focus_visible, provide, use_context,
     use_link_handler,
@@ -20,7 +20,7 @@ use rustryx_theme::{ThemeStyled, current};
 use super::{Action, ItemDepth, SideNavCollapse, SideNavRenderMode};
 use crate::button::{ButtonVariant, IconButton};
 use crate::icon::{Icon, IconColor, IconSize};
-use crate::nav::{close_drawer_after, drawer_close};
+use crate::nav::{NavItemIcon, close_drawer_after, drawer_close};
 use crate::overlay::{Popover, PopoverController, Tooltip};
 
 type BoolFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
@@ -28,9 +28,11 @@ type BoolFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 /// Upstream `collapsible`'s object form for an item with children.
 #[derive(Clone, Default)]
 pub struct SideNavItemCollapsible {
+    /// Upstream `defaultIsCollapsed`: collapsed at first.
     pub default_is_collapsed: Option<bool>,
     /// Controlled.
     pub is_collapsed: Option<bool>,
+    /// Upstream `onCollapsedChange`: called when the item collapses or expands.
     pub on_collapsed_change: Option<BoolFn>,
 }
 
@@ -39,8 +41,8 @@ pub struct SideNavItemCollapsible {
 pub struct SideNavItem {
     id: ElementId,
     label: SharedString,
-    icon: Option<&'static str>,
-    selected_icon: Option<&'static str>,
+    icon: Option<NavItemIcon>,
+    selected_icon: Option<NavItemIcon>,
     selected: bool,
     disabled: bool,
     href: Option<SharedString>,
@@ -54,6 +56,7 @@ pub struct SideNavItem {
 }
 
 impl SideNavItem {
+    /// An item with this element id and label: no icon, link or children.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         SideNavItem {
             id: id.into(),
@@ -73,15 +76,17 @@ impl SideNavItem {
         }
     }
 
-    /// Upstream `icon`: shown unselected; the rail keeps only items with one.
-    pub fn icon(mut self, icon: &'static str) -> Self {
-        self.icon = Some(icon);
+    /// Upstream `icon`: shown unselected; the rail keeps only items with one. A
+    /// built-in name, an [`IconSource`](crate::icon::IconSource) or any element
+    /// ([`NavItemIcon`]).
+    pub fn icon(mut self, icon: impl Into<NavItemIcon>) -> Self {
+        self.icon = Some(icon.into());
         self
     }
 
-    /// Upstream `selectedIcon`: shown while selected.
-    pub fn selected_icon(mut self, icon: &'static str) -> Self {
-        self.selected_icon = Some(icon);
+    /// Upstream `selectedIcon`: shown while selected, in the same forms as `icon`.
+    pub fn selected_icon(mut self, icon: impl Into<NavItemIcon>) -> Self {
+        self.selected_icon = Some(icon.into());
         self
     }
 
@@ -155,6 +160,7 @@ impl Styled for SideNavItem {
 impl RenderOnce for SideNavItem {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
+        let dir = rustryx_i18n::use_direction(cx);
         let t = theme.tokens().clone();
         let rem = window.rem_size();
         let i18n = i18n(cx);
@@ -202,13 +208,14 @@ impl RenderOnce for SideNavItem {
         } else {
             gpui::transparent_black()
         };
+        let forced = rustryx_primitives::forced_colors(cx).is_some();
         // The row's look (upstream navItemStyles).
         let selector = format!("{}", self.id);
         let style_row = |el: gpui::Stateful<gpui::Div>| {
             let selector = selector.clone();
             let mut el = el
                 .debug_selector(move || selector)
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2)
                 .min_h(element)
@@ -221,10 +228,24 @@ impl RenderOnce for SideNavItem {
                     t.color.text_primary
                 });
             if self.selected {
+                // Forced colors: Highlight and HighlightText mark the current page
+                // (upstream navItemStyles.selected), without opting out of forcing.
                 el = el
                     .bg(t.color.neutral)
+                    .forced_text_color(gpui::SystemColor::HighlightText)
                     .font_weight(FontWeight::MEDIUM)
-                    .aria_current(AriaCurrent::Page);
+                    .aria_current(AriaCurrent::Page)
+                    .relative()
+                    .children(forced.then(|| {
+                        // The Highlight fill in a layer under the row's content
+                        // (`crate::status::forced_fill`).
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .rounded(t.radius.element)
+                            .forced_color_adjust_none()
+                            .forced_bg(gpui::SystemColor::Highlight)
+                    }));
             } else if !self.disabled {
                 el = el.hover(move |s| s.bg(hover));
             }
@@ -268,7 +289,7 @@ impl RenderOnce for SideNavItem {
                 .size(element)
                 .aria_label(self.label.clone())
                 .aria_disabled(self.disabled)
-                .child(Icon::new(icon).size(IconSize::Sm).color(icon_color));
+                .child(icon.render(IconSize::Sm, icon_color, window, cx));
             square = square.children(ring(window));
             if has_children {
                 let flyout = PopoverController::new(
@@ -278,6 +299,7 @@ impl RenderOnce for SideNavItem {
                 );
                 let (show, toggle) = (flyout.clone(), flyout.clone());
                 let square = square
+                    .forced_color_role(gpui::ForcedColorRole::Button)
                     .role(Role::Button)
                     .on_hover(move |over, window, cx| {
                         if *over {
@@ -336,6 +358,11 @@ impl RenderOnce for SideNavItem {
                 .into_any_element();
             }
             let square = square
+                .forced_color_role(if self.href.is_some() {
+                    gpui::ForcedColorRole::Link
+                } else {
+                    gpui::ForcedColorRole::Button
+                })
                 .role(if self.href.is_some() {
                     Role::Link
                 } else {
@@ -382,18 +409,28 @@ impl RenderOnce for SideNavItem {
         };
         let has_primary = self.href.is_some() || self.on_click.is_some();
         let independent = collapsible && has_primary;
-        let chevron = |expanded: bool| {
+        // The chevron turns half a turn as the group opens, over `--duration-fast` (at once
+        // under reduced motion, upstream `expandChevron`).
+        let chevron_turn = crate::motion::transition(
+            format!("{:?}-chevron", self.id),
+            !item_collapsed,
+            t.duration.fast,
+            t.ease.standard,
+            window,
+            cx,
+        );
+        let chevron = |_expanded: bool| {
             let icon = Icon::new("chevronDown")
                 .size(IconSize::Sm)
-                .color(IconColor::Inherit);
-            let el = div()
+                .color(IconColor::Inherit)
+                .rotation(std::f32::consts::PI * chevron_turn);
+            div()
                 .flex()
                 .flex_none()
                 .items_center()
                 .justify_center()
                 .w(t.spacing.s6)
-                .child(icon);
-            if expanded { el.scale_xy(1., -1.) } else { el }
+                .child(icon)
         };
         // FR3-FR4: the indent is inside the row and part of its target.
         let indent = t.spacing.s6.to_pixels(rem) * depth as f32;
@@ -401,8 +438,13 @@ impl RenderOnce for SideNavItem {
             .track_focus(&focus)
             .relative()
             .w_full()
-            .pr(pad)
-            .pl(pad.to_pixels(rem) + indent)
+            .padding_end(dir, pad)
+            .padding_start(dir, pad.to_pixels(rem) + indent)
+            .forced_color_role(if self.href.is_some() {
+                gpui::ForcedColorRole::Link
+            } else {
+                gpui::ForcedColorRole::Button
+            })
             .role(if self.href.is_some() {
                 Role::Link
             } else {
@@ -410,7 +452,7 @@ impl RenderOnce for SideNavItem {
             })
             .aria_label(self.label.clone())
             .aria_disabled(self.disabled)
-            .children(icon_name.map(|i| Icon::new(i).size(IconSize::Sm).color(icon_color)))
+            .children(icon_name.map(|i| i.render(IconSize::Sm, icon_color, window, cx)))
             .child(
                 div()
                     .flex_1()
@@ -488,10 +530,10 @@ impl RenderOnce for SideNavItem {
             });
             div()
                 .absolute()
-                .right(pad)
+                .inset_end(dir, pad)
                 .top_0()
                 .bottom_0()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s1)
                 .children(toggle_button)

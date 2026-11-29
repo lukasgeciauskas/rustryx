@@ -9,19 +9,33 @@ use rustryx_theme::current;
 /// Upstream `MediaIconName`: one media glyph.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MediaIconName {
+    /// Play.
     Play,
+    /// Pause.
     Pause,
+    /// Replay.
     Replay,
+    /// Skip back.
     SkipBack,
+    /// Skip forward.
     SkipForward,
+    /// Volume high.
     VolumeHigh,
+    /// Volume low.
     VolumeLow,
+    /// Volume off.
     VolumeOff,
+    /// Enter fullscreen.
     FullscreenEnter,
+    /// Exit fullscreen.
     FullscreenExit,
+    /// Captions.
     Captions,
+    /// Previous track.
     PreviousTrack,
+    /// Next track.
     NextTrack,
+    /// Audio file.
     AudioFile,
 }
 

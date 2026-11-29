@@ -52,9 +52,13 @@ pub fn use_snap_paging(pages: SnapPagingPages) -> SnapPaging {
 /// Upstream `hasSnap`: off, native snap, or snap paging (FR5).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CarouselSnap {
+    /// No snapping. The default.
     #[default]
     Off,
+    /// The scroller snaps to the items' snap stops.
     Native,
+    /// Snap paging: the scroller moves a page of snap stops at a time (upstream
+    /// `useSnapPaging`).
     Paging(SnapPaging),
 }
 
@@ -89,10 +93,12 @@ struct Wiring {
 pub struct CarouselHandle(Rc<RefCell<Wiring>>);
 
 impl CarouselHandle {
+    /// A handle not attached to a Carousel yet; give it to one with `handle`.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Upstream `scrollNext`: scrolls forward by one step.
     pub fn scroll_next(&self, window: &mut Window, cx: &mut App) {
         let step = self.0.borrow().step.clone();
         if let Some(step) = step {
@@ -100,6 +106,7 @@ impl CarouselHandle {
         }
     }
 
+    /// Upstream `scrollPrev`: scrolls back by one step.
     pub fn scroll_prev(&self, window: &mut Window, cx: &mut App) {
         let step = self.0.borrow().step.clone();
         if let Some(step) = step {
@@ -107,6 +114,7 @@ impl CarouselHandle {
         }
     }
 
+    /// Upstream `scrollTo`: scrolls to the item at `index`.
     pub fn scroll_to(&self, index: usize, window: &mut Window, cx: &mut App) {
         let to = self.0.borrow().to_index.clone();
         if let Some(to) = to {
@@ -114,10 +122,12 @@ impl CarouselHandle {
         }
     }
 
+    /// Upstream `canScrollNext`: whether there is more to scroll forward to.
     pub fn can_scroll_next(&self) -> bool {
         self.0.borrow().can.1
     }
 
+    /// Upstream `canScrollPrev`: whether there is more to scroll back to.
     pub fn can_scroll_prev(&self) -> bool {
         self.0.borrow().can.0
     }
@@ -140,6 +150,10 @@ struct CarouselState {
     /// The edge button a keyboard pressed, for the focus handoff (FR2, FR3).
     pressed: Option<bool>,
     can: Option<(bool, bool)>,
+    /// Right to left: the row starts at its right edge, as upstream's `rtlSign` reads it.
+    rtl: bool,
+    /// The scroll end and direction last laid out, to keep the row's place from its start.
+    last_end: Option<(f32, bool)>,
 }
 
 /// Upstream `Carousel`.
@@ -159,6 +173,7 @@ pub struct Carousel {
 }
 
 impl Carousel {
+    /// An empty carousel with this element id.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Carousel {
             id: id.into(),
@@ -236,32 +251,53 @@ impl Styled for Carousel {
     }
 }
 
-/// The row's position (0 at the start), its end, and its stops.
+/// A logical position (0 at the row's start edge) from a physical one (0 at its left), and
+/// back: right to left the start is the right edge, as upstream's `rtlSign` reads it.
+fn logical(x: f32, end: f32, rtl: bool) -> f32 {
+    if rtl { end - x } else { x }
+}
+
+/// The row's position (0 at the start), its end, and its stops, all logical.
 fn geometry(state: &CarouselState, padding: f32) -> (f32, f32, Vec<f32>, f32, f32) {
     let port = state.scroll.bounds();
-    let at = -f32::from(state.scroll.offset().x);
+    let physical = -f32::from(state.scroll.offset().x);
     let end = f32::from(state.scroll.max_offset().x);
+    let width = f32::from(port.size.width);
     let items = state.items.borrow();
-    let starts: Vec<f32> = items
-        .iter()
-        .map(|b| f32::from(b.left() - port.left()) + at)
-        .collect();
+    let starts: Vec<f32> = if state.rtl {
+        // Right to left the items are drawn reversed, and each starts at its right edge.
+        items
+            .iter()
+            .rev()
+            .map(|b| end + width - (f32::from(b.right() - port.left()) + physical))
+            .collect()
+    } else {
+        items
+            .iter()
+            .map(|b| f32::from(b.left() - port.left()) + physical)
+            .collect()
+    };
     let item = items.first().map_or(0., |b| f32::from(b.size.width));
     (
-        at,
+        logical(physical, end, state.rtl),
         end,
         snap_stops(&starts, padding, end),
-        f32::from(port.size.width),
+        width,
         item,
     )
 }
 
-/// Glides the row to `to` (at once under reduced motion).
+/// Glides the row to the logical position `to` (at once under reduced motion).
 fn glide(state: &gpui::Entity<CarouselState>, to: f32, window: &mut Window, cx: &mut App) {
     let now = cx.background_executor().now();
-    let (scroll, at) = {
+    let (scroll, at, to) = {
         let s = state.read(cx);
-        (s.scroll.clone(), -f32::from(s.scroll.offset().x))
+        let end = f32::from(s.scroll.max_offset().x);
+        (
+            s.scroll.clone(),
+            -f32::from(s.scroll.offset().x),
+            logical(to, end, s.rtl),
+        )
     };
     if prefers_reduced_motion(cx) {
         scroll.set_offset(point(px(-to), scroll.offset().y));
@@ -287,8 +323,16 @@ fn settle(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let (at, _end, stops, width, _) = geometry(state.read(cx), pad);
-    let velocity = release.map_or(0., |(_, v)| v as f32);
+    let (at, end, stops, width, _) = geometry(state.read(cx), pad);
+    // The gesture is tracked physically; its start and velocity read logically.
+    let rtl = state.read(cx).rtl;
+    let release = release.map(|(start, v)| {
+        (
+            logical(start, end, rtl),
+            if rtl { -(v as f32) } else { v as f32 },
+        )
+    });
+    let velocity = release.map_or(0., |(_, v)| v);
     let projected = at + velocity * 0.25;
     let to = match (snap, release) {
         (CarouselSnap::Paging(paging), Some((start, _))) => {
@@ -328,8 +372,34 @@ impl RenderOnce for Carousel {
                 gesture: None,
                 pressed: None,
                 can: None,
+                rtl: false,
+                last_end: None,
             },
         );
+        // Right to left the row opens at its start, the right edge, and keeps its place from
+        // there as its content changes, as a browser's right-to-left scroller does.
+        let rtl = dir.is_rtl();
+        state.update(cx, |s, _| {
+            let end = f32::from(s.scroll.max_offset().x);
+            let physical = -f32::from(s.scroll.offset().x);
+            let y = s.scroll.offset().y;
+            if end > 0. {
+                let to = match s.last_end {
+                    None if rtl => Some(end),
+                    Some((_, was_rtl)) if was_rtl != rtl => Some(end - physical),
+                    Some((last, true)) if rtl && (last - end).abs() > 0.5 => {
+                        Some(physical + end - last)
+                    }
+                    _ => None,
+                };
+                if let Some(to) = to {
+                    s.scroll.set_offset(point(px(-to.clamp(0., end)), y));
+                    s.glide = None;
+                }
+                s.last_end = Some((end, rtl));
+            }
+            s.rtl = rtl;
+        });
         let padding = self.padding.map_or(px(0.), |p| p.token(&t).to_pixels(rem));
         let pad = f32::from(padding);
 
@@ -420,13 +490,24 @@ impl RenderOnce for Carousel {
             let state = state.clone();
             Rc::new(move |index, window, cx| {
                 let (at, end, stops, _, _) = geometry(state.read(cx), pad);
+                let _ = at;
                 let start = {
                     let s = state.read(cx);
                     let port = s.scroll.bounds();
+                    let physical = -f32::from(s.scroll.offset().x);
+                    let width = f32::from(port.size.width);
                     let items = s.items.borrow();
-                    items
-                        .get(index.min(items.len().saturating_sub(1)))
-                        .map(|b| f32::from(b.left() - port.left()) + at - pad)
+                    let last = items.len().saturating_sub(1);
+                    let i = index.min(last);
+                    // Right to left the items are drawn reversed.
+                    let drawn = if s.rtl { last - i } else { i };
+                    items.get(drawn).map(|b| {
+                        if s.rtl {
+                            end + width - (f32::from(b.right() - port.left()) + physical) - pad
+                        } else {
+                            f32::from(b.left() - port.left()) + physical - pad
+                        }
+                    })
                 };
                 if let Some(start) = start {
                     let to = if snap == CarouselSnap::Off {
@@ -552,32 +633,43 @@ impl RenderOnce for Carousel {
             .px(padding)
             .role(Role::Group)
             .aria_label(label.clone())
-            .children(self.children.into_iter().enumerate().map(|(i, child)| {
-                let items = items.clone();
-                let selector = format!("{}-item-{i}", self.id);
-                div()
-                    .id(ElementId::Name(format!("{}-item-{i}", self.id).into()))
-                    .debug_selector(move || selector)
-                    .relative()
-                    .flex()
-                    .flex_none()
-                    .role(Role::Group)
-                    .aria_label(i18n.format(
-                        "@astryx.carousel.slideLabel",
-                        &[("current", (i + 1).into()), ("total", total.into())],
-                    ))
-                    .child(child)
-                    .child(
-                        canvas(
-                            move |bounds, _, _| items.borrow_mut().push(bounds),
-                            |_, _, _, _| {},
+            .children(
+                {
+                    let mut slides: Vec<_> = self.children.into_iter().enumerate().collect();
+                    // Right to left the row runs from the right: its first slide on the right.
+                    if rtl {
+                        slides.reverse();
+                    }
+                    slides
+                }
+                .into_iter()
+                .map(|(i, child)| {
+                    let items = items.clone();
+                    let selector = format!("{}-item-{i}", self.id);
+                    div()
+                        .id(ElementId::Name(format!("{}-item-{i}", self.id).into()))
+                        .debug_selector(move || selector)
+                        .relative()
+                        .flex()
+                        .flex_none()
+                        .role(Role::Group)
+                        .aria_label(i18n.format(
+                            "@astryx.carousel.slideLabel",
+                            &[("current", (i + 1).into()), ("total", total.into())],
+                        ))
+                        .child(child)
+                        .child(
+                            canvas(
+                                move |bounds, _, _| items.borrow_mut().push(bounds),
+                                |_, _, _, _| {},
+                            )
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .size_full(),
                         )
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .size_full(),
-                    )
-            }));
+                }),
+            );
         theme.refine(
             scroller.style(),
             "carousel-scroller",
@@ -626,6 +718,9 @@ impl RenderOnce for Carousel {
         // FR1, FR4: the edge buttons; one that ran out is hidden and takes no tab stop.
         let buttons = self.buttons.then(|| {
             let pill = |end_side: bool, can: bool| {
+                // The start button sits on the start side (the right, right to left) and
+                // its chevron mirrors with it.
+                let on_left = end_side == rtl;
                 let size = t.size.element_md;
                 let gutter = px(4.);
                 let el = div()
@@ -635,18 +730,23 @@ impl RenderOnce for Carousel {
                     .rounded_full()
                     .bg(t.color.background_popover)
                     .shadow_token(&t.shadow.med)
-                    .when(!end_side, |d| d.ml(gutter))
-                    .when(end_side, |d| d.mr(gutter));
+                    .when(on_left, |d| d.ml(gutter))
+                    .when(!on_left, |d| d.mr(gutter));
                 if !can {
                     return el.opacity(0.).size(size).into_any_element();
                 }
                 let selector = format!("{}-{}", self.id, if end_side { "next" } else { "prev" });
                 let el = el.debug_selector(move || selector);
                 let (state, step) = (state.clone(), step.clone());
-                let (label, icon) = if end_side {
-                    (i18n.t("@astryx.carousel.scrollRight"), "chevronRight")
+                let label = if end_side {
+                    i18n.t("@astryx.carousel.scrollRight")
                 } else {
-                    (i18n.t("@astryx.carousel.scrollLeft"), "chevronLeft")
+                    i18n.t("@astryx.carousel.scrollLeft")
+                };
+                let icon = if on_left {
+                    "chevronLeft"
+                } else {
+                    "chevronRight"
                 };
                 el.child(
                     IconButton::new(
@@ -676,8 +776,11 @@ impl RenderOnce for Carousel {
                 .flex()
                 .items_center()
                 .justify_between()
-                .child(pill(false, can_start))
-                .child(pill(true, can_end))
+                .children(if rtl {
+                    [pill(true, can_end), pill(false, can_start)]
+                } else {
+                    [pill(false, can_start), pill(true, can_end)]
+                })
         });
 
         // The wheel listener runs in the capture phase, before the row's own scrolling,

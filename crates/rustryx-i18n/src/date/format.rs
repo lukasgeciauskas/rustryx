@@ -40,19 +40,28 @@ mod generated {
 /// 'long'` option values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Width {
+    /// As a number (`3`).
     Numeric,
+    /// The narrowest name (`M`).
     Narrow,
+    /// An abbreviated name (`Mar`).
     Short,
+    /// The full name (`March`).
     Long,
 }
 
 /// The fields a date is written with, upstream's `Intl.DateTimeFormatOptions`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct DateStyle {
+    /// Whether the year is written.
     pub year: bool,
+    /// How the month is written, if at all.
     pub month: Option<Width>,
+    /// Whether the day of the month is written.
     pub day: bool,
+    /// How the weekday is written, if at all.
     pub weekday: Option<Width>,
+    /// How the era is written, if at all.
     pub era: Option<Width>,
 }
 
@@ -172,25 +181,40 @@ impl DateStyle {
 /// `Intl.DateTimeFormatPart` types.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PartKind {
+    /// Text between the fields, such as a separator.
     Literal,
+    /// The era.
     Era,
+    /// The year.
     Year,
+    /// The Gregorian year a lunisolar year relates to.
     RelatedYear,
+    /// A cyclic year's name.
     YearName,
+    /// The month.
     Month,
+    /// The day of the month.
     Day,
+    /// The weekday.
     Weekday,
+    /// AM or PM, or a day period such as "in the morning".
     DayPeriod,
+    /// The hour.
     Hour,
+    /// The minute.
     Minute,
+    /// The second.
     Second,
+    /// The time zone's name.
     TimeZoneName,
 }
 
 /// One piece of formatted date text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DatePart {
+    /// What the piece is.
     pub kind: PartKind,
+    /// Its text.
     pub value: String,
 }
 

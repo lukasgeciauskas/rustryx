@@ -42,8 +42,11 @@ use super::types::{
 /// may still do natively on a recognizer's view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NativeTouchBehavior {
+    /// Whether the platform may pan horizontally.
     pub pan_x: bool,
+    /// Whether it may pan vertically.
     pub pan_y: bool,
+    /// Whether it may pinch-zoom.
     pub pinch_zoom: bool,
     /// Double-tap to zoom.
     pub double_tap_zoom: bool,
@@ -69,11 +72,17 @@ pub const MANIPULATION: NativeTouchBehavior = NativeTouchBehavior {
 /// (`architecture:react-component-runtime` INV13).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RecognizerKind {
+    /// A tap.
     Tap,
+    /// A long press.
     LongPress,
+    /// A pan.
     Pan,
+    /// A pan from a screen edge.
     ScreenEdgePan,
+    /// A swipe.
     Swipe,
+    /// A pinch.
     Pinch,
 }
 
@@ -95,24 +104,33 @@ impl RecognizerKind {
 /// (upstream `RecognizerFamily`, a brand a subclass inherits).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RecognizerFamily {
+    /// Taps.
     Tap,
+    /// Long presses.
     LongPress,
+    /// Pans (including edge pans and swipes).
     Pan,
+    /// Pinches.
     Pinch,
 }
 
 /// A pan's direction rule for a translation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PanVerdict {
+    /// The pan begins.
     Begin,
+    /// The touches are not a pan.
     Fail,
+    /// Undecided: keep watching.
     Wait,
 }
 
 /// A recognition waiting for a failure requirement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PendingRecognition {
+    /// The gesture began.
     Began,
+    /// The gesture ended.
     Ended,
 }
 
@@ -234,6 +252,7 @@ pub trait RecognizerBehavior: AsAny {
         _event: &GestureEventContext,
     ) {
     }
+    /// Touches moved.
     fn touches_moved(
         &mut self,
         _r: &AnyRecognizer,
@@ -306,7 +325,9 @@ pub trait RecognizerBehavior: AsAny {
 
 /// Upcasting to `Any`, implemented for every type.
 pub trait AsAny: Any {
+    /// This value, as `Any`.
     fn as_any(&self) -> &dyn Any;
+    /// This value, as mutable `Any`.
     fn as_any_mut(&mut self) -> &mut dyn Any;
 }
 
@@ -395,6 +416,7 @@ pub struct AnyRecognizer(Rc<Node<dyn RecognizerBehavior>>);
 pub struct WeakRecognizer(Weak<Node<dyn RecognizerBehavior>>);
 
 impl WeakRecognizer {
+    /// The recognizer, if it still exists.
     pub fn upgrade(&self) -> Option<AnyRecognizer> {
         self.0.upgrade().map(AnyRecognizer)
     }
@@ -577,10 +599,12 @@ impl AnyRecognizer {
         self.0.id
     }
 
+    /// Its name, for debugging.
     pub fn name(&self) -> String {
         self.base().name.clone()
     }
 
+    /// Names it.
     pub fn set_name(&self, name: impl Into<String>) {
         self.base_mut().name = name.into();
     }
@@ -595,62 +619,77 @@ impl AnyRecognizer {
         self.0.family
     }
 
+    /// Its state.
     pub fn state(&self) -> GestureState {
         self.base().state
     }
 
+    /// Whether it is discrete (it ends without changing).
     pub fn is_discrete(&self) -> bool {
         self.0.discrete
     }
 
+    /// Whether it is enabled.
     pub fn is_enabled(&self) -> bool {
         self.base().is_enabled
     }
 
+    /// Upstream `cancelsTouchesInView`.
     pub fn cancels_touches_in_view(&self) -> bool {
         self.base().cancels_touches_in_view
     }
 
+    /// Sets `cancelsTouchesInView`.
     pub fn set_cancels_touches_in_view(&self, value: bool) {
         self.base_mut().cancels_touches_in_view = value;
     }
 
+    /// Upstream `delaysTouchesBegan`.
     pub fn delays_touches_began(&self) -> bool {
         self.base().delays_touches_began
     }
 
+    /// Sets `delaysTouchesBegan`.
     pub fn set_delays_touches_began(&self, value: bool) {
         self.base_mut().delays_touches_began = value;
     }
 
+    /// Upstream `delaysTouchesEnded`.
     pub fn delays_touches_ended(&self) -> bool {
         self.base().delays_touches_ended
     }
 
+    /// Sets `delaysTouchesEnded`.
     pub fn set_delays_touches_ended(&self, value: bool) {
         self.base_mut().delays_touches_ended = value;
     }
 
+    /// The pointer types it accepts; `None` accepts all.
     pub fn allowed_pointer_types(&self) -> Option<Vec<PointerKind>> {
         self.base().allowed_pointer_types.clone()
     }
 
+    /// Sets the pointer types it accepts.
     pub fn set_allowed_pointer_types(&self, kinds: Option<Vec<PointerKind>>) {
         self.base_mut().allowed_pointer_types = kinds;
     }
 
+    /// The scroll types it accepts.
     pub fn allowed_scroll_types(&self) -> Vec<ScrollType> {
         self.base().allowed_scroll_types.clone()
     }
 
+    /// Whether it accepts `scroll_type`.
     pub fn allows_scroll_type(&self, scroll_type: ScrollType) -> bool {
         self.base().allowed_scroll_types.contains(&scroll_type)
     }
 
+    /// Upstream `requiresExclusiveTouchType`.
     pub fn requires_exclusive_touch_type(&self) -> bool {
         self.base().requires_exclusive_touch_type
     }
 
+    /// Sets `requiresExclusiveTouchType`.
     pub fn set_requires_exclusive_touch_type(&self, value: bool) {
         self.base_mut().requires_exclusive_touch_type = value;
     }
@@ -671,6 +710,7 @@ impl AnyRecognizer {
         self.base().view
     }
 
+    /// Attaches it to `view`, or detaches it.
     pub fn set_view(&self, view: Option<ViewKey>) {
         self.base_mut().view = view;
     }
@@ -990,6 +1030,7 @@ impl AnyRecognizer {
         }
     }
 
+    /// Cancels its timer.
     pub fn clear_timer(&self) {
         if let Some(arena) = self.arena() {
             arena.clear_timer(self);

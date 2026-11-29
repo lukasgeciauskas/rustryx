@@ -102,6 +102,8 @@ pub struct Timer {
 }
 
 impl Timer {
+    /// A timer with this element id and no start time, showing the elapsed format in supporting
+    /// text.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Timer {
             id: id.into(),
@@ -191,6 +193,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Timestamp`: its upstream props mapped to the Rust API, and its example.
 pub const TIMESTAMP_DOC: ComponentDoc = ComponentDoc {
     name: "Timestamp",
     rust_type: "rustryx::components::time::Timestamp",
@@ -211,6 +214,7 @@ pub const TIMESTAMP_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Timer`: its upstream props mapped to the Rust API, and its example.
 pub const TIMER_DOC: ComponentDoc = ComponentDoc {
     name: "Timer",
     rust_type: "rustryx::components::time::Timer",

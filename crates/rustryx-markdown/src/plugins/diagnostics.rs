@@ -138,8 +138,11 @@ impl fmt::Display for DiagnosticCode {
 pub struct PluginDiagnostic {
     /// The plugin's name ([`CONFIGURATION_PLUGIN`] when none is to blame).
     pub plugin: String,
+    /// The phase that failed.
     pub phase: PluginPhase,
+    /// What went wrong.
     pub code: DiagnosticCode,
+    /// How severe it is.
     pub severity: DiagnosticSeverity,
 }
 

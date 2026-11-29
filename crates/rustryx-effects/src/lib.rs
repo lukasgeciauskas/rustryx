@@ -7,6 +7,8 @@
 //! - [`fade`]: edge fades, upstream's `mask-image` on scroll regions.
 //! - [`shape`]: polygons, upstream's `clip-path: polygon(..)`.
 
+#![deny(missing_docs)]
+
 pub mod fade;
 pub mod gradient;
 pub mod shape;

@@ -19,17 +19,26 @@ pub type ScheduleDate = Instant;
 /// An event's color (upstream `ScheduleEventColor`, Token's colors but `default`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ScheduleEventColor {
+    /// Red.
     Red,
+    /// Orange.
     Orange,
+    /// Yellow.
     Yellow,
+    /// Green.
     Green,
+    /// Teal.
     Teal,
+    /// Cyan.
     Cyan,
     /// The color of an event whose category matches no entry.
     #[default]
     Blue,
+    /// Purple.
     Purple,
+    /// Pink.
     Pink,
+    /// Gray.
     Gray,
 }
 
@@ -58,9 +67,19 @@ impl ScheduleCategory {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum EventTimes {
     /// A date-only event from its first to its last day, both included.
-    Day { start: PlainDate, end: PlainDate },
+    Day {
+        /// The first day.
+        start: PlainDate,
+        /// The last day.
+        end: PlainDate,
+    },
     /// A timed event from its start to its end instant.
-    Instant { start: Instant, end: Instant },
+    Instant {
+        /// When it starts.
+        start: Instant,
+        /// When it ends.
+        end: Instant,
+    },
 }
 
 /// One event (upstream `CalendarEvent`: `CalendarDayEvent` or `CalendarInstantEvent`, with
@@ -287,7 +306,9 @@ pub struct ScheduleHeaderContent {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SchedulePluginPosition {
     #[default]
+    /// Before the views.
     Start,
+    /// After the views.
     End,
 }
 

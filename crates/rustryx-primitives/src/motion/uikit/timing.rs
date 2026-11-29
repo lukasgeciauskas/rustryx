@@ -24,7 +24,9 @@ pub mod press {
 /// `reducedMotionCrossFade`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CrossFade {
+    /// How long it takes, in milliseconds.
     pub duration_ms: f64,
+    /// Its timing curve.
     pub curve: BezierPoints,
 }
 

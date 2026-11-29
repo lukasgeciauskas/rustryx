@@ -20,9 +20,12 @@ use crate::doc::{ComponentDoc, PropMapping, RustApi};
 /// Upstream `Code` `color`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CodeColor {
+    /// The primary text color. The default.
     #[default]
     Primary,
+    /// The secondary text color.
     Secondary,
+    /// The surrounding text color.
     Inherit,
 }
 
@@ -244,7 +247,9 @@ impl RenderOnce for Kbd {
                 .font_weight(t.font.weight.medium)
                 .child(key_display(key, apple, &i18n))
         });
+        // The keys run in the reading direction (upstream's inline-flex wrapper).
         let mut el = div()
+            .flex_row_logical(use_direction(cx))
             .inline_flex()
             .flex_none()
             .items_center()
@@ -275,6 +280,7 @@ pub struct Blockquote {
 }
 
 impl Blockquote {
+    /// An empty quote with no attribution.
     pub fn new() -> Self {
         Blockquote {
             cite: None,
@@ -319,6 +325,7 @@ impl RenderOnce for Blockquote {
             .border_start(dir, t.spacing.s0_5)
             .border_color(t.color.border_emphasized)
             .padding_start(dir, t.spacing.s4)
+            .text_start(dir)
             .text_color(t.color.text_secondary);
         theme.refine(el.style(), "blockquote", &[], None);
         el.style().refine(&self.style);
@@ -337,6 +344,7 @@ impl RenderOnce for Blockquote {
 /// Upstream `CitationSource`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CitationSource {
+    /// The source's title, shown in the citation.
     pub title: Option<SharedString>,
     /// Opened through the link handler when the citation is clicked.
     pub url: Option<SharedString>,
@@ -502,6 +510,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Code`: its upstream props mapped to the Rust API, and its example.
 pub const CODE_DOC: ComponentDoc = ComponentDoc {
     name: "Code",
     rust_type: "rustryx::components::content::Code",
@@ -521,6 +530,7 @@ pub const CODE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Kbd`: its upstream props mapped to the Rust API, and its example.
 pub const KBD_DOC: ComponentDoc = ComponentDoc {
     name: "Kbd",
     rust_type: "rustryx::components::content::Kbd",
@@ -534,6 +544,7 @@ pub const KBD_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Blockquote`: its upstream props mapped to the Rust API, and its example.
 pub const BLOCKQUOTE_DOC: ComponentDoc = ComponentDoc {
     name: "Blockquote",
     rust_type: "rustryx::components::content::Blockquote",
@@ -545,6 +556,7 @@ pub const BLOCKQUOTE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Citation`: its upstream props mapped to the Rust API, and its example.
 pub const CITATION_DOC: ComponentDoc = ComponentDoc {
     name: "Citation",
     rust_type: "rustryx::components::content::Citation",

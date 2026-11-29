@@ -46,6 +46,7 @@ pub enum ListEdge {
 }
 
 impl ListEdge {
+    /// The upstream name of the edge: `padded`, `flush`, `outset` or `bleed`.
     pub fn as_str(self) -> &'static str {
         match self {
             ListEdge::Padded => "padded",
@@ -59,15 +60,19 @@ impl ListEdge {
 /// Upstream `listStyle`: the rows' markers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ListStyle {
+    /// No markers. The default.
     #[default]
     None,
+    /// Filled bullets.
     Disc,
     /// Numbers, from `start`.
     Decimal,
+    /// Hollow bullets.
     Circle,
 }
 
 impl ListStyle {
+    /// The upstream name of the style: `none`, `disc`, `decimal` or `circle`.
     pub fn as_str(self) -> &'static str {
         match self {
             ListStyle::None => "none",
@@ -83,11 +88,17 @@ impl ListStyle {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[allow(dead_code)]
 pub enum ListMarker {
+    /// A filled bullet.
     Disc,
+    /// A hollow bullet.
     Circle,
+    /// A filled square.
     Square,
+    /// A number.
     Decimal,
+    /// A lowercase letter.
     LowerAlpha,
+    /// A lowercase Roman numeral.
     LowerRoman,
 }
 
@@ -141,7 +152,9 @@ pub type TaskToggleFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[allow(dead_code)]
 pub struct ListTask {
+    /// Whether the task is done.
     pub checked: bool,
+    /// The checkbox's accessible label.
     pub label: SharedString,
 }
 
@@ -159,6 +172,9 @@ pub(crate) struct ListContext {
     pub number_column: Option<Pixels>,
     pub marker: Option<ListMarker>,
     pub task: Option<ListTask>,
+    /// Upstream `isOutsideNumberColumns`: a numbered row keeps its counter beside its
+    /// own text instead of in the shared column (a row reading against its list).
+    pub outside_number_columns: bool,
     /// A reorderable list's session (AST-103).
     pub reorder: Option<crate::reorderable::session::ReorderCx>,
 }
@@ -172,10 +188,25 @@ pub fn list_marker_scope(
     child: impl IntoElement,
     cx: &App,
 ) -> AnyElement {
+    list_marker_scope_outside(marker, task, false, child, cx)
+}
+
+/// [`list_marker_scope`] with upstream's `isOutsideNumberColumns`: with `outside`, a
+/// numbered row keeps its counter beside its own text instead of in the list's shared
+/// column, so its text never widens the column for the other rows (Markdown's item that
+/// reads against its list).
+pub fn list_marker_scope_outside(
+    marker: ListMarker,
+    task: Option<ListTask>,
+    outside: bool,
+    child: impl IntoElement,
+    cx: &App,
+) -> AnyElement {
     match use_context::<ListContext>(cx) {
         Some(mut ctx) => {
             ctx.marker = Some(marker);
             ctx.task = task;
+            ctx.outside_number_columns = outside;
             provide(ctx, child).into_any_element()
         }
         None => child.into_any_element(),
@@ -228,6 +259,7 @@ pub struct List {
 }
 
 impl List {
+    /// An empty list with this element id.
     pub fn new(id: impl Into<ElementId>) -> Self {
         List {
             id: id.into(),
@@ -631,6 +663,7 @@ impl RenderOnce for List {
             number_column,
             marker: None,
             task: None,
+            outside_number_columns: false,
             reorder,
         };
         let list = provide(context, list.children(rows).children(overlay)).into_any_element();

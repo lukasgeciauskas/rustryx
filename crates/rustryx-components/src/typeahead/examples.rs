@@ -18,6 +18,7 @@ fn people() -> Vec<SearchItem> {
     ]
 }
 
+/// Builds the Typeahead examples: part of the gallery's Collections page, and the doc example.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let assignee = window.use_keyed_state("typeahead-assignee", cx, |_, _| {

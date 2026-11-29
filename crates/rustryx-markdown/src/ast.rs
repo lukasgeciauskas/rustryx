@@ -12,17 +12,22 @@ pub type DataValue = serde_json::Value;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Point {
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// The 1-based line.
     pub line: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// The 1-based column.
     pub column: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// The 0-based offset in the source.
     pub offset: Option<usize>,
 }
 
 /// Upstream `MarkdownAstPosition`: where a node starts and ends in the source.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Position {
+    /// Where the node starts.
     pub start: Point,
+    /// Where it ends.
     pub end: Point,
 }
 
@@ -45,13 +50,19 @@ impl Position {
 /// Upstream `MarkdownAstExtensionNode`: a plugin's node.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ExtensionNode {
+    /// The name of the plugin that recognized it.
     pub plugin: String,
+    /// The node's name within the plugin.
     pub name: String,
+    /// The data its renderer reads.
     pub data: DataValue,
+    /// Whether it is inline or a block.
     pub display: ExtensionDisplay,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Its exact source text, when it came from source.
     pub source: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
 }
 
@@ -66,15 +77,19 @@ impl ExtensionNode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ExtensionDisplay {
+    /// Inside a line of text.
     Inline,
+    /// A block of its own.
     Block,
 }
 
 /// A node with a string value: `text`, `inlineCode`, `inlineMath` and block `math`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Literal {
+    /// The text.
     pub value: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -84,8 +99,10 @@ pub struct Literal {
 /// A phrasing parent: `strong`, `emphasis` and `delete`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Parent {
+    /// Its inline content.
     pub children: Vec<Phrasing>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -95,9 +112,12 @@ pub struct Parent {
 /// Upstream `MarkdownAstLink`. An unsafe destination is the empty string.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Link {
+    /// The destination.
     pub url: String,
+    /// Its inline content.
     pub children: Vec<Phrasing>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -107,9 +127,12 @@ pub struct Link {
 /// Upstream `MarkdownAstImage`, inline or as a block of its own.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Image {
+    /// The image's URL.
     pub url: String,
+    /// Its alternative text.
     pub alt: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -120,8 +143,10 @@ pub struct Image {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Citation {
+    /// The cited source's id.
     pub source_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -132,6 +157,7 @@ pub struct Citation {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Void {
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -142,15 +168,25 @@ pub struct Void {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Phrasing {
+    /// An mdast `text` node.
     Text(Literal),
+    /// An mdast `strong` node.
     Strong(Parent),
+    /// An mdast `emphasis` node.
     Emphasis(Parent),
+    /// An mdast `delete` node.
     Delete(Parent),
+    /// An mdast `inlineCode` node.
     InlineCode(Literal),
+    /// An mdast `inlineMath` node.
     InlineMath(Literal),
+    /// An mdast `link` node.
     Link(Link),
+    /// An mdast `image` node.
     Image(Image),
+    /// An mdast `citation` node.
     Citation(Citation),
+    /// An mdast `break` node.
     Break(Void),
     /// An extension node whose `display` is `inline`.
     Extension(ExtensionNode),
@@ -161,8 +197,10 @@ pub enum Phrasing {
 pub struct Heading {
     /// 1 to 6.
     pub depth: u8,
+    /// Its inline content.
     pub children: Vec<Phrasing>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -215,8 +253,10 @@ impl std::fmt::Debug for HeadingIdentity {
 /// Upstream `MarkdownAstParagraph` (and the content of a table cell).
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Paragraph {
+    /// Its inline content.
     pub children: Vec<Phrasing>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -229,9 +269,12 @@ pub struct Code {
     /// The info string's first word; `null` in JSON when the fence names none.
     pub lang: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// The rest of the fence's info string after the language.
     pub meta: Option<String>,
+    /// The code.
     pub value: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -278,8 +321,10 @@ impl Code {
 /// Upstream `MarkdownAstBlockquote`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Blockquote {
+    /// Its blocks.
     pub children: Vec<Block>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -291,9 +336,12 @@ pub struct Blockquote {
 #[serde(tag = "type", rename = "listItem")]
 pub struct ListItem {
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// For a task item, whether it is checked.
     pub checked: Option<bool>,
+    /// Its blocks.
     pub children: Vec<Block>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -303,16 +351,21 @@ pub struct ListItem {
 /// Upstream `MarkdownAstList`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct List {
+    /// Whether it is numbered.
     pub ordered: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// The first number of a numbered list.
     pub start: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Whether it is loose (blank lines between items).
     pub spread: Option<bool>,
     /// `.` or `)`, on ordered lists.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delimiter: Option<char>,
+    /// Its items.
     pub children: Vec<ListItem>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -357,8 +410,11 @@ impl std::fmt::Debug for ListMarkerShape {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum TableAlign {
+    /// Left aligned.
     Left,
+    /// Centered.
     Center,
+    /// Right aligned.
     Right,
 }
 
@@ -366,8 +422,10 @@ pub enum TableAlign {
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(tag = "type", rename = "tableCell")]
 pub struct TableCell {
+    /// Its inline content.
     pub children: Vec<Phrasing>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -378,8 +436,10 @@ pub struct TableCell {
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(tag = "type", rename = "tableRow")]
 pub struct TableRow {
+    /// Its cells.
     pub children: Vec<TableCell>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -389,9 +449,12 @@ pub struct TableRow {
 /// Upstream `MarkdownAstTable`: the first row is the header.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Table {
+    /// Each column's alignment, or none.
     pub align: Vec<Option<TableAlign>>,
+    /// Its rows; the first is the header row.
     pub children: Vec<TableRow>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -402,14 +465,23 @@ pub struct Table {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Block {
+    /// An mdast `heading` node.
     Heading(Heading),
+    /// An mdast `paragraph` node.
     Paragraph(Paragraph),
+    /// An mdast `code` node.
     Code(Code),
+    /// An mdast `math` node.
     Math(Literal),
+    /// An mdast `blockquote` node.
     Blockquote(Blockquote),
+    /// An mdast `list` node.
     List(List),
+    /// An mdast `table` node.
     Table(Table),
+    /// An mdast `thematicBreak` node.
     ThematicBreak(Void),
+    /// An mdast `image` node.
     Image(Image),
     /// An extension node whose `display` is `block`.
     Extension(ExtensionNode),
@@ -419,8 +491,10 @@ pub enum Block {
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(tag = "type", rename = "root")]
 pub struct Root {
+    /// Its blocks.
     pub children: Vec<Block>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Where the node sits in the source, when parsing recorded it.
     pub position: Option<Position>,
     /// Upstream `MarkdownAstNodeBase.data`: finite JSON-like data a transform attached.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -469,28 +543,51 @@ fn push_text(
 /// Upstream `MarkdownAstNodeMap`'s keys: every node `type` of the canonical tree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NodeType {
+    /// mdast `root`.
     Root,
+    /// mdast `text`.
     Text,
+    /// mdast `strong`.
     Strong,
+    /// mdast `emphasis`.
     Emphasis,
+    /// mdast `delete`.
     Delete,
+    /// mdast `inlineCode`.
     InlineCode,
+    /// mdast `inlineMath`.
     InlineMath,
+    /// mdast `break`.
     Break,
+    /// mdast `link`.
     Link,
+    /// mdast `image`.
     Image,
+    /// mdast `citation`.
     Citation,
+    /// mdast `heading`.
     Heading,
+    /// mdast `paragraph`.
     Paragraph,
+    /// mdast `code`.
     Code,
+    /// mdast `math`.
     Math,
+    /// mdast `blockquote`.
     Blockquote,
+    /// mdast `list`.
     List,
+    /// mdast `listItem`.
     ListItem,
+    /// mdast `table`.
     Table,
+    /// mdast `tableRow`.
     TableRow,
+    /// mdast `tableCell`.
     TableCell,
+    /// mdast `thematicBreak`.
     ThematicBreak,
+    /// mdast `extension`.
     Extension,
 }
 
@@ -529,28 +626,51 @@ impl NodeType {
 /// variant narrowing it by kind as upstream's `MarkdownAstNodeMap` does.
 #[derive(Clone, Copy, Debug)]
 pub enum NodeRef<'a> {
+    /// An mdast `root` node.
     Root(&'a Root),
+    /// An mdast `text` node.
     Text(&'a Literal),
+    /// An mdast `strong` node.
     Strong(&'a Parent),
+    /// An mdast `emphasis` node.
     Emphasis(&'a Parent),
+    /// An mdast `delete` node.
     Delete(&'a Parent),
+    /// An mdast `inlineCode` node.
     InlineCode(&'a Literal),
+    /// An mdast `inlineMath` node.
     InlineMath(&'a Literal),
+    /// An mdast `break` node.
     Break(&'a Void),
+    /// An mdast `link` node.
     Link(&'a Link),
+    /// An mdast `image` node.
     Image(&'a Image),
+    /// An mdast `citation` node.
     Citation(&'a Citation),
+    /// An mdast `heading` node.
     Heading(&'a Heading),
+    /// An mdast `paragraph` node.
     Paragraph(&'a Paragraph),
+    /// An mdast `code` node.
     Code(&'a Code),
+    /// An mdast `math` node.
     Math(&'a Literal),
+    /// An mdast `blockquote` node.
     Blockquote(&'a Blockquote),
+    /// An mdast `list` node.
     List(&'a List),
+    /// An mdast `listItem` node.
     ListItem(&'a ListItem),
+    /// An mdast `table` node.
     Table(&'a Table),
+    /// An mdast `tableRow` node.
     TableRow(&'a TableRow),
+    /// An mdast `tableCell` node.
     TableCell(&'a TableCell),
+    /// An mdast `thematicBreak` node.
     ThematicBreak(&'a Void),
+    /// An mdast `extension` node.
     Extension(&'a ExtensionNode),
 }
 

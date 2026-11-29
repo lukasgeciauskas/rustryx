@@ -474,17 +474,27 @@ impl RenderOnce for AlertDialog {
 
 /// What [`AlertDialogController::show`] opens: an alert dialog's props.
 pub struct AlertOptions {
+    /// The dialog's title.
     pub title: SharedString,
+    /// The text under the title.
     pub description: SharedString,
+    /// The action button's label.
     pub action_label: SharedString,
+    /// Runs when the action button is pressed.
     pub on_action: ActionFn,
+    /// The cancel button's label; the catalog's "Cancel" by default.
     pub cancel_label: Option<SharedString>,
+    /// The action button's variant; destructive by default.
     pub action_variant: ButtonVariant,
+    /// The action button shows a spinner and takes no presses.
     pub action_loading: bool,
+    /// The dialog's width; the theme's by default.
     pub width: Option<Length>,
 }
 
 impl AlertOptions {
+    /// Options for an alert with this title, description and action, with a destructive action
+    /// button.
     pub fn new(
         title: impl Into<SharedString>,
         description: impl Into<SharedString>,
@@ -514,6 +524,7 @@ pub struct AlertDialogController {
 }
 
 impl AlertDialogController {
+    /// A controller for the alert with this id; render its `element` in the tree.
     pub fn new(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> Self {
         let id: ElementId = id.into();
         let state = window.use_keyed_state(
@@ -524,16 +535,19 @@ impl AlertDialogController {
         AlertDialogController { id, state }
     }
 
+    /// Opens the alert with these options.
     pub fn show(&self, options: AlertOptions, window: &mut Window, cx: &mut App) {
         self.state.update(cx, |s, _| *s = Some(Rc::new(options)));
         window.refresh();
     }
 
+    /// Closes the alert.
     pub fn hide(&self, window: &mut Window, cx: &mut App) {
         self.state.update(cx, |s, _| *s = None);
         window.refresh();
     }
 
+    /// Whether the alert is open.
     pub fn is_open(&self, cx: &App) -> bool {
         self.state.read(cx).is_some()
     }

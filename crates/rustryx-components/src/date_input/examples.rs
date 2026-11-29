@@ -12,6 +12,8 @@ fn date(y: i32, m: u8, d: u8) -> PlainDate {
     PlainDate::new(y, m, d).expect("a real date")
 }
 
+/// Builds the DateInput examples: part of the gallery's Dates page, and DateInput's doc
+/// example.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let due = window.use_keyed_state("date-input-due", cx, |_, _| Some(date(2026, 11, 18)));
     let start = window.use_keyed_state("date-input-start", cx, |_, _| None::<PlainDate>);

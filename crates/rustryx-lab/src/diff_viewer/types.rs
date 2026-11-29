@@ -7,17 +7,24 @@ use gpui::SharedString;
 /// Upstream `DiffViewerLineKind`: what one line of a hunk does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DiffViewerLineKind {
+    /// An added line.
     Added,
+    /// A removed line.
     Removed,
+    /// An unchanged line.
     Context,
 }
 
 /// Upstream `DiffViewerFileStatus`: how the file changed as a whole.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DiffViewerFileStatus {
+    /// A new file.
     Added,
+    /// A deleted file.
     Deleted,
+    /// A changed file.
     Modified,
+    /// A renamed file.
     Renamed,
 }
 
@@ -43,6 +50,7 @@ impl DiffViewerSide {
 /// Upstream `DiffViewerLine`: one line of a hunk, without its leading glyph.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiffViewerLine {
+    /// What the line is.
     pub kind: DiffViewerLineKind,
     /// The line's text with the diff glyph removed.
     pub content: SharedString,
@@ -57,10 +65,15 @@ pub struct DiffViewerLine {
 pub struct DiffViewerHunk {
     /// The hunk header as written, e.g. `@@ -12,7 +12,9 @@ function save()`.
     pub header: SharedString,
+    /// The first old line's number.
     pub old_start: u64,
+    /// How many old lines the hunk spans.
     pub old_lines: u64,
+    /// The first new line's number.
     pub new_start: u64,
+    /// How many new lines it spans.
     pub new_lines: u64,
+    /// Its lines.
     pub lines: Vec<DiffViewerLine>,
     /// Upstream `isReplacedBlock`: the change was too large to compare line by line,
     /// so the hunk lists every old line as removed and every new line as added;
@@ -75,9 +88,11 @@ pub struct DiffViewerFile {
     pub old_path: Option<SharedString>,
     /// The path after the change; `None` when the file was deleted.
     pub new_path: Option<SharedString>,
+    /// How the file changed.
     pub status: DiffViewerFileStatus,
     /// The patch reports a binary change with no line hunks.
     pub is_binary: bool,
+    /// Its hunks.
     pub hunks: Vec<DiffViewerHunk>,
 }
 
@@ -86,8 +101,12 @@ pub struct DiffViewerFile {
 /// `New`: the same in unified and split view.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiffViewerLineRef {
+    /// Which side the line is on.
     pub side: DiffViewerSide,
+    /// Its number on that side.
     pub line_number: u64,
+    /// The line.
     pub line: DiffViewerLine,
+    /// The index of its hunk.
     pub hunk_index: usize,
 }

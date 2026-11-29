@@ -117,6 +117,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Table`: its upstream props mapped to the Rust API, and its example.
 pub const TABLE_DOC: ComponentDoc = ComponentDoc {
     name: "Table",
     rust_type: "rustryx::components::table::Table",
@@ -147,6 +148,7 @@ pub const TABLE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TableHeader`: its upstream props mapped to the Rust API, and its example.
 pub const TABLE_HEADER_DOC: ComponentDoc = ComponentDoc {
     name: "TableHeader",
     rust_type: "rustryx::components::table::TableHeader",
@@ -157,6 +159,7 @@ pub const TABLE_HEADER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TableBody`: its upstream props mapped to the Rust API, and its example.
 pub const TABLE_BODY_DOC: ComponentDoc = ComponentDoc {
     name: "TableBody",
     rust_type: "rustryx::components::table::TableBody",
@@ -167,6 +170,7 @@ pub const TABLE_BODY_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TableFooter`: its upstream props mapped to the Rust API, and its example.
 pub const TABLE_FOOTER_DOC: ComponentDoc = ComponentDoc {
     name: "TableFooter",
     rust_type: "rustryx::components::table::TableFooter",
@@ -177,6 +181,7 @@ pub const TABLE_FOOTER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TableRow`: its upstream props mapped to the Rust API, and its example.
 pub const TABLE_ROW_DOC: ComponentDoc = ComponentDoc {
     name: "TableRow",
     rust_type: "rustryx::components::table::TableRow",
@@ -184,6 +189,7 @@ pub const TABLE_ROW_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TableCell`: its upstream props mapped to the Rust API, and its example.
 pub const TABLE_CELL_DOC: ComponentDoc = ComponentDoc {
     name: "TableCell",
     rust_type: "rustryx::components::table::TableCell",
@@ -191,6 +197,8 @@ pub const TABLE_CELL_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TableHeaderCell`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const TABLE_HEADER_CELL_DOC: ComponentDoc = ComponentDoc {
     name: "TableHeaderCell",
     rust_type: "rustryx::components::table::TableHeaderCell",

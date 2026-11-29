@@ -9,16 +9,27 @@ use rustryx_theme::Tokens;
 /// (`0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SpacingStep {
+    /// Step `0` (`--spacing-0`).
     S0,
+    /// Step `0.5` (`--spacing-0-5`).
     S0_5,
+    /// Step `1` (`--spacing-1`).
     S1,
+    /// Step `1.5` (`--spacing-1-5`).
     S1_5,
+    /// Step `2` (`--spacing-2`).
     S2,
+    /// Step `3` (`--spacing-3`).
     S3,
+    /// Step `4` (`--spacing-4`).
     S4,
+    /// Step `5` (`--spacing-5`).
     S5,
+    /// Step `6` (`--spacing-6`).
     S6,
+    /// Step `8` (`--spacing-8`).
     S8,
+    /// Step `10` (`--spacing-10`).
     S10,
 }
 
@@ -63,12 +74,19 @@ impl SpacingStep {
 /// prop, then the axis prop, then `padding`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Padding {
+    /// Upstream `padding`: every edge.
     pub all: Option<SpacingStep>,
+    /// Upstream `paddingInline`: the inline start and end edges.
     pub inline: Option<SpacingStep>,
+    /// Upstream `paddingInlineStart`: the inline start edge.
     pub inline_start: Option<SpacingStep>,
+    /// Upstream `paddingInlineEnd`: the inline end edge.
     pub inline_end: Option<SpacingStep>,
+    /// Upstream `paddingBlock`: the top and bottom edges.
     pub block: Option<SpacingStep>,
+    /// Upstream `paddingBlockStart`: the top edge.
     pub block_start: Option<SpacingStep>,
+    /// Upstream `paddingBlockEnd`: the bottom edge.
     pub block_end: Option<SpacingStep>,
 }
 
@@ -178,13 +196,18 @@ pub(crate) use size_setters;
 /// Upstream's `width`, `height`, `maxWidth` and `minHeight`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Sizing {
+    /// Upstream `width`.
     pub width: Option<gpui::Length>,
+    /// Upstream `height`.
     pub height: Option<gpui::Length>,
+    /// Upstream `maxWidth`.
     pub max_width: Option<gpui::Length>,
+    /// Upstream `minHeight`.
     pub min_height: Option<gpui::Length>,
 }
 
 impl Sizing {
+    /// Sets the sizes that are given on `el`.
     pub fn apply<E: Styled>(&self, mut el: E) -> E {
         if let Some(width) = self.width {
             el = el.w(width);
@@ -207,9 +230,13 @@ impl Sizing {
 /// them so a bleeding List's first and last rows can follow its curve.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContainerCorners {
+    /// The corner at the block start and inline start (top left, left to right).
     pub start_start: gpui::Pixels,
+    /// The corner at the block start and inline end.
     pub start_end: gpui::Pixels,
+    /// The corner at the block end and inline start.
     pub end_start: gpui::Pixels,
+    /// The corner at the block end and inline end.
     pub end_end: gpui::Pixels,
 }
 
@@ -230,7 +257,9 @@ impl ContainerCorners {
 /// child.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ContainerChild {
+    /// The child is the host's first.
     pub first: bool,
+    /// The child is the host's last.
     pub last: bool,
 }
 
@@ -259,13 +288,43 @@ pub(crate) fn host_children(
         .into_any_element()
 }
 
+/// [`host_children`] whose children lay out as the host's own (`display: contents`), as
+/// upstream's are direct children of the host's box: a child sized at 100% fills the
+/// host (Section, LayoutContent).
+pub(crate) fn host_children_contents(
+    children: impl IntoIterator<Item = gpui::AnyElement>,
+    padding: ContainerPadding,
+    corners: ContainerCorners,
+) -> gpui::AnyElement {
+    use gpui::{IntoElement, ParentElement, Styled};
+    let children: Vec<gpui::AnyElement> = children.into_iter().collect();
+    let count = children.len();
+    let placed = children.into_iter().enumerate().map(|(i, child)| {
+        rustryx_primitives::provide(
+            ContainerChild {
+                first: i == 0,
+                last: i + 1 == count,
+            },
+            child,
+        )
+        .into_any_element()
+    });
+    let content = gpui::div().display_contents().children(placed);
+    rustryx_primitives::provide(padding, rustryx_primitives::provide(corners, content))
+        .into_any_element()
+}
+
 /// The padding of the container an element sits in, upstream's
 /// `--container-padding-*` variables. Cards and layout containers provide
 /// it; a full-bleed Divider reads it to reach the container's edges.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContainerPadding {
+    /// The padding at the inline start edge.
     pub inline_start: gpui::Pixels,
+    /// The padding at the inline end edge.
     pub inline_end: gpui::Pixels,
+    /// The padding at the top edge.
     pub block_start: gpui::Pixels,
+    /// The padding at the bottom edge.
     pub block_end: gpui::Pixels,
 }

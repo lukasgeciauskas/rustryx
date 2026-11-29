@@ -35,7 +35,9 @@ pub struct SurfaceStyle {
     pub min_height: Length,
     /// Upstream placeholder, shown while the document is empty.
     pub placeholder: Option<SharedString>,
+    /// The placeholder's color.
     pub placeholder_color: Hsla,
+    /// The selection's and the caret's colors.
     pub look: SelectionLook,
     /// The spelling underline's color.
     pub spelling_color: Hsla,

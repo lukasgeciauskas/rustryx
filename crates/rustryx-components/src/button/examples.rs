@@ -14,6 +14,8 @@ use crate::layout::{Orientation, SpacingStep, Stack, StackAlign};
 use crate::status::Badge;
 use crate::text::{Text, TextType};
 
+/// Builds the gallery's Buttons page, which is also the doc example of Button, IconButton,
+/// ButtonGroup and ToggleButton.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let row = || {

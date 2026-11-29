@@ -17,7 +17,9 @@ use super::{FnCurve, MotionProperty, MotionSpring, SharedCurve, solve_decay, sol
 /// An axis's edges.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CoastBounds {
+    /// The lowest position.
     pub min: f64,
+    /// The highest.
     pub max: f64,
 }
 
@@ -28,6 +30,7 @@ pub struct CoastOptions {
     pub rate: f64,
     /// Edges per axis: a coast crossing one hands its velocity to `bounce`.
     pub bounds_x: Option<CoastBounds>,
+    /// Bounds on the y coast, if any.
     pub bounds_y: Option<CoastBounds>,
     /// The edge spring; `scroll.bounce` by default, which is no motion role.
     pub bounce: MotionSpring,
@@ -50,7 +53,9 @@ impl Default for CoastOptions {
 /// A release's velocity per translate axis, px/s.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CoastVelocity {
+    /// The x velocity, if any.
     pub x: Option<f64>,
+    /// The y velocity, if any.
     pub y: Option<f64>,
 }
 

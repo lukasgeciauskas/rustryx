@@ -14,6 +14,57 @@ use crate::icon::IconSource;
 /// Builds an option's secondary control (upstream `action`).
 pub type OptionActionFn = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
+/// Builds an option's icon as any element (upstream `icon` as a node).
+pub type OptionIconFn = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
+/// An option's icon, upstream `icon`: a built-in name or SVG path, drawn as an Icon, or
+/// any element (an app's own icon component), built where the option draws (its row
+/// and the trigger).
+#[derive(Clone)]
+pub enum OptionIcon {
+    /// A built-in name or an SVG path.
+    Source(IconSource),
+    /// Any element, built each time the option draws.
+    Element(OptionIconFn),
+}
+
+impl OptionIcon {
+    /// Draws the icon small, in `color` (an element takes it as its text color and
+    /// the small icon size as its default).
+    pub(crate) fn render(
+        &self,
+        color: crate::icon::IconColor,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        use crate::icon::{Icon, IconDefaultSize, IconSize};
+        use gpui::{IntoElement, ParentElement, Styled, div};
+        match self {
+            OptionIcon::Source(source) => Icon::new(source.clone())
+                .size(IconSize::Sm)
+                .color(color)
+                .into_any_element(),
+            OptionIcon::Element(build) => {
+                let mut wrap = div().flex().flex_none().items_center().justify_center();
+                if let Some(c) = color.token(rustryx_theme::current(window, cx).tokens()) {
+                    wrap = wrap.text_color(c);
+                }
+                wrap.child(rustryx_primitives::provide(
+                    IconDefaultSize(IconSize::Sm),
+                    build(window, cx),
+                ))
+                .into_any_element()
+            }
+        }
+    }
+}
+
+impl<T: Into<IconSource>> From<T> for OptionIcon {
+    fn from(source: T) -> Self {
+        OptionIcon::Source(source.into())
+    }
+}
+
 /// A selectable option, upstream `SelectorOptionData`.
 #[derive(Clone)]
 pub struct SelectorOptionData {
@@ -27,7 +78,7 @@ pub struct SelectorOptionData {
     /// Upstream `disabled`: shown, never picked or highlighted.
     pub disabled: bool,
     /// Upstream `icon`: before the label, in the row and in the trigger.
-    pub icon: Option<IconSource>,
+    pub icon: Option<OptionIcon>,
     /// Upstream `action`: the option's secondary control. MultiSelector
     /// renders it; Selector shows the option without it.
     pub action: Option<OptionActionFn>,
@@ -65,9 +116,18 @@ impl SelectorOptionData {
         self
     }
 
-    /// Upstream `icon`.
+    /// Upstream `icon`: a built-in name or SVG path.
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
-        self.icon = Some(icon.into());
+        self.icon = Some(OptionIcon::Source(icon.into()));
+        self
+    }
+
+    /// Upstream `icon` as any element: `build` makes it each time the option draws.
+    pub fn icon_element(
+        mut self,
+        build: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        self.icon = Some(OptionIcon::Element(Rc::new(build)));
         self
     }
 
@@ -110,12 +170,15 @@ impl From<SharedString> for SelectorOptionData {
 /// divider or a titled section of options.
 #[derive(Clone, Debug)]
 pub enum SelectorEntry {
+    /// An option.
     Option(SelectorOptionData),
     /// Upstream `{type: 'divider'}`.
     Divider,
     /// Upstream `{type: 'section', title, options}`.
     Section {
+        /// The section's heading; `None` for no heading.
         title: Option<SharedString>,
+        /// The section's options.
         options: Vec<SelectorOptionData>,
     },
 }

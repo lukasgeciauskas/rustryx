@@ -108,7 +108,9 @@ pub struct Keyword(pub Cow<'static, str>);
 /// One type style: the size, weight and line height that draw together.
 #[derive(Clone, Copy, Debug)]
 pub struct TextStyleTokens {
+    /// The font size.
     pub size: AbsoluteLength,
+    /// The font weight.
     pub weight: FontWeight,
     /// Line height as a multiple of the font size.
     pub leading: f32,
@@ -117,15 +119,25 @@ pub struct TextStyleTokens {
 /// Any token's value, for reading and writing tokens by name.
 #[derive(Clone, Debug)]
 pub enum TokenValue {
+    /// A color token.
     Color(Hsla),
+    /// A length: sizes, spacing, radii, borders.
     Length(AbsoluteLength),
+    /// A font weight.
     Weight(FontWeight),
+    /// A line height, as a multiple of the font size.
     Leading(f32),
+    /// A plain number, such as an opacity.
     Number(f32),
+    /// A motion duration.
     Duration(Duration),
+    /// A motion easing curve.
     Ease(CubicBezier),
+    /// A font family stack.
     Families(FontStack),
+    /// A box shadow.
     Shadow(Shadow),
+    /// A CSS keyword, such as a border style.
     Keyword(Keyword),
 }
 
@@ -220,13 +232,17 @@ pub enum TokenError {
     Unknown(String),
     /// The token holds another kind of value.
     WrongKind {
+        /// The token's name.
         token: String,
+        /// The kind of value it holds.
         expected: &'static str,
+        /// The kind of value given.
         got: &'static str,
     },
 }
 
 impl TokenError {
+    /// The error for setting `token`, which holds `expected` values, to `got`.
     pub fn wrong_kind(token: &str, expected: &'static str, got: &TokenValue) -> Self {
         TokenError::WrongKind {
             token: token.to_string(),
@@ -254,16 +270,21 @@ impl std::error::Error for TokenError {}
 /// Light or dark: the appearance a theme's tokens are resolved in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Appearance {
+    /// Light mode.
     #[default]
     Light,
+    /// Dark mode.
     Dark,
 }
 
 /// The interaction state a component override applies in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RuleState {
+    /// The pointer is over the part (`:hover`).
     Hover,
+    /// The part is pressed (`:active`).
     Active,
+    /// The part has keyboard focus (`:focus-visible`).
     FocusVisible,
 }
 
@@ -271,24 +292,37 @@ pub enum RuleState {
 /// Astryx themes write.
 #[derive(Clone, Debug)]
 pub enum StyleProp {
+    /// `background-color`.
     Background(Hsla),
+    /// `color`.
     TextColor(Hsla),
+    /// `border-color`.
     BorderColor(Hsla),
+    /// `border-width`.
     BorderWidth(AbsoluteLength),
+    /// `border-style`.
     BorderStyle(Keyword),
+    /// `border-radius`.
     Radius(AbsoluteLength),
+    /// `padding`, per edge.
     Padding(Edges<AbsoluteLength>),
     /// Start and end padding on the inline axis.
     PaddingInline(AbsoluteLength, AbsoluteLength),
     /// Top and bottom padding.
     PaddingBlock(AbsoluteLength, AbsoluteLength),
+    /// `font-family`.
     FontFamily(FontStack),
+    /// `font-size`.
     FontSize(AbsoluteLength),
+    /// `font-weight`.
     FontWeight(FontWeight),
     /// Line height as a multiple of the font size.
     LineHeight(f32),
+    /// `height`.
     Height(AbsoluteLength),
+    /// `box-shadow`.
     Shadow(Shadow),
+    /// `opacity`.
     Opacity(f32),
 }
 
@@ -296,7 +330,9 @@ pub enum StyleProp {
 /// re-defined for the part and everything inside it.
 #[derive(Clone, Debug)]
 pub enum Declaration {
+    /// A style on the part itself.
     Style(StyleProp),
+    /// A token re-defined, by name, for the part and its descendants.
     Token(Cow<'static, str>, TokenValue),
 }
 
@@ -310,7 +346,9 @@ pub struct ComponentRule {
     pub when: Cow<'static, [(Cow<'static, str>, Cow<'static, str>)]>,
     /// The interaction state the rule applies in, or every state.
     pub state: Option<RuleState>,
+    /// What it declares in light mode.
     pub light: Cow<'static, [Declaration]>,
+    /// What it declares in dark mode.
     pub dark: Cow<'static, [Declaration]>,
 }
 
@@ -336,16 +374,22 @@ impl ComponentRule {
 /// The kind of pointer an adaptation applies to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pointer {
+    /// A precise pointer, such as a mouse (`pointer: fine`).
     Fine,
+    /// An imprecise pointer, such as a finger (`pointer: coarse`).
     Coarse,
 }
 
 /// Upstream `widthBreakpoints`: the theme's named width points, in pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WidthBreakpoints {
+    /// Upstream `sm`.
     pub sm: f32,
+    /// Upstream `md`.
     pub md: f32,
+    /// Upstream `lg`.
     pub lg: f32,
+    /// Upstream `xl`.
     pub xl: f32,
     /// Upstream `2xl`.
     pub xl2: f32,
@@ -548,5 +592,6 @@ impl Default for MotionTempo {
 pub struct SurfaceOverride {
     /// The appearance the surface forces.
     pub appearance: Appearance,
+    /// The tokens re-defined on the surface, by name.
     pub tokens: Cow<'static, [(Cow<'static, str>, TokenValue)]>,
 }

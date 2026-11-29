@@ -21,12 +21,15 @@ type ClickFn = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 /// Upstream `ChatSendButtonProps['size']`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChatSendButtonSize {
+    /// The small size.
     Sm,
+    /// The medium size. The default.
     #[default]
     Md,
 }
 
 impl ChatSendButtonSize {
+    /// The upstream name of the size: `sm` or `md`.
     pub fn as_str(self) -> &'static str {
         match self {
             ChatSendButtonSize::Sm => "sm",
@@ -64,6 +67,7 @@ pub struct ChatSendButton {
 }
 
 impl ChatSendButton {
+    /// A send button with this element id, enabled, showing send rather than stop.
     pub fn new(id: impl Into<ElementId>) -> Self {
         ChatSendButton {
             id: id.into(),

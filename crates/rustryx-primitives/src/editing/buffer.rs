@@ -32,7 +32,9 @@ pub enum Granularity {
 /// Which way a movement goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Direction {
+    /// Toward the start.
     Backward,
+    /// Toward the end.
     Forward,
 }
 
@@ -120,10 +122,12 @@ impl EditBuffer {
         }
     }
 
+    /// The text.
     pub fn text(&self) -> &str {
         &self.text
     }
 
+    /// Whether it holds several lines.
     pub fn is_multiline(&self) -> bool {
         self.multiline
     }
@@ -166,6 +170,7 @@ impl EditBuffer {
         self.selection.is_empty()
     }
 
+    /// The selected text.
     pub fn selected_text(&self) -> &str {
         &self.text[self.selection.clone()]
     }
@@ -391,6 +396,7 @@ impl EditBuffer {
         self.last_edit = EditKind::Other;
     }
 
+    /// Selects everything.
     pub fn select_all(&mut self) {
         self.select(0..self.text.len(), false);
     }
@@ -554,10 +560,12 @@ impl EditBuffer {
         self.marked = None;
     }
 
+    /// Whether there is an edit to undo.
     pub fn can_undo(&self) -> bool {
         !self.undo.is_empty()
     }
 
+    /// Whether there is an edit to redo.
     pub fn can_redo(&self) -> bool {
         !self.redo.is_empty()
     }
@@ -594,12 +602,14 @@ impl EditBuffer {
     // ------------------------------------------------------------------
     // UTF-16, for the IME
 
+    /// A byte offset as a UTF-16 offset.
     pub fn offset_to_utf16(&self, offset: usize) -> usize {
         self.text[..offset.min(self.text.len())]
             .encode_utf16()
             .count()
     }
 
+    /// A UTF-16 offset as a byte offset.
     pub fn offset_from_utf16(&self, utf16: usize) -> usize {
         let mut count = 0;
         for (i, ch) in self.text.char_indices() {
@@ -611,10 +621,12 @@ impl EditBuffer {
         self.text.len()
     }
 
+    /// A byte range as a UTF-16 range.
     pub fn range_to_utf16(&self, range: &Range<usize>) -> Range<usize> {
         self.offset_to_utf16(range.start)..self.offset_to_utf16(range.end)
     }
 
+    /// A UTF-16 range as a byte range.
     pub fn range_from_utf16(&self, range: &Range<usize>) -> Range<usize> {
         self.offset_from_utf16(range.start)..self.offset_from_utf16(range.end)
     }

@@ -44,12 +44,16 @@ type ClickFn = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CommentPinSize {
     #[default]
+    /// Small.
     Sm,
+    /// Medium.
     Md,
+    /// Large.
     Lg,
 }
 
 impl CommentPinSize {
+    /// Upstream's value for the size.
     pub fn as_str(self) -> &'static str {
         match self {
             CommentPinSize::Sm => "sm",
@@ -439,8 +443,8 @@ impl RenderOnce for CommentPin {
         let mut el = div()
             .relative()
             // Upstream's `inline-flex`: in a block parent it flows with the text.
-            .inline_flex()
             .flex_row_logical(dir)
+            .inline_flex()
             .flex_none()
             .items_center()
             .justify_center()
@@ -480,12 +484,49 @@ impl RenderOnce for CommentPin {
                 },
             );
         }
+        let forced = rustryx_primitives::forced_colors(cx).is_some();
+        // Forced colors: the selected pin opts out of the button's colors and paints
+        // Highlight and HighlightText, without the ring (upstream `selected`).
+        if self.selected && forced {
+            shadow.clear();
+        }
         el.style().box_shadow = Some(shadow);
+        el = el.forced_color_role(gpui::ForcedColorRole::Button);
+        // The color the unread dot paints in forced colors: the pin's text color.
+        let pin_text = if self.selected {
+            el = el
+                .forced_color_adjust_none()
+                .forced_border_color(gpui::SystemColor::Highlight)
+                .forced_text_color(gpui::SystemColor::HighlightText);
+            // The Highlight fill in a layer under the pin's content: fork patch R25 paints
+            // an element's own forced fill over its canvas probes too.
+            if forced {
+                let fill = div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(round)
+                    .forced_color_adjust_none()
+                    .forced_bg(gpui::SystemColor::Highlight);
+                el = el.child(fill);
+            }
+            gpui::SystemColor::HighlightText
+        } else if self.disabled {
+            // An aria-disabled button gets no system disabled paint (ORD4).
+            el = el
+                .forced_border_color(gpui::SystemColor::GrayText)
+                .forced_text_color(gpui::SystemColor::GrayText);
+            gpui::SystemColor::GrayText
+        } else {
+            gpui::SystemColor::ButtonText
+        };
         if display.grouped || display.unread() {
             el = el.justify_start().gap(t.spacing.s1);
         }
-        // Dimmed, then selected (full prominence), then disabled.
-        let opacity = if self.disabled {
+        // Dimmed, then selected (full prominence), then disabled; forced colors keep
+        // every pin opaque (their states are colors there).
+        let opacity = if forced {
+            1.
+        } else if self.disabled {
             0.45
         } else if self.selected || !self.dimmed {
             1.
@@ -581,11 +622,17 @@ impl RenderOnce for CommentPin {
                             let name = format!("comment-pin-unread-{key}");
                             move || name
                         })
-                        .child(StatusDot::new(
-                            ElementId::Name(format!("{key}-unread").into()),
-                            StatusDotVariant::Accent,
-                            "",
-                        ))
+                        .child(
+                            StatusDot::new(
+                                ElementId::Name(format!("{key}-unread").into()),
+                                StatusDotVariant::Accent,
+                                "",
+                            )
+                            // Forced colors would erase its plate: it takes the pin's
+                            // text color there (upstream `unreadDot`).
+                            .forced_color_adjust_none()
+                            .forced_bg(pin_text),
+                        )
                 }))
         });
 

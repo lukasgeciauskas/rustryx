@@ -42,14 +42,18 @@ use web_time::Instant;
 /// Upstream `ActionGroupTarget`: an action the tracker measured.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ActionTarget {
+    /// The action's key.
     pub key: SharedString,
+    /// Its hit rectangle, measured when the press began.
     pub rect: HitRect,
 }
 
 /// The axis of a one-row or one-column group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrackAxis {
+    /// A row: the finger counts along its horizontal center line.
     X,
+    /// A column: the finger counts along its vertical center line.
     Y,
 }
 
@@ -75,7 +79,9 @@ pub struct TrackerOptions {
 /// A highlight change: the action highlighted now (`None`: none), and the one it replaces.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HighlightChange {
+    /// The action highlighted now (`None`: none).
     pub next: Option<SharedString>,
+    /// The action it replaces (`None`: none).
     pub previous: Option<SharedString>,
 }
 
@@ -85,7 +91,12 @@ pub enum TrackerPaint {
     /// Under the finger.
     On,
     /// Fading since the lift, over `fade_ms`.
-    Fading { since: Instant, fade_ms: f64 },
+    Fading {
+        /// When the finger lifted.
+        since: Instant,
+        /// How long the fade lasts, ms.
+        fade_ms: f64,
+    },
 }
 
 /// Upstream `onCenterLine`: where a finger counts in a one-axis group: on the group's
@@ -107,9 +118,13 @@ pub fn on_center_line(band: &HitRect, axis: TrackAxis, x: f32, y: f32) -> (f32, 
 /// taken but tracks nothing; `landed` is the action the press landed on.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PressBegin {
+    /// Where the finger landed, x, px.
     pub x: f32,
+    /// Where the finger landed, y, px.
     pub y: f32,
+    /// The press is taken but tracks nothing.
     pub inert: bool,
+    /// The action the press landed on, if any.
     pub landed: Option<SharedString>,
 }
 
@@ -342,14 +357,17 @@ impl ActionGroupTracker {
         self.set_highlight(next, options)
     }
 
+    /// The action under the finger now, if any.
     pub fn highlighted(&self) -> Option<&SharedString> {
         self.highlighted.as_ref()
     }
 
+    /// The action the press landed on, if any.
     pub fn began_on(&self) -> Option<&SharedString> {
         self.began_on.as_ref()
     }
 
+    /// Whether a press is being tracked.
     pub fn is_tracking(&self) -> bool {
         self.tracking
     }

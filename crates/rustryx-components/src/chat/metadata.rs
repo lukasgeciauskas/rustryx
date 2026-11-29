@@ -1,6 +1,7 @@
 //! ChatMessageMetadata, upstream `Chat/ChatMessageMetadata.tsx`: a message's timestamp,
 //! footer and delivery status in one row.
 
+use rustryx_i18n::LogicalStyled;
 use std::time::Duration;
 
 use gpui::Refineable as _;
@@ -18,10 +19,15 @@ use crate::icon::{Icon, IconSize, IconSource};
 /// Upstream `ChatMessageStatus`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChatMessageStatus {
+    /// On its way: a clock, pulsing.
     Sending,
+    /// Sent: one check.
     Sent,
+    /// Delivered: two checks.
     Delivered,
+    /// Read: two checks.
     Read,
+    /// Failed to send: an error icon in the error color.
     Error,
 }
 
@@ -53,6 +59,7 @@ pub struct ChatMessageMetadata {
 }
 
 impl ChatMessageMetadata {
+    /// Empty metadata, which renders nothing until a slot is set.
     pub fn new() -> Self {
         Self::default()
     }
@@ -90,6 +97,7 @@ impl Styled for ChatMessageMetadata {
 
 impl RenderOnce for ChatMessageMetadata {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         if self.timestamp.is_none() && self.footer.is_none() && self.status.is_none() {
             return div().into_any_element();
         }
@@ -100,16 +108,21 @@ impl RenderOnce for ChatMessageMetadata {
             use_chat_message_context(cx).map_or(ChatMessageSender::Assistant, |c| c.sender);
         let dot = || div().child("\u{00B7}");
         let mut el = div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s1)
             .mt(t.spacing.s1)
             .text_style(&t.text.supporting)
             .font_weight(t.font.weight.normal)
             .text_color(t.color.text_secondary);
-        // FR3: a user's row reads from the end.
+        // FR3: a user's row reads from the end (row-reverse in the reading direction: left
+        // to right, physically, right to left).
         if sender == ChatMessageSender::User {
-            el = el.flex_row_reverse();
+            el = if dir.is_rtl() {
+                el.flex_row()
+            } else {
+                el.flex_row_reverse()
+            };
         }
         theme.refine(el.style(), "chat-message-metadata", &[], None);
         el.style().refine(&self.style);
@@ -143,7 +156,7 @@ impl RenderOnce for ChatMessageMetadata {
                 .unwrap_or_else(|| ElementId::Name(format!("chat-status-{}", label).into()));
             let mut row = div()
                 .id(id.clone())
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s1)
                 .aria_label(name)

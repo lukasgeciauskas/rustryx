@@ -15,9 +15,7 @@ use gpui::{
 };
 use rustryx_i18n::date::{PlainDate, Weekday};
 use rustryx_i18n::{CalendarSystem, current as i18n, use_direction};
-use rustryx_primitives::editing::{
-    EditorStyle, FieldSettings, FocusFn, TextEditState, text_editor,
-};
+use rustryx_primitives::editing::{EditorStyle, FieldSettings, FocusFn, TextEditState};
 use rustryx_primitives::{
     ElementSize, Placement, control_focus, is_focus_visible, prefers_reduced_motion, provide,
     resolve_size,
@@ -53,6 +51,8 @@ type ValueFn = Rc<dyn Fn(Option<PlainDate>, &mut Window, &mut App)>;
 #[derive(IntoElement)]
 pub struct DateInput {
     pub(super) id: ElementId,
+    on_focus: Option<crate::focus::FocusCallback>,
+    on_blur: Option<crate::focus::FocusCallback>,
     pub(super) label: SharedString,
     pub(super) value: Option<PlainDate>,
     pub(super) on_change: Option<ValueFn>,
@@ -87,6 +87,18 @@ pub struct DateInput {
 }
 
 impl DateInput {
+    /// Upstream `onFocus`: focus came into the field.
+    pub fn on_focus(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_focus = Some(std::rc::Rc::new(f));
+        self
+    }
+
+    /// Upstream `onBlur`: focus left the field.
+    pub fn on_blur(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_blur = Some(std::rc::Rc::new(f));
+        self
+    }
+
     /// Upstream `label` and the controlled `value` (`None` when empty).
     pub fn new(
         id: impl Into<ElementId>,
@@ -95,6 +107,8 @@ impl DateInput {
     ) -> Self {
         Self {
             id: id.into(),
+            on_focus: None,
+            on_blur: None,
             label: label.into(),
             value: value.into(),
             on_change: None,
@@ -460,6 +474,14 @@ impl RenderOnce for DateInput {
             |window, cx| TextEditState::reporting("", false, window, cx),
         );
         let focus = editor_state.read(cx).focus_handle(cx);
+        crate::focus::focus_events(
+            &self.id,
+            &focus,
+            self.on_focus.clone(),
+            self.on_blur.clone(),
+            window,
+            cx,
+        );
         let focused = focus.is_focused(window);
         let open = popover.is_open(cx);
         editor_state.update(cx, |s, cx| {
@@ -686,27 +708,28 @@ impl RenderOnce for DateInput {
             spelling_color: t.color.error,
         };
         let open_ctx = ctx.clone();
-        let mut editor = text_editor("editor", &editor_state, style, cx)
-            .flex_1()
-            .min_w_0()
-            .font_stack(&t.font.family.body)
-            .text_style(&t.text.body)
-            .role(Role::ComboBox)
-            .aria_label(name)
-            .aria_value(SharedString::from(display.clone()))
-            .aria_disabled(locked)
-            .aria_busy(busy)
-            .aria_expanded(open)
-            .aria_has_popup(gpui::HasPopup::Dialog)
-            .aria_required(crate::field::resolve(self.required, self.optional, cx).required)
-            .aria_invalid(invalid)
-            .aria_placeholder(placeholder)
-            // FR8: a press in the input opens the calendar and keeps the caret.
-            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                if !open_ctx.locked && !open_ctx.popover.is_open(cx) {
-                    open_ctx.popover.show_without_focus(window, cx);
-                }
-            });
+        let mut editor =
+            crate::input::control::forced_text_editor("editor", &editor_state, style, cx)
+                .flex_1()
+                .min_w_0()
+                .font_stack(&t.font.family.body)
+                .text_style(&t.text.body)
+                .role(Role::ComboBox)
+                .aria_label(name)
+                .aria_value(SharedString::from(display.clone()))
+                .aria_disabled(locked)
+                .aria_busy(busy)
+                .aria_expanded(open)
+                .aria_has_popup(gpui::HasPopup::Dialog)
+                .aria_required(crate::field::resolve(self.required, self.optional, cx).required)
+                .aria_invalid(invalid)
+                .aria_placeholder(placeholder)
+                // FR8: a press in the input opens the calendar and keeps the caret.
+                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    if !open_ctx.locked && !open_ctx.popover.is_open(cx) {
+                        open_ctx.popover.show_without_focus(window, cx);
+                    }
+                });
         if !described.is_empty() {
             editor = editor.aria_description(SharedString::from(described.join(" ")));
         }

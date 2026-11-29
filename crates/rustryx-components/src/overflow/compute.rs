@@ -4,6 +4,7 @@
 /// Upstream `collapseFrom`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CollapseFrom {
+    /// Drop the leading items first.
     Start,
     /// Keep the leading items.
     #[default]

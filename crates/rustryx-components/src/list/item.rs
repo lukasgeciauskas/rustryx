@@ -495,7 +495,12 @@ impl RenderOnce for ListItem {
                         )),
                         _ => None,
                     }
-                    .or_else(|| ctx.as_ref().and_then(|c| c.number_column))
+                    // Outside the shared columns its counter sits beside its own text.
+                    .or_else(|| {
+                        ctx.as_ref()
+                            .filter(|c| !c.outside_number_columns)
+                            .and_then(|c| c.number_column)
+                    })
                     .unwrap_or_else(|| t.spacing.s4.to_pixels(rem));
                     div()
                         .flex()
@@ -570,6 +575,7 @@ impl RenderOnce for ListItem {
         // place opens as the gap. A renderer without offscreen layers draws the
         // row itself at the pointer, and its place keeps this dimmed copy of its
         // text, grip and divider. Rows a shifting drag passes slide aside.
+        let grip_dir = rustryx_i18n::use_direction(cx);
         let copy = {
             let (label, description) = (self.label_text.clone(), self.description_string.clone());
             let (id, align, selected) = (self.id.clone(), self.align, self.selected);
@@ -586,7 +592,7 @@ impl RenderOnce for ListItem {
                 .align(align)
                 .selected(selected)
                 .label_lines(1usize)
-                .end_content(reorder::grip(grip));
+                .end_content(reorder::grip_in(grip, grip_dir, false));
                 if let Some(d) = description {
                     copy = copy.description(d).description_lines(1usize);
                 }

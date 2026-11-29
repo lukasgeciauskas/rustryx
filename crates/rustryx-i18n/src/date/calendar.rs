@@ -156,8 +156,11 @@ fn added(date: CalendarDate, years: i32, months: i32) -> CalendarDate {
 /// (`CalendarMonth`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct CalendarMonth {
+    /// The month's first day, as a Gregorian date.
     pub start: PlainDate,
+    /// Its last day, as a Gregorian date.
     pub end: PlainDate,
+    /// How many days it has.
     pub length: u8,
 }
 
@@ -202,7 +205,9 @@ impl CalendarMonth {
 /// (`CalendarYearMonth`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct CalendarYearMonth {
+    /// The calendar's year.
     pub year: i32,
+    /// The month's position in that year, from 1.
     pub month: u8,
 }
 
@@ -340,11 +345,17 @@ pub fn calendar_shift_years(calendar: CalendarSystem, pd: PlainDate, n: i32) -> 
 /// leap month) or `month`, the month's position in its year.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CalendarDateFields {
+    /// The calendar's arithmetic year, when given without an era.
     pub year: Option<i32>,
+    /// The era's code, with `era_year`.
     pub era: Option<String>,
+    /// The year within `era`.
     pub era_year: Option<i32>,
+    /// The month's code, such as `M05` or `M05L` for a leap month.
     pub month_code: Option<String>,
+    /// The month's position in its year, from 1.
     pub month: Option<u8>,
+    /// The day of the month, from 1.
     pub day: u8,
 }
 

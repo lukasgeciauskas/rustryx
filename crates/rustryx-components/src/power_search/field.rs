@@ -9,7 +9,7 @@ use gpui::{
     AnyElement, App, Bounds, ElementId, Entity, IntoElement, Length, ParentElement, Pixels,
     RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::*, px, relative,
 };
-use rustryx_i18n::{Arg, current as i18n};
+use rustryx_i18n::{Arg, LogicalStyled, current as i18n};
 use rustryx_primitives::{ElementSize, LayerAlign, Politeness, announce};
 use rustryx_theme::current;
 
@@ -56,13 +56,21 @@ const EDITOR_MAX: f32 = 720.;
 /// What a token override gets (upstream `PowerSearchTokenProps`).
 #[derive(Clone)]
 pub struct PowerSearchTokenProps {
+    /// The search's configuration.
     pub config: Rc<PowerSearchConfig>,
+    /// The filter the token shows.
     pub filter: PowerSearchFilter,
+    /// The filter's field.
     pub field: PowerSearchField,
+    /// The filter's operator.
     pub operator: PowerSearchOperator,
+    /// Upstream `maxLength`: the most characters the token's text shows before it truncates.
     pub max_length: usize,
+    /// Opens the filter's editor; `None` when the filter cannot be edited.
     pub on_click: Option<ActFn>,
+    /// Removes the filter; `None` when it cannot be removed.
     pub on_remove: Option<ActFn>,
+    /// The search takes no input: the token draws dimmed.
     pub disabled: bool,
     /// Upstream `timezoneID`: the zone date values read in (FR25, FR26).
     pub timezone_id: Option<SharedString>,
@@ -71,12 +79,19 @@ pub struct PowerSearchTokenProps {
 /// What an editor override gets (upstream `PowerSearchEditorProps`).
 #[derive(Clone)]
 pub struct PowerSearchEditorProps {
+    /// The search's configuration.
     pub config: Rc<PowerSearchConfig>,
+    /// The filter being built or edited.
     pub filter: PartialFilter,
+    /// Whether the editor creates a filter or edits one.
     pub mode: EditorMode,
+    /// Saves the filter.
     pub on_save: SaveFn,
+    /// Closes the editor without saving.
     pub on_cancel: ActFn,
+    /// The save button's label.
     pub save_label: SharedString,
+    /// The filter is shown, not edited.
     pub read_only: bool,
     /// Upstream `timezoneID`.
     pub timezone_id: Option<SharedString>,
@@ -85,11 +100,14 @@ pub struct PowerSearchEditorProps {
 /// One value type's overrides (upstream `PowerSearchComponentOverride`).
 #[derive(Clone, Default)]
 pub struct PowerSearchComponentOverride {
+    /// Draws the value type's filter tokens.
     pub token: Option<TokenOverrideFn>,
+    /// Draws the value type's editor.
     pub editor: Option<EditorOverrideFn>,
 }
 
 impl PowerSearchComponentOverride {
+    /// Draws the value type's filter tokens with `f`.
     pub fn token(
         mut self,
         f: impl Fn(PowerSearchTokenProps, &mut Window, &mut App) -> AnyElement + 'static,
@@ -98,6 +116,7 @@ impl PowerSearchComponentOverride {
         self
     }
 
+    /// Draws the value type's editor with `f`.
     pub fn editor(
         mut self,
         f: impl Fn(PowerSearchEditorProps, &mut Window, &mut App) -> AnyElement + 'static,
@@ -110,7 +129,9 @@ impl PowerSearchComponentOverride {
 /// Upstream `resultCount`: a count the catalog words, or text.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ResultCount {
+    /// A count, worded by the catalog ("12 results").
     Count(usize),
+    /// Text shown as given.
     Text(SharedString),
 }
 
@@ -140,6 +161,7 @@ pub struct PowerSearchController {
 }
 
 impl PowerSearchController {
+    /// A controller for the PowerSearch with this id; make it in the render that draws it.
     pub fn new(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> Self {
         let id: ElementId = id.into();
         PowerSearchController {
@@ -521,6 +543,7 @@ impl Styled for PowerSearch {
 
 impl RenderOnce for PowerSearch {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         let t18 = i18n(cx);
@@ -657,7 +680,7 @@ impl RenderOnce for PowerSearch {
                 (None, None) => None,
                 (count, content) => Some(
                     div()
-                        .flex()
+                        .flex_row_logical(dir)
                         .items_center()
                         .gap(t.spacing.s2)
                         .children(count.map(|c| {
@@ -1088,7 +1111,7 @@ impl RenderOnce for PowerSearch {
             (None, None) => None,
             (count, content) => Some(
                 div()
-                    .flex()
+                    .flex_row_logical(dir)
                     .items_center()
                     .gap(t.spacing.s2)
                     .children(count.map(|c| {

@@ -19,11 +19,17 @@ pub type ViewKey = u64;
 /// `Possible` to `Ended` (UIKit's `.recognized` is the same value).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GestureState {
+    /// Waiting for its first touch to decide.
     Possible,
+    /// Recognized: the gesture has begun.
     Began,
+    /// The gesture moved.
     Changed,
+    /// The gesture ended.
     Ended,
+    /// The gesture was cancelled.
     Cancelled,
+    /// The touches are not this gesture.
     Failed,
 }
 
@@ -70,8 +76,11 @@ impl fmt::Display for GestureState {
 /// What made the contact. A pen on a tablet is `Pen`, not `Touch`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PointerKind {
+    /// A finger.
     Touch,
+    /// A mouse.
     Mouse,
+    /// A pen.
     Pen,
 }
 
@@ -91,14 +100,18 @@ impl PointerKind {
 /// notches (`Discrete`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ScrollType {
+    /// A trackpad or wheel scrolling continuously.
     Continuous,
+    /// A wheel scrolling in steps.
     Discrete,
 }
 
 /// A point (or a vector) in window px.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {
+    /// The x, in points.
     pub x: f64,
+    /// The y, in points.
     pub y: f64,
 }
 
@@ -115,7 +128,9 @@ impl Point {
 /// One position of a contact at one instant.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TouchSample {
+    /// The x, in points.
     pub x: f64,
+    /// The y, in points.
     pub y: f64,
     /// Milliseconds on the event clock.
     pub time: f64,
@@ -124,9 +139,13 @@ pub struct TouchSample {
 /// A contact's phase.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TouchPhase {
+    /// The touch went down.
     Began,
+    /// It moved.
     Moved,
+    /// It lifted.
     Ended,
+    /// It was cancelled.
     Cancelled,
 }
 
@@ -260,9 +279,11 @@ impl GestureTouch {
     pub fn id(&self) -> u64 {
         self.0.id
     }
+    /// Its pointer type.
     pub fn pointer_type(&self) -> PointerKind {
         self.0.pointer_type
     }
+    /// Its phase.
     pub fn phase(&self) -> TouchPhase {
         self.0.live.borrow().phase
     }
@@ -270,6 +291,7 @@ impl GestureTouch {
     pub fn x(&self) -> f64 {
         self.0.live.borrow().x
     }
+    /// Its y, in points.
     pub fn y(&self) -> f64 {
         self.0.live.borrow().y
     }
@@ -282,9 +304,11 @@ impl GestureTouch {
     pub fn time(&self) -> f64 {
         self.0.live.borrow().time
     }
+    /// Where it went down: x.
     pub fn start_x(&self) -> f64 {
         self.0.start_x
     }
+    /// Where it went down: y.
     pub fn start_y(&self) -> f64 {
         self.0.start_y
     }
@@ -292,6 +316,7 @@ impl GestureTouch {
     pub fn start(&self) -> Point {
         Point::new(self.0.start_x, self.0.start_y)
     }
+    /// When it went down, in milliseconds.
     pub fn start_time(&self) -> f64 {
         self.0.start_time
     }
@@ -326,9 +351,13 @@ impl GestureTouch {
 /// The input a host hands the arena for one contact in one event.
 #[derive(Clone, Debug, Default)]
 pub struct TouchInput {
+    /// The touch's id.
     pub id: u64,
+    /// Its x.
     pub x: f64,
+    /// Its y.
     pub y: f64,
+    /// Its time, in milliseconds.
     pub time: f64,
     /// Extra positions since the previous event, oldest first (coalesced).
     pub history: Vec<TouchSample>,
@@ -353,14 +382,23 @@ impl TouchInput {
 /// A new contact: where it is, what made it, and what it landed on.
 #[derive(Clone)]
 pub struct TouchBeganInput {
+    /// The touch's id.
     pub id: u64,
+    /// Its x.
     pub x: f64,
+    /// Its y.
     pub y: f64,
+    /// Its time, in milliseconds.
     pub time: f64,
+    /// Its earlier samples, oldest first.
     pub history: Vec<TouchSample>,
+    /// Its pointer type.
     pub pointer_type: PointerKind,
+    /// The view it went down on, if any.
     pub target: Option<ViewKey>,
+    /// The scroller under it, if any.
     pub scroll: Option<ScrollProbe>,
+    /// The kind of scrolling it drives, for a scroll touch.
     pub scroll_type: Option<ScrollType>,
     /// The normalized force, when the hardware reports one.
     pub force: Option<f64>,
@@ -396,9 +434,13 @@ pub struct GestureEventContext {
 /// A box in window px.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ViewRect {
+    /// The left edge.
     pub left: f64,
+    /// The top edge.
     pub top: f64,
+    /// The width.
     pub width: f64,
+    /// The height.
     pub height: f64,
 }
 
@@ -434,9 +476,13 @@ impl GestureEnvironment for DefaultEnvironment {
 /// The arena delivers through it, honoring `delaysTouchesBegan`,
 /// `delaysTouchesEnded` and `cancelsTouchesInView`.
 pub trait TouchConsumer {
+    /// A touch went down.
     fn touch_began(&self, touch: &GestureTouch);
+    /// A touch moved.
     fn touch_moved(&self, touch: &GestureTouch);
+    /// A touch lifted.
     fn touch_ended(&self, touch: &GestureTouch);
+    /// A touch was cancelled.
     fn touch_cancelled(&self, touch: &GestureTouch);
     /// `UIControl`'s iOS 6 rule: a control's own action wins over an
     /// overlapping single-tap recognizer on an ancestor. Return false to stop

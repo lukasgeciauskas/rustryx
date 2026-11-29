@@ -121,24 +121,32 @@ pub(crate) fn paint_shapes(
                 path,
                 color,
                 opacity,
+                end_opacity,
+                stops,
             } => {
                 if let Some(p) = path.build(origin, PathStyle::Fill) {
                     // Top to bottom over the path's own box (SVG's objectBoundingBox).
                     let fill = linear_gradient(
                         180.,
-                        linear_color_stop(color.opacity(*opacity as f32), 0.),
-                        linear_color_stop(color.opacity(0.), 1.),
+                        linear_color_stop(color.opacity(*opacity as f32), stops.0 as f32),
+                        linear_color_stop(color.opacity(*end_opacity as f32), stops.1 as f32),
                     );
                     window.paint_path(p, fill);
                 }
             }
-            MarkShape::Stroke { path, color, width } => {
+            MarkShape::Stroke {
+                path,
+                color,
+                width,
+                dash,
+            } => {
                 if *width > 0.
-                    && let Some(p) = path.build(
+                    && let Some(p) = path.build_dashed(
                         origin,
                         PathStyle::Stroke {
                             width: *width as f32,
                         },
+                        dash,
                     )
                 {
                     window.paint_path(p, *color);

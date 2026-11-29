@@ -12,7 +12,7 @@ use gpui::{
 };
 use rustryx_i18n::{current as i18n, use_direction};
 use rustryx_primitives::editing::{
-    EditorStyle, FieldSettings, KeyDownFn, KeyboardHints, TextEditState, text_editor,
+    EditorStyle, FieldSettings, KeyDownFn, KeyboardHints, TextEditState,
 };
 use rustryx_primitives::{
     ElementSize, is_focus_visible, prefers_reduced_motion, provide, resolve_size,
@@ -30,18 +30,23 @@ use crate::status::{Spinner, SpinnerSize};
 /// Upstream `type`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum InputType {
+    /// Plain text. The default.
     #[default]
     Text,
     /// Shows a bullet per character and never copies its text.
     Password,
+    /// An email address: the email keyboard on touch devices.
     Email,
     /// A search field (AR6).
     Search,
+    /// A phone number: the phone keypad on touch devices.
     Tel,
+    /// A URL: the URL keyboard on touch devices.
     Url,
 }
 
 impl InputType {
+    /// The upstream name of the type, such as `text` or `password`.
     pub fn as_str(self) -> &'static str {
         match self {
             InputType::Text => "text",
@@ -72,6 +77,8 @@ type EnterFn = Rc<dyn Fn(&mut Window, &mut App)>;
 #[derive(IntoElement)]
 pub struct TextInput {
     id: ElementId,
+    on_focus: Option<crate::focus::FocusCallback>,
+    on_blur: Option<crate::focus::FocusCallback>,
     label: SharedString,
     value: SharedString,
     input_type: InputType,
@@ -103,6 +110,26 @@ pub struct TextInput {
 }
 
 impl TextInput {
+    /// Upstream `onFocus`: focus came into the field.
+    pub fn on_focus(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_focus = Some(std::rc::Rc::new(f));
+        self
+    }
+
+    /// Upstream `onBlur`: focus left the field.
+    pub fn on_blur(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_blur = Some(std::rc::Rc::new(f));
+        self
+    }
+
+    /// Upstream `ref.focus()`: moves focus into the text input with `id` the next time it
+    /// renders, from anywhere (a form focusing its first invalid field). The page keeps
+    /// no handle; the request finds the field by its id.
+    pub fn focus(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) {
+        rustryx_primitives::request_focus(&id.into(), cx);
+        window.refresh();
+    }
+
     /// Upstream `label` (always rendered for assistive technology) and the
     /// controlled `value`.
     pub fn new(
@@ -112,6 +139,8 @@ impl TextInput {
     ) -> Self {
         TextInput {
             id: id.into(),
+            on_focus: None,
+            on_blur: None,
             label: label.into(),
             value: value.into(),
             input_type: InputType::Text,
@@ -332,6 +361,14 @@ impl RenderOnce for TextInput {
             s.on_key_down = self.on_key_down.clone().filter(|_| !self.disabled);
         });
         let focus = state.read(cx).focus_handle(cx);
+        crate::focus::focus_events(
+            &self.id,
+            &focus,
+            self.on_focus.clone(),
+            self.on_blur.clone(),
+            window,
+            cx,
+        );
         if rustryx_primitives::take_focus_request(&self.id, cx) {
             let target = focus.clone();
             window.defer(cx, move |window, cx| {
@@ -430,7 +467,7 @@ impl RenderOnce for TextInput {
             reduced_motion: prefers_reduced_motion(cx),
             spelling_color: t.color.error,
         };
-        let mut editor = text_editor("editor", &state, style, cx)
+        let mut editor = crate::input::control::forced_text_editor("editor", &state, style, cx)
             .flex_1()
             .min_w_0()
             .font_stack(&t.font.family.body)

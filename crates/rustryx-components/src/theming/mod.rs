@@ -295,6 +295,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Theme`: its upstream props mapped to the Rust API, and its example.
 pub const THEME_DOC: ComponentDoc = ComponentDoc {
     name: "Theme",
     rust_type: "rustryx::components::theming::ThemeProvider (theme_provider; themes from rustryx::themes or rustryx::theme::authoring::define::define_theme)",
@@ -309,6 +310,7 @@ pub const THEME_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `MediaTheme`: its upstream props mapped to the Rust API, and its example.
 pub const MEDIA_THEME_DOC: ComponentDoc = ComponentDoc {
     name: "MediaTheme",
     rust_type: "rustryx::components::theming::MediaTheme (media_theme)",
@@ -320,6 +322,8 @@ pub const MEDIA_THEME_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `InternationalizationProvider`: its upstream props mapped to the Rust API,
+/// and its example.
 pub const INTERNATIONALIZATION_PROVIDER_DOC: ComponentDoc = ComponentDoc {
     name: "InternationalizationProvider",
     rust_type: "rustryx::i18n::provider(I18n, child)",
@@ -334,6 +338,7 @@ pub const INTERNATIONALIZATION_PROVIDER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Layer`: its upstream props mapped to the Rust API, and its example.
 pub const LAYER_DOC: ComponentDoc = ComponentDoc {
     name: "Layer",
     rust_type: "rustryx::primitives::layer (layer, anchored_layer); toasts: rustryx::components::overlay::ToastViewport",
@@ -341,6 +346,8 @@ pub const LAYER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `LinkProvider`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const LINK_PROVIDER_DOC: ComponentDoc = ComponentDoc {
     name: "LinkProvider",
     rust_type: "rustryx::primitives::link_provider(LinkHandler, child)",

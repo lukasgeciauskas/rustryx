@@ -51,6 +51,7 @@ pub enum TourDismissSource {
 }
 
 impl TourDismissSource {
+    /// Upstream's value for the source.
     pub fn as_str(self) -> &'static str {
         match self {
             TourDismissSource::Backdrop => "backdrop",

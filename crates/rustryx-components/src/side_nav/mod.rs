@@ -84,10 +84,14 @@ pub(crate) struct ItemDepth(pub usize);
 /// bar, a drawer, or a drawer's content.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SideNavRenderMode {
+    /// A rail at the side of the window. The default.
     #[default]
     Rail,
+    /// A top bar, from AppShell on narrow windows.
     TopBar,
+    /// A drawer, from AppShell and MobileNav.
     Drawer,
+    /// The content inside a drawer.
     DrawerContent,
 }
 
@@ -95,6 +99,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `SideNav`: its upstream props mapped to the Rust API, and its example.
 pub const SIDE_NAV_DOC: ComponentDoc = ComponentDoc {
     name: "SideNav",
     rust_type: "rustryx::components::side_nav::SideNav",
@@ -123,6 +128,7 @@ pub const SIDE_NAV_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `SideNavItem`: its upstream props mapped to the Rust API, and its example.
 pub const SIDE_NAV_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "SideNavItem",
     rust_type: "rustryx::components::side_nav::SideNavItem",
@@ -147,6 +153,8 @@ pub const SIDE_NAV_ITEM_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `SideNavSection`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const SIDE_NAV_SECTION_DOC: ComponentDoc = ComponentDoc {
     name: "SideNavSection",
     rust_type: "rustryx::components::side_nav::SideNavSection",
@@ -161,6 +169,8 @@ pub const SIDE_NAV_SECTION_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `SideNavHeading`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const SIDE_NAV_HEADING_DOC: ComponentDoc = ComponentDoc {
     name: "SideNavHeading",
     rust_type: "rustryx::components::side_nav::SideNavHeading",
@@ -178,6 +188,8 @@ pub const SIDE_NAV_HEADING_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `SideNavCollapseButton`: its upstream props mapped to the Rust API, and
+/// its example.
 pub const SIDE_NAV_COLLAPSE_BUTTON_DOC: ComponentDoc = ComponentDoc {
     name: "SideNavCollapseButton",
     rust_type: "rustryx::components::side_nav::SideNavCollapseButton",

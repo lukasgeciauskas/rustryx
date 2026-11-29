@@ -28,16 +28,20 @@ pub(crate) enum FadeScrollbar {
 
 /// An overlay box over a scroll viewport's visible area. GPUI moves a scrolling
 /// element's absolute children with its content, so this one moves back by the
-/// offset.
+/// offset. It moves by a transform, which leaves its layout at the content's start:
+/// laid out at the offset, it would count toward the content's size, and a viewport
+/// scrolled to its end (a right-to-left table starts there) would keep its old width
+/// after the content shrank, holding its content off to the side.
 pub(crate) fn visible_box(handle: &ScrollHandle) -> Div {
     let offset = handle.offset();
     let size = handle.bounds().size;
     div()
         .absolute()
-        .left(-offset.x)
-        .top(-offset.y)
+        .left_0()
+        .top_0()
         .w(size.width)
         .h(size.height)
+        .translate(-offset.x, -offset.y)
 }
 
 /// One viewport's fades: the mask for the viewport itself, and the boxes that mark (or,

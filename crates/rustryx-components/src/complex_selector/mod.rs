@@ -27,6 +27,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `ComplexSelector`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const COMPLEX_SELECTOR_DOC: ComponentDoc = ComponentDoc {
     name: "ComplexSelector",
     rust_type: "rustryx::components::complex_selector::ComplexSelector",

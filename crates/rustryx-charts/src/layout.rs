@@ -21,10 +21,15 @@ const CONTINUOUS_HEADROOM: f64 = 0.08;
 
 /// What the layout pass reads (upstream `LayoutInput`).
 pub struct LayoutInput<'a> {
+    /// The chart's rows.
     pub data: &'a Rc<[Datum]>,
+    /// The field the x axis reads.
     pub x_key: &'a SharedString,
+    /// Every series, in order.
     pub series: &'a [SeriesDef],
+    /// The chart's width.
     pub width: f64,
+    /// The chart's height.
     pub height: f64,
     /// How the y domain is derived without `y_domain`.
     pub y_baseline: Option<YBaseline>,
@@ -38,7 +43,9 @@ pub struct LayoutInput<'a> {
 /// What the layout pass gives (upstream `LayoutResult`), with each series' info.
 #[derive(Clone, Debug)]
 pub struct LayoutResult {
+    /// The x scale it laid out.
     pub x_scale: ChartScale,
+    /// The y scale it laid out.
     pub y_scale: LinearScale,
     /// The categorical y scale when a series sets `y_band_key`.
     pub y_band_scale: Option<BandScale>,

@@ -72,6 +72,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTableRowsVirtualization`: its upstream params mapped to the Rust API,
+/// and its example.
 pub const USE_TABLE_ROWS_VIRTUALIZATION_DOC: ComponentDoc = ComponentDoc {
     name: "useTableRowsVirtualization",
     rust_type: "rustryx::components::table::use_table_rows_virtualization",
@@ -85,6 +87,8 @@ pub const USE_TABLE_ROWS_VIRTUALIZATION_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useTableColumnsVirtualization`: its upstream params mapped to the Rust
+/// API, and its example.
 pub const USE_TABLE_COLUMNS_VIRTUALIZATION_DOC: ComponentDoc = ComponentDoc {
     name: "useTableColumnsVirtualization",
     rust_type: "rustryx::components::table::use_table_columns_virtualization",

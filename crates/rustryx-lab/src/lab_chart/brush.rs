@@ -26,6 +26,7 @@ pub enum BrushMode {
 /// A brushed range in data coordinates (upstream `BrushRange`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BrushRange {
+    /// The selected x range, in data units.
     pub x: [f64; 2],
     /// The y range, in `Xy` mode.
     pub y: Option<[f64; 2]>,
@@ -99,9 +100,13 @@ impl ChartBrush {
 /// The brush rectangle in plot pixels (upstream's `brush` state).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct BrushRect {
+    /// The left edge.
     pub x0: f64,
+    /// The top edge.
     pub y0: f64,
+    /// The right edge.
     pub x1: f64,
+    /// The bottom edge.
     pub y1: f64,
 }
 

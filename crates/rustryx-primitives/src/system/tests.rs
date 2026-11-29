@@ -314,3 +314,29 @@ fn windows_reports_its_settings() {
         assert_eq!(settings.contrast, ContrastPreference::NoPreference);
     }
 }
+
+#[gpui::test]
+fn the_forced_palette_reaches_gpui(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        init(cx);
+        assert!(cx.forced_colors().is_none());
+        set_forced_colors(Some(SystemColors::desert()), cx);
+        assert_eq!(
+            cx.forced_colors().copied(),
+            Some(SystemColors::desert().to_forced_colors())
+        );
+        assert_eq!(
+            cx.forced_colors().map(|p| p.get(SystemColor::Canvas)),
+            Some(hex(0xFFFAEF))
+        );
+        // The system's reading reaches it too once the app follows the system.
+        simulate_system(SystemSettings::forced(SystemColors::night_sky(), false), cx);
+        follow_system_forced_colors(cx);
+        assert_eq!(
+            cx.forced_colors().map(|p| p.get(SystemColor::ButtonText)),
+            Some(hex(0xFFEE32))
+        );
+        set_forced_colors(None, cx);
+        assert!(cx.forced_colors().is_none());
+    });
+}

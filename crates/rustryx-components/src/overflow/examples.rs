@@ -31,6 +31,8 @@ fn tags(id: &'static str) -> OverflowList {
     })
 }
 
+/// Builds the OverflowList examples: part of the gallery's Collections page, and the doc
+/// example.
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     Stack::vertical()

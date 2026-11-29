@@ -81,6 +81,7 @@ macro_rules! section {
         }
 
         impl $name {
+            /// An empty section.
             pub fn new() -> Self {
                 Self::default()
             }
@@ -158,6 +159,7 @@ pub struct TableRow {
 }
 
 impl TableRow {
+    /// An empty row.
     pub fn new() -> Self {
         Self::default()
     }
@@ -247,6 +249,7 @@ macro_rules! table_cell {
         }
 
         impl $name {
+            /// An empty cell spanning one column.
             pub fn new() -> Self {
                 Self {
                     col_span: 1,

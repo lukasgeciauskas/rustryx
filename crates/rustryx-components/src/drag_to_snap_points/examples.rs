@@ -26,6 +26,8 @@ const PLACES: [&str; 3] = ["Hand", "Table", "Discard pile"];
 /// How far along the row each place sits, px from where the card rests.
 const STEPS: [f64; 3] = [0., 110., 220.];
 
+/// Builds the playing-card examples of the snap-point drag: a card a sideways drag settles on
+/// one of three places.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let _ = (window, cx);

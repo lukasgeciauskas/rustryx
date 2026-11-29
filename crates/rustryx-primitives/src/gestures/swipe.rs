@@ -19,22 +19,30 @@ use crate::motion::uikit::gestures::swipe as SWIPE;
 /// A swipe's direction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SwipeDirection {
+    /// Leftward.
     Left,
+    /// Rightward.
     Right,
+    /// Upward.
     Up,
+    /// Downward.
     Down,
 }
 
 /// Upstream `SwipeGestureRecognizerOptions`.
 #[derive(Clone)]
 pub struct SwipeOptions {
+    /// The options every recognizer takes.
     pub base: RecognizerOptions,
     /// @default [Right]
     pub direction: Vec<SwipeDirection>,
     /// @default 1
     pub number_of_touches_required: usize,
+    /// How far the finger must travel, in points.
     pub minimum_distance: f64,
+    /// How long the swipe may take, in seconds.
     pub maximum_duration: f64,
+    /// How far it may stray across its direction, in points.
     pub maximum_secondary_movement: f64,
 }
 
@@ -63,10 +71,15 @@ impl SwipeOptions {
 
 /// The swipe's behavior.
 pub struct Swipe {
+    /// The directions it recognizes.
     pub directions: Vec<SwipeDirection>,
+    /// How many fingers it needs.
     pub number_of_touches_required: usize,
+    /// How far the finger must travel, in points.
     pub minimum_distance: f64,
+    /// How long the swipe may take, in seconds.
     pub maximum_duration: f64,
+    /// How far it may stray across its direction, in points.
     pub maximum_secondary_movement: f64,
     /// The direction of the recognized swipe.
     pub recognized_direction: Option<SwipeDirection>,

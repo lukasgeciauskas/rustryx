@@ -457,6 +457,134 @@ pub fn auto_domain(max: f64) -> (f64, f64) {
     )
 }
 
+/// The shortest decimal digits of `|value|` (as JavaScript writes it) and how many of them
+/// are whole: `(digits, point)` with the decimal point after `point` digits, padded with
+/// leading zeros so at least one digit is whole.
+fn decimal_digits(value: f64) -> (Vec<u8>, i32) {
+    let text = rustryx::theme::authoring::js::js_number_to_string(value.abs());
+    let (mantissa, exponent) = match text.split_once('e') {
+        Some((m, e)) => (m.to_string(), e.parse::<i32>().unwrap_or(0)),
+        None => (text.clone(), 0),
+    };
+    let (int, frac) = mantissa.split_once('.').unwrap_or((&mantissa, ""));
+    let mut digits: Vec<u8> = int.bytes().chain(frac.bytes()).map(|b| b - b'0').collect();
+    let mut point = int.len() as i32 + exponent;
+    while digits.len() > 1 && digits[0] == 0 {
+        digits.remove(0);
+        point -= 1;
+    }
+    if point < 1 {
+        digits.splice(0..0, std::iter::repeat_n(0, (1 - point) as usize));
+        point = 1;
+    }
+    (digits, point)
+}
+
+/// `digits` (with `point` whole ones) rounded half away from zero to `frac` decimals:
+/// the whole digits and the decimals.
+fn round_digits(digits: &[u8], point: i32, frac: usize) -> (Vec<u8>, Vec<u8>) {
+    let keep = (point.max(0) as usize) + frac;
+    let mut kept: Vec<u8> = (0..keep)
+        .map(|i| digits.get(i).copied().unwrap_or(0))
+        .collect();
+    let mut whole = point.max(0) as usize;
+    if digits.get(keep).copied().unwrap_or(0) >= 5 {
+        let mut i = kept.len();
+        loop {
+            if i == 0 {
+                kept.insert(0, 1);
+                whole += 1;
+                break;
+            }
+            i -= 1;
+            if kept[i] == 9 {
+                kept[i] = 0;
+            } else {
+                kept[i] += 1;
+                break;
+            }
+        }
+    }
+    let fraction = kept.split_off(whole);
+    while kept.len() > 1 && kept[0] == 0 {
+        kept.remove(0);
+    }
+    if kept.is_empty() {
+        kept.push(0);
+    }
+    (kept, fraction)
+}
+
+/// Writes rounded digits: the whole part (grouped by thousands when `grouped`), then the
+/// decimals with trailing zeros dropped down to `min_frac`.
+fn write_digits(whole: &[u8], fraction: &[u8], min_frac: usize, grouped: bool) -> String {
+    let mut fraction = fraction.to_vec();
+    while fraction.len() > min_frac && fraction.last() == Some(&0) {
+        fraction.pop();
+    }
+    while fraction.len() < min_frac {
+        fraction.push(0);
+    }
+    let mut out = String::new();
+    for (i, d) in whole.iter().enumerate() {
+        if grouped && i > 0 && (whole.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(char::from(b'0' + d));
+    }
+    if !fraction.is_empty() {
+        out.push('.');
+        out.extend(fraction.iter().map(|d| char::from(b'0' + d)));
+    }
+    out
+}
+
+/// `Intl.NumberFormat('en-US', {minimumFractionDigits, maximumFractionDigits})`: grouped
+/// thousands, rounded half away from zero on the value's shortest decimal digits, as ICU
+/// does.
+pub fn intl_decimal(value: f64, min_frac: usize, max_frac: usize) -> String {
+    if !value.is_finite() {
+        return rustryx::theme::authoring::js::js_number_to_string(value);
+    }
+    let (digits, point) = decimal_digits(value);
+    let (whole, fraction) = round_digits(&digits, point, max_frac);
+    let sign = if value.is_sign_negative() { "-" } else { "" };
+    format!("{sign}{}", write_digits(&whole, &fraction, min_frac, true))
+}
+
+/// `Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', minimumFractionDigits,
+/// maximumFractionDigits})`.
+pub fn intl_usd(value: f64, min_frac: usize, max_frac: usize) -> String {
+    let text = intl_decimal(value.abs(), min_frac, max_frac);
+    let sign = if value.is_sign_negative() { "-" } else { "" };
+    format!("{sign}${text}")
+}
+
+/// `Intl.NumberFormat('en-US', {notation: 'compact', maximumFractionDigits})`: the value in
+/// thousands (K), millions (M), billions (B) or trillions (T) at `max_frac` decimals.
+pub fn intl_compact(value: f64, max_frac: usize) -> String {
+    if !value.is_finite() {
+        return rustryx::theme::authoring::js::js_number_to_string(value);
+    }
+    let (digits, point) = decimal_digits(value);
+    let level_of = |point: i32| ((point - 1).max(0) / 3).min(4);
+    let mut level = level_of(point);
+    loop {
+        let (whole, fraction) = round_digits(&digits, point - 3 * level, max_frac);
+        if whole.len() > 3 && level < 4 {
+            level += 1;
+            continue;
+        }
+        let zero = whole.iter().chain(fraction.iter()).all(|d| *d == 0);
+        let sign = if value < 0. && !zero { "-" } else { "" };
+        return format!(
+            "{sign}{}{}",
+            write_digits(&whole, &fraction, 0, true),
+            ["", "K", "M", "B", "T"][level as usize]
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -480,6 +608,21 @@ mod tests {
         let cases: &[(f64, &str)] = include!("fixtures/compact_numbers.rs");
         for (value, want) in cases {
             assert_eq!(compact(*value), *want, "{value}");
+        }
+    }
+
+    /// ICU's fixed, currency and compact numbers, against Node's `Intl.NumberFormat`
+    /// (`fixtures/intl_numbers.rs`: edge cases and 300 random values of 12 magnitudes).
+    #[test]
+    fn intl_numbers_match_node() {
+        let cases: &[(u8, f64, usize, usize, &str)] = include!("fixtures/intl_numbers.rs");
+        for (kind, value, min, max, want) in cases {
+            let got = match kind {
+                0 => intl_decimal(*value, *min, *max),
+                1 => intl_usd(*value, *min, *max),
+                _ => intl_compact(*value, *max),
+            };
+            assert_eq!(got, *want, "{kind} {value} {min} {max}");
         }
     }
 

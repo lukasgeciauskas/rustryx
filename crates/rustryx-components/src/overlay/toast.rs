@@ -34,6 +34,7 @@ use crate::icon::{Icon, IconSize};
 /// Upstream `type`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ToastType {
+    /// Information: it leaves after its duration. The default.
     #[default]
     Info,
     /// A failure that needs attention: it stays until dismissed.
@@ -43,10 +44,14 @@ pub enum ToastType {
 /// Upstream `ToastPosition`: where the viewport stacks toasts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ToastPosition {
+    /// Top, at the inline end.
     TopEnd,
+    /// Top, at the inline start.
     TopStart,
+    /// Bottom, at the inline end. The default.
     #[default]
     BottomEnd,
+    /// Bottom, at the inline start.
     BottomStart,
 }
 
@@ -191,6 +196,7 @@ impl Global for ToastQueue {}
 pub struct ToastHandle(u64);
 
 impl ToastHandle {
+    /// Dismisses the toast.
     pub fn dismiss(&self, window: &mut Window, cx: &mut App) {
         dismiss(self.0, ToastDismissReason::Manual, window, cx);
     }
@@ -494,6 +500,7 @@ pub struct ToastViewport {
 }
 
 impl ToastViewport {
+    /// A viewport at the bottom end that shows up to 5 toasts.
     pub fn new() -> Self {
         ToastViewport {
             position: ToastPosition::BottomEnd,

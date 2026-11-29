@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, Role,
-    SharedString, StyleRefinement, Styled, Task, Window, div, prelude::*,
+    SharedString, StyleRefinement, Styled, SystemColor, Task, Window, div, prelude::*,
 };
 use rustryx_i18n::{LogicalStyled, use_direction};
 use rustryx_primitives::{ElementSize, provide, resolve_size, use_context};
@@ -146,7 +146,8 @@ impl RenderOnce for ToggleButton {
             None => self.pressed,
         };
         let disabled = self.disabled || group.as_ref().is_some_and(|g| g.disabled);
-        let icon_only = self.icon_only || (self.icon.is_some() && self.children.is_empty());
+        // Upstream: `isIconOnly` alone makes the button icon-only.
+        let icon_only = self.icon_only;
         let icon = if pressed {
             self.pressed_icon.or(self.icon)
         } else {
@@ -202,6 +203,14 @@ impl RenderOnce for ToggleButton {
             ],
             None,
         );
+        // Forced colors: a pressed toggle shows Highlight and HighlightText, opted out of
+        // the browser's remapping so its <button> keeps them (upstream `pressedStyles`).
+        if pressed {
+            style = style
+                .forced_color_adjust_none()
+                .forced_bg(SystemColor::Highlight)
+                .forced_text_color(SystemColor::HighlightText);
+        }
         style.refine(&self.style);
         *button.style() = style;
         if !self.children.is_empty() {

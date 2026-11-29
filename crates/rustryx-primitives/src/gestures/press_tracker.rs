@@ -31,38 +31,56 @@ use crate::motion::uikit::gestures::{control as CONTROL, pan as PAN, press as PR
 /// A control event (`UIControl.Event`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ControlEvent {
+    /// A finger went down on the control.
     TouchDown,
+    /// It moved inside.
     TouchDragInside,
+    /// It moved outside.
     TouchDragOutside,
+    /// It moved back in.
     TouchDragEnter,
+    /// It moved out.
     TouchDragExit,
+    /// It lifted inside.
     TouchUpInside,
+    /// It lifted outside.
     TouchUpOutside,
+    /// The touch was cancelled.
     TouchCancel,
 }
 
 /// A control's bounds in window px.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PressBounds {
+    /// The left edge.
     pub left: f64,
+    /// The top edge.
     pub top: f64,
+    /// The right edge.
     pub right: f64,
+    /// The bottom edge.
     pub bottom: f64,
 }
 
 /// When the highlight waits `contentTouchDelay`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PressHighlightDelay {
+    /// Delay the highlight inside scrollers only.
     InScrollers,
+    /// Always delay the highlight.
     Always,
+    /// Never delay it.
     Never,
 }
 
 /// How a kind of pressable tracks a finger and how long its release takes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PressProfile {
+    /// When the press highlight shows.
     pub highlight_delay: PressHighlightDelay,
+    /// How far the finger may travel before the press cancels; `None` never.
     pub cancel_travel: Option<f64>,
+    /// How long a quick tap's highlight flashes, in milliseconds.
     pub quick_tap_flash: f64,
     /// The release clock a painter uses, ms.
     pub release_ms: f64,
@@ -104,7 +122,9 @@ pub struct PressTrackerOptions {
     pub get_bounds: Rc<dyn Fn() -> Option<PressBounds>>,
     /// The view the tracker belongs to; recognizers on it are not ancestors.
     pub view: Option<ViewKey>,
+    /// Called with each control event.
     pub on_control_event: Option<ControlEventCallback>,
+    /// Called when the highlight turns on or off.
     pub on_highlight_change: Option<Rc<dyn Fn(bool)>>,
     /// A continuous-tracking control keeps its touch once its press is
     /// delivered. @default false
@@ -113,6 +133,7 @@ pub struct PressTrackerOptions {
     pub selection_lock: Option<SelectionLock>,
     /// Whether the press of a touch holds the context menu closed now.
     pub holds_context_menu: Option<Rc<dyn Fn(u64) -> bool>>,
+    /// How far outside its bounds a press still counts as inside, in points.
     pub tracking_expansion: f64,
     /// @default InScrollers
     pub highlight_delay: PressHighlightDelay,
@@ -122,6 +143,7 @@ pub struct PressTrackerOptions {
     pub quick_tap_flash: f64,
     /// Which ancestor recognizers the control's own action beats.
     pub vetoes_ancestor_recognizer: Option<RecognizerTest>,
+    /// Whether the control accepts presses now.
     pub is_enabled: Option<Rc<dyn Fn() -> bool>>,
     /// Whether this finger is braking a scroll it set moving; asked only
     /// for a finger (FR11).
@@ -235,6 +257,7 @@ impl PressTracker {
         self.0.tracking_expansion.get()
     }
 
+    /// Sets how far outside its bounds a press still counts as inside.
     pub fn set_tracking_expansion(&self, value: f64) {
         self.0.tracking_expansion.set(value);
     }

@@ -4,11 +4,12 @@
 
 use std::time::Duration;
 
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClipboardItem, ElementId, GridTrack, IntoElement, ParentElement, SharedString,
     Styled, Window, div,
 };
-use rustryx_i18n::{I18n, InstantFormat, TimeZoneChoice};
+use rustryx_i18n::{I18n, InstantFormat, LogicalStyled, TimeZoneChoice};
 use rustryx_primitives::{Politeness, announce};
 use rustryx_theme::current;
 use web_time::Instant;
@@ -29,12 +30,14 @@ pub struct TimestampEntry {
     pub timezone_id: Option<String>,
     /// The format; the full style by default.
     pub format: Option<InstantFormat>,
+    /// A label before the time, such as the zone's name.
     pub label: Option<SharedString>,
     /// Shows a copy button for the line.
     pub copyable: bool,
 }
 
 impl TimestampEntry {
+    /// A line in the Timestamp's zone, in the full style, with no label or copy button.
     pub fn new() -> Self {
         Self::default()
     }
@@ -143,6 +146,7 @@ pub(crate) fn card_content(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = current(window, cx);
     let t = theme.tokens();
     let label_column = lines
@@ -190,10 +194,18 @@ pub(crate) fn card_content(
         grid = grid.child(value);
         if action_column {
             grid = grid.child(
-                div().flex().justify_end().items_center().children(
-                    line.copyable
-                        .then(|| copy_button(id, i, line.value, window, cx)),
-                ),
+                div()
+                    .flex_row_logical(dir)
+                    .map(|mut el| {
+                        // Toward the row's main end, which a mirrored row puts on the left.
+                        el.style().justify_content = Some(gpui::JustifyContent::FlexEnd);
+                        el
+                    })
+                    .items_center()
+                    .children(
+                        line.copyable
+                            .then(|| copy_button(id, i, line.value, window, cx)),
+                    ),
             );
         }
     }

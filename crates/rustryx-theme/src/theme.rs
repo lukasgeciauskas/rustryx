@@ -29,14 +29,21 @@ use crate::types::*;
 /// overrides, adaptations, icons and fonts.
 #[derive(Clone, Debug)]
 pub struct Theme {
+    /// The theme's name, such as `neutral`.
     pub name: Cow<'static, str>,
+    /// Its tokens in light mode.
     pub light: Tokens,
+    /// Its tokens in dark mode.
     pub dark: Tokens,
+    /// Its component overrides, in order: a later matching rule wins.
     pub components: Cow<'static, [ComponentRule]>,
+    /// Its token overrides for some window widths, pointers, contrast or motion.
     pub adaptations: Cow<'static, [Adaptation]>,
     /// Upstream `widthBreakpoints`: the named width points AppShell's mobile layout uses.
     pub width_breakpoints: WidthBreakpoints,
+    /// Upstream `onDark`: tokens for content on a dark surface (`MediaTheme`).
     pub on_dark: Option<SurfaceOverride>,
+    /// Upstream `onLight`: tokens for content on a light surface.
     pub on_light: Option<SurfaceOverride>,
     /// Semantic icon name to the asset path of the SVG it draws.
     pub icons: Cow<'static, [(Cow<'static, str>, Cow<'static, str>)]>,
@@ -69,6 +76,7 @@ impl Default for Theme {
 }
 
 impl Theme {
+    /// Its tokens in `appearance`.
     pub fn tokens(&self, appearance: Appearance) -> &Tokens {
         match appearance {
             Appearance::Light => &self.light,
@@ -124,11 +132,14 @@ pub enum ThemeMode {
     /// Follow the operating system's light or dark setting.
     #[default]
     System,
+    /// Always light.
     Light,
+    /// Always dark.
     Dark,
 }
 
 impl ThemeMode {
+    /// The appearance this mode gives in `window`.
     pub fn resolve(self, window: &Window) -> Appearance {
         match self {
             ThemeMode::Light => Appearance::Light,
@@ -145,7 +156,9 @@ impl ThemeMode {
 /// scoped token overrides already applied, its font sizes at the reader's text size.
 #[derive(Clone, Debug)]
 pub struct ResolvedTheme {
+    /// The theme it was resolved from.
     pub theme: Arc<Theme>,
+    /// The appearance it was resolved in.
     pub appearance: Appearance,
     text_size: TextSizeCategory,
     /// The environment the adaptations were resolved for.
@@ -266,6 +279,7 @@ impl ResolvedTheme {
         self.environment
     }
 
+    /// The tokens to draw with.
     pub fn tokens(&self) -> &Tokens {
         &self.tokens
     }

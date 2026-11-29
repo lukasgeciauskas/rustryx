@@ -41,12 +41,16 @@ pub struct Tokenization {
 /// One choice of an `enum` value (upstream `EnumItem`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct EnumItem {
+    /// What the filter stores when this choice is picked.
     pub value: SharedString,
+    /// The choice's visible label.
     pub label: SharedString,
+    /// An icon shown before the label.
     pub icon: Option<IconSource>,
 }
 
 impl EnumItem {
+    /// A choice storing `value` and showing `label`, with no icon.
     pub fn new(value: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
         EnumItem {
             value: value.into(),
@@ -65,12 +69,19 @@ impl EnumItem {
 /// A relative date's unit (upstream `DateTimeRangePart.unit`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RelativeUnit {
+    /// Seconds.
     Second,
+    /// Minutes.
     Minute,
+    /// Hours.
     Hour,
+    /// Days.
     Day,
+    /// Weeks (7 days).
     Week,
+    /// Months (30 days).
     Month,
+    /// Years (365 days).
     Year,
 }
 
@@ -92,13 +103,21 @@ impl RelativeUnit {
 /// One end of a date range (upstream `DateTimeRangePart`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DateTimeRangePart {
+    /// Upstream `NOW`: the moment the range is resolved.
     Now,
+    /// Upstream `ABSOLUTE`: a fixed instant.
     Absolute {
+        /// The instant, in Unix seconds.
         unix_seconds: i64,
     },
+    /// Upstream `RELATIVE`: an offset back from now.
     Relative {
+        /// How many `unit`s back from now.
         back_value: i64,
+        /// The offset's unit.
         unit: RelativeUnit,
+        /// Upstream `anchorKey`: an app's name for the anchor; carried through, not resolved
+        /// here.
         anchor_key: Option<SharedString>,
     },
 }
@@ -119,21 +138,27 @@ impl DateTimeRangePart {
 /// Upstream `DateTimeRange`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DateTimeRange {
+    /// Where the range begins.
     pub start: DateTimeRangePart,
+    /// Where the range ends.
     pub end: DateTimeRangePart,
 }
 
 /// Upstream `DateRangeFilterPreset`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DateRangePreset {
+    /// The preset's label in the list, such as "Last 7 days".
     pub label: SharedString,
+    /// The range the preset sets.
     pub value: DateTimeRange,
 }
 
 /// Upstream `RelativeDateFilterPreset`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RelativeDatePreset {
+    /// The preset's label in the list.
     pub label: SharedString,
+    /// The relative date it sets, such as `3d_ago`.
     pub value: SharedString,
 }
 
@@ -143,56 +168,93 @@ pub struct RelativeDatePreset {
 pub enum OperatorValue {
     /// No value: `is true`, `is empty`.
     Empty,
+    /// A string: a text field, or a typeahead over `search_source`.
     String {
+        /// Upstream `searchSource`: suggestions, shown as a typeahead in place of a plain
+        /// field.
         search_source: Option<ValueSource>,
+        /// Upstream `isArbitraryStringAllowed`: text not among the suggestions is accepted.
         arbitrary_allowed: bool,
     },
+    /// A list of strings: a tokenizer, with search over `search_source`.
     StringList {
+        /// Upstream `searchSource`: suggestions for the tokenizer.
         search_source: Option<ValueSource>,
+        /// Upstream `isArbitraryStringAllowed`: text not among the suggestions is accepted.
         arbitrary_allowed: bool,
+        /// Upstream `tokenization`: how pasted text splits into tokens.
         tokenization: Option<Tokenization>,
     },
+    /// A whole number.
     Integer {
+        /// Upstream `minValue`: the smallest accepted number.
         min: Option<i64>,
+        /// Upstream `maxValue`: the largest accepted number.
         max: Option<i64>,
+        /// Upstream `units`: the unit shown after the number.
         units: Option<SharedString>,
     },
+    /// A decimal number.
     Float {
+        /// Upstream `minValue`: the smallest accepted number.
         min: Option<f64>,
+        /// Upstream `maxValue`: the largest accepted number.
         max: Option<f64>,
+        /// Upstream `units`: the unit shown after the number.
         units: Option<SharedString>,
     },
     /// A time of day, `HH:MM`.
     Time {
+        /// Upstream `minValue`: the earliest accepted time, `HH:MM`.
         min: Option<SharedString>,
+        /// Upstream `maxValue`: the latest accepted time, `HH:MM`.
         max: Option<SharedString>,
     },
     /// Upstream `isDateOnly`: unset or true, a calendar day (DEC-5).
     DateAbsolute {
+        /// False: an instant with a time of day, edited with a date picker and a time field.
         date_only: Option<bool>,
     },
+    /// A date relative to now, such as three days ago.
     DateRelative {
+        /// Upstream `isPastAllowed`: past dates may be chosen; unset, they may.
         past_allowed: Option<bool>,
+        /// Upstream `isFutureAllowed`: future dates may be chosen; unset, they may.
         future_allowed: Option<bool>,
     },
+    /// A range between two dates.
     DateRange {
+        /// Upstream `intervalDatePresets`: preset ranges, such as "Last 7 days".
         interval_presets: Vec<DateRangePreset>,
+        /// Upstream `relativeDatePresets`: preset relative dates.
         relative_presets: Vec<RelativeDatePreset>,
     },
+    /// One choice from a fixed list.
     Enum {
+        /// The choices.
         values: Vec<EnumItem>,
     },
+    /// Several choices from a fixed list.
     EnumList {
+        /// The choices.
         values: Vec<EnumItem>,
     },
+    /// A list of entities (people, teams), with search over `search_source`.
     EntityList {
+        /// Upstream `searchSource`: where entities are searched.
         search_source: Option<ValueSource>,
+        /// Upstream `isArbitraryStringAllowed`: text that matches no entity is accepted.
         arbitrary_allowed: bool,
+        /// Upstream `tokenization`: how pasted text splits into tokens.
         tokenization: Option<Tokenization>,
+        /// Upstream `renderItem`: draws an entity in the suggestions.
         render_item: Option<RenderEntityFn>,
     },
+    /// An editor the app supplies.
     Custom {
+        /// Upstream `Editor`: builds the editor.
         editor: CustomEditorFn,
+        /// Turns the stored value into the text a filter token shows.
         text: CustomTextFn,
     },
     /// A group of filters.
@@ -283,27 +345,47 @@ impl fmt::Debug for OperatorValue {
 /// An entity in an `entity_list` value (upstream `PowerSearchEntity`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PowerSearchEntity {
+    /// The entity's id, which the filter stores.
     pub id: SharedString,
+    /// Its name, shown in tokens and suggestions.
     pub label: SharedString,
+    /// The URL of its photo, shown as an avatar.
     pub photo: Option<SharedString>,
 }
 
 /// A filter's value (upstream `FilterValue`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum FilterValue {
+    /// No value, for operators such as `is empty`.
     Empty,
+    /// A string.
     String(SharedString),
+    /// A list of strings.
     StringList(Vec<SharedString>),
+    /// A whole number.
     Integer(i64),
+    /// A decimal number.
     Float(f64),
+    /// A time of day, `HH:MM`.
     Time(SharedString),
-    DateAbsolute { unix_seconds: i64 },
+    /// A date, or an instant with a time of day.
+    DateAbsolute {
+        /// The instant, in Unix seconds.
+        unix_seconds: i64,
+    },
+    /// A date relative to now, such as `3d_ago`.
     DateRelative(SharedString),
+    /// A range between two dates.
     DateRange(DateTimeRange),
+    /// One choice's value.
     Enum(SharedString),
+    /// Several choices' values.
     EnumList(Vec<SharedString>),
+    /// A list of entities.
     EntityList(Vec<PowerSearchEntity>),
+    /// An app-defined value, as text.
     Custom(SharedString),
+    /// A group of filters.
     Nested(Vec<PowerSearchFilter>),
 }
 
@@ -341,8 +423,11 @@ pub enum OperatorLabel {
 /// One way to compare a field (upstream `PowerSearchOperator`).
 #[derive(Clone, Debug)]
 pub struct PowerSearchOperator {
+    /// The operator's key, which filters store.
     pub key: SharedString,
+    /// Its visible name: its own text, or a catalog key.
     pub label: OperatorLabel,
+    /// What its value is and how it is edited.
     pub value: OperatorValue,
     /// Upstream `isValueOnlyMatchAllowed`: a query of only a value offers
     /// this operator's rows (FR27).
@@ -396,14 +481,25 @@ impl PowerSearchOperator {
 /// A field a filter can test (upstream `PowerSearchField`).
 #[derive(Clone, Debug)]
 pub struct PowerSearchField {
+    /// The field's key, which filters store.
     pub key: SharedString,
+    /// Its visible name.
     pub label: SharedString,
+    /// The ways it can be compared.
     pub operators: Vec<PowerSearchOperator>,
+    /// Upstream `icon`: shown next to the field's name.
     pub icon: Option<IconSource>,
+    /// Upstream `defaultOperator`: the operator chosen when the field is picked; else the
+    /// first.
     pub default_operator: Option<SharedString>,
+    /// Upstream `group`: the label of the group the field is listed under.
     pub group: Option<SharedString>,
+    /// Upstream `description`: text shown with the field in the suggestions.
     pub description: Option<SharedString>,
+    /// Upstream `typeaheadAliases`: other words that find the field in the suggestions.
     pub typeahead_aliases: Vec<SharedString>,
+    /// Upstream `typeaheadMinQueryLength`: how many characters a query needs before the field
+    /// is suggested.
     pub typeahead_min_query_length: Option<usize>,
     /// Upstream `isValueMatchAllowed`: `Some(false)` turns off every
     /// value suggestion of the field.
@@ -411,6 +507,7 @@ pub struct PowerSearchField {
 }
 
 impl PowerSearchField {
+    /// A field with this key and name, no operators yet.
     pub fn new(key: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
         PowerSearchField {
             key: key.into(),
@@ -497,13 +594,16 @@ impl PowerSearchField {
 /// What a search can filter on (upstream `PowerSearchConfig`).
 #[derive(Clone, Debug, Default)]
 pub struct PowerSearchConfig {
+    /// Upstream `name`: the configuration's name.
     pub name: SharedString,
+    /// The fields a filter can test.
     pub fields: Vec<PowerSearchField>,
     /// Upstream `contentSearchFieldKey`: the field free text searches.
     pub content_search_field_key: Option<SharedString>,
 }
 
 impl PowerSearchConfig {
+    /// A configuration with this name and no fields yet.
     pub fn new(name: impl Into<SharedString>) -> Self {
         PowerSearchConfig {
             name: name.into(),
@@ -539,14 +639,18 @@ impl PowerSearchConfig {
 /// One active filter (upstream `PowerSearchFilter`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct PowerSearchFilter {
+    /// The key of the field it tests.
     pub field: SharedString,
+    /// The key of the operator it uses.
     pub operator: SharedString,
+    /// The value it compares with.
     pub value: FilterValue,
     /// Upstream `isReadOnly`: shown, never edited or removed.
     pub read_only: bool,
 }
 
 impl PowerSearchFilter {
+    /// A filter on `field` with `operator` and `value`, editable.
     pub fn new(
         field: impl Into<SharedString>,
         operator: impl Into<SharedString>,
@@ -570,16 +674,23 @@ impl PowerSearchFilter {
 /// A filter being built (upstream `PartialFilter`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct PartialFilter {
+    /// The key of the field chosen so far.
     pub field: SharedString,
+    /// The operator, once chosen.
     pub operator: Option<SharedString>,
+    /// The value, once entered.
     pub value: Option<FilterValue>,
+    /// Upstream `isReadOnly`: shown, never edited or removed.
     pub read_only: bool,
 }
 
 /// What a change did (upstream `PowerSearchChangeType`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PowerSearchChangeType {
+    /// A filter was added.
     Add,
+    /// A filter was edited.
     Edit,
+    /// A filter was removed.
     Remove,
 }

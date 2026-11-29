@@ -6,6 +6,7 @@ use gpui::{
     AnyElement, App, IntoElement, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled,
     Window, div,
 };
+use rustryx_i18n::LogicalStyled;
 use rustryx_theme::{ThemeStyled as _, current};
 
 use crate::layout::Divider;
@@ -21,6 +22,7 @@ pub enum ChatSystemMessageVariant {
 }
 
 impl ChatSystemMessageVariant {
+    /// The upstream name of the variant: `default` or `divider`.
     pub fn as_str(self) -> &'static str {
         match self {
             ChatSystemMessageVariant::Default => "default",
@@ -73,6 +75,7 @@ impl Styled for ChatSystemMessage {
 
 impl RenderOnce for ChatSystemMessage {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         let props = [("variant", self.variant.as_str())];
@@ -85,7 +88,7 @@ impl RenderOnce for ChatSystemMessage {
                 .into_any_element();
         }
         let mut el = div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .justify_center()
             .gap(t.spacing.s2)
@@ -99,7 +102,7 @@ impl RenderOnce for ChatSystemMessage {
         el.style().refine(&self.style);
         el.child(
             div()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s1_5)
                 .min_w_0()

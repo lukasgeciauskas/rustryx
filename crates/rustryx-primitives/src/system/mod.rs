@@ -65,8 +65,27 @@
 //! In forced colors mode the browser also forces every color an author writes (text to
 //! `CanvasText`, a background to `Canvas` with its own alpha, borders and outlines to
 //! `CanvasText`, box and text shadows dropped) unless an element opts out with
-//! `forced-color-adjust: none`. GPUI forces nothing, so a component that follows forced
-//! colors takes each of its colors from the palette itself.
+//! `forced-color-adjust: none`. GPUI does the same at paint time (fork patch R25): the
+//! palette in effect is pushed to GPUI (`App::set_forced_colors`) for every window, and an
+//! element takes a native element's forced colors with `Styled::forced_color_role`
+//! (`ForcedColorRole::Button`, `Field`, `Link`, ...), writes a forced-colors rule's system
+//! colors with `Styled::forced_bg`, `forced_text_color` and `forced_border_color` (never
+//! forced themselves), and opts out with `Styled::forced_color_adjust_none`:
+//!
+//! ```ignore
+//! use gpui::{ForcedColorRole, SystemColor};
+//!
+//! // A selected option: {'@media (forced-colors: active)': {backgroundColor: 'Highlight',
+//! // color: 'HighlightText'}}; outside forced colors these do nothing.
+//! div().bg(t.color.background_selected).text_color(t.color.text_primary)
+//!     .forced_bg(SystemColor::Highlight)
+//!     .forced_text_color(SystemColor::HighlightText);
+//! // A <button>: ButtonFace, ButtonBorder and ButtonText in forced colors.
+//! div().forced_color_role(ForcedColorRole::Button);
+//! ```
+//!
+//! A color a component paints from the palette itself (read with [`forced_colors`]) is
+//! forced again unless the element opts out or writes it through those methods.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -418,14 +437,24 @@ fn set_system(settings: SystemSettings, cx: &mut App) {
     update(cx, |state| state.system = settings);
 }
 
-/// Changes the state; redraws every window when an answer changed, and sets GPUI's
-/// reduce-motion flag when the reduced-motion answer did.
+/// Changes the state; redraws every window when an answer changed, sets GPUI's
+/// reduce-motion flag when the reduced-motion answer did, and GPUI's forced palette when
+/// the forced colors did.
 fn update(cx: &mut App, change: impl FnOnce(&mut SystemState)) {
     let before = settings(cx);
     change(cx.default_global::<SystemState>());
     let after = settings(cx);
     if after.reduced_motion != before.reduced_motion {
         cx.set_reduce_motion(after.reduced_motion);
+    }
+    if after.forced_colors != before.forced_colors {
+        // Fork patch R25: every window forces what it paints with this palette.
+        cx.set_forced_colors(
+            after
+                .forced_colors
+                .as_ref()
+                .map(SystemColors::to_forced_colors),
+        );
     }
     if after != before {
         cx.refresh_windows();

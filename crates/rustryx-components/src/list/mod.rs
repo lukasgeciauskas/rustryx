@@ -1,5 +1,5 @@
 //! List and ListItem (M6). Upstream: `List/`. With an `animated_layout` handle its row
-//! updates animate (FR12, [`motion`]).
+//! updates animate (FR12, `motion`).
 
 pub mod examples;
 mod item;
@@ -11,8 +11,12 @@ mod motion;
 mod tests;
 
 pub use item::ListItem;
+pub(crate) use list::ListContext;
 pub use list::{List, ListEdge, ListStyle};
-pub use list::{ListCounterGroup, ListMarker, ListTask, ListTaskToggle, list_marker_scope};
+pub use list::{
+    ListCounterGroup, ListMarker, ListTask, ListTaskToggle, list_marker_scope,
+    list_marker_scope_outside,
+};
 
 use crate::doc::{ComponentDoc, PropMapping, RustApi};
 
@@ -20,6 +24,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `List`: its upstream props mapped to the Rust API, and its example.
 pub const LIST_DOC: ComponentDoc = ComponentDoc {
     name: "List",
     rust_type: "rustryx::components::list::List",
@@ -42,6 +47,7 @@ pub const LIST_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ListItem`: its upstream props mapped to the Rust API, and its example.
 pub const LIST_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "ListItem",
     rust_type: "rustryx::components::list::ListItem",

@@ -41,7 +41,7 @@ pub enum PaginationVariant {
     Compact,
     /// One dot per page.
     Dots,
-    /// "Page [n] / N" with first and last.
+    /// "Page \[n\] / N" with first and last.
     Input,
     /// Previous and next only.
     None,
@@ -63,7 +63,9 @@ impl PaginationVariant {
 /// An entry of the page buttons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PageSlot {
+    /// A page button, by its number (from 1).
     Page(usize),
+    /// A gap of pages not shown.
     Ellipsis,
 }
 
@@ -379,7 +381,7 @@ impl RenderOnce for Pagination {
             (PaginationVariant::Pages, Some(total)) => Some(
                 div()
                     .flex()
-                    .flex_row()
+                    .flex_row_logical(dir)
                     .items_center()
                     .gap(t.spacing.s1)
                     .children(
@@ -528,7 +530,7 @@ impl RenderOnce for Pagination {
                 }
                 Some(
                     div()
-                        .flex()
+                        .flex_row_logical(dir)
                         .items_center()
                         .gap(t.spacing.s1)
                         .child(label(noun, "pagination-input-label"))
@@ -590,7 +592,8 @@ impl RenderOnce for Pagination {
                     if is_focus_visible(&handle, window) {
                         dot = dot.child(focus_ring(t, dot_size.to_pixels(rem) / 2., rem));
                     }
-                    dot.role(Role::RadioButton)
+                    dot.forced_color_role(gpui::ForcedColorRole::Button)
+                        .role(Role::RadioButton)
                         .aria_disabled(self.disabled)
                         .aria_label(
                             i18n.format("@astryx.pagination.goToPage", &[("page", (i + 1).into())]),
@@ -605,7 +608,7 @@ impl RenderOnce for Pagination {
                     div()
                         .id(ElementId::Name(format!("{:?}-dots", self.id).into()))
                         .flex()
-                        .flex_row()
+                        .flex_row_logical(dir)
                         .items_center()
                         .gap(t.spacing.s1)
                         .on_key_down(list.key_down_listener())
@@ -620,7 +623,7 @@ impl RenderOnce for Pagination {
 
         let mut controls = div()
             .flex()
-            .flex_row()
+            .flex_row_logical(dir)
             .flex_wrap()
             .items_center()
             .gap(t.spacing.s1)
@@ -671,7 +674,7 @@ impl RenderOnce for Pagination {
 
         let mut el = div()
             .flex()
-            .flex_row()
+            .flex_row_logical(dir)
             .flex_wrap()
             .items_center()
             .justify_between()
@@ -692,30 +695,34 @@ impl RenderOnce for Pagination {
         // The page-size selector.
         let sizes = (!self.page_size_options.is_empty()).then(|| {
             let (report, change_page) = (self.on_page_size_change.clone(), change_page.clone());
-            div().flex().items_center().gap(t.spacing.s2).child(
-                crate::selector::Selector::new(
-                    ElementId::Name(format!("{}-page-size", self.id).into()),
-                    i18n.t("@astryx.pagination.itemsPerPage"),
-                    self.page_size_options
-                        .iter()
-                        .map(|size| SharedString::from(size.to_string())),
+            div()
+                .flex_row_logical(dir)
+                .items_center()
+                .gap(t.spacing.s2)
+                .child(
+                    crate::selector::Selector::new(
+                        ElementId::Name(format!("{}-page-size", self.id).into()),
+                        i18n.t("@astryx.pagination.itemsPerPage"),
+                        self.page_size_options
+                            .iter()
+                            .map(|size| SharedString::from(size.to_string())),
+                    )
+                    .label_hidden(true)
+                    .value(SharedString::from(self.page_size.to_string()))
+                    .size(self.size)
+                    .disabled(self.disabled)
+                    .width(gpui::px(PAGE_SIZE_SELECTOR_WIDTH))
+                    .on_change(move |value, window, cx| {
+                        let Some(size) = value.and_then(|v| v.parse::<usize>().ok()) else {
+                            return;
+                        };
+                        if let Some(f) = &report {
+                            f(size, window, cx);
+                        }
+                        // Back to the first page.
+                        change_page(1, window, cx);
+                    }),
                 )
-                .label_hidden(true)
-                .value(SharedString::from(self.page_size.to_string()))
-                .size(self.size)
-                .disabled(self.disabled)
-                .width(gpui::px(PAGE_SIZE_SELECTOR_WIDTH))
-                .on_change(move |value, window, cx| {
-                    let Some(size) = value.and_then(|v| v.parse::<usize>().ok()) else {
-                        return;
-                    };
-                    if let Some(f) = &report {
-                        f(size, window, cx);
-                    }
-                    // Back to the first page.
-                    change_page(1, window, cx);
-                }),
-            )
         });
         el.id(self.id)
             .role(Role::Navigation)
@@ -733,6 +740,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Pagination`: its upstream props mapped to the Rust API, and its example.
 pub const PAGINATION_DOC: ComponentDoc = ComponentDoc {
     name: "Pagination",
     rust_type: "rustryx::components::pagination::Pagination",

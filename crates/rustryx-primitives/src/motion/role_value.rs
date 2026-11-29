@@ -6,8 +6,11 @@ use super::{DurationBounce, SpringDescription};
 /// The three kinds of value a role can hold (upstream `MotionRoleKind`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MotionRoleKind {
+    /// A spring.
     Spring,
+    /// A duration.
     Duration,
+    /// A timing curve.
     Curve,
 }
 
@@ -18,8 +21,11 @@ pub type MotionCurvePoints = [f64; 4];
 /// A role's value: a spring, a duration in ms, or a curve.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RoleValue {
+    /// A spring.
     Spring(SpringDescription),
+    /// A duration, in milliseconds.
     DurationMs(f64),
+    /// A timing curve.
     Curve(MotionCurvePoints),
 }
 

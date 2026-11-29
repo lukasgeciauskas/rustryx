@@ -45,6 +45,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `PowerSearch`: its upstream props mapped to the Rust API, and its example.
 pub const POWER_SEARCH_DOC: ComponentDoc = ComponentDoc {
     name: "PowerSearch",
     rust_type: "rustryx::components::power_search::PowerSearch",

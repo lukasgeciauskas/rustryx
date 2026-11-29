@@ -24,8 +24,11 @@ pub const ROW_STATUS_COLUMN_KEY: &str = "__rowStatus";
 /// `TableSemanticRowStatus['status']`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TableRowSemanticStatus {
+    /// Success: the theme's success glyph and tone.
     Success,
+    /// Warning: the theme's warning glyph and tone.
     Warning,
+    /// Error: the theme's error glyph and tone.
     Error,
 }
 
@@ -33,15 +36,25 @@ pub enum TableRowSemanticStatus {
 /// icon colour tokens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TableRowStatusColor {
+    /// The accent color.
     Accent,
+    /// The success icon color.
     Success,
+    /// The error icon color.
     Error,
+    /// The warning icon color.
     Warning,
+    /// The red icon color.
     Red,
+    /// The orange icon color.
     Orange,
+    /// The green icon color.
     Green,
+    /// The yellow icon color.
     Yellow,
+    /// The blue icon color.
     Blue,
+    /// The gray icon color.
     Gray,
 }
 
@@ -49,7 +62,9 @@ pub enum TableRowStatusColor {
 /// colour).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum StatusColor {
+    /// A named color.
     Named(TableRowStatusColor),
+    /// Any color.
     Raw(Hsla),
 }
 
@@ -135,6 +150,7 @@ impl TableRowStatus {
         self
     }
 
+    /// The status's accessible label.
     pub fn label(&self) -> &SharedString {
         &self.label
     }
@@ -297,6 +313,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTableRowStatus`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_TABLE_ROW_STATUS_DOC: ComponentDoc = ComponentDoc {
     name: "useTableRowStatus",
     rust_type: "rustryx::components::table::use_table_row_status",

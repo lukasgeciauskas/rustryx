@@ -33,6 +33,7 @@ pub enum ListOrientation {
 /// The key rules of a list, upstream `useListFocus` options.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ListKeys {
+    /// The arrow keys' axis.
     pub orientation: ListOrientation,
     /// Upstream `wrap`: arrows wrap around at the ends.
     pub wrap: bool,
@@ -66,6 +67,7 @@ enum Step {
 }
 
 impl ListKeys {
+    /// Left and right move.
     pub fn horizontal() -> Self {
         ListKeys {
             orientation: ListOrientation::Horizontal,
@@ -73,10 +75,12 @@ impl ListKeys {
         }
     }
 
+    /// Up and down move.
     pub fn vertical() -> Self {
         ListKeys::default()
     }
 
+    /// All four arrows move.
     pub fn both() -> Self {
         ListKeys {
             orientation: ListOrientation::Both,
@@ -84,21 +88,25 @@ impl ListKeys {
         }
     }
 
+    /// Whether focus wraps at the ends.
     pub fn wrap(mut self, wrap: bool) -> Self {
         self.wrap = wrap;
         self
     }
 
+    /// Whether Home and End move to the ends.
     pub fn home_end(mut self, home_end: bool) -> Self {
         self.home_end = home_end;
         self
     }
 
+    /// Whether disabled items take focus.
     pub fn reach_disabled(mut self, reach: bool) -> Self {
         self.reach_disabled = reach;
         self
     }
 
+    /// Whether left and right swap, right to left.
     pub fn rtl(mut self, rtl: bool) -> Self {
         self.rtl = rtl;
         self
@@ -272,10 +280,12 @@ impl ListFocus {
         self
     }
 
+    /// The number of items.
     pub fn len(&self) -> usize {
         self.handles.len()
     }
 
+    /// Whether there are no items.
     pub fn is_empty(&self) -> bool {
         self.handles.is_empty()
     }

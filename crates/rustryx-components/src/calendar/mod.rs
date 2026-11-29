@@ -32,6 +32,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Calendar`: its upstream props mapped to the Rust API, and its example.
 pub const CALENDAR_DOC: ComponentDoc = ComponentDoc {
     name: "Calendar",
     rust_type: "rustryx::components::calendar::Calendar",
@@ -61,6 +62,8 @@ pub const CALENDAR_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useCalendarDays`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_CALENDAR_DAYS_DOC: ComponentDoc = ComponentDoc {
     name: "useCalendarDays",
     rust_type: "rustryx::components::calendar::use_calendar_days",
@@ -78,6 +81,8 @@ pub const USE_CALENDAR_DAYS_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useCalendarNavigation`: its upstream params mapped to the Rust API, and
+/// its example.
 pub const USE_CALENDAR_NAVIGATION_DOC: ComponentDoc = ComponentDoc {
     name: "useCalendarNavigation",
     rust_type: "rustryx::components::calendar::use_calendar_navigation",
@@ -101,6 +106,8 @@ pub const USE_CALENDAR_NAVIGATION_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useCalendarConstraints`: its upstream params mapped to the Rust API, and
+/// its example.
 pub const USE_CALENDAR_CONSTRAINTS_DOC: ComponentDoc = ComponentDoc {
     name: "useCalendarConstraints",
     rust_type: "rustryx::components::calendar::use_calendar_constraints",

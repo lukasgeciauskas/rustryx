@@ -4,6 +4,8 @@
 //! from upstream Astryx by `cargo xtask codegen`; see `UPSTREAM.md`. The
 //! published themes live in `rustryx-themes`.
 
+#![deny(missing_docs)]
+
 pub mod authoring;
 pub mod color;
 pub mod fonts;
@@ -13,10 +15,14 @@ mod styled;
 mod theme;
 pub mod types;
 
+/// Code generated from upstream by `cargo xtask codegen`.
 #[rustfmt::skip]
 pub mod generated {
+    /// The typed token set, [`Tokens`](tokens::Tokens), and its readers by name.
     pub mod tokens;
+    /// Core's own theme, the default.
     pub mod default_theme;
+    /// Upstream's `tokenDefaults`: every token's default value per mode.
     pub mod token_defaults;
 }
 

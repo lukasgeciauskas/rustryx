@@ -30,8 +30,11 @@ pub type ElementHook = Box<dyn FnOnce(Stateful<Div>) -> Stateful<Div>>;
 /// A plugin that claims a whole row's press (upstream `wholeRowOwner`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WholeRowOwner {
+    /// Row activation: a press runs the row's action.
     Activation,
+    /// Row expansion: a press opens or closes the row's detail.
     Expansion,
+    /// Row navigation: a press follows the row's link.
     Navigation,
 }
 
@@ -47,10 +50,15 @@ pub enum TableMode {
 /// The row model the plugins admit (FR17).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RowModel {
+    /// One product row per item.
     Flat,
+    /// Rows nested under their parents (tree rows).
     Tree,
+    /// Product rows under group header rows.
     Grouped,
+    /// Product rows each followed by a detail panel (row expansion).
     Detail,
+    /// A body transform that declares no model.
     Custom,
 }
 
@@ -59,7 +67,9 @@ pub enum RowModel {
 pub enum RowKind {
     /// A row of a flat dataset.
     Product,
+    /// A row a plugin added among the product rows (a group's header).
     Synthetic,
+    /// A row under a row model other than flat, which the table cannot classify.
     Unknown,
 }
 
@@ -70,7 +80,9 @@ pub struct TableRenderContext {
     /// The table's id, as text: a prefix for names that must be unique in
     /// the window (accessibility relations).
     pub table: SharedString,
+    /// Whether rows come from `data` or from the caller's composition.
     pub mode: TableMode,
+    /// The row model the plugins admit.
     pub row_model: RowModel,
     /// The product rows in the complete data.
     pub logical_row_count: usize,
@@ -94,12 +106,17 @@ pub struct TableRenderContext {
 pub struct TableRowContext {
     /// Its `id_key` value, or its index without one.
     pub key: Option<RowKey>,
+    /// Whether the row's key is valid, missing, invalid or a duplicate.
     pub identity_status: IdentityStatus,
+    /// What the row is.
     pub kind: RowKind,
     /// Its position in the complete data.
     pub logical_index: usize,
+    /// The product rows in the complete data.
     pub logical_row_count: usize,
+    /// 1 when the table renders a header, else 0.
     pub header_row_count: usize,
+    /// Facts about the whole table.
     pub render: TableRenderContext,
 }
 
@@ -112,9 +129,13 @@ type ActionsFn = Rc<dyn Fn(&mut App) -> Vec<TableContextAction>>;
 pub struct TableContextAction {
     /// Unique within a menu.
     pub id: SharedString,
+    /// The action's visible label.
     pub label: SharedString,
+    /// An icon before the label.
     pub icon: Option<IconSource>,
+    /// Runs when the action is chosen.
     pub on_select: SelectFn,
+    /// The action shows but cannot be chosen.
     pub disabled: bool,
     /// Related actions cluster, with a divider between groups, in first-seen
     /// order; actions without one form a trailing group.
@@ -126,6 +147,7 @@ pub struct TableContextAction {
 }
 
 impl TableContextAction {
+    /// An enabled action with this id and label that runs `on_select`.
     pub fn new(
         id: impl Into<SharedString>,
         label: impl Into<SharedString>,
@@ -143,26 +165,31 @@ impl TableContextAction {
         }
     }
 
+    /// An icon before the label.
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
         self.icon = Some(icon.into());
         self
     }
 
+    /// Whether the action shows but cannot be chosen.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
+    /// The group the action clusters with, divided from the other groups.
     pub fn group(mut self, group: impl Into<SharedString>) -> Self {
         self.group = Some(group.into());
         self
     }
 
+    /// Draws the action checked or not (the active sort direction).
     pub fn checked(mut self, checked: bool) -> Self {
         self.checked = Some(checked);
         self
     }
 
+    /// Draws the action in the error color (Delete row).
     pub fn destructive(mut self, destructive: bool) -> Self {
         self.destructive = destructive;
         self
@@ -173,11 +200,14 @@ impl TableContextAction {
 /// `TableContextActions`).
 #[derive(Clone)]
 pub enum TableContextActions {
+    /// A fixed list.
     List(Vec<TableContextAction>),
+    /// A getter run when the menu opens.
     Lazy(ActionsFn),
 }
 
 impl TableContextActions {
+    /// Actions computed by `f` when the menu opens.
     pub fn lazy(f: impl Fn(&mut App) -> Vec<TableContextAction> + 'static) -> Self {
         TableContextActions::Lazy(Rc::new(f))
     }
@@ -193,14 +223,19 @@ impl TableContextActions {
 /// The `<table>` element's props.
 #[derive(Default)]
 pub struct TableRenderProps {
+    /// Style added to the table element.
     pub style: StyleRefinement,
+    /// Changes to the table element: handlers, attributes.
     pub hooks: Vec<ElementHook>,
 }
 
 /// The header row's props: its cells, built.
 pub struct HeaderRowProps {
+    /// Style added to the header row.
     pub style: StyleRefinement,
+    /// The header cells, built.
     pub children: Vec<AnyElement>,
+    /// Changes to the header row element.
     pub hooks: Vec<ElementHook>,
 }
 
@@ -211,12 +246,19 @@ pub struct HeaderRowProps {
 /// never part of the header's name) and content `below` it (inline filters).
 #[derive(Default)]
 pub struct HeaderCellProps {
+    /// Style added to the header cell.
     pub style: StyleRefinement,
+    /// Content before the label (a selection checkbox).
     pub before: Vec<AnyElement>,
+    /// The label; a sort control may wrap it.
     pub content: Option<AnyElement>,
+    /// Content after the label (a sort indicator).
     pub after: Vec<AnyElement>,
+    /// Content laid over the cell (a resize handle), never part of the header's name.
     pub overlay: Vec<AnyElement>,
+    /// Content below the label (inline filters).
     pub below: Vec<AnyElement>,
+    /// Actions the cell's right-click menu offers.
     pub context_menu: Vec<TableContextActions>,
     /// The header's accessible name, when a plugin names it.
     pub aria_label: Option<SharedString>,
@@ -224,13 +266,16 @@ pub struct HeaderCellProps {
     pub pinned: Option<CellPin>,
     /// Its place among the final columns.
     pub column_index: usize,
+    /// Changes to the header cell element.
     pub hooks: Vec<ElementHook>,
 }
 
 /// Which edge a pinned cell stays at (upstream `useTableStickyColumns`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PinEdge {
+    /// The inline start edge.
     Start,
+    /// The inline end edge.
     End,
 }
 
@@ -238,6 +283,7 @@ pub enum PinEdge {
 /// over the cells that scroll under it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CellPin {
+    /// The edge it stays at.
     pub edge: PinEdge,
     /// The pinned run's inner edge: it casts the shadow over scrolled
     /// content.
@@ -247,10 +293,13 @@ pub struct CellPin {
 /// A body row's props: its cells, built (upstream `BodyRowRenderProps`).
 #[derive(Default)]
 pub struct BodyRowProps {
+    /// Style added to the row.
     pub style: StyleRefinement,
+    /// The row's cells, built.
     pub children: Vec<AnyElement>,
     /// Rendered right after the row: a detail panel.
     pub after_row: Vec<AnyElement>,
+    /// Upstream `aria-rowindex`: the row's 1-based place among all rows, for a windowed table.
     pub aria_row_index: Option<usize>,
     /// What the row plugins publish for its paint (FR21): one resolver
     /// paints it from every plugin's state.
@@ -266,6 +315,7 @@ pub struct BodyRowProps {
     /// focused runs it, after the row's other handlers, unless one called
     /// `window.prevent_default()`. Presses on a nested control never do.
     pub row_action: Option<RowAction>,
+    /// Changes to the row element: handlers, attributes, a reveal or a hover card.
     pub hooks: Vec<ElementHook>,
 }
 
@@ -275,6 +325,7 @@ pub struct BodyRowProps {
 pub struct SyntheticRow {
     /// Unique among the synthetic rows (its selector reads `g` and this).
     pub key: SharedString,
+    /// Builds the row's props each frame.
     pub render: SyntheticRowFn,
 }
 
@@ -285,9 +336,13 @@ pub type SyntheticRowFn =
 /// What a synthetic row renders: its row's style and hooks, and its one
 /// cell's style and content.
 pub struct SyntheticRowProps {
+    /// Style added to the row.
     pub style: StyleRefinement,
+    /// Style added to its one cell.
     pub cell_style: StyleRefinement,
+    /// The cell's content.
     pub content: AnyElement,
+    /// Changes to the row element.
     pub hooks: Vec<ElementHook>,
 }
 
@@ -295,7 +350,9 @@ pub struct SyntheticRowProps {
 /// index in the data, or a plugin's synthetic row.
 #[derive(Clone)]
 pub enum PlanRow {
+    /// A product row, by its index in the data.
     Product(usize),
+    /// A plugin's synthetic row.
     Synthetic(SyntheticRow),
 }
 
@@ -319,28 +376,36 @@ pub struct RowPaint {
 /// A body cell's props (upstream `BodyCellRenderProps`).
 #[derive(Default)]
 pub struct BodyCellProps {
+    /// Style added to the cell.
     pub style: StyleRefinement,
+    /// Actions the cell's right-click menu offers.
     pub context_menu: Vec<TableContextActions>,
+    /// Its place among the final columns.
     pub column_index: usize,
     /// The cell renders empty: neither the column's renderer nor the default
     /// one runs (a row a plugin replaces wholesale).
     pub content_suppressed: bool,
     /// Pinned to an edge (sticky columns).
     pub pinned: Option<CellPin>,
+    /// Changes to the cell element.
     pub hooks: Vec<ElementHook>,
 }
 
 /// The scroll wrapper's props: the container around the table (upstream
 /// `ScrollWrapperRenderProps`).
 pub struct ScrollWrapperProps {
+    /// Style added to the scroll container.
     pub style: StyleRefinement,
     /// Chrome inside the scroll container, before and after the table.
     pub before_table: Vec<AnyElement>,
+    /// Chrome inside the scroll container, after the table.
     pub after_table: Vec<AnyElement>,
+    /// Changes to the scroll container element.
     pub hooks: Vec<ElementHook>,
     /// Turns the scroll-edge fade off on an edge that marks its overflow another
     /// way (upstream `scrollEdgeFadeOff`): pinned columns' shadows.
     pub fade_off_start: bool,
+    /// Turns the scroll-edge fade off on the end edge.
     pub fade_off_end: bool,
 }
 
@@ -399,6 +464,7 @@ pub trait TablePlugin<T> {
         columns
     }
 
+    /// Changes the table element's props.
     fn transform_table(
         &self,
         props: TableRenderProps,
@@ -408,6 +474,7 @@ pub trait TablePlugin<T> {
         props
     }
 
+    /// Changes the header row's props.
     fn transform_header_row(
         &self,
         props: HeaderRowProps,
@@ -417,6 +484,7 @@ pub trait TablePlugin<T> {
         props
     }
 
+    /// Changes a header cell's props.
     fn transform_header_cell(
         &self,
         props: HeaderCellProps,
@@ -428,6 +496,7 @@ pub trait TablePlugin<T> {
         props
     }
 
+    /// Changes a body row's props.
     fn transform_body_row(
         &self,
         props: BodyRowProps,
@@ -439,6 +508,7 @@ pub trait TablePlugin<T> {
         props
     }
 
+    /// Changes a body cell's props.
     #[allow(clippy::too_many_arguments)]
     fn transform_body_cell(
         &self,
@@ -453,6 +523,7 @@ pub trait TablePlugin<T> {
         props
     }
 
+    /// Changes the scroll container's props.
     fn transform_scroll_wrapper(
         &self,
         props: ScrollWrapperProps,

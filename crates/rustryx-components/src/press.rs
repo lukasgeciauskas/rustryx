@@ -6,8 +6,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ClickEvent, Div, FocusHandle, Hsla, InteractiveElement as _, ParentElement as _, Pixels,
-    Stateful, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
+    App, ClickEvent, Div, FocusHandle, ForcedColorRole, Hsla, InteractiveElement as _,
+    ParentElement as _, Pixels, Stateful, StatefulInteractiveElement as _, StyleRefinement, Styled,
+    Window,
 };
 use rustryx_primitives::{is_focus_visible, prefers_reduced_motion};
 use rustryx_theme::color::composite;
@@ -149,12 +150,28 @@ pub(crate) fn apply_press(
     let rem = window.rem_size();
     let inert = press.disabled || press.busy;
     let mut el = el.track_focus(focus);
+    // Forced colors: a control drawn as a <button> takes the browser's Highlight border
+    // while hovered or focused (its forced-colors sheet's `button:hover` and
+    // `button:focus`), whatever else it is (upstream disables with `aria-disabled`).
+    let button = el.style().forced_color_role == Some(ForcedColorRole::Button);
+    if button && focus.is_focused(window) {
+        el = el.forced_color_role(ForcedColorRole::ButtonHovered);
+    }
     if press.disabled {
         el = el.opacity(0.5);
+    }
+    if button {
+        let hover = StyleRefinement::default().forced_color_role(ForcedColorRole::ButtonHovered);
+        if inert {
+            el = el.hover(move |_| hover);
+        }
     }
     if !inert {
         let base = press.fill.unwrap_or(Hsla::transparent_black());
         let mut hover = StyleRefinement::default().bg(composite(base, t.color.overlay_hover));
+        if button {
+            hover = hover.forced_color_role(ForcedColorRole::ButtonHovered);
+        }
         let mut active = StyleRefinement::default().bg(composite(base, t.color.overlay_pressed));
         if let Some(scale) = press.scale.filter(|_| !prefers_reduced_motion(cx)) {
             active = active.scale(scale);

@@ -17,9 +17,13 @@ use super::paint::{Anchor, Baseline, paint_text, stroke_segment};
 /// Which edge an axis is on (upstream `position`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AxisPosition {
+    /// Above the plot.
     Top,
+    /// Right of the plot.
     Right,
+    /// Below the plot.
     Bottom,
+    /// Left of the plot.
     Left,
 }
 
@@ -106,7 +110,9 @@ impl ChartAxis {
 /// One tick: its value and where it falls along the axis.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AxisTick {
+    /// The tick's value.
     pub value: ChartValue,
+    /// Its offset along the axis, in pixels.
     pub offset: f64,
 }
 

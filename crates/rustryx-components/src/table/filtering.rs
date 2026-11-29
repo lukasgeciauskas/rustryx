@@ -6,6 +6,7 @@
 //! The `date_absolute` and `time` controls are DateInput and TimeInput, whose
 //! ISO values the filter keeps; the other operators have no control.
 
+use rustryx_i18n::LogicalStyled;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -37,8 +38,11 @@ use crate::tokenizer::Tokenizer;
 /// or a list.
 #[derive(Clone, Debug, PartialEq)]
 pub enum TableFilterValue {
+    /// Text.
     Text(SharedString),
+    /// A number.
     Number(f64),
+    /// A list of values.
     List(Vec<SharedString>),
 }
 
@@ -657,6 +661,7 @@ impl TableFiltering {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let label = i18n(cx).format(
             "@astryx.tableFiltering.filterByColumn",
             &[("header", header.as_ref().into())],
@@ -719,7 +724,7 @@ impl TableFiltering {
                 .children(control)
                 .child(
                     div()
-                        .flex()
+                        .flex_row_logical(dir)
                         .gap(gap)
                         .mt(gap)
                         .child(
@@ -908,6 +913,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTableFiltering`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_TABLE_FILTERING_DOC: ComponentDoc = ComponentDoc {
     name: "useTableFiltering",
     rust_type: "rustryx::components::table::TableFiltering",
@@ -920,6 +927,8 @@ pub const USE_TABLE_FILTERING_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useTableFilterState`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_TABLE_FILTER_STATE_DOC: ComponentDoc = ComponentDoc {
     name: "useTableFilterState",
     rust_type: "rustryx::components::table::use_table_filter_state",

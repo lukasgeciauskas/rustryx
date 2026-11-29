@@ -17,8 +17,9 @@ use std::time::Duration;
 use web_time::Instant;
 
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, Hsla, IntoElement, Length, ParentElement, Pixels,
-    RenderOnce, Role, SharedString, StyleRefinement, Styled, Task, Window, div, prelude::*, px,
+    AnyElement, App, ClickEvent, ElementId, ForcedColorRole, Hsla, IntoElement, Length,
+    ParentElement, Pixels, RenderOnce, Role, SharedString, StyleRefinement, Styled, SystemColor,
+    Task, Window, div, prelude::*, px,
 };
 use rustryx_i18n::{LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::{
@@ -40,9 +41,12 @@ use crate::status::{Spinner, SpinnerShade, SpinnerSize};
 pub enum ButtonVariant {
     /// The single most important action.
     Primary,
+    /// The neutral fill, for most actions. The default.
     #[default]
     Secondary,
+    /// No fill until hovered, for actions that should recede.
     Ghost,
+    /// The error fill, for an action that deletes or cannot be undone.
     Destructive,
 }
 
@@ -58,6 +62,7 @@ impl ButtonVariant {
         }
     }
 
+    /// The upstream name of the variant: `primary`, `secondary`, `ghost` or `destructive`.
     pub fn as_str(self) -> &'static str {
         match self {
             ButtonVariant::Primary => "primary",
@@ -72,13 +77,21 @@ impl ButtonVariant {
     fn solid(self) -> bool {
         matches!(self, ButtonVariant::Primary | ButtonVariant::Destructive)
     }
+
+    /// Whether forced colors give the variant an edge: those drawn by a fill alone
+    /// (upstream `isSolidVariant`: primary, secondary and destructive).
+    fn forced_edge(self) -> bool {
+        !matches!(self, ButtonVariant::Ghost)
+    }
 }
 
 /// The fill a solid Button gives its content, upstream `--_button-fill` and
 /// `--_button-on-fill`: a neutral Badge inside inverts the pair (FR2).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ButtonFill {
+    /// The Button's fill color.
     pub fill: Hsla,
+    /// The color drawn on that fill.
     pub on_fill: Hsla,
 }
 
@@ -151,6 +164,8 @@ pub(crate) struct ButtonRadius(pub Pixels);
 #[derive(IntoElement)]
 pub struct Button {
     id: ElementId,
+    on_focus: Option<crate::focus::FocusCallback>,
+    on_blur: Option<crate::focus::FocusCallback>,
     label: SharedString,
     variant: ButtonVariant,
     size: Option<ElementSize>,
@@ -176,10 +191,24 @@ pub struct Button {
 }
 
 impl Button {
+    /// Upstream `onFocus`: focus came into the button.
+    pub fn on_focus(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_focus = Some(std::rc::Rc::new(f));
+        self
+    }
+
+    /// Upstream `onBlur`: focus left the button.
+    pub fn on_blur(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_blur = Some(std::rc::Rc::new(f));
+        self
+    }
+
     /// Upstream `label`: the visible text, and the accessible name.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Button {
             id: id.into(),
+            on_focus: None,
+            on_blur: None,
             label: label.into(),
             variant: ButtonVariant::Secondary,
             size: None,
@@ -284,6 +313,7 @@ impl Button {
     }
 
     /// The styled root before content and behavior, for tests.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn root(
         &self,
         theme: &ResolvedTheme,
@@ -292,6 +322,7 @@ impl Button {
         dir: rustryx_i18n::Direction,
         rem: Pixels,
         concentric: Option<Pixels>,
+        forced: bool,
     ) -> gpui::Div {
         let t = theme.tokens();
         let (fill, fg) = self.variant.colors(t);
@@ -372,6 +403,43 @@ impl Button {
                         }
                     }
                 }
+            }
+        }
+        // Forced colors: a <button>'s ButtonFace, ButtonBorder and ButtonText; a solid
+        // variant, whose fill forced colors drop, keeps its shape with a 1px ButtonText edge
+        // (CanvasText on destructive), and a grouped one closes the group's outer edge
+        // with its dividers kept (upstream `forcedColorsEdge`, `forcedColorsEdgeColor`).
+        el = el.forced_color_role(ForcedColorRole::Button);
+        if forced && self.variant.forced_edge() {
+            let edge = if self.variant == ButtonVariant::Destructive {
+                SystemColor::CanvasText
+            } else {
+                SystemColor::ButtonText
+            };
+            let one = px(1.);
+            el = el.forced_border_color(edge);
+            match group {
+                None => el = el.border(one),
+                Some(member) => match member.orientation {
+                    Orientation::Horizontal => {
+                        el = el.border_t(one).border_b(one);
+                        if member.first {
+                            el = el.border_start(dir, one);
+                        }
+                        if member.last {
+                            el = el.border_end(dir, one);
+                        }
+                    }
+                    Orientation::Vertical => {
+                        el = el.border_l(one).border_r(one);
+                        if member.first {
+                            el = el.border_t(one);
+                        }
+                        if member.last {
+                            el = el.border_b(one);
+                        }
+                    }
+                },
             }
         }
         let elevation = if group.is_some() {
@@ -459,6 +527,14 @@ impl RenderOnce for Button {
         }
         let busy = (self.loading || pending) && !self.interruptible;
         let focus = control_focus(&self.id, window, cx);
+        crate::focus::focus_events(
+            &self.id,
+            &focus,
+            self.on_focus.clone(),
+            self.on_blur.clone(),
+            window,
+            cx,
+        );
         // Asked for the initial focus of the dialog it is in (upstream
         // `data-autofocus`).
         if rustryx_primitives::use_context::<crate::overlay::AutoFocus>(cx).is_some()
@@ -468,7 +544,8 @@ impl RenderOnce for Button {
         }
 
         let concentric = rustryx_primitives::use_context::<ButtonRadius>(cx).map(|r| r.0);
-        let mut el = self.root(&theme, size, group, dir, rem, concentric);
+        let forced = rustryx_primitives::forced_colors(cx).is_some();
+        let mut el = self.root(&theme, size, group, dir, rem, concentric, forced);
         // An open menu's trigger keeps the pressed tint.
         if self.pressed != Some(true)
             && crate::overlay::disclosure(cx).is_some_and(|d| d.open_tint && d.expanded)
@@ -504,7 +581,7 @@ impl RenderOnce for Button {
                     .into_any_element()
             } else {
                 div()
-                    .flex()
+                    .flex_row_logical(dir)
                     .items_center()
                     .gap(t.spacing.s2)
                     .min_w_0()
@@ -512,8 +589,10 @@ impl RenderOnce for Button {
                     .into_any_element()
             }
         });
+        // Right to left the icon leads from the right and end content trails on the
+        // left, as an inline-flex row does in a right-to-left page.
         let content = div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s2)
             .min_w_0()
@@ -1007,6 +1086,7 @@ const NO_LINK_COMPONENT: &str = "the link handler (link_provider) routes every h
 const NO_REL: &str = "GPUI opens URLs without a referrer";
 const TEST_IDS: &str = "GPUI tests find elements by id";
 
+/// The docs entry of `Button`: its upstream props mapped to the Rust API, and its example.
 pub const BUTTON_DOC: ComponentDoc = ComponentDoc {
     name: "Button",
     rust_type: "rustryx::components::button::Button",
@@ -1039,6 +1119,7 @@ pub const BUTTON_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `IconButton`: its upstream props mapped to the Rust API, and its example.
 pub const ICON_BUTTON_DOC: ComponentDoc = ComponentDoc {
     name: "IconButton",
     rust_type: "rustryx::components::button::IconButton",
@@ -1067,6 +1148,8 @@ pub const ICON_BUTTON_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ToggleButton`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const TOGGLE_BUTTON_DOC: ComponentDoc = ComponentDoc {
     name: "ToggleButton",
     rust_type: "rustryx::components::button::ToggleButton",
@@ -1093,6 +1176,8 @@ pub const TOGGLE_BUTTON_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ToggleButtonGroup`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const TOGGLE_BUTTON_GROUP_DOC: ComponentDoc = ComponentDoc {
     name: "ToggleButtonGroup",
     rust_type: "rustryx::components::button::ToggleButtonGroup",
@@ -1111,6 +1196,7 @@ pub const TOGGLE_BUTTON_GROUP_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ButtonGroup`: its upstream props mapped to the Rust API, and its example.
 pub const BUTTON_GROUP_DOC: ComponentDoc = ComponentDoc {
     name: "ButtonGroup",
     rust_type: "rustryx::components::button::ButtonGroup",

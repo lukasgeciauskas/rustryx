@@ -2,16 +2,17 @@
 //! Upstream: `Spinner/`, `Skeleton/`, `Badge/`, `StatusDot/`.
 
 pub mod examples;
+#[cfg(test)]
+mod m15_tests;
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, Bounds, ElementId, Hsla, IntoElement, Length, ParentElement, PathBuilder,
-    Pixels, RenderOnce, Role, SharedString, StyleRefinement, Styled, Window, canvas, div, point,
-    prelude::*, px, relative,
+    AnyElement, App, ElementId, Hsla, IntoElement, Length, ParentElement, Pixels, RenderOnce, Role,
+    SharedString, StyleRefinement, Styled, Transformation, Window, div, prelude::*, px, relative,
 };
-use rustryx_i18n::current as i18n;
+use rustryx_i18n::{LogicalStyled, current as i18n};
 use rustryx_primitives::system::{ContrastPreference, prefers_contrast};
 use rustryx_primitives::{prefers_reduced_motion, provide};
 use rustryx_theme::{ThemeStyled, Tokens, current};
@@ -26,10 +27,14 @@ use crate::motion::elapsed;
 /// Upstream `Spinner` `size`: ring diameters 10, 14, 18 and 28 px.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SpinnerSize {
+    /// A 10 px ring.
     Sm,
+    /// A 14 px ring. The default.
     #[default]
     Md,
+    /// An 18 px ring.
     Lg,
+    /// A 28 px ring.
     Xl,
 }
 
@@ -57,10 +62,12 @@ impl SpinnerSize {
 /// Upstream `shade`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SpinnerShade {
+    /// The accent arc on the track color. The default.
     #[default]
     Default,
     /// Light, for dark media.
     OnMedia,
+    /// A quieter arc, for a spinner beside secondary content.
     Subtle,
     /// The surrounding text color.
     Inherit,
@@ -76,13 +83,15 @@ impl SpinnerShade {
         }
     }
 
-    /// (arc color, track color) for a shade.
-    fn colors(self, t: &Tokens, inherited: Hsla) -> (Hsla, Hsla) {
+    /// (arc color, track color, track opacity) for a shade. The track's opacity is
+    /// upstream's `stroke-opacity` (`TRACK_OPACITY`), a property rather than part of
+    /// the color, so forced colors keep it while they replace the color.
+    fn colors(self, t: &Tokens, inherited: Hsla) -> (Hsla, Hsla, f32) {
         match self {
-            SpinnerShade::Default => (t.color.accent, t.color.track),
-            SpinnerShade::Subtle => (t.color.text_secondary, t.color.track),
-            SpinnerShade::OnMedia => (t.color.on_dark, t.color.on_dark.opacity(77. / 255.)),
-            SpinnerShade::Inherit => (inherited, inherited.opacity(0.3)),
+            SpinnerShade::Default => (t.color.accent, t.color.track, 1.),
+            SpinnerShade::Subtle => (t.color.text_secondary, t.color.track, 1.),
+            SpinnerShade::OnMedia => (t.color.on_dark, t.color.on_dark, 77. / 255.),
+            SpinnerShade::Inherit => (inherited, inherited, 0.3),
         }
     }
 }
@@ -154,42 +163,50 @@ impl Styled for Spinner {
     }
 }
 
-/// Paints the ring: a full track and an arc turned to `angle`.
-fn paint_ring(
-    bounds: Bounds<Pixels>,
-    diameter: f32,
-    stroke: f32,
-    angle: f32,
-    (arc, track): (Hsla, Hsla),
-    window: &mut Window,
-) {
-    let center = bounds.center();
-    let r = px(diameter / 2.);
-    let at = |a: f32| point(center.x + r * a.cos(), center.y + r * a.sin());
-    let style = |cap| {
-        gpui::PathStyle::Stroke(gpui::StrokeOptions {
-            line_width: stroke,
-            line_cap: cap,
-            ..Default::default()
-        })
-    };
-    let mut ring = PathBuilder::stroke(px(stroke)).with_style(style(gpui::LineCap::Butt));
-    ring.move_to(at(0.));
-    ring.arc_to(point(r, r), px(0.), false, true, at(PI));
-    ring.arc_to(point(r, r), px(0.), false, true, at(TAU - 0.0001));
-    ring.close();
-    if let Ok(path) = ring.build() {
-        window.paint_path(path, track);
-    }
-    // The arc starts at 12 o'clock (`rotate(-90deg)`) and turns clockwise.
-    let start = angle - PI / 2.;
-    let end = start + TAU * ARC_FRACTION;
-    let mut sweep = PathBuilder::stroke(px(stroke)).with_style(style(gpui::LineCap::Round));
-    sweep.move_to(at(start));
-    sweep.arc_to(point(r, r), px(0.), false, true, at(end));
-    if let Ok(path) = sweep.build() {
-        window.paint_path(path, arc);
-    }
+/// A number as SVG markup writes it.
+fn svg_number(value: f32) -> String {
+    format!("{:.4}", value)
+}
+
+/// The ring's two shapes as SVG documents `frame` pixels square: the full track, and
+/// the arc from 12 o'clock clockwise over [`ARC_FRACTION`] of the ring with round caps
+/// (upstream's two circles, the rotor's `strokeDasharray` drawn as a path).
+pub(crate) fn ring_svgs(diameter: f32, stroke: f32) -> (Vec<u8>, Vec<u8>) {
+    let frame = diameter + stroke * 2.;
+    let (c, r) = (frame / 2., diameter / 2.);
+    let open = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{f}" height="{f}" viewBox="0 0 {f} {f}">"#,
+        f = svg_number(frame)
+    );
+    let track = format!(
+        r##"{open}<circle cx="{c}" cy="{c}" r="{r}" fill="none" stroke="#000" stroke-width="{s}"/></svg>"##,
+        c = svg_number(c),
+        r = svg_number(r),
+        s = svg_number(stroke),
+    );
+    let sweep = TAU * ARC_FRACTION;
+    let arc = format!(
+        r##"{open}<path d="M {c} {top} A {r} {r} 0 0 1 {x} {y}" fill="none" stroke="#000" stroke-width="{s}" stroke-linecap="round"/></svg>"##,
+        c = svg_number(c),
+        top = svg_number(c - r),
+        r = svg_number(r),
+        x = svg_number(c + r * sweep.sin()),
+        y = svg_number(c - r * sweep.cos()),
+        s = svg_number(stroke),
+    );
+    (track.into_bytes(), arc.into_bytes())
+}
+
+/// How the rotor turns this frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Turn {
+    /// One turn per period, on GPUI's scene animation: the window turns the arc before
+    /// each present, phase-locked to the app's shared clock (as upstream pins every
+    /// rotor to the document timeline), without rendering the view again.
+    Scene(Duration),
+    /// Held at an angle: paused, or turned by re-rendering (reduced motion, where GPUI's
+    /// own animations hold still but upstream still turns the ring, slowly).
+    At(f32),
 }
 
 impl RenderOnce for Spinner {
@@ -198,18 +215,28 @@ impl RenderOnce for Spinner {
         let t = theme.tokens();
         let (diameter, stroke) = self.size.geometry();
         let frame = diameter + stroke * 2.;
-        let colors = self.shade.colors(t, window.text_style().color);
-        // One turn per `--duration-slow-min`; 3 s under reduced motion.
-        let period = if prefers_reduced_motion(cx) {
+        let (arc, track, track_opacity) = self.shade.colors(t, window.text_style().color);
+        // One turn per `--duration-slow-min`; 3 s under reduced motion, which slows the
+        // ring but never stops it (a still ring reads as broken).
+        let reduced = prefers_reduced_motion(cx);
+        let period = if reduced {
             Duration::from_secs(3)
         } else {
             t.duration.slow_min
         };
-        let turns = elapsed(cx).as_secs_f32() / period.as_secs_f32().max(0.001);
-        let angle = turns.fract() * TAU;
-        if !self.paused {
+        let angle_now = |cx: &mut App| {
+            let turns = elapsed(cx).as_secs_f32() / period.as_secs_f32().max(0.001);
+            turns.fract() * TAU
+        };
+        let turn = if self.paused {
+            Turn::At(angle_now(cx))
+        } else if reduced || cx.reduce_motion() {
+            // GPUI holds its scene animations still under reduced motion.
             window.request_animation_frame();
-        }
+            Turn::At(angle_now(cx))
+        } else {
+            Turn::Scene(period)
+        };
 
         // A theme's `spinner` indicator replaces the ring (Indicator FR7).
         let ring = match crate::indicator::theme_indicator(crate::indicator::SPINNER, cx) {
@@ -229,15 +256,31 @@ impl RenderOnce for Spinner {
                     cx,
                 ))
                 .into_any_element(),
-            None => canvas(
-                |_, _, _| {},
-                move |bounds, _, window, _| {
-                    paint_ring(bounds, diameter, stroke, angle, colors, window)
-                },
-            )
-            .flex_none()
-            .size(px(frame))
-            .into_any_element(),
+            None => {
+                let (track_svg, arc_svg) = ring_svgs(diameter, stroke);
+                let rotor = gpui::svg().data(&arc_svg).size_full().text_color(arc);
+                let rotor = match turn {
+                    Turn::Scene(period) => rotor.with_timed_transformation(
+                        gpui::TimedTransformation::rotation(period, Transformation::default()),
+                    ),
+                    Turn::At(angle) => {
+                        rotor.with_transformation(Transformation::rotate(gpui::radians(angle)))
+                    }
+                };
+                div()
+                    .relative()
+                    .flex_none()
+                    .size(px(frame))
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .opacity(track_opacity)
+                            .child(gpui::svg().data(&track_svg).size_full().text_color(track)),
+                    )
+                    .child(div().absolute().inset_0().child(rotor))
+                    .into_any_element()
+            }
         };
         let name = self
             .aria_label
@@ -267,18 +310,48 @@ impl RenderOnce for Spinner {
     }
 }
 
+/// A forced-colors fill as an element's first child: an absolute layer `radius`-rounded
+/// under the element's content, painting `color` while forced colors are on (`None`
+/// otherwise; the element must be `relative`). Fork patch R25 paints an element's own
+/// forced background (`forced_bg`) over its canvas children too, and pressables carry
+/// canvas probes, so a fill a forced-colors rule writes on one goes in this layer.
+pub(crate) fn forced_fill(
+    color: gpui::SystemColor,
+    radius: impl Into<gpui::AbsoluteLength>,
+    cx: &App,
+) -> Option<AnyElement> {
+    rustryx_primitives::forced_colors(cx)?;
+    let radius: gpui::AbsoluteLength = radius.into();
+    Some(
+        div()
+            .absolute()
+            .inset_0()
+            .rounded(radius)
+            .forced_color_adjust_none()
+            .forced_bg(color)
+            .into_any_element(),
+    )
+}
+
 // ----------------------------------------------------------------------------
 // Skeleton
 
 /// Upstream `Skeleton` `radius`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SkeletonRadius {
+    /// Square corners.
     None,
+    /// The `--radius-none` token.
     R0,
+    /// The inner radius token.
     R1,
+    /// The element radius token.
     R2,
+    /// The container radius token.
     R3,
+    /// The container radius token (the scale's largest step).
     R4,
+    /// Fully rounded: a pill, or a circle when square.
     Rounded,
 }
 
@@ -340,6 +413,7 @@ pub struct Skeleton {
 }
 
 impl Skeleton {
+    /// A skeleton that fills its container, with the default radius.
     pub fn new() -> Self {
         Skeleton {
             width: relative(1.).into(),
@@ -382,18 +456,26 @@ impl RenderOnce for Skeleton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
         let t = theme.tokens();
+        // Forced colors strip the painted fill: GrayText survives forcing, at full opacity
+        // so the static placeholder reads (the pulse still runs when motion is allowed,
+        // its keyframes winning over the resting opacity as a CSS animation does).
+        let forced = rustryx_primitives::forced_colors(cx).is_some();
+        let rest = if forced { 1. } else { 0.25 };
         let opacity = if prefers_reduced_motion(cx) {
-            0.25
+            rest
         } else {
             let delay = SKELETON_DELAY + SKELETON_STAGGER * self.index;
             let since = elapsed(cx).checked_sub(delay);
             window.request_animation_frame();
-            skeleton_opacity(since, t.duration.medium_max)
+            since.map_or(rest, |since| {
+                skeleton_opacity(Some(since), t.duration.medium_max)
+            })
         };
         let mut el = div()
             .w(self.width)
             .h(self.height)
             .bg(skeleton_fill(t, prefers_contrast(cx)))
+            .forced_bg(gpui::SystemColor::GrayText)
             .rounded(self.radius.token(t))
             .opacity(opacity);
         theme.refine(el.style(), "skeleton", &[], None);
@@ -408,20 +490,34 @@ impl RenderOnce for Skeleton {
 /// Upstream `Badge` `variant`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BadgeVariant {
+    /// The neutral fill. The default.
     #[default]
     Neutral,
+    /// The info status colors.
     Info,
+    /// The success status colors.
     Success,
+    /// The warning status colors.
     Warning,
+    /// The error status colors.
     Error,
+    /// The blue hue.
     Blue,
+    /// The cyan hue.
     Cyan,
+    /// The green hue.
     Green,
+    /// The orange hue.
     Orange,
+    /// The pink hue.
     Pink,
+    /// The purple hue.
     Purple,
+    /// The red hue.
     Red,
+    /// The teal hue.
     Teal,
+    /// The yellow hue.
     Yellow,
 }
 
@@ -447,6 +543,7 @@ impl BadgeVariant {
         }
     }
 
+    /// The upstream name of the variant, such as `neutral` or `info`.
     pub fn as_str(self) -> &'static str {
         match self {
             BadgeVariant::Neutral => "neutral",
@@ -507,6 +604,7 @@ impl Styled for Badge {
 
 impl RenderOnce for Badge {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         let (mut bg, mut fg) = self.variant.colors(t);
@@ -518,6 +616,7 @@ impl RenderOnce for Badge {
             (bg, fg) = (fill.on_fill, fill.fill);
         }
         let mut el = div()
+            .flex_row_logical(dir)
             .inline_flex()
             .flex_none()
             .items_center()
@@ -538,18 +637,36 @@ impl RenderOnce for Badge {
             None,
         );
         el.style().refine(&self.style);
-        el.children(
-            self.icon
-                .map(|icon| provide(IconDefaultSize(IconSize::Xsm), icon)),
+        // Forced colors replace a status fill with Canvas; a CanvasText boundary keeps
+        // its shape (upstream's status variants, architecture:theme-tokens INV11).
+        let edge = matches!(
+            self.variant,
+            BadgeVariant::Info
+                | BadgeVariant::Success
+                | BadgeVariant::Warning
+                | BadgeVariant::Error
         )
-        .child(
-            div()
-                .min_w_0()
-                .overflow_hidden()
-                .text_ellipsis()
-                .whitespace_nowrap()
-                .child(self.label),
-        )
+        .then(|| crate::focus::forced_edge(cx))
+        .flatten()
+        .map(|ring| {
+            let mut ring = ring;
+            ring.style().corner_radii = el.style().corner_radii.clone();
+            ring
+        });
+        el.relative()
+            .children(
+                self.icon
+                    .map(|icon| provide(IconDefaultSize(IconSize::Xsm), icon)),
+            )
+            .child(
+                div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_ellipsis()
+                    .whitespace_nowrap()
+                    .child(self.label),
+            )
+            .children(edge)
     }
 }
 
@@ -559,10 +676,15 @@ impl RenderOnce for Badge {
 /// Upstream `StatusDot` `variant`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StatusDotVariant {
+    /// The success color.
     Success,
+    /// The warning color.
     Warning,
+    /// The error color.
     Error,
+    /// The accent color.
     Accent,
+    /// The neutral color, for a state that carries no status.
     Neutral,
 }
 
@@ -642,12 +764,44 @@ impl Styled for StatusDot {
     }
 }
 
+/// The dot's fill as an SVG document [`DOT_SIZE`] square.
+const DOT_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="#000"/></svg>"##;
+
+/// The forced-colors boundary as an SVG document: a 1px ring just inside the dot's edge
+/// (upstream's `outline: 1px solid CanvasText` at `outline-offset: -1px`).
+const DOT_EDGE_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3.5" fill="none" stroke="#000" stroke-width="1"/></svg>"##;
+
+/// Upstream `pulseKeyframes`: opacity 1, 0.5 and back to 1 over 2 s, eased in and out,
+/// as a scene animation (GPUI's quadratic ease in and out for CSS's `ease-in-out`).
+fn dot_pulse() -> gpui::TimedTransformation {
+    gpui::TimedTransformation::new(Duration::from_secs(2))
+        .from(Transformation::alpha(1.))
+        .to(Transformation::alpha(0.5))
+        .alternate()
+        .with_alpha_easing(gpui::Easing::EaseInOut)
+}
+
+/// The status variants whose fill forced colors replace with Canvas, which keep a
+/// CanvasText boundary there (architecture:theme-tokens INV11).
+fn dot_has_forced_edge(variant: StatusDotVariant) -> bool {
+    matches!(
+        variant,
+        StatusDotVariant::Success | StatusDotVariant::Warning | StatusDotVariant::Error
+    )
+}
+
 impl RenderOnce for StatusDot {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
         let t = theme.tokens();
         let (bg, ink) = self.variant.colors(t);
-        let opacity = if self.pulsing && !prefers_reduced_motion(cx) {
+        let forced = rustryx_primitives::forced_colors(cx).cloned();
+        let edge = dot_has_forced_edge(self.variant);
+        let pulses = self.pulsing && !prefers_reduced_motion(cx) && !cx.reduce_motion();
+        // A pulsing dot without an icon pulses as a scene animation, so the window is not
+        // rendered again on every frame; with an icon the whole dot fades by re-rendering.
+        let scene_pulse = pulses && self.icon.is_none();
+        let opacity = if pulses && !scene_pulse {
             window.request_animation_frame();
             // 1 → 0.5 → 1 over 2 s.
             let phase = (elapsed(cx).as_secs_f32() / 2.).fract();
@@ -656,6 +810,7 @@ impl RenderOnce for StatusDot {
             1.
         };
         let mut el = div()
+            .relative()
             .inline_flex()
             .flex_none()
             .items_center()
@@ -672,11 +827,50 @@ impl RenderOnce for StatusDot {
             None,
         );
         el.style().refine(&self.style);
+        let mut layers: Vec<AnyElement> = Vec::new();
+        if scene_pulse {
+            // The plate moves into an SVG the scene fades; forced colors paint it as they
+            // paint the plate (Canvas with the fill's alpha) and keep the boundary in it.
+            let fill = el
+                .style()
+                .background
+                .take()
+                .and_then(|fill| match fill {
+                    gpui::Fill::Color(background) => background.as_solid(),
+                })
+                .unwrap_or(bg);
+            let layer = |data: &'static [u8], color: Hsla| {
+                div()
+                    .absolute()
+                    .inset_0()
+                    .forced_color_adjust_none()
+                    .child(
+                        gpui::svg()
+                            .data(data)
+                            .size_full()
+                            .text_color(color)
+                            .with_timed_transformation(dot_pulse()),
+                    )
+                    .into_any_element()
+            };
+            match &forced {
+                Some(colors) => {
+                    layers.push(layer(DOT_SVG, colors.forced_background(fill)));
+                    if edge {
+                        layers.push(layer(DOT_EDGE_SVG, colors.canvas_text));
+                    }
+                }
+                None => layers.push(layer(DOT_SVG, fill)),
+            }
+        } else if edge && let Some(ring) = crate::focus::forced_edge(cx) {
+            layers.push(ring.rounded_full().into_any_element());
+        }
         let id = self.id.clone();
         let el = el
             .id(self.id)
             .role(Role::Image)
             .aria_label(self.label)
+            .children(layers)
             .children(
                 self.icon
                     .map(|icon| provide(IconDefaultSize(IconSize::Xsm), icon)),
@@ -692,6 +886,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Spinner`: its upstream props mapped to the Rust API, and its example.
 pub const SPINNER_DOC: ComponentDoc = ComponentDoc {
     name: "Spinner",
     rust_type: "rustryx::components::status::Spinner",
@@ -705,6 +900,7 @@ pub const SPINNER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Skeleton`: its upstream props mapped to the Rust API, and its example.
 pub const SKELETON_DOC: ComponentDoc = ComponentDoc {
     name: "Skeleton",
     rust_type: "rustryx::components::status::Skeleton",
@@ -717,6 +913,7 @@ pub const SKELETON_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Badge`: its upstream props mapped to the Rust API, and its example.
 pub const BADGE_DOC: ComponentDoc = ComponentDoc {
     name: "Badge",
     rust_type: "rustryx::components::status::Badge",
@@ -728,6 +925,7 @@ pub const BADGE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `StatusDot`: its upstream props mapped to the Rust API, and its example.
 pub const STATUS_DOT_DOC: ComponentDoc = ComponentDoc {
     name: "StatusDot",
     rust_type: "rustryx::components::status::StatusDot",

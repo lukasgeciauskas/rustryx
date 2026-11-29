@@ -26,7 +26,7 @@ use gpui::{
     StrikethroughStyle, StyleRefinement, Styled, TextAlign, TextStyleRefinement, Window, div, img,
     prelude::*, px, relative,
 };
-use rustryx_i18n::{Direction, first_strong_direction};
+use rustryx_i18n::{Direction, LogicalStyled, first_strong_direction};
 use rustryx_markdown::ast::{self, Block, Phrasing};
 use rustryx_markdown::plugins::diagnostics::{DiagnosticCallback, PluginDiagnostic};
 use rustryx_markdown::plugins::{
@@ -49,7 +49,7 @@ use crate::content::{Blockquote, Citation, CitationSource, CitationVariant, Code
 use crate::icon::{Icon, IconSize, IconSource};
 use crate::item::ItemDensity;
 use crate::link::Link;
-use crate::list::{List, ListEdge, ListItem, ListMarker, ListStyle, ListTask, list_marker_scope};
+use crate::list::{List, ListEdge, ListItem, ListMarker, ListStyle, ListTask};
 use crate::table::{
     Table, TableBody, TableCell, TableColumnAlign, TableDividers, TableHeader, TableHeaderCell,
     TableRow, TableTextOverflow,
@@ -64,12 +64,15 @@ use super::streaming::{
 /// Upstream `density`: the space between blocks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MarkdownDensity {
+    /// The standard space between blocks. The default.
     #[default]
     Default,
+    /// Less space between blocks.
     Compact,
 }
 
 impl MarkdownDensity {
+    /// The upstream name of the density: `default` or `compact`.
     pub fn as_str(self) -> &'static str {
         match self {
             MarkdownDensity::Default => "default",
@@ -81,8 +84,10 @@ impl MarkdownDensity {
 /// Upstream `contentAlign`: where capped blocks sit in a wider column.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MarkdownContentAlign {
+    /// At the inline start. The default.
     #[default]
     Start,
+    /// Centered in the column.
     Center,
 }
 
@@ -98,15 +103,19 @@ pub enum MarkdownAutolink {
 /// inclusive. Present only when `markdown_source_lines_plugin` is installed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MarkdownSourceLines {
+    /// The first line, 1-based.
     pub start: usize,
+    /// The last line, inclusive.
     pub end: usize,
 }
 
 /// What a supplied `code` renderer receives.
 pub struct MarkdownCodeProps {
+    /// The code inside the fence.
     pub code: SharedString,
     /// The fence's leading word (`diff` for `diff-tsx`), `plaintext` when it names none.
     pub language: SharedString,
+    /// The source lines it came from, with the source-lines plugin.
     pub source_lines: Option<MarkdownSourceLines>,
 }
 
@@ -117,13 +126,17 @@ pub struct MarkdownHeadingProps {
     /// The heading's anchor id: a root heading's slug, or with the heading-links plugin
     /// every heading's id; none otherwise.
     pub id: Option<SharedString>,
+    /// The heading's rendered inline content.
     pub children: Vec<AnyElement>,
+    /// The source lines it came from, with the source-lines plugin.
     pub source_lines: Option<MarkdownSourceLines>,
 }
 
 /// What a supplied `image` renderer receives.
 pub struct MarkdownImageProps {
+    /// The image's URL.
     pub src: SharedString,
+    /// The image's alternative text.
     pub alt: SharedString,
     /// Set for an image that is a block of its own.
     pub source_lines: Option<MarkdownSourceLines>,
@@ -131,7 +144,9 @@ pub struct MarkdownImageProps {
 
 /// What a supplied `paragraph` renderer receives.
 pub struct MarkdownParagraphProps {
+    /// The paragraph's rendered inline content.
     pub children: Vec<AnyElement>,
+    /// The source lines it came from, with the source-lines plugin.
     pub source_lines: Option<MarkdownSourceLines>,
 }
 
@@ -139,24 +154,30 @@ pub struct MarkdownParagraphProps {
 pub struct MarkdownBlockquoteProps {
     /// The quote's rendered blocks.
     pub children: Vec<AnyElement>,
+    /// The source lines it came from, with the source-lines plugin.
     pub source_lines: Option<MarkdownSourceLines>,
 }
 
 /// What a supplied `hr` renderer receives.
 pub struct MarkdownHrProps {
+    /// The source lines it came from, with the source-lines plugin.
     pub source_lines: Option<MarkdownSourceLines>,
 }
 
 /// Where math sits: in a line of text or as a block of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MarkdownMathDisplay {
+    /// In a line of text, between single dollar signs.
     Inline,
+    /// A block of its own, between double dollar signs.
     Block,
 }
 
 /// What a supplied `math` renderer receives (FR7): the source between the delimiters.
 pub struct MarkdownMathProps {
+    /// The math source between the delimiters.
     pub value: SharedString,
+    /// Whether it is inline or a block.
     pub display: MarkdownMathDisplay,
     /// Set for display math.
     pub source_lines: Option<MarkdownSourceLines>,
@@ -164,9 +185,11 @@ pub struct MarkdownMathProps {
 
 /// What a supplied `citation` renderer receives.
 pub struct MarkdownCitationProps {
+    /// The cited source.
     pub source: CitationSource,
     /// The source's number, by first citation in the document.
     pub number: u32,
+    /// How the citation draws.
     pub variant: CitationVariant,
 }
 
@@ -208,7 +231,9 @@ impl MarkdownInlinePlugin {
 
 /// What a supplied `link` renderer receives.
 pub struct MarkdownLinkProps {
+    /// The link's target URL.
     pub href: SharedString,
+    /// The link's rendered text.
     pub children: Vec<AnyElement>,
 }
 
@@ -243,6 +268,7 @@ macro_rules! renderer {
 }
 
 impl MarkdownComponents {
+    /// No replacements: Markdown draws every part itself.
     pub fn new() -> Self {
         Self::default()
     }
@@ -674,11 +700,12 @@ fn phrasing_direction(nodes: &[Phrasing]) -> Option<Direction> {
 }
 
 fn blocks_direction(blocks: &[Block]) -> Option<Direction> {
-    blocks.iter().find_map(block_own_direction)
+    blocks.iter().find_map(block_text_direction)
 }
 
-/// Upstream `markdownBlockDirection`: tables, code, math, rules and images have none.
-fn block_own_direction(block: &Block) -> Option<Direction> {
+/// Upstream `nodeDirection` over a block: the direction of all the text under it,
+/// nested lists included; tables, code, math, rules and images have none.
+fn block_text_direction(block: &Block) -> Option<Direction> {
     match block {
         Block::Heading(h) => phrasing_direction(&h.children),
         Block::Paragraph(p) => phrasing_direction(&p.children),
@@ -688,6 +715,16 @@ fn block_own_direction(block: &Block) -> Option<Direction> {
             .iter()
             .find_map(|i| blocks_direction(&i.children)),
         _ => None,
+    }
+}
+
+/// A block's own direction (upstream `markdownBlockDirection`, read where Markdown sets
+/// a `dir`): a prose block's text's. A list is a container: it has none and takes its
+/// parent's direction, each item reading its own (AST-061 FR6).
+fn block_own_direction(block: &Block) -> Option<Direction> {
+    match block {
+        Block::List(_) => None,
+        block => block_text_direction(block),
     }
 }
 
@@ -768,11 +805,17 @@ fn aligned(direction: Option<Direction>) -> TextStyleRefinement {
     }
 }
 
-/// A block in its own direction: the components inside it mirror with it.
-fn in_direction(direction: Option<Direction>, el: AnyElement, app: &App) -> AnyElement {
-    let current = rustryx_i18n::current(app);
+/// A block in its own direction: the components inside it mirror with it. `around` is
+/// the direction of the container it sits in, which it inherits otherwise.
+fn in_direction(
+    direction: Option<Direction>,
+    around: Direction,
+    el: AnyElement,
+    app: &App,
+) -> AnyElement {
     match direction {
-        Some(d) if d != current.direction() => {
+        Some(d) if d != around => {
+            let current = rustryx_i18n::current(app);
             rustryx_i18n::provider(current.dir(d), el).into_any_element()
         }
         _ => el,
@@ -1058,7 +1101,7 @@ fn render_block(
                     .into_any_element(),
                 None => prose(el, cx).into_any_element(),
             };
-            (in_direction(direction, el, app), margins)
+            (in_direction(direction, cx.around, el, app), margins)
         }
         Block::Paragraph(paragraph) => {
             let children = render_inline(&paragraph.children, cx, window, app);
@@ -1080,7 +1123,10 @@ fn render_block(
             );
             target(el.style(), cx, "markdown-paragraph", &[]);
             let el = el.child(span(aligned(direction), children));
-            (in_direction(direction, el.into_any_element(), app), margins)
+            (
+                in_direction(direction, cx.around, el.into_any_element(), app),
+                margins,
+            )
         }
         Block::Code(code) => {
             cx.advance(code.value.len());
@@ -1159,14 +1205,20 @@ fn render_block(
             }
             let mut el = prose(Blockquote::new(), cx).children(children);
             target(el.style(), cx, "markdown-blockquote", &[]);
-            (in_direction(direction, el.into_any_element(), app), margins)
+            (
+                in_direction(direction, cx.around, el.into_any_element(), app),
+                margins,
+            )
         }
         Block::List(list) => {
             let content = render_list(list, selector, list_depth, cx, window, app);
             let mut el = prose(div().flex().flex_col(), cx);
             target(el.style(), cx, "markdown-list", &[]);
             let el = el.child(content);
-            (in_direction(direction, el.into_any_element(), app), margins)
+            (
+                in_direction(direction, cx.around, el.into_any_element(), app),
+                margins,
+            )
         }
         Block::Table(table) => (render_table(table, selector, cx, window, app), margins),
         Block::ThematicBreak(_) => {
@@ -1300,6 +1352,7 @@ struct HeadingLinksRow {
 
 impl RenderOnce for HeadingLinksRow {
     fn render(self, window: &mut Window, app: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(app);
         let theme = current(window, app);
         let t = theme.tokens();
         let rem = window.rem_size();
@@ -1372,7 +1425,7 @@ impl RenderOnce for HeadingLinksRow {
             });
         reveal
             .container(Default::default())
-            .flex()
+            .flex_row_logical(dir)
             .items_end()
             .min_w_0()
             .max_w_full()
@@ -1383,7 +1436,7 @@ impl RenderOnce for HeadingLinksRow {
                     .flex_none()
                     .w(slot_w)
                     .h(line)
-                    .ml(t.spacing.s1_5)
+                    .margin_start(dir, t.spacing.s1_5)
                     .text_color(t.color.text_secondary)
                     .child(
                         reveal
@@ -1567,22 +1620,48 @@ fn render_list(
             label: item_name(item).unwrap_or_else(|| task_label.clone()),
         });
         let row = ListItem::new_element(cx.part_id("item"), label);
-        el = el.child(MarkerScope { marker, task, row });
+        // Each item reads its own text's direction, else the provider's where the list
+        // reads against it (upstream `dir={blockDirection(item, directionScope)}`).
+        let direction =
+            block_direction(blocks_direction(&item.children), cx).filter(|d| *d != cx.around);
+        el = el.child(MarkerScope {
+            marker,
+            task,
+            row,
+            direction,
+        });
     }
     el.into_any_element()
 }
 
-/// A row in its marker scope, which reads the list's context as the row renders.
+/// A row in its marker scope, which reads the list's context as the row renders, in the
+/// item's own direction where it reads against its list.
 #[derive(IntoElement)]
 struct MarkerScope {
     marker: ListMarker,
     task: Option<ListTask>,
     row: ListItem,
+    direction: Option<Direction>,
 }
 
 impl RenderOnce for MarkerScope {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        list_marker_scope(self.marker, self.task, self.row, cx)
+        let row = match self.direction {
+            Some(d) => {
+                let current = rustryx_i18n::current(cx);
+                rustryx_i18n::provider(current.dir(d), self.row).into_any_element()
+            }
+            None => self.row.into_any_element(),
+        };
+        // An item reading against its list keeps its counter beside its own text
+        // (upstream `isOutsideNumberColumns={readsAgainstList}`).
+        crate::list::list_marker_scope_outside(
+            self.marker,
+            self.task,
+            self.direction.is_some(),
+            row,
+            cx,
+        )
     }
 }
 

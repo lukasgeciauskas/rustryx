@@ -115,11 +115,17 @@ pub enum SVGIconColor {
     /// The default.
     #[default]
     Primary,
+    /// Secondary.
     Secondary,
+    /// Disabled.
     Disabled,
+    /// The accent color.
     Accent,
+    /// Positive.
     Positive,
+    /// Negative.
     Negative,
+    /// Warning.
     Warning,
     /// The surrounding text color.
     Inherit,
@@ -170,11 +176,17 @@ pub enum IconShapeRole {
 /// Upstream `IconShape['type']`: the SVG element.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum IconShapeType {
+    /// A path.
     Path,
+    /// A circle.
     Circle,
+    /// A rectangle.
     Rect,
+    /// A line.
     Line,
+    /// A polyline.
     Polyline,
+    /// A polygon.
     Polygon,
 }
 
@@ -255,7 +267,9 @@ pub struct SVGIconDef {
 /// A paint of a layer group: `none`, or `currentColor` (the icon color).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IconPaint {
+    /// No paint.
     None,
+    /// The current color.
     CurrentColor,
 }
 
@@ -273,12 +287,17 @@ impl IconPaint {
 pub struct LayerVars {
     /// Fill-role shapes: fill, stroke and opacity.
     pub fill: IconPaint,
+    /// The layer's stroke.
     pub stroke: IconPaint,
+    /// Its opacity.
     pub opacity: f32,
     /// Stroke-role shapes: fill, stroke, opacity and stroke width.
     pub stroke_role_fill: IconPaint,
+    /// A stroke-role shape's stroke.
     pub stroke_role_stroke: IconPaint,
+    /// A stroke-role shape's opacity.
     pub stroke_role_opacity: f32,
+    /// A stroke-role shape's stroke width.
     pub stroke_role_width: f32,
 }
 
@@ -292,7 +311,9 @@ pub struct IconVars {
     pub stroke_width: f32,
     /// `--icon-gap`: the knockout border in bold.
     pub gap: f32,
+    /// The primary layer.
     pub primary: LayerVars,
+    /// The secondary layer.
     pub secondary: LayerVars,
 }
 

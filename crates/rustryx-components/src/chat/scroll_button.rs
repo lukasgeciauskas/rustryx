@@ -2,6 +2,7 @@
 //! scroll-to-bottom button, which fades in while the reader is scrolled up and widens to
 //! a label for new messages.
 
+use rustryx_i18n::LogicalStyled;
 use std::rc::Rc;
 
 use gpui::Refineable as _;
@@ -93,8 +94,12 @@ impl RenderOnce for ChatLayoutScrollButton {
         let opacity = fade.update(cx, |f, _| {
             let value = |f: &Fade| match f.at {
                 Some(at) if !duration.is_zero() => {
-                    let p = (now.duration_since(at).as_secs_f32() / duration.as_secs_f32()).min(1.);
-                    f.from + (f.target - f.from) * t.ease.standard.ease(p)
+                    let p = now.duration_since(at).as_secs_f32() / duration.as_secs_f32();
+                    if p >= 1. {
+                        f.target
+                    } else {
+                        f.from + (f.target - f.from) * t.ease.standard.ease(p)
+                    }
                 }
                 _ => f.target,
             };
@@ -103,7 +108,13 @@ impl RenderOnce for ChatLayoutScrollButton {
                 f.target = goal;
                 f.at = Some(now);
             }
-            value(f)
+            let shown = value(f);
+            // A finished fade rests exactly on its target (the curve's end can miss it by
+            // a rounding), so it stops asking for frames.
+            if shown == f.target {
+                f.at = None;
+            }
+            shown
         });
         if opacity != goal {
             window.request_animation_frame();
@@ -123,7 +134,7 @@ impl RenderOnce for ChatLayoutScrollButton {
             .whitespace_nowrap()
             .on_click(move |event, window, cx| on_click(event, window, cx));
         if self.label.is_some() {
-            button = button.pr(t.spacing.s3);
+            button = button.padding_end(rustryx_i18n::use_direction(cx), t.spacing.s3);
         }
         let mut container = div()
             .id(self.id.clone())

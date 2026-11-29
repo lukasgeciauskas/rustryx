@@ -19,7 +19,9 @@ use crate::motion::uikit::gestures::pinch as PINCH;
 /// Upstream `PinchGestureRecognizerOptions`.
 #[derive(Clone)]
 pub struct PinchOptions {
+    /// The options every recognizer takes.
     pub base: RecognizerOptions,
+    /// How far the fingers must spread or close before the pinch begins, in points.
     pub hysteresis: f64,
 }
 
@@ -44,6 +46,7 @@ impl PinchOptions {
 
 /// The pinch's behavior.
 pub struct Pinch {
+    /// How far the fingers must spread or close before the pinch begins, in points.
     pub hysteresis: f64,
     initial_span: f64,
     scale: f64,

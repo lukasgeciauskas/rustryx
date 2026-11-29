@@ -31,22 +31,28 @@ pub struct TableTreeRowMeta {
     pub level: usize,
     /// Whether it shows an expander.
     pub has_children: bool,
+    /// Whether its children show.
     pub is_expanded: bool,
 }
 
 /// The indent per level (upstream `indent`): spacing steps 3, 4 or 6.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TreeIndent {
+    /// Spacing step 3 per level.
     Sm,
+    /// Spacing step 4 per level. The default.
     #[default]
     Md,
+    /// Spacing step 6 per level.
     Lg,
 }
 
 /// How many expandable rows are expanded (upstream `isAllExpanded`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AllExpanded {
+    /// None.
     None,
+    /// All of them.
     All,
     /// Some, not all.
     Some,
@@ -329,6 +335,7 @@ impl<T: 'static> TablePlugin<T> for TableTreeData<T> {
         window: &mut Window,
         cx: &mut App,
     ) -> HeaderCellProps {
+        let dir = rustryx_i18n::use_direction(cx);
         let (Some(state), Some(expand), Some(collapse)) = (
             self.all_expanded,
             self.on_expand_all.clone(),
@@ -366,7 +373,7 @@ impl<T: 'static> TablePlugin<T> for TableTreeData<T> {
         // The toggle sits before the label on one line.
         props.content = Some(
             div()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(gap)
                 .min_w_0()
@@ -435,7 +442,10 @@ impl<T: 'static> TableTreeData<T> {
             TreeIndent::Lg => t.spacing.s6,
         }
         .to_pixels(rem);
-        let mut el = div().flex().items_center().gap(t.spacing.s1.to_pixels(rem));
+        let mut el = div()
+            .flex_row_logical(dir)
+            .items_center()
+            .gap(t.spacing.s1.to_pixels(rem));
         if meta.level > 0 {
             el = el.padding_start(dir, step * meta.level as f32);
         }
@@ -573,7 +583,9 @@ pub struct TreeState<T> {
     pub visible_data: Rc<[T]>,
     /// The plugin, configured (upstream `treeConfig`).
     pub plugin: TableTreeData<T>,
+    /// The ids of the expanded rows.
     pub expanded_ids: Rc<HashSet<SharedString>>,
+    /// How many expandable rows are expanded.
     pub all_expanded: AllExpanded,
     expand_all: ActionFn,
     collapse_all: ActionFn,
@@ -791,6 +803,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTableTreeData`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_TABLE_TREE_DATA_DOC: ComponentDoc = ComponentDoc {
     name: "useTableTreeData",
     rust_type: "rustryx::components::table::TableTreeData",
@@ -816,6 +830,8 @@ pub const USE_TABLE_TREE_DATA_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useTableTreeState`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_TABLE_TREE_STATE_DOC: ComponentDoc = ComponentDoc {
     name: "useTableTreeState",
     rust_type: "rustryx::components::table::use_table_tree_state",

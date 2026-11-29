@@ -103,7 +103,10 @@ pub(crate) fn raised_ring(
         .left(-border)
         .right(-border)
         .border(border)
-        .border_color(color);
+        .border_color(color)
+        // Forced colors: the focused field's Highlight border (upstream
+        // `inputStyles`' `:focus-within` rule).
+        .forced_border_color(gpui::SystemColor::Highlight);
     if place.first {
         ring = ring.rounded_start(dir, radius);
     }

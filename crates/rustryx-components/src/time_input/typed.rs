@@ -22,6 +22,7 @@ pub enum TimeEntryErrorKind {
 /// Upstream `TimeInputEntryError`: why the field rejects the typed text.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TimeInputEntryError {
+    /// What is wrong with the text.
     pub kind: TimeEntryErrorKind,
     /// The typed text.
     pub text: SharedString,

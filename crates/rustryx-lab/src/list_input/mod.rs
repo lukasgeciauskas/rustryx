@@ -48,16 +48,30 @@ const DEFAULT_COLUMN_MIN_PX: f32 = 140.;
 #[derive(Clone, Debug, PartialEq)]
 pub enum ListInputChange<T> {
     /// A record was added at `index`.
-    Add { item: T, index: usize },
+    Add {
+        /// The new item.
+        item: T,
+        /// Where it was inserted.
+        index: usize,
+    },
     /// The record at `index` was replaced.
     Update {
+        /// The item after the edit.
         item: T,
+        /// The item before it.
         previous_item: T,
+        /// Its index.
         index: usize,
+        /// The column edited, in a multi-column list.
         column_key: Option<SharedString>,
     },
     /// The record at `index` was removed.
-    Remove { item: T, index: usize },
+    Remove {
+        /// The removed item.
+        item: T,
+        /// Where it was.
+        index: usize,
+    },
 }
 
 type UpdateFn<T> = Rc<dyn Fn(T, Option<SharedString>, &mut Window, &mut App)>;

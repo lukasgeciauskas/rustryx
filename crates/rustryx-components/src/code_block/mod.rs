@@ -18,6 +18,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `CodeBlock`: its upstream props mapped to the Rust API, and its example.
 pub const CODE_BLOCK_DOC: ComponentDoc = ComponentDoc {
     name: "CodeBlock",
     rust_type: "rustryx::components::code_block::CodeBlock",

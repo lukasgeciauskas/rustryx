@@ -48,6 +48,7 @@ pub enum RadialMode {
 }
 
 impl RadialMode {
+    /// Upstream's value for the mode.
     pub fn as_str(self) -> &'static str {
         match self {
             RadialMode::Spider => "spider",
@@ -61,9 +62,11 @@ impl RadialMode {
 pub struct RadialSliceDatum {
     /// The slice's label: `String(d[labelKey])`, else `String(value)`.
     pub key: SharedString,
+    /// The slice's value.
     pub value: f64,
     /// Angles in radians, clockwise from the right; the first starts at the top.
     pub start_angle: f64,
+    /// Its end angle, in radians.
     pub end_angle: f64,
     /// Its share of the total, 0 to 1.
     pub percentage: f64,
@@ -74,6 +77,7 @@ pub struct RadialSliceDatum {
 pub struct RadialContext {
     /// The center, in the plot's pixels.
     pub cx: f64,
+    /// The center's y.
     pub cy: f64,
     /// The outer radius, in pixels.
     pub radius: f64,
@@ -81,6 +85,7 @@ pub struct RadialContext {
     pub inner_radius: f64,
     /// The full dataset.
     pub data: Rc<[Datum]>,
+    /// Whether the chart is a radar or a pie.
     pub mode: RadialMode,
     /// Spider mode: the axis keys, as given.
     pub axes: Option<Vec<SharedString>>,
@@ -134,11 +139,17 @@ fn map_set<V>(map: &mut Vec<(SharedString, V)>, key: SharedString, value: V) {
 /// The options [`radial_context`] computes from (RadialChart's props).
 #[derive(Clone, Debug)]
 pub struct RadialOptions {
+    /// Upstream `axes`: the radar's axes, by key.
     pub axes: Option<Vec<SharedString>>,
+    /// Upstream `valueKey`.
     pub value_key: Option<SharedString>,
+    /// Upstream `labelKey`.
     pub label_key: Option<SharedString>,
+    /// Upstream `innerRadius`, 0 to 1.
     pub inner_radius: f64,
+    /// Upstream `padAngle`, in radians.
     pub pad_angle: f64,
+    /// Upstream `interactive`.
     pub interactive: bool,
 }
 
@@ -292,8 +303,11 @@ pub const MAX_TABLE_POINTS: usize = 100;
 /// A hidden data table: its caption, column headers and rows (row header first).
 #[derive(Clone, Debug, PartialEq)]
 pub struct DataTable {
+    /// The table's caption.
     pub caption: SharedString,
+    /// Its column headers.
     pub columns: Vec<SharedString>,
+    /// Its rows.
     pub rows: Vec<Vec<SharedString>>,
 }
 

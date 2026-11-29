@@ -59,10 +59,15 @@ type ToggleFn = Rc<dyn Fn(&mut Window, &mut App)>;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum BlockType {
     #[default]
+    /// A paragraph.
     Paragraph,
+    /// A heading of a level.
     Heading(HeadingTag),
+    /// A quote.
     Quote,
+    /// A bulleted list.
     Bullet,
+    /// A numbered list.
     Number,
 }
 
@@ -108,8 +113,11 @@ impl BlockType {
 /// Upstream headingLevels' members: the heading levels the selector offers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ToolbarHeading {
+    /// Heading 1.
     H1,
+    /// Heading 2.
     H2,
+    /// Heading 3.
     H3,
 }
 
@@ -134,10 +142,15 @@ impl ToolbarHeading {
 /// Upstream InlineFormat: the inline formats a toolbar offers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum InlineFormat {
+    /// Bold.
     Bold,
+    /// Italic.
     Italic,
+    /// Underline.
     Underline,
+    /// Strikethrough.
     Strikethrough,
+    /// Inline code.
     Code,
 }
 

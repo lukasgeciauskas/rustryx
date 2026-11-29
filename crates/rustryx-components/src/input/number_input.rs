@@ -15,9 +15,7 @@ use gpui::{
     SharedString, StyleRefinement, Styled, Task, Window, div, prelude::*, px,
 };
 use rustryx_i18n::{I18n, LogicalStyled, current as i18n, use_direction};
-use rustryx_primitives::editing::{
-    EditorStyle, FieldSettings, FocusFn, TextEditState, text_editor,
-};
+use rustryx_primitives::editing::{EditorStyle, FieldSettings, FocusFn, TextEditState};
 use rustryx_primitives::{
     ElementSize, Politeness, announce, is_focus_visible, prefers_reduced_motion, provide,
     resolve_size,
@@ -53,6 +51,7 @@ pub enum EntryErrorKind {
 /// Upstream `NumberInputEntryError`: why the typed text was not committed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NumberInputEntryError {
+    /// What is wrong with the text.
     pub kind: EntryErrorKind,
     /// The text as typed.
     pub text: SharedString,
@@ -308,6 +307,14 @@ pub struct NumberInput {
 }
 
 impl NumberInput {
+    /// Upstream `ref.focus()`: moves focus into the number input with `id` the next time it
+    /// renders, from anywhere (a form focusing its first invalid field). The page keeps
+    /// no handle; the request finds the field by its id.
+    pub fn focus(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) {
+        rustryx_primitives::request_focus(&id.into(), cx);
+        window.refresh();
+    }
+
     /// Upstream `label` (always rendered for assistive technology) and the
     /// controlled `value` (`None` when empty).
     pub fn new(
@@ -833,6 +840,13 @@ impl RenderOnce for NumberInput {
             |window, cx| TextEditState::reporting("", false, window, cx),
         );
         let focus = editor_state.read(cx).focus_handle(cx);
+        // Upstream `ref.focus()`: a page asked this field to take focus.
+        if rustryx_primitives::take_focus_request(&self.id, cx) {
+            let target = focus.clone();
+            window.defer(cx, move |window, cx| {
+                window.defer(cx, move |window, cx| target.focus(window, cx));
+            });
+        }
         let focused = focus.is_focused(window);
         let formatted = self
             .value
@@ -1056,18 +1070,43 @@ impl RenderOnce for NumberInput {
             reduced_motion: prefers_reduced_motion(cx),
             spelling_color: t.color.error,
         };
-        let mut editor = text_editor("editor", &editor_state, style, cx)
-            .flex_1()
-            .min_w_0()
-            .font_stack(&t.font.family.body)
-            .text_style(&t.text.body)
-            .role(Role::SpinButton)
-            .aria_label(name)
-            .aria_value(SharedString::from(display.clone()))
-            .aria_disabled(self.disabled)
-            .aria_read_only(!editable)
-            .aria_required(crate::field::resolve(self.required, self.optional, cx).required)
-            .aria_invalid(invalid);
+        // The natural width: upstream's <input> sizes itself to its default `size` of 20
+        // characters when nothing sets the field's width (Chromium: 20 average character
+        // widths; `0`'s advance stands in for the average).
+        let natural = {
+            let mut probe = div()
+                .font_stack(&t.font.family.body)
+                .text_style(&t.text.body);
+            let probe = &mut probe;
+            let mut text = window.text_style();
+            text.refine(&probe.style().text);
+            let font_size = text.font_size.to_pixels(window.rem_size());
+            let text_system = window.text_system();
+            let font = text_system.resolve_font(&text.font());
+            text_system
+                .advance(font, font_size, '0')
+                .ok()
+                .map(|s| s.width)
+                .filter(|w| *w > px(0.))
+                .unwrap_or(font_size * 0.6)
+                * 20.
+        };
+        let mut editor =
+            crate::input::control::forced_text_editor("editor", &editor_state, style, cx)
+                // Grows and shrinks from that width (`flex: 1`, `min-width: 0`).
+                .flex_grow(1.)
+                .flex_shrink(1.)
+                .w(natural)
+                .min_w_0()
+                .font_stack(&t.font.family.body)
+                .text_style(&t.text.body)
+                .role(Role::SpinButton)
+                .aria_label(name)
+                .aria_value(SharedString::from(display.clone()))
+                .aria_disabled(self.disabled)
+                .aria_read_only(!editable)
+                .aria_required(crate::field::resolve(self.required, self.optional, cx).required)
+                .aria_invalid(invalid);
         if let Some(value) = self.value {
             editor = editor.aria_numeric_value(value);
         }

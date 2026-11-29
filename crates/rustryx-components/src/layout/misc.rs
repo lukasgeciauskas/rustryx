@@ -31,9 +31,12 @@ macro_rules! styled_parent {
 /// Upstream `Center` `axis`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CenterAxis {
+    /// Centers along both axes. The default.
     #[default]
     Both,
+    /// Centers horizontally only.
     Horizontal,
+    /// Centers vertically only.
     Vertical,
 }
 
@@ -59,6 +62,7 @@ pub struct Center {
 }
 
 impl Center {
+    /// An empty Center: both axes, as a block.
     pub fn new() -> Self {
         Center {
             axis: CenterAxis::Both,
@@ -120,8 +124,10 @@ impl RenderOnce for Center {
 /// Upstream `Divider` `orientation`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Orientation {
+    /// A horizontal line across the container. The default.
     #[default]
     Horizontal,
+    /// A vertical line, the height of the row it sits in.
     Vertical,
 }
 
@@ -137,8 +143,10 @@ impl Orientation {
 /// Upstream `Divider` `variant`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DividerVariant {
+    /// The subtle border color. The default.
     #[default]
     Subtle,
+    /// The emphasized border color.
     Strong,
 }
 
@@ -154,6 +162,7 @@ pub struct Divider {
 }
 
 impl Divider {
+    /// A horizontal subtle divider with no label.
     pub fn new() -> Self {
         Divider {
             orientation: Orientation::Horizontal,
@@ -278,6 +287,7 @@ impl RenderOnce for Divider {
 /// Upstream `AspectRatio` `shape`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AspectShape {
+    /// A rectangle at the given ratio. The default.
     #[default]
     Rectangle,
     /// A circle at ratio 1.
@@ -369,6 +379,7 @@ pub struct VisuallyHidden {
 }
 
 impl VisuallyHidden {
+    /// An empty wrapper; its children stay readable by assistive technology but are not drawn.
     pub fn new() -> Self {
         VisuallyHidden {
             style: StyleRefinement::default(),

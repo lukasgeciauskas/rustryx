@@ -5,7 +5,7 @@
 //!
 //! The glide itself is fork patch R19 (`gpui::LayoutGlide`): the container is a glide area,
 //! and a component reports its change through the handle before the frame that shows it.
-//! The changed element's own edge reveal (FR9) is [`reveal`]'s.
+//! The changed element's own edge reveal (FR9) is `reveal`'s.
 
 pub(crate) mod adopt;
 pub(crate) mod engine;
@@ -196,6 +196,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useAnimatedLayout`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_ANIMATED_LAYOUT_DOC: ComponentDoc = ComponentDoc {
     name: "useAnimatedLayout",
     rust_type: "rustryx::components::animated_layout::use_animated_layout -> AnimatedLayout",

@@ -17,6 +17,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `MobileNav`: its upstream props mapped to the Rust API, and its example.
 pub const MOBILE_NAV_DOC: ComponentDoc = ComponentDoc {
     name: "MobileNav",
     rust_type: "rustryx::components::mobile_nav::MobileNav (toggle: MobileNavToggle)",

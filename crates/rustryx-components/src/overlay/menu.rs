@@ -63,6 +63,16 @@ pub type MenuAction = Rc<dyn Fn(&mut Window, &mut App)>;
 type CheckFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type ValueFn = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
 type BuildFn = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
+/// A menu row's icon (upstream `icon`: an icon type, or any node).
+#[derive(Clone)]
+pub enum MenuIcon {
+    /// An icon name or asset, drawn small in the row's secondary color (upstream
+    /// `renderIconSlot`).
+    Source(IconSource),
+    /// Any element, drawn as built.
+    Element(BuildFn),
+}
 /// Activates a row; the flag is a modified click.
 type ActivateFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
@@ -75,7 +85,7 @@ type ActivateFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 pub struct MenuItem {
     pub(crate) id: SharedString,
     pub(crate) label: SharedString,
-    icon: Option<IconSource>,
+    icon: Option<MenuIcon>,
     description: Option<SharedString>,
     on_click: Option<MenuAction>,
     href: Option<SharedString>,
@@ -134,9 +144,20 @@ impl MenuItem {
         }
     }
 
-    /// Upstream `icon`: a semantic icon name or an asset.
+    /// Upstream `icon` as an icon type: a semantic icon name or an asset, drawn small in
+    /// the row's secondary color (error on a destructive row).
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
-        self.icon = Some(icon.into());
+        self.icon = Some(MenuIcon::Source(icon.into()));
+        self
+    }
+
+    /// Upstream `icon` as any node, drawn as built: an [`Icon`] with its own color, or
+    /// one mirrored right to left (`LogicalStyled::mirror_in_rtl`).
+    pub fn icon_element(
+        mut self,
+        icon: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        self.icon = Some(MenuIcon::Element(Rc::new(icon)));
         self
     }
 
@@ -265,7 +286,7 @@ impl MenuItem {
 pub struct MenuCheckboxItem {
     id: SharedString,
     label: SharedString,
-    icon: Option<IconSource>,
+    icon: Option<MenuIcon>,
     description: Option<SharedString>,
     checked: bool,
     on_change: Option<CheckFn>,
@@ -290,9 +311,20 @@ impl MenuCheckboxItem {
         }
     }
 
-    /// Upstream `icon`.
+    /// Upstream `icon` as an icon type: a semantic icon name or an asset, drawn small in
+    /// the row's secondary color (error on a destructive row).
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
-        self.icon = Some(icon.into());
+        self.icon = Some(MenuIcon::Source(icon.into()));
+        self
+    }
+
+    /// Upstream `icon` as any node, drawn as built: an [`Icon`] with its own color, or
+    /// one mirrored right to left (`LogicalStyled::mirror_in_rtl`).
+    pub fn icon_element(
+        mut self,
+        icon: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        self.icon = Some(MenuIcon::Element(Rc::new(icon)));
         self
     }
 
@@ -335,7 +367,7 @@ impl MenuCheckboxItem {
 pub struct MenuRadioItem {
     value: SharedString,
     label: SharedString,
-    icon: Option<IconSource>,
+    icon: Option<MenuIcon>,
     description: Option<SharedString>,
     disabled: bool,
     end_content: Option<BuildFn>,
@@ -354,9 +386,20 @@ impl MenuRadioItem {
         }
     }
 
-    /// Upstream `icon`.
+    /// Upstream `icon` as an icon type: a semantic icon name or an asset, drawn small in
+    /// the row's secondary color (error on a destructive row).
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
-        self.icon = Some(icon.into());
+        self.icon = Some(MenuIcon::Source(icon.into()));
+        self
+    }
+
+    /// Upstream `icon` as any node, drawn as built: an [`Icon`] with its own color, or
+    /// one mirrored right to left (`LogicalStyled::mirror_in_rtl`).
+    pub fn icon_element(
+        mut self,
+        icon: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        self.icon = Some(MenuIcon::Element(Rc::new(icon)));
         self
     }
 
@@ -441,15 +484,20 @@ impl MenuRadioGroup {
 /// One entry of a menu, upstream `DropdownMenuOption`.
 #[derive(Clone)]
 pub enum MenuEntry {
+    /// A row that runs an action.
     Item(MenuItem),
+    /// A row with a checkbox.
     Checkbox(MenuCheckboxItem),
+    /// A group of rows with radio marks, one checked.
     RadioGroup(MenuRadioGroup),
     /// Upstream `DropdownMenuDivider` (`{type: 'divider'}`).
     Divider,
     /// Upstream `DropdownMenuGroup` (`{type: 'section', title, items}`): a
     /// group named by its title; untitled, its rows have no heading.
     Section {
+        /// The section's heading; `None` for no heading.
         title: Option<SharedString>,
+        /// The section's rows.
         entries: Vec<MenuEntry>,
     },
 }
@@ -488,13 +536,17 @@ impl From<MenuRadioGroup> for MenuEntry {
 /// Upstream `size`: how dense the rows are.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MenuSize {
+    /// Compact rows.
     Sm,
+    /// The standard rows. The default.
     #[default]
     Md,
+    /// Roomy rows.
     Lg,
 }
 
 impl MenuSize {
+    /// The upstream name of the size: `sm`, `md` or `lg`.
     pub fn as_str(self) -> &'static str {
         match self {
             MenuSize::Sm => "sm",
@@ -1472,7 +1524,10 @@ impl RenderOnce for MenuList {
                 }
                 Row::Action(item) => {
                     if let Some(icon) = &item.icon {
-                        content = content.start_content(icon_for(icon));
+                        content = content.start_content(match icon {
+                            MenuIcon::Source(source) => icon_for(source).into_any_element(),
+                            MenuIcon::Element(build) => build(window, cx),
+                        });
                     }
                     if let Some(d) = &item.description {
                         content = content.description(description_for(d));
@@ -1518,7 +1573,10 @@ impl RenderOnce for MenuList {
                         content.marker(marker).end_content_opt(end)
                     };
                     if let Some(icon) = &item.icon {
-                        content = content.start_content(icon_for(icon));
+                        content = content.start_content(match icon {
+                            MenuIcon::Source(source) => icon_for(source).into_any_element(),
+                            MenuIcon::Element(build) => build(window, cx),
+                        });
                     }
                     if let Some(d) = &item.description {
                         content = content.description(description_for(d));
@@ -1528,7 +1586,10 @@ impl RenderOnce for MenuList {
                 Row::Radio { group, item } if group.check_marks => {
                     let selected = group.value == item.value;
                     if let Some(icon) = &item.icon {
-                        content = content.start_content(icon_for(icon));
+                        content = content.start_content(match icon {
+                            MenuIcon::Source(source) => icon_for(source).into_any_element(),
+                            MenuIcon::Element(build) => build(window, cx),
+                        });
                     }
                     content = content.end_content(
                         div()
@@ -1565,7 +1626,10 @@ impl RenderOnce for MenuList {
                         content.marker(marker).end_content_opt(end)
                     };
                     if let Some(icon) = &item.icon {
-                        content = content.start_content(icon_for(icon));
+                        content = content.start_content(match icon {
+                            MenuIcon::Source(source) => icon_for(source).into_any_element(),
+                            MenuIcon::Element(build) => build(window, cx),
+                        });
                     }
                     if let Some(d) = &item.description {
                         content = content.description(description_for(d));
@@ -1998,8 +2062,7 @@ impl MenuList {
                 .into_any_element();
         }
         let header = div()
-            .flex()
-            .flex_row()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s1)
             .mb(t.spacing.s2)
@@ -2098,6 +2161,9 @@ impl MenuList {
             .bg(t.color.background_popover)
             .rounded(t.radius.container)
             .shadow_token(&t.shadow.low)
+            // Forced colors drop the shadow, the surface's only edge: a 1px CanvasText
+            // border (upstream `surfaceEdgeStyles`, Dialog's forced-colors border).
+            .map(|el| crate::focus::with_forced_border(el, cx))
             .font_stack(&t.font.family.body)
             .text_style(&t.text.body)
             .text_color(t.color.text_primary)

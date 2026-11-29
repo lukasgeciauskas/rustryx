@@ -9,6 +9,8 @@
 //!   30 translations (the `locales` feature); keys a catalog lacks fall back
 //!   to English, then to the key itself.
 
+#![deny(missing_docs)]
+
 mod catalog;
 pub mod date;
 pub mod datetime;
@@ -36,22 +38,38 @@ pub use message::{Arg, Message};
 /// Values stay Gregorian ISO dates; this is only how they are written.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum CalendarSystem {
+    /// The Gregorian calendar (`gregory`), the default.
     #[default]
     Gregory,
+    /// ISO 8601 (`iso8601`): Gregorian, with weeks starting on Monday.
     Iso8601,
+    /// The Thai Buddhist calendar (`buddhist`).
     Buddhist,
+    /// The Republic of China (Minguo) calendar (`roc`).
     Roc,
+    /// The Japanese imperial calendar (`japanese`).
     Japanese,
+    /// The Persian solar calendar (`persian`).
     Persian,
+    /// The Indian national calendar (`indian`).
     Indian,
+    /// The Hebrew lunisolar calendar (`hebrew`).
     Hebrew,
+    /// The Chinese lunisolar calendar (`chinese`).
     Chinese,
+    /// The Korean lunisolar calendar (`dangi`).
     Dangi,
+    /// The Coptic calendar (`coptic`).
     Coptic,
+    /// The Ethiopian calendar, Amete Mihret era (`ethiopic`).
     Ethiopic,
+    /// The Ethiopian calendar, Amete Alem era (`ethioaa`).
     Ethioaa,
+    /// The tabular Islamic calendar, civil epoch (`islamic-civil`).
     IslamicCivil,
+    /// The tabular Islamic calendar, astronomical epoch (`islamic-tbla`).
     IslamicTbla,
+    /// The Islamic Umm al-Qura calendar (`islamic-umalqura`).
     IslamicUmalqura,
 }
 

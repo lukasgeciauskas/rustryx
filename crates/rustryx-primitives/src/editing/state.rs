@@ -31,36 +31,61 @@ actions!(
         DeleteWordBackward,
         /// Deletes to the end of the word after the caret.
         DeleteWordForward,
+        /// Moves the caret back a grapheme.
         Left,
+        /// Moves the caret forward a grapheme.
         Right,
+        /// Moves the caret up a line.
         Up,
+        /// Moves the caret down a line.
         Down,
+        /// Moves the caret to the previous word's start.
         WordLeft,
+        /// Moves the caret to the next word's end.
         WordRight,
         /// The start of the line.
         Home,
         /// The end of the line.
         End,
+        /// Moves the caret to the start of the text.
         DocumentStart,
+        /// Moves the caret to the end of the text.
         DocumentEnd,
+        /// Extends the selection back a grapheme.
         SelectLeft,
+        /// Extends the selection forward a grapheme.
         SelectRight,
+        /// Extends the selection up a line.
         SelectUp,
+        /// Extends the selection down a line.
         SelectDown,
+        /// Extends the selection to the previous word's start.
         SelectWordLeft,
+        /// Extends the selection to the next word's end.
         SelectWordRight,
+        /// Extends the selection to the line's start.
         SelectHome,
+        /// Extends the selection to the line's end.
         SelectEnd,
+        /// Extends the selection to the start of the text.
         SelectDocumentStart,
+        /// Extends the selection to the end of the text.
         SelectDocumentEnd,
+        /// Selects all the text.
         SelectAll,
+        /// Copies the selection.
         Copy,
+        /// Cuts the selection.
         Cut,
+        /// Pastes the clipboard's text.
         Paste,
+        /// Undoes the last edit.
         Undo,
+        /// Redoes the last undone edit.
         Redo,
         /// Enter: a line break in multiline fields, else the field's Enter callback.
         Enter,
+        /// Opens the platform's character palette (emoji and symbols).
         ShowCharacterPalette,
     ]
 );
@@ -171,7 +196,9 @@ pub type PasteOverrideFn = Rc<dyn Fn(ClipboardItem, &mut Window, &mut App)>;
 /// [`super::buffer::OBJECT`]): set by its component every render.
 #[derive(Clone)]
 pub struct InlineObjects {
+    /// Draws an inline object.
     pub render: ObjectRenderFn,
+    /// The text an inline object stands for, when copied.
     pub text: ObjectTextFn,
 }
 
@@ -192,10 +219,13 @@ pub(crate) struct EditorLayout {
 /// How a field behaves, set by its component each frame.
 #[derive(Clone, Default)]
 pub struct FieldSettings {
+    /// Whether the field is disabled: no focus, no edits.
     pub disabled: bool,
+    /// Whether it is read-only: focusable and selectable, no edits.
     pub read_only: bool,
     /// Shows a bullet per character, as password fields do.
     pub masked: bool,
+    /// Rewrites inserted text, such as a NumberInput keeping digits.
     pub filter: Option<InsertFilter>,
     /// Upstream `hasSpellCheck`: misspelled words get a wavy underline once
     /// the field has had focus, as in browsers. Never in a masked field.
@@ -209,9 +239,13 @@ pub struct FieldSettings {
 /// defaults for a text field.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct KeyboardHints {
+    /// The on-screen keyboard's layout (HTML `inputmode`).
     pub input_mode: Option<TextInputMode>,
+    /// The Enter key's label (HTML `enterkeyhint`).
     pub enter_key_hint: Option<TextInputAction>,
+    /// Automatic capitalization (HTML `autocapitalize`).
     pub autocapitalize: Option<Autocapitalize>,
+    /// Whether the platform may autocorrect (HTML `autocorrect`).
     pub autocorrect: Option<bool>,
 }
 
@@ -255,9 +289,13 @@ pub struct FieldMenu {
     /// The misspelled word under the pointer: its range, its text and the
     /// checker's suggestions.
     pub misspelling: Option<(Range<usize>, String, Vec<String>)>,
+    /// Whether Cut is available.
     pub can_cut: bool,
+    /// Whether Copy is available.
     pub can_copy: bool,
+    /// Whether Paste is available.
     pub can_paste: bool,
+    /// Whether Select All is available.
     pub can_select_all: bool,
 }
 
@@ -281,10 +319,15 @@ pub struct TextEditState {
     pasted: Option<String>,
     /// The component's callbacks, refreshed every render.
     pub on_change: Option<ChangeFn>,
+    /// Called when Enter is pressed in a single-line field.
     pub on_enter: Option<EnterFn>,
+    /// Called with each key press before the field handles it.
     pub on_key_down: Option<KeyDownFn>,
+    /// Called with the clipboard text of a paste.
     pub on_paste: Option<PasteFn>,
+    /// Called when the field takes focus.
     pub on_focus: Option<FocusFn>,
+    /// Called when it loses focus.
     pub on_blur: Option<FocusFn>,
     /// Inline objects' drawing and copied text.
     pub inline_objects: Option<InlineObjects>,
@@ -307,6 +350,7 @@ pub struct TextEditState {
 }
 
 impl TextEditState {
+    /// A field holding `text`; `multiline` wraps lines and takes Enter as a line break.
     pub fn new(text: impl Into<String>, multiline: bool, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle().tab_stop(true);
         // Key bindings stop a key before element key listeners see it, so
@@ -468,10 +512,12 @@ impl TextEditState {
         this
     }
 
+    /// The current text.
     pub fn text(&self) -> &str {
         self.buffer.text()
     }
 
+    /// The text model.
     pub fn buffer(&self) -> &EditBuffer {
         &self.buffer
     }
@@ -496,6 +542,7 @@ impl TextEditState {
         }
     }
 
+    /// Applies the field's settings.
     pub fn set_settings(&mut self, settings: FieldSettings) {
         self.settings = settings;
     }

@@ -24,6 +24,7 @@ pub enum ChatScrollBehavior {
 /// Upstream `ChatScrollToBottomOptions`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ChatScrollToBottomOptions {
+    /// Upstream `behavior`: glide on the spring, or jump.
     pub behavior: ChatScrollBehavior,
 }
 
@@ -38,7 +39,9 @@ pub struct UseChatStreamScrollOptions {
     pub button_threshold: f32,
     /// The spring: upstream `damping`, `stiffness` and `mass`.
     pub damping: f32,
+    /// The spring's stiffness.
     pub stiffness: f32,
+    /// The spring's mass.
     pub mass: f32,
 }
 
@@ -64,6 +67,9 @@ struct ScrollState {
     scrolled_up: bool,
     /// Until content first overflows, it jumps to the bottom instead of gliding.
     initial_fill_pending: bool,
+    /// Frames still drawn after mounting so the first fill is measured and followed
+    /// while nothing else redraws (a scroller learns its extent a frame late).
+    mount_frames: u8,
     animating: bool,
     velocity: f32,
     spring_position: Option<f32>,
@@ -102,6 +108,7 @@ pub fn use_chat_stream_scroll(
             locked: true,
             scrolled_up: false,
             initial_fill_pending: true,
+            mount_frames: 3,
             animating: false,
             velocity: 0.,
             spring_position: None,
@@ -295,9 +302,13 @@ impl ChatStreamScroll {
             if s.animating {
                 self.step(s, now);
             }
+            let mounting = s.initial_fill_pending && s.mount_frames > 0;
+            if mounting {
+                s.mount_frames -= 1;
+            }
             (
                 s.scrolled_up != was_up || s.locked != was_locked,
-                s.animating,
+                s.animating || mounting,
             )
         });
         if refresh {

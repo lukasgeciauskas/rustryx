@@ -65,6 +65,10 @@ fn run() {
                     .map(|s| field(s).clone())
                     .filter(|v| !v.is_empty())
             };
+            gallery::apply_direction_start(
+                saved(|s| &s.dir).or_else(|| env("GALLERY_DIR")).as_deref(),
+                cx,
+            );
             gallery::apply_accessibility_start(
                 saved(|s| &s.contrast)
                     .or_else(|| env("GALLERY_CONTRAST"))
@@ -97,9 +101,16 @@ fn run() {
                 .map(|s| s.scroll_y)
                 .or_else(|| env("GALLERY_SCROLL").and_then(|y| y.parse().ok()))
                 .unwrap_or(0.0);
+            // GALLERY_HEADLESS=1, for screenshot automation: the window never takes focus,
+            // and on Windows it opens off every display and out of the taskbar (GPUI's
+            // `offscreen`), so nothing appears on screen; tools/capture-window.ps1 reads its
+            // content all the same.
+            let headless = env("GALLERY_HEADLESS").is_some_and(|v| v != "0" && !v.is_empty());
             cx.open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    focus: !headless,
+                    offscreen: headless,
                     ..Default::default()
                 },
                 |_, cx| {
@@ -109,7 +120,9 @@ fn run() {
                 },
             )
             .expect("failed to open the gallery window");
-            cx.activate(true);
+            if !headless {
+                cx.activate(true);
+            }
         });
 }
 

@@ -23,8 +23,8 @@ use gpui::{
     ParentElement, Pixels, RenderOnce, Role, ScrollHandle, SharedString, StyleRefinement, Styled,
     Window, div, prelude::*, px, relative,
 };
-use rustryx_i18n::{current as i18n, use_direction};
-use rustryx_primitives::editing::{EditorStyle, FieldSettings, TextEditState, text_editor};
+use rustryx_i18n::{LogicalStyled, current as i18n, use_direction};
+use rustryx_primitives::editing::{EditorStyle, FieldSettings, TextEditState};
 use rustryx_primitives::{
     EscapeBehavior, LayerAlign, LayerOptions, Placement, Politeness, anchored_layer, announce,
     is_focus_visible, prefers_reduced_motion,
@@ -54,17 +54,22 @@ type ChromeFn = Box<dyn FnOnce(AnyElement, bool, &mut Window, &mut App) -> AnyEl
 pub struct ListboxMenuInfo {
     /// The result list: place it, unchanged.
     pub listbox: AnyElement,
+    /// The text typed so far.
     pub query: SharedString,
+    /// Whether a search is running.
     pub busy: bool,
     /// The search found nothing.
     pub empty_search: bool,
+    /// Closes the menu.
     pub close: CloseFn,
 }
 
 /// What a dialog menu's `render` receives (upstream
 /// `BaseTypeaheadDialogMenuInfo`).
 pub struct DialogMenuInfo {
+    /// The text typed so far.
     pub query: SharedString,
+    /// Closes the dialog.
     pub close: CloseFn,
 }
 
@@ -79,7 +84,9 @@ pub enum TypeaheadMenu {
     /// The caller's content in a dialog named by the label; only the
     /// controller opens it.
     Dialog {
+        /// The dialog's accessible name.
         label: SharedString,
+        /// Builds the dialog's content.
         render: DialogRender,
     },
 }
@@ -131,6 +138,7 @@ pub(crate) struct Requests {
 }
 
 impl TypeaheadController {
+    /// A controller for the typeahead with this id; make it in the render that draws it.
     pub fn new(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> Self {
         let id: ElementId = id.into();
         TypeaheadController {
@@ -660,7 +668,7 @@ impl<T: Searchable> BaseTypeahead<T> {
             reduced_motion: prefers_reduced_motion(cx),
             spelling_color: t.color.error,
         };
-        let mut input = text_editor("input", &editor, style, cx)
+        let mut input = crate::input::control::forced_text_editor("input", &editor, style, cx)
             .flex_1()
             .min_w(px(60.))
             .font_stack(&t.font.family.body)
@@ -1064,6 +1072,7 @@ fn listbox<T: Searchable>(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = current(window, cx);
     let t = theme.tokens();
     let rem = window.rem_size();
@@ -1083,6 +1092,8 @@ fn listbox<T: Searchable>(
         .flex_col()
         .max_h(px(300.).min(cap))
         .overflow_y_scroll()
+        // The vertical bar runs along the start edge right to left.
+        .text_direction(crate::gpui_direction(rustryx_i18n::use_direction(cx)))
         .track_scroll(&scroll)
         .p(t.spacing.s1)
         .role(Role::ListBox)
@@ -1122,7 +1133,7 @@ fn listbox<T: Searchable>(
             .id(ElementId::Name(format!("{id}-option-{index}").into()))
             .debug_selector(move || selector)
             .relative()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .w_full()
             .py(pad_y)
@@ -1155,6 +1166,23 @@ fn listbox<T: Searchable>(
                 .child(div().absolute().size_0().debug_selector(move || marker));
             if keyboard && is_focus_visible(owner, window) {
                 el = el.child(crate::focus::focus_ring_inset(t, radius, rem));
+            }
+            // Forced colors drop the hover fill; a Highlight outline marks the row
+            // (upstream `itemHighlighted`), drawn around its edge.
+            if rustryx_primitives::forced_colors(cx).is_some() {
+                let width = t.border.width.to_pixels(rem);
+                el = el.child(
+                    div()
+                        .absolute()
+                        .top(-width)
+                        .left(-width)
+                        .right(-width)
+                        .bottom(-width)
+                        .rounded(radius + width)
+                        .border(width)
+                        .border_color(gpui::transparent_black())
+                        .forced_border_color(gpui::SystemColor::Highlight),
+                );
             }
         }
         {
@@ -1303,6 +1331,7 @@ fn listbox<T: Searchable>(
 
 impl<T: Searchable> RenderOnce for BaseTypeahead<T> {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         let chrome = self.chrome.take();
@@ -1312,7 +1341,7 @@ impl<T: Searchable> RenderOnce for BaseTypeahead<T> {
             return (parts.wrap)(anchor, window, cx);
         }
         let anchor = div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s1)
             .child(parts.input)

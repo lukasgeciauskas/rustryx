@@ -164,13 +164,21 @@ pub fn text_size_category_for_scale(scale: f64) -> TextSizeCategory {
 /// key of `typography`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DynamicTypeStyle {
+    /// UIKit `largeTitle`.
     LargeTitle,
+    /// UIKit `title1`.
     Title1,
+    /// UIKit `title2`.
     Title2,
+    /// UIKit `title3`.
     Title3,
+    /// UIKit `body`.
     Body,
+    /// UIKit `footnote`.
     Footnote,
+    /// UIKit `caption1`.
     Caption1,
+    /// UIKit `caption2`.
     Caption2,
 }
 

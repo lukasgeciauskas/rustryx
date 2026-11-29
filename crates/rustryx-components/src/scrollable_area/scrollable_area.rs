@@ -171,10 +171,14 @@ impl RenderOnce for ScrollableArea {
             }
         }
         viewport.style().refine(&self.style);
-        let mut viewport = area.viewport(viewport);
+        // The vertical bar runs along the start edge right to left, as a browser's does.
+        let mut viewport = area
+            .viewport(viewport)
+            .text_direction(crate::gpui_direction(dir));
         // A fine pointer's thumb takes the neutral color on a clear track; a coarse
-        // pointer keeps the platform's indicator (FR3).
-        if !coarse {
+        // pointer keeps the platform's indicator (FR3), and so do forced colors (their
+        // `scrollbar-color: auto`).
+        if !coarse && rustryx_primitives::forced_colors(cx).is_none() {
             viewport = viewport.scrollbar_color(t.color.neutral, gpui::transparent_black());
         }
         let focus_visible = area.is_focus_visible(window);

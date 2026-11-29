@@ -33,6 +33,7 @@ type OpenFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 /// Upstream `side`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DrawerSide {
+    /// At the inline start.
     Start,
     /// Right in left-to-right text: the inspector convention.
     #[default]

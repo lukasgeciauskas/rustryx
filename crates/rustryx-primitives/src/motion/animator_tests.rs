@@ -2705,3 +2705,21 @@ fn a_target_the_shift_does_not_bring_to_towards_rebases_as_without_it() {
     };
     assert_eq!(run(RebaseOptions::default()), run(towards_origin()));
 }
+
+/// On a live clock (each reading later than the last) an engine at rest is settled: the
+/// check compares against one reading, so a frame loop stops asking for frames.
+#[test]
+fn an_engine_at_rest_on_a_live_clock_is_settled() {
+    let ticks = Rc::new(Cell::new(1000.));
+    let read = ticks.clone();
+    let engine = MotionEngine::new(EngineOptions {
+        initial: MotionValues::new(),
+        now: Some(Rc::new(move || {
+            read.set(read.get() + 0.001);
+            read.get()
+        })),
+        frames: true,
+    });
+    assert!(engine.is_settled());
+    assert!(engine.at_rest(None));
+}

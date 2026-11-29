@@ -53,6 +53,7 @@ pub struct ThemeTimingTokens {
 pub struct ResolvedTiming {
     /// The duration in ms, zero or more.
     pub ms: Option<f64>,
+    /// The timing curve's points, if timed.
     pub points: Option<MotionCurvePoints>,
 }
 

@@ -29,6 +29,7 @@ pub struct ErrorBarOptions {
 }
 
 impl ErrorBarOptions {
+    /// Error bars from the `high` to the `low` field.
     pub fn new(high: impl Into<SharedString>, low: impl Into<SharedString>) -> Self {
         ErrorBarOptions {
             high: high.into(),
@@ -39,16 +40,19 @@ impl ErrorBarOptions {
         }
     }
 
+    /// Sets `color`.
     pub fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
     }
 
+    /// Sets `strokeWidth`, in pixels.
     pub fn stroke_width(mut self, width: f64) -> Self {
         self.stroke_width = Some(width);
         self
     }
 
+    /// Sets the width of the bars' caps, in pixels.
     pub fn cap_width(mut self, width: f64) -> Self {
         self.cap_width = Some(width);
         self

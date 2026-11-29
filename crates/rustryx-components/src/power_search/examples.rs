@@ -109,6 +109,8 @@ fn books() -> Rc<PowerSearchConfig> {
     )
 }
 
+/// Builds the PowerSearch examples: part of the gallery's Collections page, and the doc
+/// example.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let filters = window.use_keyed_state("power-search-filters", cx, |_, _| {

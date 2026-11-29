@@ -56,11 +56,17 @@ pub struct NumberStyle {
 /// The CLDR plural categories.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PluralCategory {
+    /// CLDR `zero`.
     Zero,
+    /// CLDR `one`.
     One,
+    /// CLDR `two`.
     Two,
+    /// CLDR `few`.
     Few,
+    /// CLDR `many`.
     Many,
+    /// CLDR `other`, which every locale has.
     Other,
 }
 
@@ -113,7 +119,9 @@ enum Selector {
 /// A message that does not parse; it is shown as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParseError {
+    /// The byte offset in the message where parsing failed.
     pub offset: usize,
+    /// What was wrong there.
     pub reason: &'static str,
 }
 

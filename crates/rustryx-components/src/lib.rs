@@ -1,6 +1,8 @@
 //! Rustryx components for GPUI. See `rustryx docs porting` for how each one
 //! is ported, and `rustryx parity` for what is done.
 
+#![deny(missing_docs)]
+
 pub mod animated_layout;
 pub mod animator;
 pub mod app_shell;
@@ -73,4 +75,17 @@ pub mod tree_list;
 pub mod typeahead;
 pub(crate) mod wheel;
 
+#[cfg(test)]
+mod m15_tests;
+
 pub use doc::{ComponentDoc, PropMapping, RustApi};
+
+/// GPUI's inline direction for `dir` (fork patch R25), which places a scroller's
+/// vertical scrollbar on its left right to left, as browsers do.
+pub(crate) fn gpui_direction(dir: rustryx_i18n::Direction) -> gpui::TextDirection {
+    if dir.is_rtl() {
+        gpui::TextDirection::Rtl
+    } else {
+        gpui::TextDirection::Ltr
+    }
+}

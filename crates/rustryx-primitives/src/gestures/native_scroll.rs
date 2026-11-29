@@ -24,16 +24,21 @@ const EDGE_TOLERANCE: f64 = 1.;
 pub struct NativeScroller {
     /// A stable key for the scroller (a gesture area id, or any id).
     pub key: ViewKey,
+    /// The scroller's bounds.
     pub bounds: Bounds<Pixels>,
+    /// Its scroll handle.
     pub handle: ScrollHandle,
     /// Whether it scrolls horizontally and vertically.
     pub scrolls_x: bool,
+    /// Whether it scrolls vertically.
     pub scrolls_y: bool,
     /// Whether a finger may pan it on each axis (its touch behavior).
     pub finger_x: bool,
+    /// Whether a finger scrolls it vertically.
     pub finger_y: bool,
     /// Whether it stops scroll chaining on each axis (`overscroll_contain`).
     pub stops_x: bool,
+    /// Whether it stops at its vertical edges.
     pub stops_y: bool,
 }
 
@@ -185,7 +190,9 @@ impl NativeScrollProbe for ChainProbe {
 
 /// A probe with a scripted answer, for tests and hosts that know better.
 pub struct ScriptedProbe<F: Fn(f64, f64) -> bool> {
+    /// Answers whether the scroller can scroll by a delta.
     pub can_scroll: F,
+    /// Whether the touch is inside a scroller.
     pub is_inside_scroller: bool,
 }
 

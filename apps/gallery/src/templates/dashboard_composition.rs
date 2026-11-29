@@ -673,7 +673,9 @@ impl PortfolioDashboard {
             "value",
             AreaOptions::new()
                 .color(green)
+                .stroke_width(1.5)
                 .gradient(true)
+                .gradient_opacity(0.3, 0.05)
                 .label("Value"),
         )])
         .axis(

@@ -15,6 +15,8 @@ fn at(y: i32, m: u8, d: u8, h: u8, min: u8) -> PlainDateTime {
     )
 }
 
+/// Builds the DateTimeInput examples: part of the gallery's Dates page, and DateTimeInput's doc
+/// example.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let meeting = window.use_keyed_state("dti-meeting", cx, |_, _| Some(at(2026, 11, 18, 14, 30)));
     let launch = window.use_keyed_state("dti-launch", cx, |_, _| None::<PlainDateTime>);

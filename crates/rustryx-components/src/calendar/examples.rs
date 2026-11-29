@@ -12,6 +12,7 @@ fn date(y: i32, m: u8, d: u8) -> PlainDate {
     PlainDate::new(y, m, d).expect("a real date")
 }
 
+/// Builds the Calendar examples: part of the gallery's Dates page, and Calendar's doc example.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let picked = window.use_keyed_state("calendar-picked", cx, |_, _| Some(date(2026, 11, 18)));

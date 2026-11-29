@@ -107,14 +107,23 @@ impl ChartCandlestick {
 /// the high, low, open and close pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Candle {
+    /// Whether the close is above the open.
     pub is_up: bool,
+    /// The candle's center x.
     pub center_x: f64,
+    /// The high's y.
     pub y_high: f64,
+    /// The low's y.
     pub y_low: f64,
+    /// The open's y.
     pub y_open: f64,
+    /// The close's y.
     pub y_close: f64,
+    /// The body's top.
     pub body_top: f64,
+    /// The body's bottom.
     pub body_bottom: f64,
+    /// The band's width.
     pub band_width: f64,
 }
 

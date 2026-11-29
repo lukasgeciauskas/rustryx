@@ -15,9 +15,13 @@ use smallvec::SmallVec;
 /// Where a gradient runs, CSS `to right` and friends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GradientDirection {
+    /// CSS `to top`: the first stop at the bottom.
     ToTop,
+    /// CSS `to right`: the first stop at the left.
     ToRight,
+    /// CSS `to bottom`: the first stop at the top.
     ToBottom,
+    /// CSS `to left`: the first stop at the right.
     ToLeft,
 }
 
@@ -62,7 +66,9 @@ pub enum StopPosition {
 /// One color stop.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GradientStop {
+    /// The stop's color.
     pub color: Hsla,
+    /// Where it sits along the gradient.
     pub position: StopPosition,
 }
 
@@ -130,8 +136,11 @@ pub fn resolve_positions(stops: &[GradientStop], length: Pixels) -> SmallVec<[Pi
 /// One band of a gradient: a rectangle filled from `from` to `to`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Band {
+    /// The rectangle the band fills.
     pub bounds: Bounds<Pixels>,
+    /// The color at the band's start, in the gradient's direction.
     pub from: Hsla,
+    /// The color at the band's end.
     pub to: Hsla,
 }
 

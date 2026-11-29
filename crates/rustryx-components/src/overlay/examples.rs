@@ -66,6 +66,7 @@ fn touch_presentations(window: &mut Window, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
+/// Builds the gallery's Overlays page, which is also the doc example of the overlays and menus.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let archived = window.use_keyed_state("popover-archived", cx, |_, _| false);
     let shown_archived = *archived.read(cx);
@@ -464,6 +465,8 @@ pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
                 )
                 .child(" two days ago."),
         )
+        .child(label("useHoverCard: a card on any element, here a focusable row"))
+        .child(hover_card_row(window, cx))
         .child(label("InfoTip"))
         .child(
             Stack::horizontal()
@@ -498,6 +501,48 @@ pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
 }
 
 /// A swatch color for an example cover.
+/// Upstream `useHoverCard` on an element the caller made: a row that takes focus.
+fn hover_card_row(window: &mut Window, cx: &mut App) -> AnyElement {
+    use crate::overlay::{HoverCardContentFn, HoverCardOptions, use_hover_card};
+    let t = rustryx_theme::current(window, cx);
+    let t = t.tokens();
+    let focus = window
+        .use_keyed_state("hover-card-row-focus", cx, |_, cx| cx.focus_handle())
+        .read(cx)
+        .clone();
+    let card = use_hover_card(
+        "hover-card-row",
+        HoverCardOptions {
+            label: Some("Quarterly report".into()),
+            ..Default::default()
+        },
+        window,
+        cx,
+    );
+    let content: HoverCardContentFn = std::rc::Rc::new(|_, _| {
+        Stack::vertical()
+            .gap(SpacingStep::S1)
+            .width(px(240.))
+            .child(Text::new("Quarterly report").text_type(TextType::Label))
+            .child(Text::new("Edited by Ada, 2 hours ago").text_type(TextType::Supporting))
+            .into_any_element()
+    });
+    let attachment = card.attachment(Some(&focus), content, window, cx);
+    attachment
+        .apply(
+            div()
+                .id("hover-card-row")
+                .track_focus(&focus.tab_stop(true))
+                .w(px(360.))
+                .p(t.spacing.s3)
+                .rounded(t.radius.element)
+                .border(t.border.width.to_pixels(window.rem_size()))
+                .border_color(t.color.border)
+                .child(Text::new("Quarterly report.pdf")),
+        )
+        .into_any_element()
+}
+
 fn t_swatch(window: &mut Window, cx: &mut App, i: usize) -> gpui::Hsla {
     let theme = rustryx_theme::current(window, cx);
     let t = theme.tokens();

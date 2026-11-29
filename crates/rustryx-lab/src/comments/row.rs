@@ -2,6 +2,7 @@
 //! thread on a selectable surface (its first comment, the replies behind View replies,
 //! and the reply composer); at depth 1 one reply inside it.
 
+use rustryx_i18n::LogicalStyled;
 use std::rc::Rc;
 
 use gpui::prelude::*;
@@ -112,6 +113,7 @@ impl RenderOnce for CommentRow {
 }
 
 fn render_row(scope: &Scope, row: CommentRow, window: &mut Window, cx: &mut App) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = rustryx_theme::current(window, cx);
     let t = theme.tokens();
     let i18n = rustryx_i18n::current(cx);
@@ -350,11 +352,14 @@ fn render_row(scope: &Scope, row: CommentRow, window: &mut Window, cx: &mut App)
             let summary = reaction_summary(scope, &comment, can_react, row_busy, cx);
             col = col.child(
                 control(div().id(scoped(&sid, format!("control-row-{cid}"))))
-                    .flex()
+                    .flex_row_logical(dir)
                     .items_center()
                     .gap(t.spacing.s1)
                     .when(is_ready, |d| {
-                        d.ml(-t.spacing.s2.to_pixels(window.rem_size()))
+                        d.margin_start(
+                            rustryx_i18n::use_direction(cx),
+                            -t.spacing.s2.to_pixels(window.rem_size()),
+                        )
                     })
                     .children(sending.then(|| {
                         rustryx_components::chat::ChatMessageMetadata::new()
@@ -390,7 +395,7 @@ fn render_row(scope: &Scope, row: CommentRow, window: &mut Window, cx: &mut App)
     let rem = window.rem_size();
     let avatar = super::parts::avatar_size(window, cx);
     let mut meta = div()
-        .flex()
+        .flex_row_logical(dir)
         .items_center()
         .gap(t.spacing.s1)
         .flex_shrink(1.)
@@ -507,7 +512,7 @@ fn render_row(scope: &Scope, row: CommentRow, window: &mut Window, cx: &mut App)
         div().flex_1().into_any_element()
     };
     let header = div()
-        .flex()
+        .flex_row_logical(dir)
         .items_center()
         .gap(t.spacing.s1)
         .w_full()
@@ -615,7 +620,7 @@ fn render_row(scope: &Scope, row: CommentRow, window: &mut Window, cx: &mut App)
         )
         .child(
             div()
-                .flex()
+                .flex_row_logical(dir)
                 .items_start()
                 .gap(t.spacing.s2)
                 .w_full()
@@ -662,7 +667,7 @@ fn render_row(scope: &Scope, row: CommentRow, window: &mut Window, cx: &mut App)
             region = region.child(
                 div()
                     .relative()
-                    .flex()
+                    .flex_row_logical(dir)
                     .items_center()
                     .gap(t.spacing.s2)
                     .w_full()
@@ -782,7 +787,7 @@ fn render_row(scope: &Scope, row: CommentRow, window: &mut Window, cx: &mut App)
             .map(|u| avatar_frame(scoped(&sid, format!("me-avatar-{cid}")), u, window, cx));
         rows = rows.child(
             control(div().id(scoped(&sid, format!("reply-row-{cid}"))))
-                .flex()
+                .flex_row_logical(dir)
                 .items_start()
                 .gap(t.spacing.s2)
                 .w_full()
@@ -930,6 +935,19 @@ fn thread_surface(
     }
     if focused {
         el = el.border_2().border_color(t.focus.outline_color);
+    }
+    // Forced colors replace the muted fill with Canvas, so a selected thread keeps a
+    // Highlight outline, two borders wide, drawn inside (upstream `selectedForcedColors`).
+    if selected && rustryx_primitives::forced_colors(cx).is_some() {
+        let width = t.border.width.to_pixels(window.rem_size()) * 2.;
+        el = el.child(
+            div()
+                .absolute()
+                .inset_0()
+                .border(width)
+                .border_color(gpui::transparent_black())
+                .forced_border_color(gpui::SystemColor::Highlight),
+        );
     }
     if selectable {
         el = el.cursor_pointer().on_click(move |event, window, cx| {

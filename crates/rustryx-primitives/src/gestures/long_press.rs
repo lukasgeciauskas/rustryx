@@ -25,8 +25,11 @@ const FAIL_TIMER: u32 = 1;
 /// Upstream `LongPressGestureRecognizerOptions`.
 #[derive(Clone)]
 pub struct LongPressOptions {
+    /// The options every recognizer takes.
     pub base: RecognizerOptions,
+    /// How long the finger must hold, in seconds.
     pub minimum_press_duration: f64,
+    /// How far it may move while holding, in points.
     pub allowable_movement: f64,
     /// Quick taps before the press. @default 0
     pub number_of_taps_required: u32,
@@ -67,9 +70,13 @@ impl LongPressOptions {
 
 /// The long press's behavior.
 pub struct LongPress {
+    /// How long the finger must hold, in seconds.
     pub minimum_press_duration: f64,
+    /// How far it may move while holding, in points.
     pub allowable_movement: f64,
+    /// How many taps it needs.
     pub number_of_taps_required: u32,
+    /// How many fingers it needs.
     pub number_of_touches_required: usize,
     taps_done: u32,
     tap_started_at: Option<f64>,
@@ -77,7 +84,9 @@ pub struct LongPress {
     is_press_timer_armed: bool,
     /// When the gesture began, on the event clock.
     pub began_at: Option<f64>,
+    /// Whether another finger cancels it.
     pub cancels_on_extra_touch: bool,
+    /// The hold duration and movement inside scrollers, if they differ.
     pub scroller_press: Option<(f64, f64)>,
     /// The duration and movement outside a scroller.
     pub plain_press: (f64, f64),

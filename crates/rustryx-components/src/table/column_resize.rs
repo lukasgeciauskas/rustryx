@@ -165,6 +165,7 @@ impl<T> Default for ColumnResizeConfig<T> {
 }
 
 impl<T> ColumnResizeConfig<T> {
+    /// The defaults: every column resizable, no floor, no ceiling.
     pub fn new() -> Self {
         Self::default()
     }
@@ -701,6 +702,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTableColumnResize`: its upstream params mapped to the Rust API, and
+/// its example.
 pub const USE_TABLE_COLUMN_RESIZE_DOC: ComponentDoc = ComponentDoc {
     name: "useTableColumnResize",
     rust_type: "rustryx::components::table::use_table_column_resize",

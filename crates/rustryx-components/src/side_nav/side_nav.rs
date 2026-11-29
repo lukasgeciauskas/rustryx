@@ -52,9 +52,11 @@ type SizeFn = Rc<dyn Fn(f32, &mut Window, &mut App)>;
 /// Upstream `collapsible`'s object form.
 #[derive(Clone)]
 pub struct SideNavCollapseConfig {
+    /// Upstream `defaultIsCollapsed`: collapsed at first.
     pub default_is_collapsed: Option<bool>,
     /// Controlled.
     pub is_collapsed: Option<bool>,
+    /// Upstream `onCollapsedChange`: called when the nav collapses or expands.
     pub on_collapsed_change: Option<BoolFn>,
     /// Whether the built-in collapse button shows. Default true.
     pub has_button: bool,
@@ -74,13 +76,21 @@ impl Default for SideNavCollapseConfig {
 /// Upstream `ResizableConfig`: `resizable`'s object form.
 #[derive(Clone)]
 pub struct SideNavResizableConfig {
+    /// Upstream `defaultWidth`: the starting width, px. Default 260.
     pub default_width: f32,
+    /// Upstream `minWidth`: the narrowest a drag reaches, px.
     pub min_width: f32,
+    /// Upstream `maxWidth`: the widest a drag reaches, px.
     pub max_width: f32,
+    /// Upstream `autoSaveId`: the width and collapse state persist under it.
     pub auto_save_id: Option<gpui::SharedString>,
+    /// Upstream `onWidthChange`: called with the width, px, as it changes.
     pub on_width_change: Option<SizeFn>,
+    /// Upstream `defaultIsCollapsed`: collapsed at first.
     pub default_is_collapsed: Option<bool>,
+    /// Upstream `isCollapsed`: controlled collapse state.
     pub is_collapsed: Option<bool>,
+    /// Upstream `onCollapseChange`: called when a drag collapses or expands the nav.
     pub on_collapse_change: Option<BoolFn>,
 }
 
@@ -121,6 +131,7 @@ pub struct SideNav {
 }
 
 impl SideNav {
+    /// An empty side nav with this element id: not collapsible, not resizable.
     pub fn new(id: impl Into<ElementId>) -> Self {
         SideNav {
             id: id.into(),
@@ -210,6 +221,7 @@ impl Styled for SideNav {
 impl RenderOnce for SideNav {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
+        let dir = rustryx_i18n::use_direction(cx);
         let t = theme.tokens().clone();
         let i18n = i18n(cx);
         let mode = use_context::<SideNavRenderMode>(cx).unwrap_or_default();
@@ -419,7 +431,7 @@ impl RenderOnce for SideNav {
             labels,
         };
         let icons_row = |icons: Option<AnyElement>, button: bool| {
-            let mut row = div().flex().items_center().gap(t.spacing.s1);
+            let mut row = div().flex_row_logical(dir).items_center().gap(t.spacing.s1);
             if collapsed {
                 row = row.flex_col_reverse();
             }
@@ -440,7 +452,7 @@ impl RenderOnce for SideNav {
             SideNavRenderMode::TopBar => {
                 let mut bar = div()
                     .flex()
-                    .flex_row()
+                    .flex_row_logical(dir)
                     .items_center()
                     .justify_between()
                     .h(px(48.))
@@ -452,13 +464,13 @@ impl RenderOnce for SideNav {
                     .children(self.header)
                     .child(
                         div()
-                            .flex()
+                            .flex_row_logical(dir)
                             .items_center()
                             .gap(t.spacing.s1)
-                            .ml_auto()
+                            .margin_start(dir, gpui::Length::Auto)
                             .child(provide(
                                 ElementSize::Sm,
-                                div().flex().children(self.footer_icons),
+                                div().flex_row_logical(dir).children(self.footer_icons),
                             )),
                     )
                     .into_any_element();
@@ -482,7 +494,11 @@ impl RenderOnce for SideNav {
                                 .children(self.footer_icons.map(|icons| {
                                     provide(
                                         ElementSize::Sm,
-                                        div().flex().items_center().gap(t.spacing.s1).child(icons),
+                                        div()
+                                            .flex_row_logical(dir)
+                                            .items_center()
+                                            .gap(t.spacing.s1)
+                                            .child(icons),
                                     )
                                 })),
                         )
@@ -608,6 +624,8 @@ impl RenderOnce for SideNav {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
+            // The vertical bar runs along the start edge right to left.
+            .text_direction(crate::gpui_direction(rustryx_i18n::use_direction(cx)))
             .track_scroll(&scroller_handle)
             .px(t.spacing.s2)
             .pt(if has_top { t.spacing.s1 } else { t.spacing.s2 })

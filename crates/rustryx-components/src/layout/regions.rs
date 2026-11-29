@@ -37,12 +37,16 @@ pub struct PaddingContainer(pub ContainerPadding);
 /// as their `container` theme prop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LayoutContainerKind {
+    /// A Card.
     Card,
+    /// A Dialog.
     Dialog,
+    /// A BottomSheet.
     BottomSheet,
 }
 
 impl LayoutContainerKind {
+    /// The `container` theme prop value: `card`, `dialog` or `bottom-sheet`.
     pub fn as_str(self) -> &'static str {
         match self {
             LayoutContainerKind::Card => "card",
@@ -59,19 +63,28 @@ pub struct LayoutDividerDefault(pub Option<bool>);
 /// Upstream `LayoutSlots`: which slots render.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LayoutSlots {
+    /// The header renders.
     pub header: bool,
+    /// The footer renders.
     pub footer: bool,
+    /// The start panel renders.
     pub start: bool,
+    /// The end panel renders.
     pub end: bool,
 }
 
 /// Upstream `LayoutArea`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LayoutArea {
+    /// The header bar.
     Header,
+    /// The footer bar.
     Footer,
+    /// The main content area.
     Content,
+    /// The panel on the inline start side.
     Start,
+    /// The panel on the inline end side.
     End,
 }
 
@@ -203,6 +216,7 @@ impl Default for Layout {
 }
 
 impl Layout {
+    /// An empty Layout: no header, footer, panels or content.
     pub fn new() -> Self {
         Layout {
             header: None,
@@ -333,7 +347,9 @@ impl RenderOnce for Layout {
             (!self.children.is_empty()).then(|| div().children(self.children).into_any_element())
         });
         let both = slots.start && slots.end;
-        let mut middle = div().flex().flex_row().flex_1().min_h_0().w_full();
+        // Start, content and end run in the reading direction: the start panel is on the
+        // right right to left, as CSS's flex row puts it.
+        let mut middle = div().flex_row_logical(dir).flex_1().min_h_0().w_full();
         // With panels the whole middle composition keeps to the content width.
         if let Some(width) = self.content_width.filter(|_| slots.start || slots.end) {
             middle = middle.max_w(width).mx_auto();
@@ -543,6 +559,7 @@ macro_rules! bar_component {
         }
 
         impl $name {
+            /// An empty bar; unless set, the Layout decides its divider.
             pub fn new() -> Self {
                 $name(Bar::new())
             }
@@ -694,6 +711,7 @@ impl Region {
 pub struct LayoutContent(Region);
 
 impl LayoutContent {
+    /// An empty content area with this element id.
     pub fn new(id: impl Into<ElementId>) -> Self {
         LayoutContent(Region::new(id.into()))
     }
@@ -709,6 +727,7 @@ pub struct LayoutPanel {
 }
 
 impl LayoutPanel {
+    /// An empty panel with this element id: no divider, its content's width, not resizable.
     pub fn new(id: impl Into<ElementId>) -> Self {
         LayoutPanel {
             region: Region::new(id.into()),
@@ -876,15 +895,19 @@ impl RenderOnce for LayoutContent {
         .left_0()
         .w_full()
         .h(px(0.));
-        let children = provide(
+        // The children lay out as the content's own (upstream's sit straight in its
+        // box), so one sized at 100% fills it; each knows its place for a bleed.
+        let children = super::spacing::host_children_contents(
+            std::mem::take(&mut self.0.children),
             applied,
-            provide(
-                ContainerCorners::default(),
-                div().children(std::mem::take(&mut self.0.children)),
-            ),
+            ContainerCorners::default(),
         );
         let selector = format!("{}", self.0.id);
-        let el = el.debug_selector(move || selector).child(probe);
+        // Right to left the scrollbar runs along the left edge, as browsers place it.
+        let el = el
+            .debug_selector(move || selector)
+            .text_direction(crate::gpui_direction(dir))
+            .child(probe);
         self.0
             .viewport(el, window, cx)
             .child(children)

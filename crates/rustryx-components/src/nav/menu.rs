@@ -4,6 +4,7 @@
 //! End, typeahead, Enter and Space), disabled rows that stay reachable but inert, and a
 //! press that slides across the rows and acts on the one it lifts on.
 
+use rustryx_i18n::LogicalStyled;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -25,9 +26,12 @@ type Action = Rc<dyn Fn(&mut Window, &mut App)>;
 /// Upstream `NavHeadingMenuSize`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum NavHeadingMenuSize {
+    /// Compact rows.
     Sm,
+    /// The standard rows. The default.
     #[default]
     Md,
+    /// Roomy rows.
     Lg,
 }
 
@@ -117,6 +121,7 @@ pub struct NavHeadingMenu {
 }
 
 impl NavHeadingMenu {
+    /// An empty menu with this element id.
     pub fn new(id: impl Into<ElementId>) -> Self {
         NavHeadingMenu {
             id: id.into(),
@@ -395,6 +400,7 @@ impl Styled for NavHeadingMenuItem {
 
 impl RenderOnce for NavHeadingMenuItem {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens().clone();
         let scope = use_context::<MenuScope>(cx);
@@ -461,7 +467,7 @@ impl RenderOnce for NavHeadingMenuItem {
             })
             .track_focus(&focus)
             .relative()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s2)
             .w_full()
@@ -471,6 +477,10 @@ impl RenderOnce for NavHeadingMenuItem {
             .font_stack(&t.font.family.body)
             .text_style(&t.text.label)
             .text_color(t.color.text_primary)
+            // An <a> with an href: forced colors paint its text in LinkText.
+            .when(self.href.is_some(), |el| {
+                el.forced_color_role(gpui::ForcedColorRole::Link)
+            })
             .role(Role::MenuItem)
             .aria_label(self.label.clone())
             .aria_disabled(self.disabled);

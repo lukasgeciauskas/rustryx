@@ -14,7 +14,9 @@ use gpui::{App, Global};
 
 /// Where remembered entries live.
 pub trait StorageBackend {
+    /// The value stored under `key`, if any.
     fn get(&self, key: &str) -> Option<String>;
+    /// Stores `value` under `key`.
     fn set(&self, key: &str, value: &str);
 }
 

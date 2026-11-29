@@ -72,20 +72,35 @@ pub const RICHTEXT_ICON_KEYS: [(&str, &str); 15] = [
 /// Upstream ToolbarIconName: a toolbar glyph.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ToolbarIconName {
+    /// Bold.
     Bold,
+    /// Italic.
     Italic,
+    /// Underline.
     Underline,
+    /// Strikethrough.
     Strikethrough,
+    /// Inline code.
     Code,
+    /// Link.
     Link,
+    /// Paragraph.
     Paragraph,
+    /// Heading 1.
     H1,
+    /// Heading 2.
     H2,
+    /// Heading 3.
     H3,
+    /// Quote.
     Quote,
+    /// Bulleted list.
     Bullet,
+    /// Numbered list.
     Number,
+    /// Undo.
     Undo,
+    /// Redo.
     Redo,
 }
 

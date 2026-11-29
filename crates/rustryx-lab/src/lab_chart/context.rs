@@ -12,9 +12,13 @@ use rustryx_charts::{ChartScale, ChartValue, Datum};
 /// The space around the plot (upstream `ChartMargin`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChartMargin {
+    /// Top, in pixels.
     pub top: f64,
+    /// Right, in pixels.
     pub right: f64,
+    /// Bottom, in pixels.
     pub bottom: f64,
+    /// Left, in pixels.
     pub left: f64,
 }
 
@@ -37,9 +41,13 @@ impl Default for ChartMargin {
 /// default's.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MarginOverride {
+    /// The top margin, if overridden.
     pub top: Option<f64>,
+    /// The right margin, if overridden.
     pub right: Option<f64>,
+    /// The bottom margin, if overridden.
     pub bottom: Option<f64>,
+    /// The left margin, if overridden.
     pub left: Option<f64>,
 }
 

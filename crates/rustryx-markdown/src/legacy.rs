@@ -14,7 +14,9 @@ use crate::ast::{self, Block, ExtensionNode, Phrasing, Root, TableAlign};
 /// `&source[start..end]` is the block, without its trailing blank lines.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
 pub struct SourceRange {
+    /// Its first byte.
     pub start: usize,
+    /// The byte after its last.
     pub end: usize,
 }
 
@@ -23,36 +25,57 @@ pub struct SourceRange {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum InlineNode {
+    /// Plain text.
     Text {
+        /// The text.
         content: String,
     },
+    /// Strong text.
     Bold {
+        /// Its inline content.
         children: Vec<InlineNode>,
     },
+    /// Emphasized text.
     Italic {
+        /// Its inline content.
         children: Vec<InlineNode>,
     },
+    /// Struck text.
     Strikethrough {
+        /// Its inline content.
         children: Vec<InlineNode>,
     },
+    /// Inline code.
     Code {
+        /// The code.
         content: String,
     },
+    /// Inline math.
     Math {
+        /// The formula's source.
         value: String,
     },
+    /// A link.
     Link {
+        /// The destination.
         href: String,
+        /// Its inline content.
         children: Vec<InlineNode>,
     },
+    /// An image.
     Image {
+        /// The image's URL.
         src: String,
+        /// Its alternative text.
         alt: String,
     },
+    /// A citation.
     Citation {
         #[serde(rename = "sourceId")]
+        /// The cited source's id.
         source_id: String,
     },
+    /// A hard line break.
     Break,
     /// A plugin's inline extension node, passed through.
     Extension(ExtensionNode),
@@ -62,13 +85,16 @@ pub enum InlineNode {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ListItemNode {
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// For a task item, whether it is checked.
     pub checked: Option<bool>,
+    /// Its blocks.
     pub children: Vec<BlockNode>,
 }
 
 /// Upstream `TableCellNode`.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct TableCellNode {
+    /// Its inline content.
     pub children: Vec<InlineNode>,
 }
 
@@ -77,64 +103,96 @@ pub struct TableCellNode {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum BlockNode {
+    /// A heading.
     Heading {
         /// 1 to 6.
         level: u8,
+        /// Its inline content.
         children: Vec<InlineNode>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        /// Its source range, when recorded.
         range: Option<SourceRange>,
     },
+    /// A paragraph.
     Paragraph {
+        /// Its inline content.
         children: Vec<InlineNode>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        /// Its source range, when recorded.
         range: Option<SourceRange>,
     },
     /// A fenced code block. `language` is the info string's leading word characters, or
     /// `plaintext`.
     Codeblock {
+        /// The fence's language.
         language: String,
+        /// The code.
         content: String,
         #[serde(skip_serializing_if = "Option::is_none")]
+        /// Its source range, when recorded.
         range: Option<SourceRange>,
     },
+    /// A math block.
     Math {
+        /// The formula's source.
         value: String,
         #[serde(skip_serializing_if = "Option::is_none")]
+        /// Its source range, when recorded.
         range: Option<SourceRange>,
     },
+    /// A block quote.
     Blockquote {
+        /// Its blocks.
         children: Vec<BlockNode>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        /// Its source range, when recorded.
         range: Option<SourceRange>,
     },
+    /// A list.
     List {
+        /// Whether it is numbered.
         ordered: bool,
         #[serde(skip_serializing_if = "Option::is_none")]
+        /// The first number of a numbered list.
         start: Option<i64>,
         /// The ordered-list marker delimiter, `.` or `)`; `None` for bullets.
         #[serde(skip_serializing_if = "Option::is_none")]
         delimiter: Option<char>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        /// Whether it is loose (blank lines between items).
         loose: Option<bool>,
+        /// Its items.
         items: Vec<ListItemNode>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        /// Its source range, when recorded.
         range: Option<SourceRange>,
     },
+    /// A table.
     Table {
+        /// The header row's cells.
         headers: Vec<TableCellNode>,
+        /// Each column's alignment.
         alignments: Vec<Option<TableAlign>>,
+        /// The body rows.
         rows: Vec<Vec<TableCellNode>>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        /// Its source range, when recorded.
         range: Option<SourceRange>,
     },
+    /// A thematic break.
     Hr {
         #[serde(skip_serializing_if = "Option::is_none")]
+        /// Its source range, when recorded.
         range: Option<SourceRange>,
     },
+    /// A block image.
     Image {
+        /// The image's URL.
         src: String,
+        /// Its alternative text.
         alt: String,
         #[serde(skip_serializing_if = "Option::is_none")]
+        /// Its source range, when recorded.
         range: Option<SourceRange>,
     },
     /// A plugin's block extension node, passed through.

@@ -15,6 +15,7 @@ use gpui::{
     AbsoluteLength, AnyElement, App, Div, ElementId, IntoElement, ParentElement, Pixels,
     RenderOnce, StyleRefinement, Styled, Window, canvas, div, prelude::*, px,
 };
+use rustryx_i18n::LogicalStyled as _;
 use rustryx_theme::{ResolvedTheme, current};
 use smallvec::SmallVec;
 
@@ -37,8 +38,11 @@ pub enum GridColumns {
     Count(u16),
     /// As many tracks of at least `min_width` as fit, at most `max`.
     Responsive {
+        /// The narrowest a track may be.
         min_width: Pixels,
+        /// The most tracks, if capped.
         max: Option<u16>,
+        /// Whether empty tracks keep their width (`auto-fill`) or collapse (`auto-fit`).
         repeat: GridRepeat,
     },
 }
@@ -94,9 +98,13 @@ impl From<u16> for GridColumns {
 /// Upstream `align` / `justify`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GridAlign {
+    /// At the start of the cell.
     Start,
+    /// In the middle of the cell.
     Center,
+    /// At the end of the cell.
     End,
+    /// Stretched over the cell.
     Stretch,
 }
 
@@ -114,6 +122,7 @@ impl GridAlign {
 /// Upstream `GridSpan` `columns`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SpanColumns {
+    /// This many columns, at most the grid's count.
     Span(u16),
     /// Every column, CSS `1 / -1`.
     Full,
@@ -129,6 +138,7 @@ pub struct GridSpan {
 }
 
 impl GridSpan {
+    /// A one-column, one-row span with no children.
     pub fn new() -> Self {
         GridSpan {
             columns: None,
@@ -150,12 +160,17 @@ impl GridSpan {
         self
     }
 
-    fn cell(self, total_columns: u16, height: Option<Pixels>) -> Div {
-        let span = match self.columns {
+    /// The columns it covers in a grid of `total_columns`.
+    fn column_span(&self, total_columns: u16) -> u16 {
+        match self.columns {
             Some(SpanColumns::Full) => total_columns,
             Some(SpanColumns::Span(n)) => n.min(total_columns),
             None => 1,
-        };
+        }
+    }
+
+    fn cell(self, total_columns: u16, height: Option<Pixels>) -> Div {
+        let span = self.column_span(total_columns);
         let mut el = div().min_w_0().col_span(span).grid().grid_cols(1).h_full();
         if let Some(rows) = self.rows {
             el = el.row_span(rows);
@@ -204,6 +219,46 @@ impl RenderOnce for GridSpan {
 enum GridChild {
     Plain(AnyElement),
     Span(Box<GridSpan>),
+}
+
+/// Where CSS's sparse auto-placement (`grid-auto-flow: row`) puts items of `(columns,
+/// rows)` spans in `columns` tracks, each as its 1-based `(row, column)` start lines with the
+/// columns counted from the right: a right-to-left grid's tracks run from the right edge,
+/// and GPUI's grid lays them out from the left only.
+fn rtl_placements(columns: u16, spans: &[(u16, u16)]) -> Vec<(u16, u16)> {
+    let tracks = columns.max(1) as usize;
+    let mut taken: Vec<Vec<bool>> = Vec::new();
+    let (mut row, mut col) = (0usize, 0usize);
+    let mut out = Vec::with_capacity(spans.len());
+    for &(column_span, row_span) in spans {
+        let cs = (column_span.max(1) as usize).min(tracks);
+        let rs = row_span.max(1) as usize;
+        // The cursor moves forward only: along the row, then to the next row's start.
+        loop {
+            if col + cs > tracks {
+                row += 1;
+                col = 0;
+                continue;
+            }
+            let free = (row..row + rs)
+                .all(|r| (col..col + cs).all(|c| !taken.get(r).is_some_and(|line| line[c])));
+            if free {
+                break;
+            }
+            col += 1;
+        }
+        for r in row..row + rs {
+            if taken.len() <= r {
+                taken.resize(r + 1, vec![false; tracks]);
+            }
+            for cell in &mut taken[r][col..col + cs] {
+                *cell = true;
+            }
+        }
+        out.push(((row + 1) as u16, (tracks - col - cs + 1) as u16));
+        col += cs;
+    }
+    out
 }
 
 /// A grid with fixed or responsive columns, upstream `Grid`.
@@ -340,30 +395,62 @@ impl RenderOnce for Grid {
 
         let row_height = self.row_height;
         let row_gap_px = to_px(row_gap);
-        // GPUI's grid has no `justify-items`: a cell box aligns the item.
+        // GPUI's grid has no `justify-items`: a cell box aligns the item, along a row that
+        // runs in the reading direction.
         let justify = self.justify;
+        let dir = rustryx_i18n::use_direction(cx);
         let place = move |child: AnyElement| -> AnyElement {
-            let cell = div().flex().w_full().min_w_0();
-            match justify {
-                Some(GridAlign::Start) => cell.justify_start().child(child).into_any_element(),
-                Some(GridAlign::Center) => cell.justify_center().child(child).into_any_element(),
-                Some(GridAlign::End) => cell.justify_end().child(child).into_any_element(),
-                Some(GridAlign::Stretch) | None => child,
-            }
+            let mut cell = div().flex_row_logical(dir).w_full().min_w_0();
+            cell.style().justify_content = Some(match justify {
+                Some(GridAlign::Start) => gpui::JustifyContent::FlexStart,
+                Some(GridAlign::Center) => gpui::JustifyContent::Center,
+                Some(GridAlign::End) => gpui::JustifyContent::FlexEnd,
+                Some(GridAlign::Stretch) | None => return child,
+            });
+            cell.child(child).into_any_element()
         };
-        let children = self.children.into_iter().map(|child| match child {
-            GridChild::Plain(child) => match row_height {
-                Some(height) => div()
-                    .min_w_0()
-                    .h(height)
-                    .child(place(child))
-                    .into_any_element(),
-                None => place(child),
-            },
-            GridChild::Span(span) => {
-                let rows = span.rows.unwrap_or(1);
-                let height = row_height.map(|h| h * rows as f32 + row_gap_px * (rows - 1) as f32);
-                span.cell(columns, height).into_any_element()
+        // Right to left, each item goes on its mirrored track (see `rtl_placements`).
+        let mut placements = dir
+            .is_rtl()
+            .then(|| {
+                let spans: Vec<(u16, u16)> = self
+                    .children
+                    .iter()
+                    .map(|child| match child {
+                        GridChild::Plain(_) => (1, 1),
+                        GridChild::Span(span) => {
+                            (span.column_span(columns), span.rows.unwrap_or(1))
+                        }
+                    })
+                    .collect();
+                rtl_placements(columns, &spans).into_iter()
+            })
+            .into_iter()
+            .flatten();
+        let children = self.children.into_iter().map(|child| {
+            let at = placements.next();
+            let at_line = |el: Div| match at {
+                Some((row, column)) => el.row_start(row as i16).col_start(column as i16),
+                None => el,
+            };
+            match child {
+                GridChild::Plain(child) => match (row_height, at) {
+                    (Some(height), _) => at_line(div().min_w_0().h(height))
+                        .child(place(child))
+                        .into_any_element(),
+                    // A one-track grid box stretches the item over its cell, as the grid
+                    // would itself.
+                    (None, Some(_)) => at_line(div().min_w_0().grid().grid_cols(1))
+                        .child(place(child))
+                        .into_any_element(),
+                    (None, None) => place(child),
+                },
+                GridChild::Span(span) => {
+                    let rows = span.rows.unwrap_or(1);
+                    let height =
+                        row_height.map(|h| h * rows as f32 + row_gap_px * (rows - 1) as f32);
+                    at_line(span.cell(columns, height)).into_any_element()
+                }
             }
         });
 
@@ -392,6 +479,29 @@ impl RenderOnce for Grid {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Right to left, items take CSS's auto-placed cells on mirrored tracks: three
+    // columns, a two-column span, then one more item.
+    #[test]
+    fn right_to_left_placement_mirrors_the_tracks() {
+        let spans = [(1, 1), (1, 1), (1, 1), (2, 1), (1, 1)];
+        assert_eq!(
+            rtl_placements(3, &spans),
+            vec![(1, 3), (1, 2), (1, 1), (2, 2), (2, 1)]
+        );
+        // A span that does not fit the row's rest moves to the next row; a row span
+        // keeps its cells from later items.
+        let spans = [(1, 1), (3, 1), (1, 2), (1, 1), (1, 1)];
+        assert_eq!(
+            rtl_placements(3, &spans),
+            vec![(1, 3), (2, 1), (3, 3), (3, 2), (3, 1)]
+        );
+        let spans = [(1, 2), (1, 1), (1, 1), (1, 1), (1, 1)];
+        assert_eq!(
+            rtl_placements(3, &spans),
+            vec![(1, 3), (1, 2), (1, 1), (2, 2), (2, 1)]
+        );
+    }
 
     #[test]
     fn responsive_track_counts_follow_css_auto_fill() {

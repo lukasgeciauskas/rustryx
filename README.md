@@ -7,13 +7,13 @@ design system, built on [GPUI](https://github.com/zed-industries/zed/tree/main/c
 Zed's GPU-accelerated UI framework. It runs natively on Windows, macOS and Linux
 and in the browser (WebAssembly), with no React or web view.
 
-> **Status: in development.** Milestones M0 to M14 are done: the theme pipeline
-> and tooling, foundations, controls, the editing engine and fields, overlays,
-> collections, tables, dates, the shell and navigation, content (Markdown,
-> CodeBlock, Chat), motion and touch, theme authoring, charts, the lab and rich
-> text. All of upstream's 110 core components, 6 chart components, 47 lab
-> components and 4 rich-text components are ported; right-to-left mirroring, high
-> contrast and the page templates (M15) are next. See
+> **Status:** every milestone of the plan (M0 to M15) is done: the theme pipeline and
+> tooling, foundations, controls, the editing engine and fields, overlays, collections,
+> tables, dates, the shell and navigation, content (Markdown, CodeBlock, Chat), motion and
+> touch, theme authoring, charts, the lab, rich text, right-to-left mirroring, forced colors
+> and the system's accessibility settings. All of upstream's 110 core components, 6 chart
+> components, 47 lab components, 4 rich-text components and 58 page templates are ported.
+> See
 > [`docs/PLAN.md`](docs/PLAN.md) for the full-parity roadmap,
 > [`docs/HANDOFF.md`](docs/HANDOFF.md) for the current state,
 > [`UPSTREAM.md`](UPSTREAM.md) for the synced upstream commit, and
@@ -47,8 +47,8 @@ revision**, or Cargo builds two copies of GPUI whose types do not mix.
 ```toml
 [dependencies]
 rustryx = { git = "<this repository>", branch = "main" } # or path = "../rustryx/crates/rustryx"
-gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "769561f35b2eefa2fe86cd970fad7b4c1a9ea36f" }
-gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "769561f35b2eefa2fe86cd970fad7b4c1a9ea36f", default-features = false }
+gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "50dc966593cfee3e248dc2062b713a942e04f3e3" }
+gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "50dc966593cfee3e248dc2062b713a942e04f3e3", default-features = false }
 
 # Zed patches these crates for GPUI. Patches apply only at a workspace root,
 # so your app must repeat them.
@@ -70,6 +70,8 @@ gpui_platform::application()
     });
 ```
 
+Optional packages are cargo features of `rustryx`: `charts`, `lab` and `richtext`.
+
 The `rustryx` crate enables every theme by default. To ship fewer fonts, turn
 off default features and enable `theme-neutral` (or any other `theme-*`).
 
@@ -79,6 +81,19 @@ and `x11` features; on macOS, its `font-kit` feature (GPUI's Core Text text
 system: without it macOS draws no text). `examples/consumer/Cargo.toml` shows
 both.
 
+## Accessibility and right to left
+
+Rustryx reads the system's settings natively on Windows, macOS, Linux and in the browser,
+and components follow them as upstream follows the browser's media features: reduced
+motion, contrast (Windows high contrast and macOS Increase Contrast), and forced colors with
+the platform's system colors (`rustryx::primitives::system`; an app can override each).
+
+Right to left comes from the app's locale (`rustryx::i18n::set_i18n(I18n::new("ar"), cx)`
+or `.dir(Direction::Rtl)`), and components mirror themselves. GPUI's text and layout have
+no direction of their own, so an app whose root reads right to left also sets
+`.text_direction(gpui::TextDirection::Rtl).text_right()` on that root: scrollbars move to
+the left and text starts on the right, as a browser's `dir="rtl"` does.
+
 ## Development
 
 ```sh
@@ -86,7 +101,7 @@ cargo run -p rustryx-gallery          # the component gallery, native
 cargo xtask dev                      # edit loop: relaunches the gallery in place on save; theme JSON reloads live
 cargo xtask web                      # the gallery in the browser, at http://127.0.0.1:8080
 cargo test --workspace
-cargo run -q -p rustryx-cli -- help   # the rustryx CLI: component docs, tokens, guides, parity
+cargo run -q -p rustryx-cli -- help   # the rustryx CLI: component docs, templates, tokens, guides, parity
 cargo xtask gpui-src                 # where the pinned GPUI source is checked out
 ```
 

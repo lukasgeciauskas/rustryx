@@ -123,14 +123,23 @@ pub mod click {
 /// `UINotificationFeedbackGenerator`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum HapticFeedbackKind {
+    /// A selection tick.
     Selection,
+    /// A light impact.
     ImpactLight,
+    /// A medium impact.
     ImpactMedium,
+    /// A heavy impact.
     ImpactHeavy,
+    /// A soft impact.
     ImpactSoft,
+    /// A rigid impact.
     ImpactRigid,
+    /// A success notification.
     NotificationSuccess,
+    /// A warning notification.
     NotificationWarning,
+    /// An error notification.
     NotificationError,
 }
 

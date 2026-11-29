@@ -17,6 +17,7 @@ pub enum EntryAnimationPreset {
     SlideDown,
     /// Fades in from `--spacing-2` below.
     SlideUp,
+    /// Fades in where it stands.
     FadeIn,
     /// Fades in from 95%.
     ScaleIn,

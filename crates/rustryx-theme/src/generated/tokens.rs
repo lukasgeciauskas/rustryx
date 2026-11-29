@@ -468,8 +468,11 @@ pub struct FontWeightTokens {
 /// The `font` tokens.
 #[derive(Clone, Debug)]
 pub struct FontTokens {
+    /// The `font.family` tokens.
     pub family: FontFamilyTokens,
+    /// The `font.size` tokens.
     pub size: FontSizeTokens,
+    /// The `font.weight` tokens.
     pub weight: FontWeightTokens,
 }
 
@@ -562,35 +565,60 @@ pub struct SpacingTokens {
 /// The `text` tokens.
 #[derive(Clone, Debug)]
 pub struct TextTokens {
+    /// The `text.body` text style: its size, weight and leading.
     pub body: TextStyleTokens,
+    /// The `text.code` text style: its size, weight and leading.
     pub code: TextStyleTokens,
+    /// The `text.display_1` text style: its size, weight and leading.
     pub display_1: TextStyleTokens,
+    /// The `text.display_2` text style: its size, weight and leading.
     pub display_2: TextStyleTokens,
+    /// The `text.display_3` text style: its size, weight and leading.
     pub display_3: TextStyleTokens,
+    /// The `text.heading_1` text style: its size, weight and leading.
     pub heading_1: TextStyleTokens,
+    /// The `text.heading_2` text style: its size, weight and leading.
     pub heading_2: TextStyleTokens,
+    /// The `text.heading_3` text style: its size, weight and leading.
     pub heading_3: TextStyleTokens,
+    /// The `text.heading_4` text style: its size, weight and leading.
     pub heading_4: TextStyleTokens,
+    /// The `text.heading_5` text style: its size, weight and leading.
     pub heading_5: TextStyleTokens,
+    /// The `text.heading_6` text style: its size, weight and leading.
     pub heading_6: TextStyleTokens,
+    /// The `text.label` text style: its size, weight and leading.
     pub label: TextStyleTokens,
+    /// The `text.large` text style: its size, weight and leading.
     pub large: TextStyleTokens,
+    /// The `text.supporting` text style: its size, weight and leading.
     pub supporting: TextStyleTokens,
 }
 
 /// Every shared design token of one theme in one mode.
 #[derive(Clone, Debug)]
 pub struct Tokens {
+    /// The `border` tokens.
     pub border: BorderTokens,
+    /// The `color` tokens.
     pub color: ColorTokens,
+    /// The `duration` tokens.
     pub duration: DurationTokens,
+    /// The `ease` tokens.
     pub ease: EaseTokens,
+    /// The `focus` tokens.
     pub focus: FocusTokens,
+    /// The `font` tokens.
     pub font: FontTokens,
+    /// The `radius` tokens.
     pub radius: RadiusTokens,
+    /// The `shadow` tokens.
     pub shadow: ShadowTokens,
+    /// The `size` tokens.
     pub size: SizeTokens,
+    /// The `spacing` tokens.
     pub spacing: SpacingTokens,
+    /// The `text` tokens.
     pub text: TextTokens,
 }
 

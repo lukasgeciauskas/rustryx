@@ -19,7 +19,9 @@ pub struct ScrollRoot(pub ScrollHandle);
 /// Where an anchored element was drawn last frame.
 #[derive(Clone)]
 pub struct Anchor {
+    /// The anchor's bounds in the window.
     pub bounds: Bounds<Pixels>,
+    /// The scroller it moves with, if any.
     pub scroll_root: Option<ScrollHandle>,
 }
 

@@ -24,8 +24,10 @@ const LABEL_PAD: f64 = 12.;
 /// Which end of the line the label sits at (upstream `labelPosition`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ReferenceLabelPosition {
+    /// At the line's start.
     Start,
     #[default]
+    /// At the line's end.
     End,
 }
 
@@ -45,7 +47,9 @@ pub struct ReferenceLineOptions {
     /// The dash pattern, `[6, 3]` by default (upstream `strokeDasharray`); empty for a
     /// solid line.
     pub stroke_dasharray: Option<Vec<f64>>,
+    /// Upstream `label`: text drawn by the line.
     pub label: Option<SharedString>,
+    /// Where the label sits along the line.
     pub label_position: ReferenceLabelPosition,
     /// The band's opacity, 0.1 by default.
     pub band_opacity: Option<f64>,
@@ -68,36 +72,43 @@ impl ReferenceLineOptions {
         }
     }
 
+    /// Sets `y2`: the line becomes a band from `y` to `y2`.
     pub fn y2(mut self, y2: f64) -> Self {
         self.y2 = Some(y2);
         self
     }
 
+    /// Sets `color`.
     pub fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
     }
 
+    /// Sets `strokeWidth`, in pixels.
     pub fn stroke_width(mut self, width: f64) -> Self {
         self.stroke_width = Some(width);
         self
     }
 
+    /// Sets `strokeDasharray`: the dash and gap lengths, in pixels.
     pub fn stroke_dasharray(mut self, dash: impl Into<Vec<f64>>) -> Self {
         self.stroke_dasharray = Some(dash.into());
         self
     }
 
+    /// Sets `label`: the series' name in the legend and tooltip.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
+    /// Sets where the label sits along the line.
     pub fn label_position(mut self, position: ReferenceLabelPosition) -> Self {
         self.label_position = position;
         self
     }
 
+    /// Sets the band's fill opacity, 0 to 1.
     pub fn band_opacity(mut self, opacity: f64) -> Self {
         self.band_opacity = Some(opacity);
         self

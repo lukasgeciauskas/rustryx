@@ -94,6 +94,7 @@ const REDUCED_TRANSITION: SpringDescription = SpringDescription::DurationBounce 
 /// A property, or `scale` for both scale axes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MotionKey {
+    /// A transform or opacity property.
     Property(MotionProperty),
     /// `scaleX` and `scaleY` together; reads `scaleX`.
     Scale,
@@ -137,12 +138,19 @@ fn expand_list(keys: &[MotionKey]) -> Vec<MotionProperty> {
 /// wins over it (upstream `MotionValues`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MotionValues {
+    /// The x translation, in pixels.
     pub x: Option<f64>,
+    /// The y translation.
     pub y: Option<f64>,
+    /// The rotation, in degrees.
     pub rotate: Option<f64>,
+    /// The horizontal scale.
     pub scale_x: Option<f64>,
+    /// The vertical scale.
     pub scale_y: Option<f64>,
+    /// The opacity, 0 to 1.
     pub opacity: Option<f64>,
+    /// The uniform scale.
     pub scale: Option<f64>,
 }
 
@@ -240,12 +248,19 @@ impl MotionValues {
 /// axis wins over it.
 #[derive(Clone, Default)]
 pub struct MotionCurves {
+    /// The x translation's curve.
     pub x: Option<SharedCurve>,
+    /// The y translation's.
     pub y: Option<SharedCurve>,
+    /// The rotation's.
     pub rotate: Option<SharedCurve>,
+    /// The horizontal scale's.
     pub scale_x: Option<SharedCurve>,
+    /// The vertical scale's.
     pub scale_y: Option<SharedCurve>,
+    /// The opacity's.
     pub opacity: Option<SharedCurve>,
+    /// The uniform scale's.
     pub scale: Option<SharedCurve>,
 }
 
@@ -302,7 +317,9 @@ impl MotionCurves {
 /// Momentum curves for `decay`: the translate axes only.
 #[derive(Clone, Default)]
 pub struct DecayCurves {
+    /// The x translation's decay.
     pub x: Option<SharedCurve>,
+    /// The y translation's.
     pub y: Option<SharedCurve>,
 }
 
@@ -403,7 +420,9 @@ pub struct AnimateOptions {
 /// What `decay` takes (upstream `Pick<AnimateOptions, 'at' | 'touchRelease'>`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DecayOptions {
+    /// Where the decay starts, if not where it is.
     pub at: Option<f64>,
+    /// Whether a finger just lifted (reduced motion snaps then).
     pub touch_release: bool,
 }
 
@@ -2341,7 +2360,8 @@ impl MotionEngine {
         engine.sync();
         let time = engine.now();
         engine.disposed
-            || (engine.landings.is_empty() && engine.rest_time(keys.map(expand_list)) <= time)
+            || (engine.landings.is_empty()
+                && engine.rest_time_from(keys.map(expand_list), time) <= time)
     }
 
     /// When the last curve on `keys` (all by default) ends, ms: the time
@@ -2361,7 +2381,7 @@ impl MotionEngine {
         engine.disposed
             || engine.pending.is_empty()
                 && engine.landings.is_empty()
-                && engine.rest_time(None) <= time
+                && engine.rest_time_from(None, time) <= time
                 && engine.shown.is_empty()
     }
 
@@ -2391,8 +2411,15 @@ impl MotionEngine {
 
 impl Engine {
     fn rest_time(&self, properties: Option<Vec<MotionProperty>>) -> f64 {
+        self.rest_time_from(properties, self.now())
+    }
+
+    /// [`Self::rest_time`] from one reading of the clock, `now`: a check against the same
+    /// reading compares like with like (a live clock read twice never agrees with
+    /// itself, so a settled engine would never look settled).
+    fn rest_time_from(&self, properties: Option<Vec<MotionProperty>>, now: f64) -> f64 {
         let list = properties.unwrap_or_else(|| MotionProperty::ALL.to_vec());
-        let mut end = self.now();
+        let mut end = now;
         for property in list {
             if let Some(segment) = self.segments.get(&property) {
                 end = end.max(segment.end());

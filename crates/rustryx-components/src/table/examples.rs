@@ -20,11 +20,17 @@ use crate::text::{Text, TextType};
 /// A person, read by key as upstream reads `item[key]`.
 #[derive(Clone)]
 pub struct Person {
+    /// The person's id, the row key.
     pub id: u32,
+    /// Their name.
     pub name: &'static str,
+    /// Their role.
     pub role: &'static str,
+    /// Whether they are active.
     pub active: bool,
+    /// When they joined, ms since the Unix epoch.
     pub joined: i64,
+    /// Their age.
     pub age: u32,
 }
 
@@ -56,9 +62,13 @@ impl FilterRow for Person {
 /// A file or folder, for the tree.
 #[derive(Clone)]
 pub struct Node {
+    /// The node's id, the row key.
     pub id: &'static str,
+    /// Its name.
     pub name: &'static str,
+    /// Its size, as display text.
     pub size: &'static str,
+    /// Its children; a folder has some.
     pub children: Vec<Node>,
 }
 
@@ -125,6 +135,7 @@ fn items(start: usize, count: usize) -> Vec<Record> {
         .collect()
 }
 
+/// The sample people the Table examples show.
 pub fn people() -> Vec<Person> {
     let day = 86_400_000;
     vec![
@@ -171,6 +182,7 @@ pub fn people() -> Vec<Person> {
     ]
 }
 
+/// Builds the gallery's Tables page, which is also the Table's doc example.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let columns = vec![

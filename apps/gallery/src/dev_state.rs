@@ -1,5 +1,5 @@
-//! Where the gallery is: page and section, theme, mode, the contrast, motion and forced
-//! colors it simulates, window bounds and scroll. When
+//! Where the gallery is: page and section, theme, mode, direction, the contrast, motion
+//! and forced colors it simulates, window bounds and scroll. When
 //! `cargo xtask dev` relaunches the gallery after a rebuild, it passes a
 //! state file in `GALLERY_STATE_FILE`, and the gallery reopens in place.
 
@@ -12,6 +12,8 @@ pub struct DevState {
     pub section: String,
     pub theme: String,
     pub mode: String,
+    /// The text direction, `ltr` or `rtl`.
+    pub dir: String,
     /// The simulated contrast preference as a CSS keyword; empty follows the system.
     pub contrast: String,
     /// `reduce` or `no-preference`; empty follows the system.
@@ -41,6 +43,7 @@ impl DevState {
                 "section" => state.section = value.to_string(),
                 "theme" => state.theme = value.to_string(),
                 "mode" => state.mode = value.to_string(),
+                "dir" => state.dir = value.to_string(),
                 "contrast" => state.contrast = value.to_string(),
                 "motion" => state.motion = value.to_string(),
                 "forced" => state.forced = value.to_string(),
@@ -65,11 +68,12 @@ impl DevState {
             .map(|[x, y, w, h]| format!("{x},{y},{w},{h}"))
             .unwrap_or_default();
         let text = format!(
-            "page={}\nsection={}\ntheme={}\nmode={}\ncontrast={}\nmotion={}\nforced={}\nbounds={bounds}\nscroll_y={}\n",
+            "page={}\nsection={}\ntheme={}\nmode={}\ndir={}\ncontrast={}\nmotion={}\nforced={}\nbounds={bounds}\nscroll_y={}\n",
             self.page,
             self.section,
             self.theme,
             self.mode,
+            self.dir,
             self.contrast,
             self.motion,
             self.forced,

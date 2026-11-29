@@ -116,6 +116,7 @@ fn inner_tag(format: TextFormat) -> SemanticTag {
 pub struct RunSemantics {
     /// The elements, outermost first: the wrappers, then Lexical's own.
     pub chain: Vec<SemanticTag>,
+    /// The run's formats.
     pub format: TextFormat,
 }
 

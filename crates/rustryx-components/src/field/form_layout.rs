@@ -27,6 +27,7 @@ pub enum FormDirection {
 }
 
 impl FormDirection {
+    /// The upstream name of the direction: `vertical`, `horizontal` or `horizontal-labels`.
     pub fn as_str(self) -> &'static str {
         match self {
             FormDirection::Vertical => "vertical",
@@ -121,6 +122,7 @@ pub struct FormLayout {
 }
 
 impl FormLayout {
+    /// An empty vertical form layout with this element id.
     pub fn new(id: impl Into<ElementId>) -> Self {
         FormLayout {
             id: id.into(),

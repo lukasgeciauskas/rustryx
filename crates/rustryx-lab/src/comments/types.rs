@@ -14,8 +14,11 @@ use rustryx_markdown::plugins::MarkdownPlugin;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CommentMode {
     #[default]
+    /// Readers can comment, reply, react, edit and resolve.
     Interactive,
+    /// Readers can read and react but not write.
     NonEditable,
+    /// Readers can only read.
     ReadOnly,
 }
 
@@ -36,6 +39,7 @@ pub enum CommentStatus {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CommentUserKind {
     #[default]
+    /// A person.
     Person,
     /// An agent shows its logo, or square-cornered initials without one, and an Agent
     /// badge beside its name.
@@ -50,6 +54,7 @@ pub struct CommentUser {
     pub id: SharedString,
     /// Full display name. Never a viewer-relative label such as "You".
     pub name: SharedString,
+    /// Whether the user is a person or an agent.
     pub kind: CommentUserKind,
     /// Where the author's name links, such as their profile.
     pub href: Option<SharedString>,
@@ -122,7 +127,9 @@ impl CommentReactionOption {
 /// Upstream `CommentReaction`: a reaction summary on a comment.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CommentReaction {
+    /// The reaction.
     pub option: CommentReactionOption,
+    /// How many people reacted with it.
     pub count: u64,
     /// Whether the viewer is one of the people who reacted.
     pub reacted_by_viewer: bool,
@@ -170,6 +177,7 @@ impl CommentReaction {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CommentAnchorStatus {
     #[default]
+    /// The anchor's passage is still in the document.
     Anchored,
     /// Edits removed the passage: the thread stays, and its quote shows with an
     /// Outdated badge.
@@ -182,6 +190,7 @@ pub enum CommentAnchorStatus {
 pub struct CommentAnchor {
     /// The selected text, quoted above the comment.
     pub quote: SharedString,
+    /// Whether the anchor still finds its passage.
     pub status: CommentAnchorStatus,
 }
 
@@ -205,16 +214,26 @@ impl CommentAnchor {
 /// highlights inline comments' passages in it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CommentHighlightColor {
+    /// Blue.
     Blue,
+    /// Cyan.
     Cyan,
+    /// Gray.
     Gray,
+    /// Green.
     Green,
+    /// Orange.
     Orange,
+    /// Pink.
     Pink,
+    /// Purple.
     Purple,
+    /// Red.
     Red,
+    /// Teal.
     Teal,
     #[default]
+    /// Yellow.
     Yellow,
 }
 
@@ -249,7 +268,9 @@ pub struct CommentUploadedImage {
 /// seconds, below 10^12).
 #[derive(Clone, Debug, PartialEq)]
 pub enum CommentTime {
+    /// A time as text, shown as written or parsed as ISO 8601.
     Text(SharedString),
+    /// A time as milliseconds since the Unix epoch.
     Number(f64),
 }
 
@@ -280,10 +301,15 @@ impl From<i64> for CommentTime {
 /// Upstream `CommentVersion`: one version of a comment in its edit history.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CommentVersion {
+    /// The version's id.
     pub id: SharedString,
+    /// Its body.
     pub body: SharedString,
+    /// When it was written.
     pub edited_at: CommentTime,
+    /// Who wrote it, when it differs from the comment's author.
     pub author: Option<CommentUser>,
+    /// Whether it is the comment's current version.
     pub is_current: bool,
 }
 
@@ -329,11 +355,15 @@ pub struct CommentProgress {
 /// Upstream `CommentData`: a comment, a thread's first comment or one of its replies.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CommentData {
+    /// The comment's id.
     pub id: SharedString,
+    /// Its author.
     pub author: CommentUser,
     /// Markdown.
     pub body: SharedString,
+    /// When it was written.
     pub created_at: CommentTime,
+    /// When it was last edited, if ever.
     pub updated_at: Option<CommentTime>,
     /// Shows Edited beside the time; opens the edit history when there is one.
     pub is_edited: bool,
@@ -344,7 +374,9 @@ pub struct CommentData {
     /// Host-controlled metadata for people who have seen this comment; not rendered
     /// by default.
     pub seen_by: Vec<CommentUser>,
+    /// Its reactions.
     pub reactions: Vec<CommentReaction>,
+    /// Whether it is sending, sent or failed.
     pub status: CommentStatus,
     /// Shown when `status` is `Error`.
     pub error_message: Option<SharedString>,
@@ -352,6 +384,7 @@ pub struct CommentData {
     pub progress: Option<CommentProgress>,
     /// Per-comment permission (`true` by default); the host stays authoritative.
     pub can_reply: Option<bool>,
+    /// Whether the reader may react, when the thread's mode allows it.
     pub can_react: Option<bool>,
     /// The viewer wrote it, by default.
     pub can_edit: Option<bool>,
@@ -591,11 +624,15 @@ impl From<CommentData> for CommentThreadData {
 /// activity on the item.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CommentActivityEvent {
+    /// The event's id.
     pub id: SharedString,
     /// What happened, as a sentence: "Status changed to Ready for review".
     pub label: SharedString,
+    /// Its details, if any.
     pub description: Option<SharedString>,
+    /// When it happened.
     pub created_at: CommentTime,
+    /// Who did it, if anyone.
     pub actor: Option<CommentUser>,
     /// Where the event's time links.
     pub href: Option<SharedString>,
@@ -641,12 +678,20 @@ impl CommentActivityEvent {
 #[derive(Clone, Debug, PartialEq)]
 pub enum CommentComposerContext {
     /// A new comment, with the passage it will attach to when there is one.
-    Comment { anchor: Option<CommentAnchor> },
+    Comment {
+        /// The passage the comment attaches to, if any.
+        anchor: Option<CommentAnchor>,
+    },
     /// An edit of `comment_id`.
-    Edit { comment_id: SharedString },
+    Edit {
+        /// The comment being edited.
+        comment_id: SharedString,
+    },
     /// A reply in the thread `parent_comment_id`, answering `replied_to_comment_id`.
     Reply {
+        /// The thread the reply belongs to.
         parent_comment_id: SharedString,
+        /// The comment the reply answers.
         replied_to_comment_id: SharedString,
     },
 }
@@ -665,14 +710,23 @@ pub type TaskFn = Rc<dyn Fn(&mut Window, &mut App) -> CommentTask>;
 /// receives.
 #[derive(Clone)]
 pub struct CommentComposerRenderProps {
+    /// The draft.
     pub value: SharedString,
+    /// Upstream `onChange`: called with the new draft.
     pub on_change: DraftFn,
+    /// Upstream `onSubmit`: called with the draft to send.
     pub on_submit: DraftFn,
+    /// The placeholder.
     pub placeholder: SharedString,
+    /// Whether a submission is in flight.
     pub is_submitting: bool,
+    /// The error to show, if any.
     pub error: Option<SharedString>,
+    /// What the composer answers, as a label.
     pub context_label: Option<SharedString>,
+    /// What the composer writes.
     pub context: CommentComposerContext,
+    /// Upstream `onCancel`, if the composer can be cancelled.
     pub on_cancel: Option<ActionFn>,
 }
 
@@ -771,34 +825,61 @@ pub type RenderComposerFn =
 /// the Comments.
 #[derive(Clone, Default)]
 pub struct CommentThreadSharedProps {
+    /// Upstream `currentUser`: the reader.
     pub current_user: Option<CommentUser>,
+    /// Upstream `mode`.
     pub mode: CommentMode,
+    /// Upstream `container`: how the thread is framed.
     pub container: CommentContainer,
+    /// Upstream `composerPlaceholder`.
     pub composer_placeholder: Option<SharedString>,
+    /// Upstream `highlightColor`: the anchor highlight's color.
     pub highlight_color: CommentHighlightColor,
+    /// Upstream `reactionOptions`: the reactions offered.
     pub reaction_options: Option<Vec<CommentReactionOption>>,
+    /// Upstream `agentCommands`: the commands the composer offers for agents.
     pub agent_commands: Vec<CommentAgentCommand>,
+    /// Upstream `composerTriggers`: the composer's mention and command triggers.
     pub composer_triggers: Vec<ChatComposerTrigger>,
+    /// Upstream `markdownPlugins`: plugins comment bodies render with.
     pub markdown_plugins: Vec<MarkdownPlugin>,
+    /// Upstream `markdownInlinePlugins`.
     pub markdown_inline_plugins: Vec<MarkdownInlinePlugin>,
+    /// Upstream `getReplyMention`: the mention a reply starts with.
     pub get_reply_mention: Option<ReplyMentionFn>,
     /// `true` by default.
     pub has_emoji_picker: Option<bool>,
+    /// Upstream `isSubmitting`.
     pub is_submitting: bool,
+    /// Upstream `onComposerDraftChange`.
     pub on_composer_draft_change: Option<DraftChangeFn>,
+    /// Upstream `onSubmit`.
     pub on_submit: Option<SubmitFn>,
+    /// Upstream `onSaveEdit`.
     pub on_save_edit: Option<SaveEditFn>,
+    /// Upstream `onDelete`.
     pub on_delete: Option<CommentIdFn>,
+    /// Upstream `onReact`.
     pub on_react: Option<ReactFn>,
+    /// Upstream `onRetryComment`.
     pub on_retry_comment: Option<CommentIdFn>,
+    /// Upstream `onResolveThread`.
     pub on_resolve_thread: Option<CommentIdFn>,
+    /// Upstream `onReopenThread`.
     pub on_reopen_thread: Option<CommentIdFn>,
+    /// Upstream `loadVersions`: fetches a comment's edit history.
     pub load_versions: Option<LoadVersionsFn>,
+    /// Upstream `onUploadImages`.
     pub on_upload_images: Option<CommentImageUploader>,
+    /// Upstream `renderAnchor`.
     pub render_anchor: Option<RenderAnchorFn>,
+    /// Upstream `renderBody`.
     pub render_body: Option<RenderCommentFn>,
+    /// Upstream `renderVersionBody`.
     pub render_version_body: Option<RenderVersionFn>,
+    /// Upstream `renderAdditionalActions`.
     pub render_additional_actions: Option<RenderCommentFn>,
+    /// Upstream `renderComposer`.
     pub render_composer: Option<RenderComposerFn>,
 }
 

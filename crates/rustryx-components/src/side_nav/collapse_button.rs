@@ -4,7 +4,9 @@
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, IntoElement, RenderOnce, SharedString, Window, div};
+use gpui::{
+    AnyElement, App, IntoElement, RenderOnce, SharedString, Styled, Window, div, prelude::*,
+};
 use rustryx_i18n::{current as i18n, use_direction};
 use rustryx_primitives::{ElementSize, resolve_size, use_context};
 
@@ -28,6 +30,7 @@ impl Default for SideNavCollapseButton {
 }
 
 impl SideNavCollapseButton {
+    /// A button that collapses the nearest SideNav, with the catalog's labels.
     pub fn new() -> Self {
         SideNavCollapseButton {
             collapsible: None,
@@ -94,20 +97,34 @@ impl RenderOnce for SideNavCollapseButton {
                 i18n.t("@astryx.sideNavCollapseButton.collapseSidebar")
             }
         });
-        // The chevron points toward the edge the rail moves to; it mirrors in RTL.
-        let points_start = !state.collapsed != rtl;
+        // The chevron points toward the start edge, mirrored in RTL, and turns half a turn
+        // as the rail collapses, over `--duration-fast` (at once under reduced motion;
+        // upstream `chevron`, `chevronCollapsed`, `chevronMirror`).
+        let theme = rustryx_theme::current(window, cx);
+        let t = theme.tokens();
+        let turn = crate::motion::transition(
+            "side-nav-collapse-chevron",
+            state.collapsed,
+            t.duration.fast,
+            t.ease.standard,
+            window,
+            cx,
+        );
         let icon = self.content.unwrap_or_else(|| {
-            Icon::new(if points_start {
-                "chevronLeft"
-            } else {
-                "chevronRight"
-            })
-            .size(IconSize::Sm)
-            .color(IconColor::Inherit)
-            .into_any_element()
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .when(rtl, |el| el.scale_xy(-1., 1.))
+                .child(
+                    Icon::new("chevronLeft")
+                        .size(IconSize::Sm)
+                        .color(IconColor::Inherit)
+                        .rotation(std::f32::consts::PI * turn),
+                )
+                .into_any_element()
         });
         let toggle = state.toggle.clone();
-        let _ = window;
         IconButton::new("side-nav-collapse", label, icon)
             .variant(ButtonVariant::Ghost)
             .size(size)

@@ -91,19 +91,32 @@ fn container_children(
 /// Upstream `Card` `variant`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CardVariant {
+    /// The card background. The default.
     #[default]
     Default,
+    /// No background: only the border shows.
     Transparent,
+    /// The muted background.
     Muted,
+    /// A blue tint (the `background-blue` token).
     Blue,
+    /// A cyan tint (the `background-cyan` token).
     Cyan,
+    /// A gray tint (the `background-gray` token).
     Gray,
+    /// A green tint (the `background-green` token).
     Green,
+    /// A orange tint (the `background-orange` token).
     Orange,
+    /// A pink tint (the `background-pink` token).
     Pink,
+    /// A purple tint (the `background-purple` token).
     Purple,
+    /// A red tint (the `background-red` token).
     Red,
+    /// A teal tint (the `background-teal` token).
     Teal,
+    /// A yellow tint (the `background-yellow` token).
     Yellow,
 }
 
@@ -149,10 +162,14 @@ impl CardVariant {
 /// Upstream `elevation`: a resting shadow from the shadow scale.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Elevation {
+    /// No shadow. The default.
     #[default]
     None,
+    /// The low shadow.
     Low,
+    /// The medium shadow.
     Med,
+    /// The high shadow.
     High,
 }
 
@@ -188,6 +205,7 @@ pub struct Card {
 }
 
 impl Card {
+    /// An empty card: the default variant, no elevation, the default padding.
     pub fn new() -> Self {
         Card {
             size: Sizing::default(),
@@ -292,9 +310,12 @@ impl RenderOnce for Card {
 /// Upstream `Section` `variant`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SectionVariant {
+    /// The surface background. The default.
     #[default]
     Section,
+    /// No background.
     Transparent,
+    /// The muted background.
     Muted,
 }
 
@@ -311,9 +332,13 @@ impl SectionVariant {
 /// Upstream `dividers`: a side with a border.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SectionSide {
+    /// A border along the top edge.
     Top,
+    /// A border along the bottom edge.
     Bottom,
+    /// A border along the inline start edge (the right, right to left).
     Start,
+    /// A border along the inline end edge (the left, right to left).
     End,
 }
 
@@ -329,6 +354,7 @@ pub struct Section {
 }
 
 impl Section {
+    /// An empty section: the section variant, no dividers, the default padding.
     pub fn new() -> Self {
         Section {
             variant: SectionVariant::Section,
@@ -403,14 +429,34 @@ impl RenderOnce for Section {
             None,
         );
         el = self.padding.apply(el, t, dir);
+        // Inside a container it escapes the container's padding for an edge-to-edge
+        // fill: the inline sides always, the top as the first child and the bottom
+        // as the last (upstream `nestedStyles.outer`).
+        if let Some(host) = rustryx_primitives::use_context::<ContainerPadding>(cx) {
+            let place = rustryx_primitives::use_context::<crate::layout::ContainerChild>(cx)
+                .unwrap_or_default();
+            el = el
+                .margin_start(dir, -host.inline_start)
+                .margin_end(dir, -host.inline_end);
+            if place.first {
+                el = el.mt(-host.block_start);
+            }
+            if place.last {
+                el = el.mb(-host.block_end);
+            }
+        }
         el.style().refine(&self.style);
         let padding = container_padding(el.style(), px(0.), rem, dir);
-        el.child(container_children(
-            self.children,
+        // Its children lay out as its own, so one sized at 100% fills it (upstream's
+        // children sit straight in the section's box).
+        el.child(crate::layout::padding_container(
             padding,
-            ContainerCorners::default(),
             None,
-            None,
+            crate::layout::host_children_contents(
+                self.children,
+                padding,
+                ContainerCorners::default(),
+            ),
             cx,
         ))
     }
@@ -475,6 +521,7 @@ impl Styled for EmptyState {
 
 impl RenderOnce for EmptyState {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         let compact = self.compact;
@@ -513,7 +560,7 @@ impl RenderOnce for EmptyState {
         });
         let actions = self.actions.map(|actions| {
             let row = div()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2)
                 .mt(t.spacing.s1);
@@ -540,6 +587,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Card`: its upstream props mapped to the Rust API, and its example.
 pub const CARD_DOC: ComponentDoc = ComponentDoc {
     name: "Card",
     rust_type: "rustryx::components::containers::Card",
@@ -556,6 +604,7 @@ pub const CARD_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Section`: its upstream props mapped to the Rust API, and its example.
 pub const SECTION_DOC: ComponentDoc = ComponentDoc {
     name: "Section",
     rust_type: "rustryx::components::containers::Section",
@@ -582,6 +631,7 @@ pub const SECTION_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `EmptyState`: its upstream props mapped to the Rust API, and its example.
 pub const EMPTY_STATE_DOC: ComponentDoc = ComponentDoc {
     name: "EmptyState",
     rust_type: "rustryx::components::containers::EmptyState",

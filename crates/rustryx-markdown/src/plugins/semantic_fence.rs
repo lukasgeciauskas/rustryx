@@ -12,8 +12,11 @@ use crate::ast::{Block, Code, ExtensionDisplay, ExtensionNode, FenceProposal, Ro
 /// Upstream `MarkdownFenceContext`: what `create_node` sees of a fence.
 #[derive(Clone, Copy, Debug)]
 pub struct FenceContext<'a> {
+    /// The fence's code.
     pub code: &'a str,
+    /// Its language.
     pub language: &'a str,
+    /// The rest of its info string, if any.
     pub meta: Option<&'a str>,
 }
 
@@ -26,6 +29,7 @@ pub type FenceCreateNode = dyn Fn(&FenceContext<'_>) -> Result<Option<ExtensionN
 pub struct FenceTransformOptions {
     /// Exact, case-sensitive fence languages this helper owns.
     pub languages: Vec<String>,
+    /// Makes the node a matching fence becomes.
     pub create_node: Rc<FenceCreateNode>,
 }
 

@@ -24,9 +24,12 @@ pub const PRESS_SCROLL_BRAKE_MS: f64 = PRESS::SCROLL_BRAKE;
 /// What the surface should be painting. `Fading` is the release's exit.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PressPaint {
+    /// No paint.
     #[default]
     None,
+    /// The press paint, at full strength.
     On,
+    /// The paint leaving after a release.
     Fading,
 }
 
@@ -35,21 +38,31 @@ pub enum PressPaint {
 /// nothing. `ButtonHeld` is a press of a mouse button or the Space key.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PressPhase {
+    /// No gesture.
     #[default]
     Idle,
+    /// A finger is down, waiting [`PRESS_ONSET_MS`] before it paints (a surface in a scroller).
     Armed,
+    /// A finger is down and the surface paints.
     Pressed,
+    /// A mouse button or the Space key is held.
     ButtonHeld,
+    /// A too-quick tap holds the paint at full strength for [`PRESS_FLASH_MS`].
     Flash,
+    /// The paint fades after the release.
     Fading,
+    /// The gesture became a scroll: nothing paints until the finger lifts.
     Dead,
 }
 
 /// One gesture: its phase and where the finger landed.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PressGesture {
+    /// Where the gesture is.
     pub phase: PressPhase,
+    /// Where the finger landed, x, px.
     pub origin_x: f64,
+    /// Where the finger landed, y, px.
     pub origin_y: f64,
 }
 
@@ -58,16 +71,23 @@ pub struct PressGesture {
 pub enum PressEvent {
     /// A finger landed; `delayed` waits [`PRESS_ONSET_MS`] (a surface in a scroller).
     Down {
+        /// Where it landed, x, px.
         x: f64,
+        /// Where it landed, y, px.
         y: f64,
+        /// Whether the press waits [`PRESS_ONSET_MS`] before it paints.
         delayed: bool,
     },
     /// A mouse button or the Space key went down where the controller paints it.
     ButtonDown,
+    /// The finger moved.
     Move {
+        /// Where it is, x, px.
         x: f64,
+        /// Where it is, y, px.
         y: f64,
     },
+    /// The finger lifted, or the button or key went up.
     Up,
     /// The platform took the gesture away: a cancel, a scroll, a drag.
     Cancel,
@@ -82,8 +102,11 @@ pub enum PressEvent {
 /// The timer a step wants armed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PressTimer {
+    /// Ends the wait before a delayed press paints.
     Onset,
+    /// Ends a too-quick tap's flash.
     Flash,
+    /// Ends the release's fade.
     Fade,
 }
 
@@ -92,8 +115,11 @@ pub enum PressTimer {
 /// leaves running still owes its transition.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PressStep {
+    /// The gesture after the step.
     pub gesture: PressGesture,
+    /// What the surface paints now.
     pub paint: PressPaint,
+    /// The timer to arm, if any.
     pub timer: Option<PressTimer>,
 }
 

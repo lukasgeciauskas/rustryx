@@ -27,7 +27,7 @@ use gpui::{
     KeyDownEvent, Length, MouseButton, ParentElement, Pixels, RenderOnce, Role, ScrollHandle,
     SharedString, StyleRefinement, Styled, Task, Window, div, point, prelude::*, px, relative,
 };
-use rustryx_i18n::{Arg, current as i18n, use_direction};
+use rustryx_i18n::{Arg, LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::editing::TextEditState;
 use rustryx_primitives::typeahead::is_shortcut_chord;
 use rustryx_primitives::{
@@ -82,6 +82,7 @@ pub enum SelectorVariant {
 }
 
 impl SelectorVariant {
+    /// The upstream name of the variant: `input`, `secondary` or `ghost`.
     pub fn as_str(self) -> &'static str {
         match self {
             SelectorVariant::Input => "input",
@@ -95,7 +96,9 @@ impl SelectorVariant {
 /// carries its selection mark. An empty mark takes no space (FR3).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SelectorIndicatorPosition {
+    /// At the inline start of the row.
     Start,
+    /// At the inline end of the row. The default.
     #[default]
     End,
 }
@@ -1053,7 +1056,7 @@ impl RenderOnce for Selector {
                 })
                 .relative()
                 .flex()
-                .flex_row()
+                .flex_row_logical(dir)
                 .self_start()
                 .rounded(t.radius.element)
                 .bg(fill)
@@ -1135,13 +1138,11 @@ impl RenderOnce for Selector {
                     .child(provide(IconDefaultSize(IconSize::Sm), icon)),
             );
         } else if let Some(icon) = selected.as_ref().and_then(|s| s.icon.clone()) {
-            control = control.child(
-                div().flex().flex_none().items_center().child(
-                    Icon::new(icon)
-                        .size(IconSize::Sm)
-                        .color(IconColor::Secondary),
-                ),
-            );
+            control = control.child(div().flex().flex_none().items_center().child(icon.render(
+                IconColor::Secondary,
+                window,
+                cx,
+            )));
         }
         let value_text: SharedString = selected
             .as_ref()
@@ -1276,6 +1277,8 @@ impl RenderOnce for Selector {
         if editable_search && required.required {
             described.push(t18.t("@astryx.field.required"));
         }
+        // The trigger is a <button>: forced colors paint it as the platform's button.
+        control = control.forced_color_role(gpui::ForcedColorRole::Button);
         control = if editable_search {
             control
                 .role(Role::Button)
@@ -1659,6 +1662,7 @@ impl Selector {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         let rem = window.rem_size();
@@ -1690,7 +1694,7 @@ impl Selector {
             mark
         });
         let content = div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s2)
             .flex_1()
@@ -1700,7 +1704,7 @@ impl Selector {
                 None => {
                     let mut option = SelectorOption::new(item.label.clone());
                     if let Some(icon) = item.icon.clone() {
-                        option = option.icon(icon);
+                        option = option.icon_element(icon.render(IconColor::Secondary, window, cx));
                     }
                     if let Some(description) = item.description.clone() {
                         option = option.description(description);
@@ -1870,6 +1874,8 @@ impl Selector {
             .min_h_0()
             .max_h(px(LIST_CAP).min(cap.height))
             .overflow_y_scroll()
+            // The vertical bar runs along the start edge right to left.
+            .text_direction(crate::gpui_direction(rustryx_i18n::use_direction(cx)))
             .track_scroll(&scroll)
             .py(t.spacing.s1)
             .px(pad_x)

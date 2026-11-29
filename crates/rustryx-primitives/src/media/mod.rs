@@ -52,27 +52,36 @@ pub use vtt::{VttCue, parse_vtt};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum MediaKind {
     #[default]
+    /// A video.
     Video,
+    /// Audio only.
     Audio,
 }
 
 /// The `preload` attribute.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum MediaPreload {
+    /// Load nothing until playback starts.
     None,
     /// The default.
     #[default]
     Metadata,
+    /// Load the whole media if the platform likes.
     Auto,
 }
 
 /// The `kind` of a text track.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TextTrackKind {
+    /// Captions: dialogue and sound for the deaf and hard of hearing.
     Captions,
+    /// Subtitles: dialogue translated.
     Subtitles,
+    /// Descriptions of the video, for the blind.
     Descriptions,
+    /// Chapter titles, for navigation.
     Chapters,
+    /// Data for scripts, not shown.
     Metadata,
 }
 
@@ -93,19 +102,24 @@ impl TextTrackKind {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum TextTrackMode {
     #[default]
+    /// Not loaded and not shown.
     Disabled,
+    /// Loaded, not shown.
     Hidden,
+    /// Shown.
     Showing,
 }
 
 /// A `<track>` child: where a caption or subtitle track comes from.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MediaTrackSource {
+    /// What the track holds.
     pub kind: TextTrackKind,
     /// A WebVTT file: a local path, or a `data:text/vtt,` URL.
     pub src: SharedString,
     /// `srclang`.
     pub language: SharedString,
+    /// Its label.
     pub label: SharedString,
     /// `default`: shown when the source loads.
     pub default: bool,
@@ -117,16 +131,20 @@ pub struct MediaTrackSource {
 /// without CORS and ignore it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MediaCrossOrigin {
+    /// Requests without credentials.
     Anonymous,
+    /// Requests with credentials.
     UseCredentials,
 }
 
 /// What a media element plays: its `src` and attributes, and its `<track>` children.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct MediaSource {
+    /// Video or audio.
     pub kind: MediaKind,
     /// A URL or a local path.
     pub src: SharedString,
+    /// How much to load before playback.
     pub preload: MediaPreload,
     /// `crossOrigin`.
     pub cross_origin: Option<MediaCrossOrigin>,
@@ -136,6 +154,7 @@ pub struct MediaSource {
     pub looping: bool,
     /// `muted`, the initial muted state.
     pub muted: bool,
+    /// Its text tracks.
     pub tracks: Vec<MediaTrackSource>,
 }
 
@@ -144,17 +163,24 @@ pub struct MediaSource {
 pub struct TextTrack {
     /// The `id` attribute, empty when unset.
     pub id: SharedString,
+    /// What the track holds.
     pub kind: TextTrackKind,
+    /// Its label.
     pub label: SharedString,
+    /// Its language tag.
     pub language: SharedString,
+    /// Whether it is shown.
     pub mode: TextTrackMode,
+    /// Its cues.
     pub cues: Vec<VttCue>,
 }
 
 /// The DOM's `MediaError`: code 1 aborted, 2 network, 3 decode, 4 unsupported source.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MediaError {
+    /// The error's code (`MediaError.code`).
     pub code: u16,
+    /// Its message.
     pub message: SharedString,
 }
 
@@ -171,22 +197,39 @@ impl MediaError {
 /// A media element's events, the DOM's names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MediaEventKind {
+    /// `loadstart`.
     LoadStart,
+    /// `loadedmetadata`.
     LoadedMetadata,
+    /// `durationchange`.
     DurationChange,
+    /// `timeupdate`.
     TimeUpdate,
+    /// `progress`.
     Progress,
+    /// `play`.
     Play,
+    /// `playing`.
     Playing,
+    /// `pause`.
     Pause,
+    /// `ended`.
     Ended,
+    /// `waiting`.
     Waiting,
+    /// `canplay`.
     CanPlay,
+    /// `seeking`.
     Seeking,
+    /// `seeked`.
     Seeked,
+    /// `volumechange`.
     VolumeChange,
+    /// `ratechange`.
     RateChange,
+    /// `error`.
     Error,
+    /// `emptied`.
     Emptied,
 }
 
@@ -242,22 +285,33 @@ pub trait MediaBackend {
     fn load(&mut self, source: &MediaSource);
     /// Starts playback; `false` when the platform refused it.
     fn play(&mut self) -> bool;
+    /// Pauses playback.
     fn pause(&mut self);
+    /// Whether playback is paused.
     fn paused(&self) -> bool;
+    /// Whether playback reached the end.
     fn ended(&self) -> bool;
     /// Seconds.
     fn current_time(&self) -> f64;
+    /// Seeks to `time`, in seconds.
     fn set_current_time(&mut self, time: f64);
     /// Seconds: `NaN` before metadata, `INFINITY` for a live stream.
     fn duration(&self) -> f64;
     /// The buffered ranges, in seconds.
     fn buffered(&self) -> Vec<Range<f64>>;
+    /// The volume, 0 to 1.
     fn volume(&self) -> f64;
+    /// Sets the volume, 0 to 1.
     fn set_volume(&mut self, volume: f64);
+    /// Whether the sound is muted.
     fn muted(&self) -> bool;
+    /// Mutes or unmutes.
     fn set_muted(&mut self, muted: bool);
+    /// The playback rate (1 is normal).
     fn playback_rate(&self) -> f64;
+    /// Sets the playback rate.
     fn set_playback_rate(&mut self, rate: f64);
+    /// The current error, if any.
     fn error(&self) -> Option<MediaError>;
     /// The video's natural size, once known.
     fn video_size(&self) -> Option<Size<u32>>;

@@ -54,6 +54,7 @@ impl InfoTip {
         size: IconSize,
         /// Where the help appears.
         placement: Placement,
+        /// How the help aligns along that side.
         alignment: LayerAlign,
     }
 }

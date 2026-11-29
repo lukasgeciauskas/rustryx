@@ -16,10 +16,15 @@ use super::{FnCurve, MotionProperty, SharedCurve, solve_decay};
 /// (degrees, clockwise) and `opacity` fades (0 to 1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AnimatorChannel {
+    /// The x translation.
     X,
+    /// The y translation.
     Y,
+    /// The scale.
     Scale,
+    /// The rotation.
     Rotate,
+    /// The opacity.
     Opacity,
 }
 
@@ -43,10 +48,15 @@ impl AnimatorChannel {
 /// (upstream `AnimatorValues`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct AnimatorValues {
+    /// The x translation, in pixels.
     pub x: Option<f64>,
+    /// The y translation.
     pub y: Option<f64>,
+    /// The scale.
     pub scale: Option<f64>,
+    /// The rotation, in degrees.
     pub rotate: Option<f64>,
+    /// The opacity, 0 to 1.
     pub opacity: Option<f64>,
 }
 
@@ -114,10 +124,15 @@ impl AnimatorValues {
 /// Every channel's value (or velocity) (upstream `AnimatorSnapshot`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AnimatorSnapshot {
+    /// The x translation, in pixels.
     pub x: f64,
+    /// The y translation.
     pub y: f64,
+    /// The scale.
     pub scale: f64,
+    /// The rotation, in degrees.
     pub rotate: f64,
+    /// The opacity, 0 to 1.
     pub opacity: f64,
 }
 

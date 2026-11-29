@@ -9,6 +9,7 @@ use super::{AnimatedLayout, use_animated_layout, use_edge_reveal};
 use crate::layout::{SpacingStep, Stack};
 use crate::text::{Text, TextType};
 
+/// Builds the animated layout examples, which the gallery shows on its motion page.
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     Stack::vertical()
         .gap(SpacingStep::S3)

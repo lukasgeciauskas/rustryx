@@ -23,7 +23,7 @@ use gpui::{
     relative,
 };
 use rustryx_i18n::{Arg, current as i18n};
-use rustryx_primitives::editing::{EditorStyle, FieldSettings, TextEditState, text_editor};
+use rustryx_primitives::editing::{EditorStyle, FieldSettings, TextEditState};
 use rustryx_primitives::{Politeness, announce, prefers_reduced_motion};
 use rustryx_theme::{ThemeStyled, current};
 use smallvec::SmallVec;
@@ -58,6 +58,8 @@ pub struct CommandPaletteInput {
 }
 
 impl CommandPaletteInput {
+    /// A search field with the catalog's placeholder and name, focused when the palette opens
+    /// (except inline).
     pub fn new() -> Self {
         Self::default()
     }
@@ -108,6 +110,7 @@ pub struct CommandPaletteFooter {
 }
 
 impl CommandPaletteFooter {
+    /// An empty footer.
     pub fn new() -> Self {
         Self::default()
     }
@@ -179,6 +182,7 @@ pub struct CommandPaletteEmpty {
 }
 
 impl CommandPaletteEmpty {
+    /// What the palette shows when nothing matches.
     pub fn new(content: impl IntoElement) -> Self {
         CommandPaletteEmpty {
             content: content.into_any_element(),
@@ -340,6 +344,7 @@ pub struct CommandPaletteGroup {
 }
 
 impl CommandPaletteGroup {
+    /// An empty group under this heading.
     pub fn new(heading: impl Into<SharedString>) -> Self {
         CommandPaletteGroup {
             heading: heading.into(),
@@ -401,6 +406,7 @@ pub struct CommandPaletteList {
 }
 
 impl CommandPaletteList {
+    /// An empty result list with this element id.
     pub fn new(id: impl Into<ElementId>) -> Self {
         CommandPaletteList {
             id: id.into(),
@@ -1040,7 +1046,7 @@ impl<T: Searchable> RenderOnce for CommandPalette<T> {
             reduced_motion: prefers_reduced_motion(cx),
             spelling_color: t.color.error,
         };
-        let field = text_editor("query", &editor, style, cx)
+        let field = crate::input::control::forced_text_editor("query", &editor, style, cx)
             .flex_1()
             .min_w_0()
             .font_stack(&t.font.family.body)

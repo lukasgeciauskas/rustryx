@@ -15,7 +15,6 @@ use gpui::{
 use rustryx_i18n::{LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::editing::{
     EditorStyle, FieldSettings, FocusFn, InsertFilter, KeyboardHints, PasteFn, TextEditState,
-    text_editor,
 };
 use rustryx_primitives::{
     ElementSize, Politeness, announce, is_focus_visible, prefers_reduced_motion, provide,
@@ -112,6 +111,14 @@ pub struct TextArea {
 }
 
 impl TextArea {
+    /// Upstream `ref.focus()`: moves focus into the text area with `id` the next time it
+    /// renders, from anywhere (a form focusing its first invalid field). The page keeps
+    /// no handle; the request finds the field by its id.
+    pub fn focus(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) {
+        rustryx_primitives::request_focus(&id.into(), cx);
+        window.refresh();
+    }
+
     /// Upstream `label` (always rendered for assistive technology) and the
     /// controlled `value`.
     pub fn new(
@@ -426,6 +433,13 @@ impl RenderOnce for TextArea {
             s.on_blur = self.on_blur.clone();
         });
         let focus = state.read(cx).focus_handle(cx);
+        // Upstream `ref.focus()`: a page asked this field to take focus.
+        if rustryx_primitives::take_focus_request(&self.id, cx) {
+            let target = focus.clone();
+            window.defer(cx, move |window, cx| {
+                window.defer(cx, move |window, cx| target.focus(window, cx));
+            });
+        }
         if self.auto_focus {
             let done = window.use_keyed_state(
                 ElementId::Name(format!("{:?}-autofocused", self.id).into()),
@@ -550,7 +564,7 @@ impl RenderOnce for TextArea {
             reduced_motion: prefers_reduced_motion(cx),
             spelling_color: t.color.error,
         };
-        let mut editor = text_editor("editor", &state, style, cx)
+        let mut editor = crate::input::control::forced_text_editor("editor", &state, style, cx)
             .py(block)
             .padding_start(dir, start_padding)
             .padding_end(dir, end_padding)

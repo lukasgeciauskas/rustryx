@@ -10,7 +10,9 @@ use std::ops::Range;
 /// Upstream `InlineDiffGranularity`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InlineDiffGranularity {
+    /// By words.
     Word,
+    /// By characters.
     Char,
 }
 
@@ -22,7 +24,9 @@ const MIN_SHARED_RATIO: f64 = 0.5;
 /// Upstream `InlineDiffResult`: the changed ranges of each line.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InlineDiffResult {
+    /// The changed ranges in the old line.
     pub old: Vec<Range<usize>>,
+    /// The changed ranges in the new line.
     pub new: Vec<Range<usize>>,
 }
 

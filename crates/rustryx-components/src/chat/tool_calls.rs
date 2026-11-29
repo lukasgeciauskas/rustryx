@@ -1,6 +1,7 @@
 //! ChatToolCalls, upstream `Chat/ChatToolCalls.tsx`: the tools an assistant called, one
 //! row each, folded into a group disclosure when there are several.
 
+use rustryx_i18n::LogicalStyled;
 use std::rc::Rc;
 
 use gpui::Refineable as _;
@@ -18,10 +19,14 @@ use crate::text::{Text, TextType};
 /// Upstream `ChatToolCallStatus`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChatToolCallStatus {
+    /// Waiting to run.
     Pending,
+    /// Running: a spinner shows.
     Running,
+    /// Finished. The default.
     #[default]
     Complete,
+    /// Failed: the error badge shows.
     Error,
 }
 
@@ -260,6 +265,7 @@ fn row_parts(
     window: &mut Window,
     cx: &mut App,
 ) -> Vec<AnyElement> {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = current(window, cx);
     let t = theme.tokens();
     let mut parts = vec![
@@ -293,7 +299,7 @@ fn row_parts(
         let stats = call.stats.as_ref().map(|f| f(window, cx));
         parts.push(
             div()
-                .flex()
+                .flex_row_logical(dir)
                 .flex_none()
                 .items_center()
                 .gap(t.spacing.s1)
@@ -352,12 +358,13 @@ fn call_row(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = current(window, cx);
     let t = theme.tokens();
     let rem = window.rem_size();
     let key = format!("{id}");
     let mut row = div()
-        .flex()
+        .flex_row_logical(dir)
         .items_center()
         .gap(t.spacing.s1_5)
         .min_h(px(24.))
@@ -373,11 +380,12 @@ fn call_row(
     });
     let is_open = *open.read(cx);
     let focus = control_focus(&id, window, cx);
-    row = row.child(
-        div()
-            .ml_auto()
-            .child(chevron(format!("{key}-chevron"), is_open, window, cx)),
-    );
+    row = row.child(div().margin_start(dir, gpui::Length::Auto).child(chevron(
+        format!("{key}-chevron"),
+        is_open,
+        window,
+        cx,
+    )));
     let toggle = open.clone();
     let hover = t.color.overlay_hover;
     let ring = is_focus_visible(&focus, window).then(|| {
@@ -410,7 +418,7 @@ fn call_row(
         .child(button)
         .children(is_open.then(|| {
             div()
-                .pl(px(16.) + t.spacing.s1_5.to_pixels(rem))
+                .padding_start(dir, px(16.) + t.spacing.s1_5.to_pixels(rem))
                 .pb(t.spacing.s2)
                 .child(detail(window, cx))
         }))
@@ -419,6 +427,7 @@ fn call_row(
 
 impl RenderOnce for ChatToolCalls {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         // FR1: no calls, no root.
         if self.calls.is_empty() {
             return div().into_any_element();
@@ -455,7 +464,7 @@ impl RenderOnce for ChatToolCalls {
             .role(gpui::Role::Button)
             .aria_expanded(expanded)
             .cursor_pointer()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s1_5)
             .min_h(px(24.))
@@ -488,7 +497,7 @@ impl RenderOnce for ChatToolCalls {
             let key = format!("{}-latest", self.id);
             header = header.children(row_parts(&key, latest, window, cx)).child(
                 div()
-                    .flex()
+                    .flex_row_logical(dir)
                     .flex_none()
                     .items_center()
                     .gap(t.spacing.s0_5)

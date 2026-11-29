@@ -19,7 +19,7 @@ use gpui::{
     ParentElement, RenderOnce, Role, SharedString, StyleRefinement, Styled, Window, div,
     prelude::*, px,
 };
-use rustryx_i18n::{current as i18n, use_direction};
+use rustryx_i18n::{LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::{
     ElementSize, Politeness, announce, is_focus_visible, provide, resolve_size,
 };
@@ -181,6 +181,7 @@ impl<T: Searchable> Typeahead<T> {
         self
     }
 
+    /// Upstream `debounceMs`: how long typing pauses before a search, 150 ms by default.
     pub fn debounce(mut self, debounce: Duration) -> Self {
         self.base.debounce = debounce;
         self
@@ -495,7 +496,7 @@ impl<T: Searchable> RenderOnce for Typeahead<T> {
         // The content lane: the field, and the Token over it.
         let mut lane = div()
             .relative()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .self_stretch()
             .flex_1()
@@ -528,10 +529,11 @@ impl<T: Searchable> RenderOnce for Typeahead<T> {
                 .absolute()
                 .top_0()
                 .bottom_0()
-                .left(-(t.spacing.s1.to_pixels(rem) - px(1.)))
+                .inset_start(dir, -(t.spacing.s1.to_pixels(rem) - px(1.)))
                 .flex()
                 .items_center()
                 .track_focus(&token_focus)
+                .forced_color_role(gpui::ForcedColorRole::Button)
                 .role(Role::Button)
                 .aria_label(token_name)
                 .aria_disabled(disabled)
@@ -568,11 +570,11 @@ impl<T: Searchable> RenderOnce for Typeahead<T> {
         let show_clear = self.clear && (value.is_some() || editing) && !disabled;
         if parts.busy || show_clear || status.is_some() {
             let mut end = div()
-                .flex()
+                .flex_row_logical(dir)
                 .flex_none()
                 .items_center()
                 .gap(t.spacing.s1)
-                .ml_auto();
+                .margin_start(dir, gpui::Length::Auto);
             if parts.busy {
                 end = end.child(
                     div()

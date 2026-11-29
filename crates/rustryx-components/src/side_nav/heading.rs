@@ -11,7 +11,7 @@ use gpui::{
     AnyElement, App, ElementId, FontWeight, IntoElement, ParentElement, RenderOnce, Role,
     SharedString, Styled, Window, div, prelude::*,
 };
-use rustryx_i18n::current as i18n;
+use rustryx_i18n::{LogicalStyled, current as i18n};
 use rustryx_primitives::{LayerAlign, Placement, provide, use_context, use_link_handler};
 use rustryx_theme::{ThemeStyled, current};
 
@@ -37,6 +37,7 @@ pub struct SideNavHeading {
 }
 
 impl SideNavHeading {
+    /// A heading with this element id and text.
     pub fn new(id: impl Into<ElementId>, heading: impl Into<SharedString>) -> Self {
         SideNavHeading {
             id: id.into(),
@@ -104,6 +105,7 @@ impl SideNavHeading {
 impl RenderOnce for SideNavHeading {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
+        let dir = rustryx_i18n::use_direction(cx);
         let t = theme.tokens().clone();
         let i18n = i18n(cx);
         let links = use_link_handler(cx);
@@ -133,6 +135,7 @@ impl RenderOnce for SideNavHeading {
             if let Some(href) = href {
                 let links = links.clone();
                 el = el
+                    .forced_color_role(gpui::ForcedColorRole::Link)
                     .role(Role::Link)
                     .cursor_pointer()
                     .on_click(move |_, window, cx| links.open(&href, None, window, cx));
@@ -225,13 +228,17 @@ impl RenderOnce for SideNavHeading {
                 .justify_center()
                 .aria_label(self.heading.clone())
                 .children(icon)
-                .when(menu.is_some(), |d| d.role(Role::Button).cursor_pointer())
+                .when(menu.is_some(), |d| {
+                    d.forced_color_role(gpui::ForcedColorRole::Button)
+                        .role(Role::Button)
+                        .cursor_pointer()
+                })
                 .into_any_element();
             return popover(trigger);
         }
         let mut row = div()
             .id(self.id.clone())
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s2)
             .w_full()
@@ -241,7 +248,8 @@ impl RenderOnce for SideNavHeading {
         let row = if menu.is_some() && !has_links {
             // No links: the whole heading opens the menu.
             popover(
-                row.role(Role::Button)
+                row.forced_color_role(gpui::ForcedColorRole::Button)
+                    .role(Role::Button)
                     .cursor_pointer()
                     .aria_label(i18n.format(
                         "@astryx.sideNav.heading.openMenu",
@@ -270,7 +278,7 @@ impl RenderOnce for SideNavHeading {
             row.into_any_element()
         };
         div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s2)
             .w_full()

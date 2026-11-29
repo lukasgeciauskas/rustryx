@@ -9,7 +9,7 @@ use gpui::{
     SharedString, Styled, Window, div, prelude::*, px, relative,
 };
 use rustryx::components::button::{Button, ButtonVariant, IconButton};
-use rustryx::components::choice::{CheckboxList, CheckboxListItem};
+use rustryx::components::choice::CheckboxListItem;
 use rustryx::components::containers::{Card, CardVariant, ClickableCard, Section};
 use rustryx::components::feedback::{ProgressBar, ProgressVariant};
 use rustryx::components::icon::{IconColor, IconSize};
@@ -237,11 +237,6 @@ const ACTIVITY: [(bool, &str, &str, &str); 5] = [
 
 /// Upstream `SECTION_PADDING`.
 const SECTION_PADDING: SpacingStep = SpacingStep::S6;
-
-/// A day as an instant: JavaScript reads a date-only string as that day's UTC midnight.
-fn day(date: &str) -> TimestampValue {
-    TimestampValue::Iso(format!("{date}T00:00:00Z").into())
-}
 
 /// Upstream `SectionHeader`.
 fn section_header(
@@ -577,68 +572,49 @@ impl WorkItemDetail {
                                 ),
                             ),
                     )
-                    // Upstream lists standalone CheckboxListItems; here they are a CheckboxList's
-                    // items (a hidden "Subtasks" label), each checked by its own value.
+                    // Upstream `<List>` of standalone CheckboxListItems, each checked by its task.
                     .child(
-                        CheckboxList::new("work-item-subtasks", "Subtasks")
-                            .label_hidden(true)
-                            .value(
-                                self.subtasks
-                                    .iter()
-                                    .enumerate()
-                                    .filter(|(_, d)| **d)
-                                    .map(|(i, _)| SharedString::from(i.to_string()))
-                                    .collect::<Vec<_>>(),
-                            )
-                            .on_change(move |checked, _, cx| {
-                                this.update(cx, |s, cx| {
-                                    for (i, done) in s.subtasks.iter_mut().enumerate() {
-                                        *done = checked.iter().any(|c| c.as_ref() == i.to_string());
-                                    }
-                                    cx.notify();
-                                })
-                            })
-                            .items(SUBTASKS.iter().enumerate().map(
-                                |(i, (title, _, assignee, due))| {
-                                    let meta = || {
-                                        Stack::horizontal()
-                                            .gap(SpacingStep::S2)
-                                            .v_align(StackAlign::Center)
-                                            .child(
-                                                Timestamp::new(
-                                                    ("work-item-subtask-due", i),
-                                                    day(due),
-                                                )
-                                                .format(TimestampFormat::Date)
-                                                .text_type(TextType::Supporting)
-                                                .color(TextColor::Secondary),
+                        List::new("work-item-subtasks").children(SUBTASKS.iter().enumerate().map(
+                            |(i, (title, _, assignee, due))| {
+                                let meta = || {
+                                    Stack::horizontal()
+                                        .gap(SpacingStep::S2)
+                                        .v_align(StackAlign::Center)
+                                        .child(
+                                            Timestamp::new(
+                                                ("work-item-subtask-due", i),
+                                                TimestampValue::Iso((*due).into()),
                                             )
-                                            .child(
-                                                Avatar::new(("work-item-subtask-assignee", i))
-                                                    .name(*assignee)
-                                                    .size(AvatarSize::Sm),
-                                            )
-                                    };
-                                    // On a phone the date and assignee sit under the title (upstream's node
-                                    // `description`; an item here takes text descriptions only).
-                                    let label = if phone {
-                                        Stack::vertical()
-                                            .gap(SpacingStep::S1)
-                                            .child(Text::new(*title))
-                                            .child(meta())
-                                            .into_any_element()
-                                    } else {
-                                        Text::new(*title).into_any_element()
-                                    };
-                                    let item =
-                                        CheckboxListItem::new_element(label).value(i.to_string());
-                                    if phone {
-                                        item.align(ItemAlign::FirstLine)
-                                    } else {
-                                        item.end_content(meta())
-                                    }
-                                },
-                            )),
+                                            .format(TimestampFormat::Date)
+                                            .text_type(TextType::Supporting)
+                                            .color(TextColor::Secondary),
+                                        )
+                                        .child(
+                                            Avatar::new(("work-item-subtask-assignee", i))
+                                                .name(*assignee)
+                                                .size(AvatarSize::Sm),
+                                        )
+                                };
+                                let this = this.clone();
+                                // A node label wraps (a text label is cut to one line).
+                                let item = CheckboxListItem::new_element(Text::new(*title))
+                                    .id(("work-item-subtask", i))
+                                    .checked(self.subtasks.get(i).copied().unwrap_or(false))
+                                    .on_check(move |done, _, cx| {
+                                        this.update(cx, |s, cx| {
+                                            if let Some(d) = s.subtasks.get_mut(i) {
+                                                *d = done;
+                                            }
+                                            cx.notify();
+                                        })
+                                    });
+                                if phone {
+                                    item.align(ItemAlign::FirstLine).description(meta())
+                                } else {
+                                    item.end_content(meta())
+                                }
+                            },
+                        )),
                     ),
             )
             .into_any_element()
@@ -739,13 +715,16 @@ impl WorkItemDetail {
             .child(
                 Stack::vertical()
                     .gap(SpacingStep::S10)
-                    // Upstream scrolls the comment box into view and focuses it; the box here is
-                    // a field without an exposed focus handle.
                     .child(section_header(
                         "Comments and activity",
                         HeadingLevel::H2,
                         Some(
-                            Button::new("work-item-add-comment", "Add comment").into_any_element(),
+                            // Upstream sends focus to the comment box.
+                            Button::new("work-item-add-comment", "Add comment")
+                                .on_click(|_, window, cx| {
+                                    TextArea::focus("work-item-comment", window, cx)
+                                })
+                                .into_any_element(),
                         ),
                     ))
                     .child(
@@ -924,19 +903,25 @@ impl WorkItemDetail {
                             ))
                             .child(item(
                                 "Start date",
-                                Timestamp::new("work-item-start", day("2026-03-02"))
-                                    .format(TimestampFormat::Date)
-                                    .text_type(TextType::Body)
-                                    .color(TextColor::Primary)
-                                    .into_any_element(),
+                                Timestamp::new(
+                                    "work-item-start",
+                                    TimestampValue::Iso("2026-03-02".into()),
+                                )
+                                .format(TimestampFormat::Date)
+                                .text_type(TextType::Body)
+                                .color(TextColor::Primary)
+                                .into_any_element(),
                             ))
                             .child(item(
                                 "Due date",
-                                Timestamp::new("work-item-due", day("2026-03-18"))
-                                    .format(TimestampFormat::Date)
-                                    .text_type(TextType::Body)
-                                    .color(TextColor::Primary)
-                                    .into_any_element(),
+                                Timestamp::new(
+                                    "work-item-due",
+                                    TimestampValue::Iso("2026-03-18".into()),
+                                )
+                                .format(TimestampFormat::Date)
+                                .text_type(TextType::Body)
+                                .color(TextColor::Primary)
+                                .into_any_element(),
                             ))
                             .child(item(
                                 "Sprint",

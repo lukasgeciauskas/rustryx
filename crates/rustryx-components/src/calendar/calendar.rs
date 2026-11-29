@@ -35,8 +35,10 @@ use crate::press::{ClickFn, Press, apply_press};
 /// Upstream `mode`: one date or a start and end.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum CalendarMode {
+    /// One date. The default.
     #[default]
     Single,
+    /// A start and an end date.
     Range,
 }
 
@@ -104,6 +106,7 @@ struct HandleTarget {
 pub struct CalendarHandle(Rc<RefCell<Option<HandleTarget>>>);
 
 impl CalendarHandle {
+    /// A handle not attached to a calendar yet; give it to one with `Calendar::handle`.
     pub fn new() -> Self {
         Self::default()
     }
@@ -165,6 +168,7 @@ pub struct Calendar {
 }
 
 impl Calendar {
+    /// A single-date calendar with this element id: one month, no value and no bounds.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
@@ -1167,10 +1171,33 @@ impl Calendar {
         if let Some(fill) = fill {
             button = button.bg(fill);
         }
-        if today_ring {
-            button = button.border_1().border_color(t.color.border_emphasized);
+        // A day is a <button>: forced colors paint it as the platform's button. A
+        // selected endpoint keeps Highlight and HighlightText, opted out of the
+        // button's remapping (upstream `daySelected`).
+        button = button.forced_color_role(gpui::ForcedColorRole::Button);
+        if endpoint {
+            button = button
+                .forced_color_adjust_none()
+                .forced_bg(gpui::SystemColor::Highlight)
+                .forced_text_color(gpui::SystemColor::HighlightText);
+        }
+        // Today's ring is an inset box shadow (upstream `dayToday`), which forced
+        // colors drop.
+        let ring = if today_ring {
+            Some(t.color.border_emphasized)
         } else if today_in_range_ring {
-            button = button.border_1().border_color(t.color.text_primary);
+            Some(t.color.text_primary)
+        } else {
+            None
+        };
+        if let Some(color) = ring {
+            button = button.shadow(vec![gpui::BoxShadow {
+                color,
+                offset: gpui::point(gpui::px(0.), gpui::px(0.)),
+                blur_radius: gpui::px(0.),
+                spread_radius: gpui::px(1.),
+                inset: true,
+            }]);
         }
         if state.is_today {
             button = button.aria_current(gpui::AriaCurrent::Date);

@@ -9,7 +9,9 @@ use gpui::{Bounds, Pixels, Point, Size, point, px};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Placement {
     #[default]
+    /// Above the anchor.
     Above,
+    /// Below the anchor.
     Below,
     /// Before the anchor in the reading direction.
     Start,
@@ -18,6 +20,7 @@ pub enum Placement {
 }
 
 impl Placement {
+    /// Upstream's value for the placement.
     pub fn as_str(self) -> &'static str {
         match self {
             Placement::Above => "above",
@@ -27,6 +30,7 @@ impl Placement {
         }
     }
 
+    /// The placement on the other side.
     pub fn opposite(self) -> Self {
         match self {
             Placement::Above => Placement::Below,
@@ -49,11 +53,14 @@ pub enum LayerAlign {
     /// Its start edge meets the anchor's start edge.
     Start,
     #[default]
+    /// Centered on the anchor.
     Center,
+    /// At the anchor's end.
     End,
 }
 
 impl LayerAlign {
+    /// Upstream's value for the alignment.
     pub fn as_str(self) -> &'static str {
         match self {
             LayerAlign::Start => "start",
@@ -66,6 +73,7 @@ impl LayerAlign {
 /// Where a layer landed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LayerPosition {
+    /// The layer's top left corner.
     pub origin: Point<Pixels>,
     /// The side it landed on, after any flip.
     pub side: Placement,
@@ -74,7 +82,9 @@ pub struct LayerPosition {
 /// How a layer is placed.
 #[derive(Clone, Copy, Debug)]
 pub struct LayerOptions {
+    /// The side the layer opens on.
     pub placement: Placement,
+    /// How it aligns along that side.
     pub align: LayerAlign,
     /// The gap between the anchor and the layer.
     pub offset: Pixels,

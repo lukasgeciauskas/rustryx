@@ -262,8 +262,13 @@ fn render_struct(node: &Node, path: &mut Vec<String>, out: &mut String) -> Resul
             Node::Group(_) => {
                 path.push(name.clone());
                 let ty = if is_text_style(path) {
+                    out.push_str(&format!(
+                        "    /// The `{}` text style: its size, weight and leading.\n",
+                        path.join(".")
+                    ));
                     "TextStyleTokens".to_string()
                 } else {
+                    out.push_str(&format!("    /// The `{}` tokens.\n", path.join(".")));
                     struct_name(path)
                 };
                 path.pop();

@@ -19,6 +19,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Carousel`: its upstream props mapped to the Rust API, and its example.
 pub const CAROUSEL_DOC: ComponentDoc = ComponentDoc {
     name: "Carousel",
     rust_type: "rustryx::components::carousel::Carousel",
@@ -47,6 +48,8 @@ pub const CAROUSEL_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useSnapPaging`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_SNAP_PAGING_DOC: ComponentDoc = ComponentDoc {
     name: "useSnapPaging",
     rust_type: "rustryx::components::carousel::use_snap_paging -> SnapPaging",

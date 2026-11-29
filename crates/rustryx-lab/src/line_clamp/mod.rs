@@ -36,7 +36,9 @@ use rustryx_theme::current;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LineClampElement {
     #[default]
+    /// A block element (`div`).
     Div,
+    /// An inline element (`span`).
     Span,
     /// A paragraph in the accessibility tree.
     P,

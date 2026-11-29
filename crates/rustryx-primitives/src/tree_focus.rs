@@ -24,6 +24,7 @@ pub struct TreeRow {
     pub level: usize,
     /// `None` for a leaf.
     pub expanded: Option<bool>,
+    /// Whether the row is disabled.
     pub disabled: bool,
 }
 

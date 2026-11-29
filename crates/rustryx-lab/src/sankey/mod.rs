@@ -74,8 +74,11 @@ impl SankeyNodeDatum {
 /// A flow between two nodes (upstream `SankeyLinkDatum`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SankeyLinkDatum {
+    /// The flow's source node.
     pub source: SharedString,
+    /// Its target node.
     pub target: SharedString,
+    /// How much flows.
     pub value: f64,
 }
 
@@ -97,6 +100,7 @@ impl SankeyLinkDatum {
 /// A column (upstream `SankeyColumnDef`): its node ids and an optional header.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SankeyColumnDef {
+    /// The column's node ids, top to bottom.
     pub ids: Vec<SharedString>,
     /// Upstream `label`: shown below the column.
     pub label: Option<SharedString>,
@@ -105,7 +109,9 @@ pub struct SankeyColumnDef {
 /// Upstream `SankeyColumn`: the node ids alone, or a definition with a header.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SankeyColumn {
+    /// A column given by its node ids.
     Ids(Vec<SharedString>),
+    /// A column with a label.
     Def(SankeyColumnDef),
 }
 
@@ -140,17 +146,27 @@ impl SankeyColumn {
 /// A node as laid out (upstream `SankeyNodeLayout`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SankeyNodeLayout {
+    /// The node's id.
     pub id: SharedString,
+    /// Its label.
     pub label: SharedString,
+    /// Its total value.
     pub value: f64,
+    /// Its color.
     pub color: Oklch,
+    /// Its left edge.
     pub x: f64,
+    /// Its top edge.
     pub y: f64,
+    /// Its width.
     pub width: f64,
+    /// Its height.
     pub height: f64,
+    /// Its column.
     pub column: usize,
     /// How far down its outgoing (`source_offset`) and incoming links have filled it.
     pub source_offset: f64,
+    /// How far down its incoming links have filled it.
     pub target_offset: f64,
 }
 
@@ -158,29 +174,43 @@ pub struct SankeyNodeLayout {
 /// layout's nodes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SankeyLinkLayout {
+    /// The source node's index.
     pub source: usize,
+    /// The target node's index.
     pub target: usize,
+    /// How much flows.
     pub value: f64,
+    /// The link's thickness.
     pub height: f64,
+    /// Where it leaves the source, from the source's top.
     pub source_y: f64,
+    /// Where it enters the target, from the target's top.
     pub target_y: f64,
 }
 
 /// A column as laid out (upstream `SankeyColumnLayout`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SankeyColumnLayout {
+    /// The column's x.
     pub x: f64,
+    /// Its label, if any.
     pub label: Option<SharedString>,
+    /// Its node ids.
     pub ids: Vec<SharedString>,
 }
 
 /// Upstream's `LayoutResult`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SankeyLayout {
+    /// Every node.
     pub nodes: Vec<SankeyNodeLayout>,
+    /// Every link.
     pub links: Vec<SankeyLinkLayout>,
+    /// Every column.
     pub columns: Vec<SankeyColumnLayout>,
+    /// Pixels per unit of value.
     pub value_scale: f64,
+    /// The largest node value.
     pub max_value: f64,
 }
 
@@ -293,11 +323,17 @@ fn auto_columns(nodes: &[SankeyNodeDatum], links: &[SankeyLinkDatum]) -> Vec<San
 /// The layout's sizes (upstream `LayoutOptions`).
 #[derive(Clone, Debug)]
 pub struct LayoutOptions<'a> {
+    /// The chart's width.
     pub width: f64,
+    /// Its height.
     pub height: f64,
+    /// Each node's width.
     pub node_width: f64,
+    /// The gap between stacked nodes.
     pub node_gap: f64,
+    /// The room kept for labels.
     pub label_margin: f64,
+    /// The columns, when the caller places nodes.
     pub columns: Option<&'a [SankeyColumn]>,
 }
 
@@ -438,13 +474,21 @@ pub fn compute_layout(
 /// What a SankeyChart provides to its marks (upstream `SankeyContext`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SankeyContext {
+    /// Every node.
     pub nodes: Vec<SankeyNodeLayout>,
+    /// Every link.
     pub links: Vec<SankeyLinkLayout>,
+    /// Every column.
     pub columns: Vec<SankeyColumnLayout>,
+    /// The chart's width.
     pub width: f64,
+    /// Its height.
     pub height: f64,
+    /// Pixels per unit of value.
     pub value_scale: f64,
+    /// The largest node value.
     pub max_value: f64,
+    /// Each node's width.
     pub node_width: f64,
     /// Upstream `nodeColor`: one CSS color for every node.
     pub node_color: Option<SharedString>,

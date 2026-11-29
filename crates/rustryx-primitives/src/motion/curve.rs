@@ -10,11 +10,17 @@ use super::SpringDescription;
 /// A value the animator can drive (upstream `MotionProperty`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum MotionProperty {
+    /// The x translation.
     X,
+    /// The y translation.
     Y,
+    /// The rotation.
     Rotate,
+    /// The horizontal scale.
     ScaleX,
+    /// The vertical scale.
     ScaleY,
+    /// The opacity.
     Opacity,
 }
 
@@ -114,9 +120,13 @@ type CurveFn = Rc<dyn Fn(f64) -> f64>;
 /// object literals.
 #[derive(Clone)]
 pub struct FnCurve {
+    /// How long the curve runs, in seconds.
     pub duration: f64,
+    /// Its value at a time.
     pub at: CurveFn,
+    /// Its velocity at a time.
     pub velocity: CurveFn,
+    /// Whether it is a timed transition rather than physics.
     pub is_transition: bool,
 }
 
@@ -177,7 +187,9 @@ impl MotionCurve for FnCurve {
 /// Upstream tells the two apart by the leaf object's identity.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MotionSpring {
+    /// The spring.
     pub spring: SpringDescription,
+    /// The motion role it plays, if any.
     pub role: Option<&'static str>,
 }
 

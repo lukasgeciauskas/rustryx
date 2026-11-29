@@ -32,6 +32,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useKeyboardHint`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_KEYBOARD_HINT_DOC: ComponentDoc = ComponentDoc {
     name: "useKeyboardHint",
     rust_type: "rustryx::components::keyboard_hint::use_keyboard_hint",
@@ -78,10 +80,12 @@ impl KeyboardHintOrientation {
 /// Upstream `UseKeyboardHintOptions`.
 #[derive(Clone, Debug)]
 pub struct KeyboardHintOptions {
+    /// Upstream `orientation`: which arrow keys the hint shows.
     pub orientation: KeyboardHintOrientation,
     /// A time limit; by default none, so the hint stays until it is used
     /// (WCAG 1.4.13).
     pub dismiss_after: Option<Duration>,
+    /// Upstream `isEnabled`: when false, the hint never shows.
     pub enabled: bool,
 }
 
@@ -96,6 +100,7 @@ impl Default for KeyboardHintOptions {
 }
 
 impl KeyboardHintOptions {
+    /// Options for a hint of these arrow keys: enabled, with no time limit.
     pub fn new(orientation: KeyboardHintOrientation) -> Self {
         Self {
             orientation,
@@ -103,11 +108,13 @@ impl KeyboardHintOptions {
         }
     }
 
+    /// Upstream `dismissAfter`: hides the hint after this long.
     pub fn dismiss_after(mut self, after: Duration) -> Self {
         self.dismiss_after = Some(after);
         self
     }
 
+    /// Upstream `isEnabled`: when false, the hint never shows.
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self

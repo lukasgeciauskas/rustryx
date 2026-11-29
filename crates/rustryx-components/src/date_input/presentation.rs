@@ -28,10 +28,15 @@ pub enum PickerPresentation {
 pub enum InputPresentation {
     /// The typed field on every pointer.
     TextInput,
+    /// The typed field and a popover, on every pointer.
     Popover,
+    /// The bottom sheet, on every pointer.
     BottomSheet,
+    /// The platform's own picker, on every pointer.
     Native,
+    /// The popover on a fine pointer, the bottom sheet on a coarse one.
     AdaptiveBottomSheet,
+    /// The popover on a fine pointer, the platform picker on a coarse one. The default.
     #[default]
     AdaptiveNative,
 }

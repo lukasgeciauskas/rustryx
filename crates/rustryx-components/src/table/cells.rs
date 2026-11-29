@@ -13,13 +13,17 @@ use crate::layout::ContainerPadding;
 /// Row density: the cells' padding (upstream `density`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TableDensity {
+    /// Less cell padding.
     Compact,
+    /// The standard cell padding. The default.
     #[default]
     Balanced,
+    /// More cell padding.
     Spacious,
 }
 
 impl TableDensity {
+    /// The upstream name of the density: `compact`, `balanced` or `spacious`.
     pub fn as_str(self) -> &'static str {
         match self {
             TableDensity::Compact => "compact",
@@ -32,10 +36,14 @@ impl TableDensity {
 /// The rules between cells (upstream `dividers`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TableDividers {
+    /// Rules between rows. The default.
     #[default]
     Rows,
+    /// Rules between columns.
     Columns,
+    /// Rules between rows and between columns.
     Grid,
+    /// No rules.
     None,
 }
 
@@ -52,9 +60,12 @@ impl TableDividers {
 /// Where a body cell's content sits in its row (upstream `verticalAlign`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TableVerticalAlign {
+    /// Centered vertically. The default.
     #[default]
     Middle,
+    /// At the top of the row.
     Top,
+    /// At the bottom of the row.
     Bottom,
 }
 

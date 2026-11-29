@@ -32,18 +32,22 @@ pub type FrontmatterDecoder<M> = dyn Fn(&FrontmatterFields) -> Result<M, String>
 /// Upstream `MarkdownFrontmatterParseResult`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FrontmatterParseResult<M> {
+    /// The document has no frontmatter.
     None,
     /// An unfinished block while streaming.
     Defer,
+    /// Frontmatter was found.
     Match {
         /// Where the Markdown after the block starts.
         content_start: usize,
+        /// What the frontmatter parsed to.
         metadata: M,
     },
 }
 
 /// Upstream `MarkdownFrontmatter`: the plugin, and typed access to what it reads.
 pub struct MarkdownFrontmatter<M> {
+    /// The plugin that recognizes and hides the frontmatter.
     pub plugin: MarkdownPlugin,
     name: String,
     decode: Rc<FrontmatterDecoder<M>>,

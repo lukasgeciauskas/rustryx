@@ -31,9 +31,13 @@ const TICK_TRANSITION: Duration = Duration::from_millis(150);
 /// Which edge the axis draws on (upstream `position`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AxisPosition {
+    /// Above the plot.
     Top,
+    /// Right of the plot.
     Right,
+    /// Below the plot.
     Bottom,
+    /// Left of the plot.
     Left,
 }
 

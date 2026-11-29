@@ -345,3 +345,55 @@ fn without_tooltip_no_card_opens(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(cx.debug_bounds("chart-tooltip-card").is_none());
 }
+
+// Recharts' `syncId`: pointing at a row in one chart of a group shows the other chart's
+// tooltip at that row's index; leaving clears both.
+#[gpui::test]
+fn charts_with_one_sync_id_share_the_cursor(cx: &mut TestAppContext) {
+    let cx = host(cx, || {
+        let chart = |id: &'static str| {
+            Chart::new(id, data(), "month")
+                .series([line("revenue", LineOptions::new())])
+                .tooltip(true)
+                .sync_id("group")
+                .height(200.)
+        };
+        gpui::div()
+            .flex()
+            .flex_col()
+            .child(chart("a"))
+            .child(chart("b"))
+            .into_any_element()
+    });
+    assert!(cx.debug_bounds("b-tooltip-card").is_none());
+    let plot = cx
+        .debug_bounds("chart-pointer")
+        .expect("the first chart's plot");
+    cx.simulate_mouse_move(plot.center(), None, Modifiers::none());
+    for _ in 0..3 {
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+    }
+    let synced = cx.update(|_, cx| crate::sync::synced_index("group", cx));
+    assert!(
+        synced.index.is_some(),
+        "the group knows the row: {synced:?}"
+    );
+    assert!(
+        cx.debug_bounds("a-tooltip-card").is_some(),
+        "the pointed chart's card"
+    );
+    assert!(
+        cx.debug_bounds("b-tooltip-card").is_some(),
+        "the other chart's card, at the same row"
+    );
+    cx.simulate_mouse_move(point(px(1.), px(1.)), None, Modifiers::none());
+    for _ in 0..3 {
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+    }
+    assert!(
+        cx.debug_bounds("b-tooltip-card").is_none(),
+        "leaving clears the group"
+    );
+}

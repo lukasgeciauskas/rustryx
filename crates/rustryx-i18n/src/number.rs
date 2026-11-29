@@ -19,6 +19,7 @@ use icu_properties::props::GeneralCategory;
 pub struct NumberSymbols {
     /// The grouping separator, NFKC-normalized as typed text is.
     pub group: String,
+    /// The decimal separator, NFKC-normalized as typed text is.
     pub decimal: String,
     /// The size of the group nearest the decimal separator (3 in `1,234`).
     pub primary_group: usize,

@@ -23,17 +23,28 @@ use crate::layout::VisuallyHidden;
 /// Upstream Token `color`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TokenColor {
+    /// The neutral color. The default.
     #[default]
     Default,
+    /// The red hue.
     Red,
+    /// The orange hue.
     Orange,
+    /// The yellow hue.
     Yellow,
+    /// The green hue.
     Green,
+    /// The teal hue.
     Teal,
+    /// The cyan hue.
     Cyan,
+    /// The blue hue.
     Blue,
+    /// The purple hue.
     Purple,
+    /// The pink hue.
     Pink,
+    /// The gray hue.
     Gray,
 }
 
@@ -56,6 +67,7 @@ impl TokenColor {
         }
     }
 
+    /// The upstream name of the color, such as `default` or `red`.
     pub fn as_str(self) -> &'static str {
         match self {
             TokenColor::Default => "default",
@@ -256,13 +268,17 @@ impl RenderOnce for Token {
                 if is_focus_visible(&focus, window) {
                     button = button.child(focus_ring(t, px(8.), rem));
                 }
-                button.role(Role::Button).aria_label(name)
+                // A <button>: the platform's button colors in forced colors.
+                button
+                    .forced_color_role(gpui::ForcedColorRole::Button)
+                    .role(Role::Button)
+                    .aria_label(name)
             });
 
         let mut el = div()
             .relative()
+            .flex_row_logical(dir)
             .inline_flex()
-            .flex_row()
             .flex_none()
             .items_center()
             .gap(t.spacing.s1)
@@ -324,9 +340,12 @@ impl RenderOnce for Token {
                 el = el.child(focus_ring(t, t.radius.inner.to_pixels(rem), rem));
             }
         }
-        // A static token is plain text to assistive technology: no role.
+        // A static token is plain text to assistive technology: no role. A link token is
+        // an <a>, whose text forced colors paint in LinkText.
         let el = match (interactive, self.href.is_some()) {
-            (true, true) => el.role(Role::Link),
+            (true, true) => el
+                .forced_color_role(gpui::ForcedColorRole::Link)
+                .role(Role::Link),
             (true, false) => el.role(Role::Button),
             _ => el,
         };
@@ -354,6 +373,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Token`: its upstream props mapped to the Rust API, and its example.
 pub const TOKEN_DOC: ComponentDoc = ComponentDoc {
     name: "Token",
     rust_type: "rustryx::components::token::Token",

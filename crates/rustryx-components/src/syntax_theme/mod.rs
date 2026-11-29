@@ -16,6 +16,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `SyntaxTheme`: its upstream props mapped to the Rust API, and its example.
 pub const SYNTAX_THEME_DOC: ComponentDoc = ComponentDoc {
     name: "SyntaxTheme",
     rust_type: "rustryx::components::syntax_theme::syntax_theme (presets: rustryx::syntax)",

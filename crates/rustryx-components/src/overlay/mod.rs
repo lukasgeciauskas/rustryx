@@ -58,15 +58,18 @@ pub use disclosure::{Disclosure, disclosure};
 pub use drawer::{Drawer, DrawerHeader, DrawerSide};
 pub(crate) use dropdown::MenuTrigger;
 pub use dropdown::{DropdownMenu, MoreMenu};
-pub use hover_card::HoverCard;
+pub use hover_card::{
+    HoverCard, HoverCardAttachment, HoverCardContentFn, HoverCardOptions, UseHoverCard,
+    use_hover_card,
+};
 pub use info_tip::InfoTip;
 pub use lightbox::{
     Lightbox, LightboxHandle, LightboxMedia, LightboxMediaKind, LightboxTrigger, use_lightbox,
 };
 pub(crate) use menu::in_safe_triangle;
 pub use menu::{
-    MenuAction, MenuCheckboxItem, MenuEntry, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSize,
-    SubmenuPresentation,
+    MenuAction, MenuCheckboxItem, MenuEntry, MenuIcon, MenuItem, MenuRadioGroup, MenuRadioItem,
+    MenuSize, SubmenuPresentation,
 };
 pub(crate) use motion::{clearance, entrance, gutter, viewport_cap};
 pub use popover::{Popover, PopoverController, PopoverPresentation, PopoverRole};
@@ -137,6 +140,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Tooltip`: its upstream props mapped to the Rust API, and its example.
 pub const TOOLTIP_DOC: ComponentDoc = ComponentDoc {
     name: "Tooltip",
     rust_type: "rustryx::components::overlay::Tooltip",
@@ -164,6 +168,7 @@ pub const TOOLTIP_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `InfoTip`: its upstream props mapped to the Rust API, and its example.
 pub const INFO_TIP_DOC: ComponentDoc = ComponentDoc {
     name: "InfoTip",
     rust_type: "rustryx::components::overlay::InfoTip",
@@ -176,6 +181,7 @@ pub const INFO_TIP_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Popover`: its upstream props mapped to the Rust API, and its example.
 pub const POPOVER_DOC: ComponentDoc = ComponentDoc {
     name: "Popover",
     rust_type: "rustryx::components::overlay::Popover",
@@ -209,6 +215,7 @@ pub const POPOVER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `HoverCard`: its upstream props mapped to the Rust API, and its example.
 pub const HOVER_CARD_DOC: ComponentDoc = ComponentDoc {
     name: "HoverCard",
     rust_type: "rustryx::components::overlay::HoverCard",
@@ -234,6 +241,38 @@ pub const HOVER_CARD_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useHoverCard`: its upstream params mapped to the Rust API, and its
+/// example.
+pub const USE_HOVER_CARD_DOC: ComponentDoc = ComponentDoc {
+    name: "useHoverCard",
+    rust_type: "rustryx::components::overlay::use_hover_card -> UseHoverCard",
+    props: &[
+        p("placement", RustApi::Method("HoverCardOptions::placement")),
+        p("alignment", RustApi::Method("HoverCardOptions::alignment")),
+        p("delay", RustApi::Method("HoverCardOptions::delay")),
+        p("hideDelay", RustApi::Method("HoverCardOptions::hide_delay")),
+        p(
+            "focusTrigger",
+            RustApi::Method("HoverCardOptions::focus_trigger"),
+        ),
+        p(
+            "touchTrigger",
+            RustApi::Method("HoverCardOptions::touch_trigger"),
+        ),
+        p("isEnabled", RustApi::Method("HoverCardOptions::enabled")),
+        p("label", RustApi::Method("HoverCardOptions::label")),
+        p("isOpen", RustApi::Method("HoverCardOptions::open")),
+        p(
+            "isDefaultOpen",
+            RustApi::Method("HoverCardOptions::default_open"),
+        ),
+        p("onShow", RustApi::Method("HoverCardOptions::on_show")),
+        p("onHide", RustApi::Method("HoverCardOptions::on_hide")),
+    ],
+    example: include_str!("examples.rs"),
+};
+
+/// The docs entry of `Dialog`: its upstream props mapped to the Rust API, and its example.
 pub const DIALOG_DOC: ComponentDoc = ComponentDoc {
     name: "Dialog",
     rust_type: "rustryx::components::overlay::Dialog",
@@ -252,6 +291,8 @@ pub const DIALOG_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `DialogHeader`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const DIALOG_HEADER_DOC: ComponentDoc = ComponentDoc {
     name: "DialogHeader",
     rust_type: "rustryx::components::overlay::DialogHeader",
@@ -270,6 +311,8 @@ pub const DIALOG_HEADER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useImperativeDialog`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_IMPERATIVE_DIALOG_DOC: ComponentDoc = ComponentDoc {
     name: "useImperativeDialog",
     rust_type: "rustryx::components::overlay::DialogController",
@@ -282,6 +325,7 @@ pub const USE_IMPERATIVE_DIALOG_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `AlertDialog`: its upstream props mapped to the Rust API, and its example.
 pub const ALERT_DIALOG_DOC: ComponentDoc = ComponentDoc {
     name: "AlertDialog",
     rust_type: "rustryx::components::overlay::AlertDialog",
@@ -301,6 +345,8 @@ pub const ALERT_DIALOG_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useImperativeAlertDialog`: its upstream params mapped to the Rust API,
+/// and its example.
 pub const USE_IMPERATIVE_ALERT_DIALOG_DOC: ComponentDoc = ComponentDoc {
     name: "useImperativeAlertDialog",
     rust_type: "rustryx::components::overlay::AlertDialogController",
@@ -313,6 +359,7 @@ pub const USE_IMPERATIVE_ALERT_DIALOG_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Overlay`: its upstream props mapped to the Rust API, and its example.
 pub const OVERLAY_DOC: ComponentDoc = ComponentDoc {
     name: "Overlay",
     rust_type: "rustryx::components::overlay::Overlay",
@@ -332,6 +379,7 @@ pub const OVERLAY_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Drawer`: its upstream props mapped to the Rust API, and its example.
 pub const DRAWER_DOC: ComponentDoc = ComponentDoc {
     name: "Drawer",
     rust_type: "rustryx::components::overlay::Drawer",
@@ -350,6 +398,8 @@ pub const DRAWER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `DrawerHeader`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const DRAWER_HEADER_DOC: ComponentDoc = ComponentDoc {
     name: "DrawerHeader",
     rust_type: "rustryx::components::overlay::DrawerHeader",
@@ -368,6 +418,7 @@ pub const DRAWER_HEADER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `BottomSheet`: its upstream props mapped to the Rust API, and its example.
 pub const BOTTOM_SHEET_DOC: ComponentDoc = ComponentDoc {
     name: "BottomSheet",
     rust_type: "rustryx::components::overlay::BottomSheet",
@@ -387,6 +438,8 @@ pub const BOTTOM_SHEET_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `BottomSheetSwitcher`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const BOTTOM_SHEET_SWITCHER_DOC: ComponentDoc = ComponentDoc {
     name: "BottomSheetSwitcher",
     rust_type: "rustryx::components::overlay::BottomSheetSwitcher",
@@ -404,6 +457,7 @@ pub const BOTTOM_SHEET_SWITCHER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Toast`: its upstream props mapped to the Rust API, and its example.
 pub const TOAST_DOC: ComponentDoc = ComponentDoc {
     name: "Toast",
     rust_type: "rustryx::components::overlay::Toast",
@@ -423,6 +477,7 @@ pub const TOAST_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useToast`: its upstream params mapped to the Rust API, and its example.
 pub const USE_TOAST_DOC: ComponentDoc = ComponentDoc {
     name: "useToast",
     rust_type: "rustryx::components::overlay::show_toast",
@@ -438,6 +493,8 @@ const NO_REL: &str = "GPUI opens URLs without a referrer";
 const ROW_STYLE: &str = "rows are themed with dropdown-menu-item rules";
 const TEST_IDS: &str = "GPUI tests find elements by id";
 
+/// The docs entry of `DropdownMenu`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const DROPDOWN_MENU_DOC: ComponentDoc = ComponentDoc {
     name: "DropdownMenu",
     rust_type: "rustryx::components::overlay::DropdownMenu",
@@ -466,6 +523,8 @@ pub const DROPDOWN_MENU_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `DropdownMenuItem`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const DROPDOWN_MENU_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "DropdownMenuItem",
     rust_type: "rustryx::components::overlay::MenuItem",
@@ -487,6 +546,8 @@ pub const DROPDOWN_MENU_ITEM_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `DropdownMenuCheckboxItem`: its upstream props mapped to the Rust API, and
+/// its example.
 pub const DROPDOWN_MENU_CHECKBOX_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "DropdownMenuCheckboxItem",
     rust_type: "rustryx::components::overlay::MenuCheckboxItem",
@@ -504,6 +565,8 @@ pub const DROPDOWN_MENU_CHECKBOX_ITEM_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `DropdownMenuRadioGroup`: its upstream props mapped to the Rust API, and
+/// its example.
 pub const DROPDOWN_MENU_RADIO_GROUP_DOC: ComponentDoc = ComponentDoc {
     name: "DropdownMenuRadioGroup",
     rust_type: "rustryx::components::overlay::MenuRadioGroup",
@@ -518,6 +581,8 @@ pub const DROPDOWN_MENU_RADIO_GROUP_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `DropdownMenuRadioItem`: its upstream props mapped to the Rust API, and
+/// its example.
 pub const DROPDOWN_MENU_RADIO_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "DropdownMenuRadioItem",
     rust_type: "rustryx::components::overlay::MenuRadioItem",
@@ -533,6 +598,8 @@ pub const DROPDOWN_MENU_RADIO_ITEM_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `DropdownMenuGroup`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const DROPDOWN_MENU_GROUP_DOC: ComponentDoc = ComponentDoc {
     name: "DropdownMenuGroup",
     rust_type: "rustryx::components::overlay::MenuEntry::section",
@@ -550,6 +617,8 @@ pub const DROPDOWN_MENU_GROUP_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `DropdownMenuDivider`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const DROPDOWN_MENU_DIVIDER_DOC: ComponentDoc = ComponentDoc {
     name: "DropdownMenuDivider",
     rust_type: "rustryx::components::overlay::MenuEntry::Divider",
@@ -560,6 +629,8 @@ pub const DROPDOWN_MENU_DIVIDER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `DropdownMenuSubMenu`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const DROPDOWN_MENU_SUB_MENU_DOC: ComponentDoc = ComponentDoc {
     name: "DropdownMenuSubMenu",
     rust_type: "rustryx::components::overlay::MenuItem",
@@ -584,6 +655,7 @@ pub const DROPDOWN_MENU_SUB_MENU_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ContextMenu`: its upstream props mapped to the Rust API, and its example.
 pub const CONTEXT_MENU_DOC: ComponentDoc = ComponentDoc {
     name: "ContextMenu",
     rust_type: "rustryx::components::overlay::ContextMenu",
@@ -603,6 +675,8 @@ pub const CONTEXT_MENU_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ContextMenuItem`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CONTEXT_MENU_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "ContextMenuItem",
     rust_type: "rustryx::components::overlay::MenuItem",
@@ -624,6 +698,7 @@ pub const CONTEXT_MENU_ITEM_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `MoreMenu`: its upstream props mapped to the Rust API, and its example.
 pub const MORE_MENU_DOC: ComponentDoc = ComponentDoc {
     name: "MoreMenu",
     rust_type: "rustryx::components::overlay::MoreMenu",
@@ -644,6 +719,7 @@ pub const MORE_MENU_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Lightbox`: its upstream props mapped to the Rust API, and its example.
 pub const LIGHTBOX_DOC: ComponentDoc = ComponentDoc {
     name: "Lightbox",
     rust_type: "rustryx::components::overlay::Lightbox",
@@ -661,6 +737,8 @@ pub const LIGHTBOX_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useLightbox`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_LIGHTBOX_DOC: ComponentDoc = ComponentDoc {
     name: "useLightbox",
     rust_type: "rustryx::components::overlay::use_lightbox",
@@ -679,6 +757,8 @@ pub const USE_LIGHTBOX_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `CommandPalette`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const COMMAND_PALETTE_DOC: ComponentDoc = ComponentDoc {
     name: "CommandPalette",
     rust_type: "rustryx::components::overlay::CommandPalette",
@@ -710,6 +790,8 @@ pub const COMMAND_PALETTE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `CommandPaletteInput`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const COMMAND_PALETTE_INPUT_DOC: ComponentDoc = ComponentDoc {
     name: "CommandPaletteInput",
     rust_type: "rustryx::components::overlay::CommandPaletteInput",
@@ -725,6 +807,8 @@ pub const COMMAND_PALETTE_INPUT_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `CommandPaletteFooter`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const COMMAND_PALETTE_FOOTER_DOC: ComponentDoc = ComponentDoc {
     name: "CommandPaletteFooter",
     rust_type: "rustryx::components::overlay::CommandPaletteFooter",
@@ -735,6 +819,8 @@ pub const COMMAND_PALETTE_FOOTER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `CommandPaletteItem`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const COMMAND_PALETTE_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "CommandPaletteItem",
     rust_type: "rustryx::components::overlay::CommandPaletteItem",
@@ -750,6 +836,8 @@ pub const COMMAND_PALETTE_ITEM_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `CommandPaletteGroup`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const COMMAND_PALETTE_GROUP_DOC: ComponentDoc = ComponentDoc {
     name: "CommandPaletteGroup",
     rust_type: "rustryx::components::overlay::CommandPaletteGroup",
@@ -761,6 +849,8 @@ pub const COMMAND_PALETTE_GROUP_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `CommandPaletteEmpty`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const COMMAND_PALETTE_EMPTY_DOC: ComponentDoc = ComponentDoc {
     name: "CommandPaletteEmpty",
     rust_type: "rustryx::components::overlay::CommandPaletteEmpty",
@@ -768,6 +858,8 @@ pub const COMMAND_PALETTE_EMPTY_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `CommandPaletteList`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const COMMAND_PALETTE_LIST_DOC: ComponentDoc = ComponentDoc {
     name: "CommandPaletteList",
     rust_type: "rustryx::components::overlay::CommandPaletteList",

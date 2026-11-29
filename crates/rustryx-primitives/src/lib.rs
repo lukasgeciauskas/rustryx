@@ -4,6 +4,8 @@
 //! layers and editing. Visual decisions belong to `rustryx-components` and
 //! the theme.
 
+#![deny(missing_docs)]
+
 pub mod anchor;
 pub mod anchored;
 pub mod announce;

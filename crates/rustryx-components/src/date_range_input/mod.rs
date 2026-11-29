@@ -17,6 +17,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `DateRangeInput`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const DATE_RANGE_INPUT_DOC: ComponentDoc = ComponentDoc {
     name: "DateRangeInput",
     rust_type: "rustryx::components::date_range_input::DateRangeInput",

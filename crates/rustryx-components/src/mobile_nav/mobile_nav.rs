@@ -59,6 +59,7 @@ pub struct MobileNav {
 }
 
 impl MobileNav {
+    /// An empty navigation drawer with this element id, 320 px wide.
     pub fn new(id: impl Into<ElementId>) -> Self {
         MobileNav {
             id: id.into(),
@@ -314,18 +315,24 @@ impl RenderOnce for MobileNav {
                 )
         };
         let header = div()
-            .flex()
+            .flex_row_logical(dir)
             .flex_none()
             .items_center()
             .when(has_header, |el| el.justify_between())
-            .when(!has_header, |el| el.justify_end())
+            .when(!has_header, |el| {
+                el.map(|mut el| {
+                    // Toward the row's main end, which a mirrored row puts on the left.
+                    el.style().justify_content = Some(gpui::JustifyContent::FlexEnd);
+                    el
+                })
+            })
             .min_h(t.spacing.s12)
             .px(t.spacing.s2)
             .border_b_1()
             .border_color(t.color.border)
             .children(self.header_text.clone().map(|h| {
                 div()
-                    .ml(t.spacing.s1)
+                    .margin_start(dir, t.spacing.s1)
                     .child(Heading::new(HeadingLevel::H2, h))
             }))
             .children(self.header)
@@ -341,6 +348,8 @@ impl RenderOnce for MobileNav {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
+            // The vertical bar runs along the start edge right to left.
+            .text_direction(crate::gpui_direction(rustryx_i18n::use_direction(cx)))
             .track_scroll(&scroller_handle)
             .overscroll_contain()
             .px(t.spacing.s2)

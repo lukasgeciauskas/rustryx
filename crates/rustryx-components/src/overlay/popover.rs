@@ -215,19 +215,23 @@ impl PopoverController {
         }
     }
 
+    /// Opens the popover.
     pub fn show(&self, window: &mut Window, cx: &mut App) {
         request(&self.state, true, window, cx);
     }
 
+    /// Closes the popover.
     pub fn hide(&self, window: &mut Window, cx: &mut App) {
         request(&self.state, false, window, cx);
     }
 
+    /// Opens the popover if closed, else closes it.
     pub fn toggle(&self, window: &mut Window, cx: &mut App) {
         let open = self.state.read(cx).open;
         request(&self.state, !open, window, cx);
     }
 
+    /// Whether the popover is open.
     pub fn is_open(&self, cx: &App) -> bool {
         self.state.read(cx).open
     }
@@ -315,6 +319,8 @@ impl Popover {
         self
     }
 
+    /// A popover with this element id and accessible name, opening below its trigger at the
+    /// start.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         let label: SharedString = label.into();
         Popover {
@@ -616,6 +622,10 @@ impl RenderOnce for Popover {
             .bg(t.color.background_popover)
             .rounded(t.radius.container)
             .shadow_token(&t.shadow.low)
+            // Forced colors drop the shadow, the surface's only edge: a 1px CanvasText
+            // border (upstream `surfaceEdgeStyles`, Dialog's forced-colors border).
+            .map(|el| crate::focus::with_forced_border(el, cx))
+            .text_direction(crate::gpui_direction(rustryx_i18n::use_direction(cx)))
             .p(self.padding.token(t))
             .font_stack(&t.font.family.body)
             .text_style(&t.text.body)

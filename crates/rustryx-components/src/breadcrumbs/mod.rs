@@ -20,6 +20,7 @@ use crate::overlay::{DropdownMenu, MenuEntry, MenuSize, MenuTrigger};
 /// Upstream Breadcrumbs `variant`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BreadcrumbsVariant {
+    /// The body text size. The default.
     #[default]
     Default,
     /// Smaller, in secondary text.
@@ -108,6 +109,7 @@ pub struct Breadcrumbs {
 }
 
 impl Breadcrumbs {
+    /// An empty trail with this element id.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Breadcrumbs {
             id: id.into(),
@@ -197,8 +199,7 @@ impl RenderOnce for Breadcrumbs {
                         .child(glyph)
                 });
                 let content = div()
-                    .flex()
-                    .flex_row()
+                    .flex_row_logical(dir)
                     .items_center()
                     .gap(t.spacing.s1)
                     .children(
@@ -285,8 +286,7 @@ impl RenderOnce for Breadcrumbs {
                         .into_any_element()
                 };
                 div()
-                    .flex()
-                    .flex_row()
+                    .flex_row_logical(dir)
                     .items_center()
                     .gap(t.spacing.s1)
                     .children(sep)
@@ -295,8 +295,7 @@ impl RenderOnce for Breadcrumbs {
             .collect::<Vec<_>>();
 
         let mut el = div()
-            .flex()
-            .flex_row()
+            .flex_row_logical(dir)
             .flex_wrap()
             .items_center()
             .gap(t.spacing.s1)
@@ -323,6 +322,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Breadcrumbs`: its upstream props mapped to the Rust API, and its example.
 pub const BREADCRUMBS_DOC: ComponentDoc = ComponentDoc {
     name: "Breadcrumbs",
     rust_type: "rustryx::components::breadcrumbs::Breadcrumbs",
@@ -336,6 +336,8 @@ pub const BREADCRUMBS_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("../pagination/examples.rs"),
 };
 
+/// The docs entry of `BreadcrumbItem`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const BREADCRUMB_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "BreadcrumbItem",
     rust_type: "rustryx::components::breadcrumbs::BreadcrumbItem",

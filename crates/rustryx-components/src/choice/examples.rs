@@ -42,6 +42,8 @@ fn slow_save(entity: Entity<bool>) -> impl Fn(bool, &mut Window, &mut App) -> Ta
     }
 }
 
+/// Builds the gallery's Choices page, which is also the doc example of CheckboxInput, Switch,
+/// the indicators and FieldStatus.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     // The page keeps its own values between frames.

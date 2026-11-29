@@ -13,7 +13,9 @@ use gpui::{App, ElementId, Entity, Global, SharedString, Window};
 /// One recognition result: a transcript and whether it is final.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SpeechResult {
+    /// The recognized text.
     pub transcript: String,
+    /// Whether the recognizer is done with it (an interim result may still change).
     pub is_final: bool,
 }
 
@@ -21,19 +23,29 @@ pub struct SpeechResult {
 /// microphone's frequency data for the volume meter.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SpeechEvent {
+    /// The session started (upstream `onstart`).
     Start,
+    /// The session ended (upstream `onend`).
     End,
+    /// Speech began (upstream `onspeechstart`).
     SpeechStart,
+    /// Speech stopped (upstream `onspeechend`).
     SpeechEnd,
     /// The session's results from `result_index` on (upstream's `onresult` event).
     Result {
+        /// The index of the first result that changed.
         result_index: usize,
+        /// The session's results.
         results: Vec<SpeechResult>,
     },
+    /// The session failed (upstream `onerror`).
     Error {
+        /// The error code, such as `not-allowed` or `network`.
         error: String,
+        /// A message describing it, when the provider gives one.
         message: Option<String>,
     },
+    /// Nothing was recognized (upstream `onnomatch`).
     NoMatch,
     /// One frame of byte frequency data, 0 to 255 a bin (Web Audio's
     /// `getByteFrequencyData` with an FFT of 256: 128 bins).
@@ -48,6 +60,7 @@ pub struct SpeechSink(Rc<SinkFn>);
 type SinkFn = dyn Fn(SpeechEvent, &mut App);
 
 impl SpeechSink {
+    /// Delivers an event to the hook.
     pub fn send(&self, event: SpeechEvent, cx: &mut App) {
         (self.0)(event, cx)
     }
@@ -58,7 +71,9 @@ impl SpeechSink {
 pub struct SpeechRequest {
     /// A BCP 47 locale; the locale in effect by default.
     pub lang: SharedString,
+    /// Upstream `continuous`: the session keeps listening after a pause.
     pub continuous: bool,
+    /// Upstream `interimResults`: interim results are reported as well as final ones.
     pub interim_results: bool,
 }
 
@@ -212,13 +227,21 @@ type TransformFn = Rc<dyn Fn(&str) -> String>;
 pub struct UseSpeechRecognitionOptions {
     /// Upstream `lang`; the locale in effect by default.
     pub lang: Option<SharedString>,
+    /// Upstream `continuous`: the session keeps listening after a pause.
     pub continuous: bool,
+    /// Upstream `interimResults`: interim results are reported as well as final ones.
     pub interim_results: bool,
+    /// Upstream `transformTranscript`: rewrites each transcript before it is reported.
     pub transform_transcript: Option<TransformFn>,
+    /// Upstream `onTranscript`: receives the transcript as it changes.
     pub on_transcript: Option<TranscriptFn>,
+    /// Upstream `onResult`: receives each final result's text.
     pub on_result: Option<TextFn>,
+    /// Upstream `onError`: receives the error code and its message.
     pub on_error: Option<ErrorFn>,
+    /// Upstream `onStart`: the session started.
     pub on_start: Option<EventFn>,
+    /// Upstream `onEnd`: the session ended.
     pub on_end: Option<EventFn>,
 }
 

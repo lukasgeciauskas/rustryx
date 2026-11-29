@@ -18,9 +18,7 @@ use rustryx_i18n::date::{
     is_time_in_range, parse_locale_time, resolve_hour_format,
 };
 use rustryx_i18n::{CalendarSystem, current as i18n, use_direction};
-use rustryx_primitives::editing::{
-    EditorStyle, FieldSettings, FocusFn, TextEditState, text_editor,
-};
+use rustryx_primitives::editing::{EditorStyle, FieldSettings, FocusFn, TextEditState};
 use rustryx_primitives::{
     ElementSize, Placement, Politeness, announce, control_focus, is_focus_visible,
     prefers_reduced_motion, provide, resolve_size,
@@ -54,7 +52,9 @@ type ValueFn = Rc<dyn Fn(Option<PlainDateTime>, &mut Window, &mut App)>;
 /// (upstream's `min` and `max`, with or without their `T` part).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DateTimeBound {
+    /// The bound's date.
     pub date: PlainDate,
+    /// The time on that date, or `None` for the whole day.
     pub time: Option<PlainTime>,
 }
 
@@ -76,10 +76,15 @@ impl From<PlainDateTime> for DateTimeBound {
 /// Upstream `timeOptionInterval`: the preset list's cadence in minutes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimeOptionInterval {
+    /// Every 5 minutes.
     Five = 5,
+    /// Every 10 minutes.
     Ten = 10,
+    /// Every 15 minutes.
     Fifteen = 15,
+    /// Every 30 minutes.
     Thirty = 30,
+    /// Every hour.
     Sixty = 60,
 }
 
@@ -1133,7 +1138,7 @@ impl RenderOnce for DateTimeInput {
             spelling_color: t.color.error,
         };
         let open_popover = date_popover.clone();
-        let mut date_input = text_editor(
+        let mut date_input = crate::input::control::forced_text_editor(
             "date-editor",
             &date_editor,
             style(date_shown, date_placeholder.clone()),
@@ -1363,7 +1368,7 @@ impl RenderOnce for DateTimeInput {
             Icon::new("clock").color(IconColor::Secondary),
         ));
         theme.refine(clock.style(), "date-time-input-clock-icon", &[], None);
-        let mut time_input = text_editor(
+        let mut time_input = crate::input::control::forced_text_editor(
             "time-editor",
             &time_editor,
             style(time_rejected, time_placeholder.clone()),

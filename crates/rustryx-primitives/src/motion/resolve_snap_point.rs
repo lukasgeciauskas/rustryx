@@ -38,7 +38,9 @@ pub struct SnapPointProjection {
 pub struct SnapPointQuery {
     /// Snap point positions, ascending.
     pub points: Vec<f64>,
+    /// The release position.
     pub position: f64,
+    /// Its velocity.
     pub velocity: f64,
     /// From this speed (units/s) on, a release is a flick.
     pub flick_threshold: f64,
@@ -46,10 +48,13 @@ pub struct SnapPointQuery {
     pub tolerance: f64,
     /// A flick lands on the first point at or past its projection.
     pub flick_past_projection: bool,
+    /// How the release is projected, if at all.
     pub projection: Option<SnapPointProjection>,
     /// Where the drag began: a release moving back toward it cancels to it.
     pub start: Option<f64>,
+    /// The snap point it started from, if any.
     pub from_index: Option<usize>,
+    /// The most snap points it may move.
     pub max_steps: Option<usize>,
 }
 

@@ -22,6 +22,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Text`: its upstream props mapped to the Rust API, and its example.
 pub const TEXT_DOC: ComponentDoc = ComponentDoc {
     name: "Text",
     rust_type: "rustryx::components::text::Text",
@@ -47,6 +48,7 @@ pub const TEXT_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Heading`: its upstream props mapped to the Rust API, and its example.
 pub const HEADING_DOC: ComponentDoc = ComponentDoc {
     name: "Heading",
     rust_type: "rustryx::components::text::Heading",

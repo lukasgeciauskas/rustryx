@@ -11,13 +11,17 @@ use super::stream_scroll::ChatStreamScroll;
 /// Upstream `ChatMessageSender`: who sent a message; it sets the message's alignment.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChatMessageSender {
+    /// The person using the app: the message sits at the inline end.
     User,
+    /// The assistant: the message sits at the inline start. The default.
     #[default]
     Assistant,
+    /// The system: a centered notice.
     System,
 }
 
 impl ChatMessageSender {
+    /// The upstream name of the sender: `user`, `assistant` or `system`.
     pub fn as_str(self) -> &'static str {
         match self {
             ChatMessageSender::User => "user",
@@ -30,13 +34,17 @@ impl ChatMessageSender {
 /// Upstream `ChatDensity`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChatDensity {
+    /// Tight spacing between messages and inside bubbles.
     Compact,
+    /// The standard spacing. The default.
     #[default]
     Balanced,
+    /// Roomy spacing.
     Spacious,
 }
 
 impl ChatDensity {
+    /// The upstream name of the density: `compact`, `balanced` or `spacious`.
     pub fn as_str(self) -> &'static str {
         match self {
             ChatDensity::Compact => "compact",

@@ -21,7 +21,9 @@ pub fn paging_settle_velocity(velocity: f64) -> f64 {
 /// A paging settle: the curve and where it ends (upstream `PagingCurve`).
 #[derive(Clone, Debug)]
 pub struct PagingCurve {
+    /// Where it starts.
     pub from: f64,
+    /// The page it settles on.
     pub to: f64,
     /// Integration steps the settle took.
     pub steps: usize,

@@ -76,6 +76,7 @@ pub fn map_range(input: [f64; 2], output: [f64; 2], clamp: bool) -> impl Fn(f64)
 /// (upstream `ProgressChannel`).
 #[derive(Clone)]
 pub struct ProgressChannel {
+    /// The property it drives.
     pub property: MotionProperty,
     /// The property's value at progress `p`.
     pub at: Rc<dyn Fn(f64) -> f64>,

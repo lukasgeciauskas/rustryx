@@ -34,6 +34,7 @@ pub enum DateEntryErrorKind {
 /// Upstream `DateInputEntryError`: why the field rejects the typed text.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct DateInputEntryError {
+    /// What is wrong with the text.
     pub kind: DateEntryErrorKind,
     /// The typed text.
     pub text: SharedString,

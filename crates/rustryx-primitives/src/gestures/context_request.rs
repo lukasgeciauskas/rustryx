@@ -20,14 +20,18 @@ use super::types::{GestureState, GestureTouch, Point, PointerKind};
 /// What made a request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContextRequestKind {
+    /// A long press.
     Hold,
+    /// A secondary click.
     Pointer,
+    /// The context menu key or Shift+F10.
     Keyboard,
 }
 
 /// What a context request reports.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContextRequest {
+    /// How the menu was asked for.
     pub kind: ContextRequestKind,
     /// The pointer that made it; `None` from the keyboard.
     pub pointer_type: Option<PointerKind>,
@@ -42,14 +46,18 @@ pub struct ContextRequest {
 /// A hold's progress.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HoldPhase {
+    /// The hold reached its duration and asked.
     Committed,
+    /// The hold ended.
     Ended,
+    /// The hold was cancelled.
     Cancelled,
 }
 
 /// Upstream `ContextRequestOptions`.
 #[derive(Clone)]
 pub struct ContextRequestOptions {
+    /// Called when a context menu is asked for.
     pub on_request: Rc<dyn Fn(&ContextRequest)>,
     /// Read at each input. @default always
     pub is_enabled: Option<Rc<dyn Fn() -> bool>>,

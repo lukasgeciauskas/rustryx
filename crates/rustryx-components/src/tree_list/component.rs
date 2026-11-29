@@ -9,7 +9,7 @@ use gpui::{
     MouseButton, ParentElement, Pixels, RenderOnce, Role, SharedString, StyleRefinement, Styled,
     Window, div, prelude::*, px, relative,
 };
-use rustryx_i18n::{current as i18n, use_direction};
+use rustryx_i18n::{LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::tree_focus::{TreeKey, TreeRow, tree_key, tree_typeahead};
 use rustryx_primitives::typeahead::is_shortcut_chord;
 use rustryx_primitives::{Typeahead, is_focus_visible, use_link_handler};
@@ -30,13 +30,17 @@ type ActivateFn = Rc<dyn Fn(usize, bool, &ClickEvent, &mut Window, &mut App)>;
 /// Upstream `density`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TreeListDensity {
+    /// Shorter rows.
     Compact,
+    /// The standard row height. The default.
     #[default]
     Balanced,
+    /// Taller rows.
     Spacious,
 }
 
 impl TreeListDensity {
+    /// The upstream name of the density: `compact`, `balanced` or `spacious`.
     pub fn as_str(self) -> &'static str {
         match self {
             TreeListDensity::Compact => "compact",
@@ -52,10 +56,12 @@ pub enum TreeListVariant {
     /// Guide lines down each branch.
     #[default]
     LineGuides,
+    /// No guide lines.
     NoGuides,
 }
 
 impl TreeListVariant {
+    /// The upstream name of the variant: `lineGuides` or `noGuides`.
     pub fn as_str(self) -> &'static str {
         match self {
             TreeListVariant::LineGuides => "lineGuides",
@@ -67,19 +73,29 @@ impl TreeListVariant {
 /// One node of the tree (upstream `TreeListItemData`).
 #[derive(Clone)]
 pub struct TreeListItemData {
+    /// The node's id, unique in the tree.
     pub id: SharedString,
     /// The row's name and typeahead text, shown unless `label_content` is set.
     pub label: SharedString,
     /// Upstream's `label` node: rich content in the label's place.
     pub label_content: Option<SlotFn>,
+    /// Secondary text under the label.
     pub description: Option<SharedString>,
+    /// Content before the label (an icon).
     pub start_content: Option<SlotFn>,
+    /// Content after the label (a badge, an action).
     pub end_content: Option<SlotFn>,
+    /// The node's children; a node with children is a branch.
     pub children: Vec<TreeListItemData>,
+    /// Called when the row is pressed.
     pub on_click: Option<ClickFn>,
+    /// A URL the row links to.
     pub href: Option<SharedString>,
+    /// Where the link opens (`_blank`).
     pub target: Option<SharedString>,
+    /// The row takes no input and draws dimmed.
     pub disabled: bool,
+    /// The row is the current one.
     pub selected: bool,
     /// Upstream `isExpanded`: open at first, until toggled.
     pub expanded: bool,
@@ -88,6 +104,7 @@ pub struct TreeListItemData {
 }
 
 impl TreeListItemData {
+    /// A leaf node with this id and label, closed, enabled and not selected.
     pub fn new(id: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
         TreeListItemData {
             id: id.into(),
@@ -391,7 +408,8 @@ impl RenderOnce for TreeList {
         let theme = current(window, cx);
         let t = theme.tokens();
         let rem = window.rem_size();
-        let rtl = use_direction(cx).is_rtl();
+        let dir = use_direction(cx);
+        let rtl = dir.is_rtl();
         let state: Entity<TreeState> = window.use_keyed_state(
             ElementId::Name(format!("{}-tree", self.id).into()),
             cx,
@@ -852,6 +870,7 @@ impl RenderOnce for TreeList {
                     .size(chevron_box)
                     .rounded(t.radius.inner)
                     .text_color(t.color.icon_secondary)
+                    .forced_color_role(gpui::ForcedColorRole::Button)
                     .role(Role::Button)
                     .aria_label(i18n(cx).t("@astryx.treeList.toggleChildren"))
                     .aria_expanded(v.expanded)
@@ -919,12 +938,12 @@ impl RenderOnce for TreeList {
                         .child(d)
                 }));
             let inner = div()
-                .flex()
+                .flex_row_logical(dir)
                 .flex_1()
                 .min_w_0()
                 .items_center()
                 .gap(t.spacing.s2)
-                .pl(pad_start)
+                .padding_start(dir, pad_start)
                 .children(chevron)
                 .children(
                     item.start_content
@@ -937,7 +956,7 @@ impl RenderOnce for TreeList {
                         .flex()
                         .flex_none()
                         .items_center()
-                        .ml_auto()
+                        .margin_start(dir, gpui::Length::Auto)
                         .child(f(window, cx))
                 }));
             let mut props: Vec<(&'static str, &'static str)> =
@@ -953,13 +972,15 @@ impl RenderOnce for TreeList {
                     format!("{}-content-{}", self.id, item.id).into(),
                 ))
                 .relative()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2)
                 .px(t.spacing.s2)
                 .py(pad_y)
                 .rounded(radius)
                 .overflow_hidden()
+                // The label reads from the start edge (CSS's `text-align: start`).
+                .text_start(dir)
                 .text_size(t.text.body.size)
                 .line_height(relative(t.text.body.leading))
                 .child(inner);

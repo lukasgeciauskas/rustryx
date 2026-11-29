@@ -22,6 +22,7 @@ fn card(i: usize, window: &mut Window, cx: &mut App) -> impl IntoElement {
         .child(Text::new(format!("Item {}", i + 1)).text_type(TextType::Label))
 }
 
+/// Builds the Carousel examples, which the gallery shows on its Shell page.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let cards = |window: &mut Window, cx: &mut App| {
         (0..12)

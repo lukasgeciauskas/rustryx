@@ -764,3 +764,35 @@ fn heading_links_take_24_px_where_any_pointer_is_coarse(cx: &mut TestAppContext)
         .width;
     assert_eq!(coarse, px(24.), "COARSE_TARGET");
 }
+
+// AST-061 FR6, upstream `blockDirection`: a list is a container and takes its parent's
+// direction; each item reads its own text's, so a right-to-left item in a left-to-right
+// list puts its marker on the right while its neighbours keep theirs on the left.
+#[gpui::test]
+fn fr6_a_list_takes_its_parents_direction_and_each_item_its_own(cx: &mut TestAppContext) {
+    let cx = page(cx, Log::default(), || {
+        Markdown::new(
+            "md",
+            "- One\n- \u{645}\u{631}\u{62d}\u{628}\u{627}\n- Three",
+        )
+    });
+    let list = cx.debug_bounds("md-block-0").expect("the list");
+    let first = cx
+        .debug_bounds("md-block-0-item-0")
+        .expect("an English item");
+    let arabic = cx
+        .debug_bounds("md-block-0-item-1")
+        .expect("an Arabic item");
+    let third = cx
+        .debug_bounds("md-block-0-item-2")
+        .expect("an English item");
+    // The English items keep the list's direction: their text starts after a marker on
+    // the left, as before the Arabic item.
+    assert_eq!(first.origin.x, third.origin.x);
+    assert!(first.origin.x > list.origin.x, "a marker before the text");
+    // The Arabic item's marker moves to its right: its text starts at the list's edge.
+    assert!(
+        arabic.origin.x < first.origin.x,
+        "the marker is on the right"
+    );
+}

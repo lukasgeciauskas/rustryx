@@ -1,10 +1,12 @@
 //! The reveal state machine and its two element builders.
 
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    App, Div, ElementId, Entity, FocusHandle, InteractiveElement as _, Stateful,
-    StatefulInteractiveElement as _, Styled as _, Visibility, Window, div,
+    App, Div, ElementId, FocusHandle, InteractiveElement as _, ParentElement as _, Stateful,
+    StatefulInteractiveElement as _, Styled as _, Visibility, Window, canvas, div,
 };
 use rustryx_primitives::{coarse_primary_pointer, prefers_reduced_motion};
 use rustryx_theme::current;
@@ -36,13 +38,18 @@ pub enum RevealState {
 /// Upstream `forceVisibility`: one piece of content ignores the container.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RevealVisibility {
+    /// Always shown.
     Shown,
+    /// Always hidden.
     Hidden,
 }
 
-/// Upstream `ContainerRevealOptions`.
-#[derive(Clone, Copy, Debug, Default)]
+/// Upstream `ContainerRevealOptions`, given to [`ContainerReveal::container`] or
+/// [`ContainerReveal::apply`] (upstream `getContainerProps`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContainerRevealOptions {
+    /// Upstream `forceState`: pins the trigger state when a caller owns it (an open menu, a
+    /// scroll).
     pub force_state: Option<RevealState>,
     /// Upstream `hoverDelay`: how long the pointer rests before hover reveals.
     pub hover_delay: Duration,
@@ -56,6 +63,8 @@ pub struct ContentRevealOptions {
     pub inverted: bool,
     /// Upstream `isLayoutPreserved`: hidden content keeps its box (no layout shift).
     pub layout_preserved: bool,
+    /// Upstream `forceVisibility`: this content ignores the container and stays shown or
+    /// hidden.
     pub force_visibility: Option<RevealVisibility>,
 }
 
@@ -73,6 +82,25 @@ struct RevealData {
     conceal_from: f32,
     conceal_target: f32,
     conceal_changed_at: Option<Instant>,
+    /// The container's options as its last frame gave them, for content built before
+    /// the container (and for the frame's first content).
+    options: ContainerRevealOptions,
+    /// The reveal is moving (or waiting out the hover delay): the next frame is due.
+    animating: bool,
+}
+
+/// What this frame reads: the clock, the motion and the input.
+struct RevealFrame {
+    now: Instant,
+    duration: Duration,
+    ease: rustryx_theme::CubicBezier,
+    coarse: bool,
+    /// Focus is inside the container.
+    focused: Cell<bool>,
+    /// The container's options this frame, once given.
+    options: Cell<Option<ContainerRevealOptions>>,
+    /// The opacities this frame, once worked out: (reveal, conceal).
+    values: Cell<Option<(f32, f32)>>,
 }
 
 /// One container's reveal, upstream `useContainerReveal`'s return value.
@@ -80,11 +108,12 @@ struct RevealData {
 pub struct ContainerReveal {
     id: ElementId,
     enabled: bool,
-    state: Entity<RevealData>,
+    data: Rc<RefCell<RevealData>>,
+    /// The container's own focus handle, or the element's when it tracks one itself.
     focus: FocusHandle,
-    /// The reveal's opacity this frame (0 hidden, 1 shown), and the conceal's.
-    reveal: f32,
-    conceal: f32,
+    /// Whether `focus` is the element's own (already tracked by it).
+    external_focus: bool,
+    frame: Rc<RevealFrame>,
 }
 
 /// Upstream `useContainerReveal`.
@@ -92,7 +121,7 @@ pub struct ContainerReveal {
 /// ```ignore
 /// let reveal = use_container_reveal("row", Default::default(), window, cx);
 /// reveal
-///     .container(Default::default())
+///     .container(ContainerRevealOptions { hover_delay: Duration::from_millis(90), ..Default::default() })
 ///     .flex()
 ///     .child("Row")
 ///     .child(reveal.content(Default::default()).child(Button::new("edit", "Edit")))
@@ -103,30 +132,23 @@ pub fn use_container_reveal(
     window: &mut Window,
     cx: &mut App,
 ) -> ContainerReveal {
-    use_container_reveal_with(id, options, ContainerRevealOptions::default(), window, cx)
-}
-
-/// `use_container_reveal` with the container's options decided up front, since the
-/// reveal's opacity this frame depends on them.
-pub(crate) fn use_container_reveal_with(
-    id: impl Into<ElementId>,
-    options: UseContainerRevealOptions,
-    container: ContainerRevealOptions,
-    window: &mut Window,
-    cx: &mut App,
-) -> ContainerReveal {
     let id = id.into();
-    let state = window.use_keyed_state(
-        ElementId::Name(format!("{id}-container-reveal").into()),
-        cx,
-        |_, _| RevealData {
-            from: 0.,
-            target: 0.,
-            conceal_from: 1.,
-            conceal_target: 1.,
-            ..RevealData::default()
-        },
-    );
+    let data = window
+        .use_keyed_state(
+            ElementId::Name(format!("{id}-container-reveal").into()),
+            cx,
+            |_, _| {
+                Rc::new(RefCell::new(RevealData {
+                    from: 0.,
+                    target: 0.,
+                    conceal_from: 1.,
+                    conceal_target: 1.,
+                    ..RevealData::default()
+                }))
+            },
+        )
+        .read(cx)
+        .clone();
     let focus = window
         .use_keyed_state(
             ElementId::Name(format!("{id}-container-reveal-focus").into()),
@@ -135,86 +157,32 @@ pub(crate) fn use_container_reveal_with(
         )
         .read(cx)
         .clone();
-    if !options.enabled {
-        return ContainerReveal {
-            id,
-            enabled: false,
-            state,
-            focus,
-            reveal: 1.,
-            conceal: 1.,
-        };
-    }
-    let now = cx.background_executor().now();
+    let theme = current(window, cx);
     let duration = if prefers_reduced_motion(cx) {
         Duration::ZERO
     } else {
-        current(window, cx).tokens().duration.fast
+        theme.tokens().duration.fast
     };
-    let ease = current(window, cx).tokens().ease.standard;
-    let coarse = coarse_primary_pointer(window, cx);
-    let focused = focus.contains_focused(window, cx);
-    let mut animating = false;
-    let (reveal, conceal) = state.update(cx, |s, _| {
-        let resting = s
-            .hovered_since
-            .is_some_and(|since| now.duration_since(since) >= container.hover_delay);
-        if s.hovered_since.is_some() && !resting {
-            animating = true;
-        }
-        let hover = resting && container.force_state != Some(RevealState::Inactive);
-        let active = match container.force_state {
-            Some(RevealState::Active) => true,
-            _ => hover || focused || coarse,
-        };
-        let conceal_hidden = match container.force_state {
-            Some(RevealState::Active) => true,
-            Some(RevealState::Inactive) => false,
-            None => hover,
-        };
-        let mounted = std::mem::replace(&mut s.mounted, true);
-        let mut step = |from: &mut f32, target: &mut f32, at: &mut Option<Instant>, goal: f32| {
-            if !mounted {
-                *from = goal;
-                *target = goal;
-                return goal;
-            }
-            let current = value(*from, *target, *at, now, duration, ease);
-            if goal != *target {
-                *from = current;
-                *target = goal;
-                *at = Some(now);
-            }
-            let value = value(*from, *target, *at, now, duration, ease);
-            if value != *target {
-                animating = true;
-            }
-            value
-        };
-        let reveal = step(
-            &mut s.from,
-            &mut s.target,
-            &mut s.changed_at,
-            if active { 1. } else { 0. },
-        );
-        let conceal = step(
-            &mut s.conceal_from,
-            &mut s.conceal_target,
-            &mut s.conceal_changed_at,
-            if conceal_hidden { 0. } else { 1. },
-        );
-        (reveal, conceal)
-    });
-    if animating {
+    let frame = RevealFrame {
+        now: cx.background_executor().now(),
+        duration,
+        ease: theme.tokens().ease.standard,
+        coarse: coarse_primary_pointer(window, cx),
+        focused: Cell::new(focus.contains_focused(window, cx)),
+        options: Cell::new(None),
+        values: Cell::new(None),
+    };
+    // Last frame's reveal was moving: draw the next one.
+    if options.enabled && data.borrow().animating {
         window.request_animation_frame();
     }
     ContainerReveal {
         id,
-        enabled: true,
-        state,
+        enabled: options.enabled,
+        data,
         focus,
-        reveal,
-        conceal,
+        external_focus: false,
+        frame: Rc::new(frame),
     }
 }
 
@@ -236,22 +204,162 @@ fn value(
 }
 
 impl ContainerReveal {
+    /// The container is an element that tracks its own focus (a table row): focus
+    /// anywhere in it reveals, through its handle.
+    pub fn with_focus(mut self, focus: &FocusHandle, window: &Window, cx: &App) -> Self {
+        self.frame.focused.set(focus.contains_focused(window, cx));
+        self.focus = focus.clone();
+        self.external_focus = true;
+        self
+    }
+
+    /// The opacities this frame (reveal, conceal), worked out once from the container's
+    /// options (this frame's, else its last frame's).
+    fn values(&self) -> (f32, f32) {
+        if let Some(values) = self.frame.values.get() {
+            return values;
+        }
+        let f = &self.frame;
+        let mut s = self.data.borrow_mut();
+        let container = f.options.get().unwrap_or(s.options);
+        let now = f.now;
+        let mut animating = false;
+        // The hover-intent gate: the pointer rests `hover_delay` before hover reveals
+        // (mouse only; focus and a coarse pointer reveal at once).
+        let resting = s
+            .hovered_since
+            .is_some_and(|since| now.duration_since(since) >= container.hover_delay);
+        if s.hovered_since.is_some() && !resting {
+            animating = true;
+        }
+        let hover = resting && container.force_state != Some(RevealState::Inactive);
+        let active = match container.force_state {
+            Some(RevealState::Active) => true,
+            _ => hover || f.focused.get() || f.coarse,
+        };
+        let conceal_hidden = match container.force_state {
+            Some(RevealState::Active) => true,
+            Some(RevealState::Inactive) => false,
+            None => hover,
+        };
+        let mounted = std::mem::replace(&mut s.mounted, true);
+        let (duration, ease) = (f.duration, f.ease);
+        let mut step = |from: &mut f32, target: &mut f32, at: &mut Option<Instant>, goal: f32| {
+            if !mounted {
+                *from = goal;
+                *target = goal;
+                return goal;
+            }
+            let current = value(*from, *target, *at, now, duration, ease);
+            if goal != *target {
+                *from = current;
+                *target = goal;
+                *at = Some(now);
+            }
+            let value = value(*from, *target, *at, now, duration, ease);
+            if value != *target {
+                animating = true;
+            }
+            value
+        };
+        let RevealData {
+            from,
+            target,
+            changed_at,
+            conceal_from,
+            conceal_target,
+            conceal_changed_at,
+            ..
+        } = &mut *s;
+        let reveal = step(from, target, changed_at, if active { 1. } else { 0. });
+        let conceal = step(
+            conceal_from,
+            conceal_target,
+            conceal_changed_at,
+            if conceal_hidden { 0. } else { 1. },
+        );
+        s.animating = animating;
+        let values = (reveal, conceal);
+        f.values.set(Some(values));
+        values
+    }
+
+    /// Takes the container's options for this frame.
+    fn take_options(&self, options: ContainerRevealOptions) {
+        self.frame.options.set(Some(options));
+        self.data.borrow_mut().options = options;
+    }
+
+    /// Asks for the next frame, at paint, while the reveal moves (content built after the
+    /// container decides that).
+    fn frame_probe(&self) -> impl gpui::IntoElement {
+        let data = self.data.clone();
+        canvas(
+            |_, _, _| {},
+            move |_, _, window, _| {
+                if data.borrow().animating {
+                    window.request_animation_frame();
+                }
+            },
+        )
+        .absolute()
+        .size_0()
+    }
+
+    /// The pointer resting on the container.
+    fn hover_listener(&self) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+        let data = self.data.clone();
+        move |hovered, window, cx| {
+            let now = cx.background_executor().now();
+            data.borrow_mut().hovered_since = hovered.then_some(now);
+            window.refresh();
+        }
+    }
+
     /// Upstream `getContainerProps`: the container, which notices the pointer resting
-    /// on it and focus inside it. The options must match those the reveal was made with.
-    pub fn container(&self, _options: ContainerRevealOptions) -> Stateful<Div> {
+    /// on it and focus inside it, with `options` (its forced state and hover delay).
+    pub fn container(&self, options: ContainerRevealOptions) -> Stateful<Div> {
         let el = div().id(ElementId::Name(
             format!("{}-reveal-container", self.id).into(),
         ));
         if !self.enabled {
             return el;
         }
-        let state = self.state.clone();
-        el.track_focus(&self.focus)
-            .on_hover(move |hovered, window, cx| {
-                let now = cx.background_executor().now();
-                state.update(cx, |s, _| s.hovered_since = hovered.then_some(now));
-                window.refresh();
-            })
+        self.take_options(options);
+        let el = if self.external_focus {
+            el
+        } else {
+            el.track_focus(&self.focus)
+        };
+        el.on_hover(self.hover_listener()).child(self.frame_probe())
+    }
+
+    /// Upstream `getContainerProps` spread onto an element made elsewhere (a table row,
+    /// which a row hook receives and the Table fills with its cells afterwards). The
+    /// pointer is noticed on a box laid over the element, which leaves the element's own
+    /// hover listener free (GPUI takes one per element); an element that tracks its own
+    /// focus gives its handle through [`Self::with_focus`] first.
+    pub fn apply(&self, el: Stateful<Div>, options: ContainerRevealOptions) -> Stateful<Div> {
+        if !self.enabled {
+            return el;
+        }
+        self.take_options(options);
+        let el = if self.external_focus {
+            el
+        } else {
+            el.track_focus(&self.focus)
+        };
+        el.relative()
+            .child(
+                div()
+                    .id(ElementId::Name(format!("{}-reveal-hover", self.id).into()))
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .on_hover(self.hover_listener()),
+            )
+            .child(self.frame_probe())
     }
 
     /// Upstream `getContentRevealProps`: content that shows with the container's
@@ -262,11 +370,12 @@ impl ContainerReveal {
         if !self.enabled {
             return el;
         }
+        let (reveal, conceal) = self.values();
         let opacity = match options.force_visibility {
             Some(RevealVisibility::Shown) => 1.,
             Some(RevealVisibility::Hidden) => 0.,
-            None if options.inverted => self.conceal,
-            None => self.reveal,
+            None if options.inverted => conceal,
+            None => reveal,
         };
         let mut el = el.opacity(opacity);
         if opacity > 0. {
@@ -282,6 +391,6 @@ impl ContainerReveal {
 
     /// Whether the content is fully shown this frame.
     pub fn is_revealed(&self) -> bool {
-        !self.enabled || self.reveal >= 1.
+        !self.enabled || self.values().0 >= 1.
     }
 }

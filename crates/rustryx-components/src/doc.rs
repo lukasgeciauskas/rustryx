@@ -26,7 +26,9 @@ pub enum RustApi {
 /// One upstream prop and its Rust counterpart.
 #[derive(Clone, Copy, Debug)]
 pub struct PropMapping {
+    /// The upstream prop's name, such as `isDisabled`.
     pub prop: &'static str,
+    /// Where the prop lives in the Rust API.
     pub rust: RustApi,
 }
 
@@ -189,6 +191,7 @@ pub const REGISTRY: &[ComponentDoc] = &[
     crate::overlay::INFO_TIP_DOC,
     crate::overlay::POPOVER_DOC,
     crate::overlay::HOVER_CARD_DOC,
+    crate::overlay::USE_HOVER_CARD_DOC,
     crate::overlay::DIALOG_DOC,
     crate::overlay::DIALOG_HEADER_DOC,
     crate::overlay::USE_IMPERATIVE_DIALOG_DOC,

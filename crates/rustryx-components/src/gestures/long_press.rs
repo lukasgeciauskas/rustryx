@@ -104,6 +104,8 @@ pub struct LongPressOptions {
 }
 
 impl LongPressOptions {
+    /// Options that call `on_long_press` with the start point once a press is held; enabled,
+    /// with the default delay and movement tolerance.
     pub fn new(on_long_press: impl Fn(Point, &mut Window, &mut App) + 'static) -> Self {
         Self {
             on_long_press: Rc::new(on_long_press),
@@ -143,7 +145,9 @@ pub(crate) struct LongPressTolerance {
 /// detector's clock (`None`, or 0, for an event that carries none).
 #[derive(Clone, Debug, Default)]
 pub struct LongPressTouch {
+    /// The fingers down, px.
     pub touches: Vec<Point>,
+    /// The event's time on the detector's clock, ms (`None`, or 0, when it carries none).
     pub time: Option<f64>,
 }
 

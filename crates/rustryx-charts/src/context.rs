@@ -25,10 +25,15 @@ pub struct ChartContext {
     pub width: f64,
     /// The plot's height.
     pub height: f64,
+    /// The margins around the plot.
     pub margin: ChartMargin,
+    /// The chart's rows.
     pub data: Rc<[Datum]>,
+    /// The field the x axis reads.
     pub x_key: SharedString,
+    /// The x scale.
     pub x_scale: ChartScale,
+    /// The y scale.
     pub y_scale: LinearScale,
     /// The categorical y scale (a heatmap's rows): a y axis prefers it to `y_scale`.
     pub y_band_scale: Option<BandScale>,
@@ -37,6 +42,8 @@ pub struct ChartContext {
     /// The chart's series with what the layout pass gave each (upstream writes it on
     /// the definitions): find a definition's with [`ChartContext::info`].
     pub series: Rc<[(SeriesDef, SeriesInfo)]>,
+    /// The chart's sync group (recharts' `syncId`), whose charts share a cursor.
+    pub sync_id: Option<SharedString>,
     pub(crate) handlers: Rc<RefCell<Vec<PointerHandler>>>,
 }
 

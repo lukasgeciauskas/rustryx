@@ -27,7 +27,9 @@ fn js_length(n: f64) -> usize {
 /// radius. `None` outside spider mode.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GridGeometry {
+    /// Each ring's points.
     pub rings: Vec<Vec<(f64, f64)>>,
+    /// Each spoke's ends.
     pub spokes: Vec<[(f64, f64); 2]>,
 }
 
@@ -126,12 +128,16 @@ pub fn area_points(ctx: &RadialContext, data_key: &str) -> Vec<(SharedString, f6
 /// How a label lines up with its point (upstream `textAnchor`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextAnchor {
+    /// At the start.
     Start,
+    /// In the middle.
     Middle,
+    /// At the end.
     End,
 }
 
 impl TextAnchor {
+    /// The SVG `text-anchor` value.
     pub fn as_str(self) -> &'static str {
         match self {
             TextAnchor::Start => "start",
@@ -153,9 +159,13 @@ impl TextAnchor {
 /// An axis label (upstream `RadialAxis`'s texts).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AxisLabel {
+    /// The axis' key.
     pub key: SharedString,
+    /// The label's x.
     pub x: f64,
+    /// Its y.
     pub y: f64,
+    /// How it is anchored.
     pub anchor: TextAnchor,
 }
 
@@ -189,11 +199,17 @@ pub fn axis_labels(ctx: &RadialContext, offset: f64) -> Vec<AxisLabel> {
 /// A slice's outline (upstream `arcPath`'s inputs).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Arc {
+    /// The center's x.
     pub cx: f64,
+    /// The center's y.
     pub cy: f64,
+    /// The inner radius.
     pub inner: f64,
+    /// The outer radius.
     pub outer: f64,
+    /// The start angle, in radians.
     pub start: f64,
+    /// The end angle, in radians.
     pub end: f64,
 }
 
@@ -243,8 +259,11 @@ pub fn arc_path(cx: f64, cy: f64, inner: f64, outer: f64, start: f64, end: f64) 
 /// A slice as it draws (upstream `RadialSlice`'s paths and labels).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SliceGeometry {
+    /// The slice's index.
     pub index: usize,
+    /// Its key.
     pub key: SharedString,
+    /// Its arc.
     pub arc: Arc,
     /// The percentage label at 60% of the way out on the slice's middle angle, when
     /// it shows.

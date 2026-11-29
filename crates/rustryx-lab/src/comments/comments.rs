@@ -36,16 +36,19 @@ use super::utils::timeline_time;
 /// Upstream `composerPosition`: where the composer for new comments renders.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CommentsComposerPosition {
+    /// Above the thread.
     Top,
     /// The default.
     #[default]
     Bottom,
+    /// No composer.
     None,
 }
 
 /// Upstream `density`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CommentsDensity {
+    /// Compact spacing.
     Compact,
     /// The default.
     #[default]

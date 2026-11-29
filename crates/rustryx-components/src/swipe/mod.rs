@@ -55,13 +55,17 @@ pub(crate) use row::use_swipe_row;
 /// mean, the dangerous one; not a status set.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ItemSwipeActionVariant {
+    /// An ordinary action: the neutral fill.
     Neutral,
+    /// The action you mean: the accent fill. The default.
     #[default]
     Accent,
+    /// A dangerous action: the error fill.
     Destructive,
 }
 
 impl ItemSwipeActionVariant {
+    /// The upstream name of the variant: `neutral`, `accent` or `destructive`.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Neutral => "neutral",
@@ -93,7 +97,9 @@ impl<T: Clone + PartialEq + Debug + 'static> SwipeId for T {}
 /// `item_key` (a `ListItem`'s; `None` on a plain `Item`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SwipeActivation<Id> {
+    /// The action's id.
     pub id: Id,
+    /// The row's `item_key`: a `ListItem`'s, or `None` on a plain `Item`.
     pub item_key: Option<ItemKey>,
 }
 
@@ -389,12 +395,19 @@ pub(crate) fn swipe_with_item_key(
 /// whose `on_activate` receives the id and the row's key).
 #[derive(Clone)]
 pub struct ItemSwipeAction {
+    /// The action's id, if any.
     pub id: Option<SharedString>,
+    /// The label under its icon.
     pub label: SharedString,
+    /// The icon above its label.
     pub icon: Option<IconFn>,
+    /// Runs when the action is chosen.
     pub on_activate: Rc<DeprecatedFn>,
+    /// Upstream `isDisabled`: the action shows but cannot be chosen.
     pub is_disabled: bool,
+    /// How the action looks.
     pub variant: ItemSwipeActionVariant,
+    /// Upstream `hasRemoval`: choosing it slides the row out, as a removal.
     pub has_removal: bool,
 }
 
@@ -432,7 +445,9 @@ impl ItemSwipeAction {
 /// Upstream `ItemSwipeActions` (deprecated: use [`CreateSwipeOptions`]).
 #[derive(Clone, Default)]
 pub struct ItemSwipeActions {
+    /// The actions behind the row's inline start edge, uncovered by a swipe toward the end.
     pub leading: Vec<ItemSwipeAction>,
+    /// The actions behind the row's inline end edge, uncovered by a swipe toward the start.
     pub trailing: Vec<ItemSwipeAction>,
 }
 
@@ -489,6 +504,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `createSwipe`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const CREATE_SWIPE_DOC: ComponentDoc = ComponentDoc {
     name: "createSwipe",
     rust_type: "rustryx::components::swipe::create_swipe -> Swipe<Id>",

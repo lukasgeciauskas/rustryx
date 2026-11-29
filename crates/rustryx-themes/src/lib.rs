@@ -6,6 +6,8 @@
 //! rustryx_theme::set_theme(rustryx_themes::neutral::theme(), cx);
 //! ```
 
+#![deny(missing_docs)]
+
 #[rustfmt::skip]
 mod generated;
 

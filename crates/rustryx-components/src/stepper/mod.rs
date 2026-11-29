@@ -38,9 +38,13 @@ use crate::layout::{Orientation, VisuallyHidden};
 /// Upstream Step `status`: the step's semantic color.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepStatus {
+    /// The accent color.
     Accent,
+    /// The success color.
     Success,
+    /// The warning color.
     Warning,
+    /// The error color.
     Error,
 }
 
@@ -449,6 +453,13 @@ impl Connector {
     }
 }
 
+/// How an indicator draws: its box size, and whether forced colors are on.
+#[derive(Clone, Copy)]
+struct IndicatorLook {
+    size: gpui::AbsoluteLength,
+    forced: bool,
+}
+
 /// A step's indicator (upstream `indicatorNode`), in the colors of its
 /// `step-indicator` theme part.
 fn indicator(
@@ -458,8 +469,9 @@ fn indicator(
     disabled: bool,
     progress: StepState,
     t: &Tokens,
-    size: gpui::AbsoluteLength,
+    look: IndicatorLook,
 ) -> Option<AnyElement> {
+    let size = look.size;
     let reached = progress != StepState::NotStarted;
     let c = &t.color;
     match mode {
@@ -519,7 +531,19 @@ fn indicator(
                 } else {
                     (c.background_muted, c.text_secondary)
                 };
+                // Forced colors replace the badge's fill with Canvas; a CanvasText
+                // boundary keeps its shape (upstream `numberBadge`, INV11).
+                let edge = look.forced.then(|| {
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded_full()
+                        .border_1()
+                        .border_color(gpui::transparent_black())
+                        .forced_border_color(gpui::SystemColor::CanvasText)
+                });
                 div()
+                    .relative()
                     .flex()
                     .items_center()
                     .justify_center()
@@ -530,11 +554,14 @@ fn indicator(
                     .text_size(t.font.size.xs)
                     .font_weight(t.font.weight.semibold)
                     .child((index + 1).to_string())
+                    .children(edge)
                     .into_any_element()
             } else {
                 let color = if disabled { c.icon_disabled } else { c.accent };
                 if progress == StepState::Completed {
-                    // A filled circle around a check in the surface color.
+                    // A filled circle around a check in the surface color. Upstream's is
+                    // one SVG whose circle fills `currentColor`, which forced colors
+                    // paint in the text color, as here (the check goes the same way).
                     div()
                         .flex()
                         .items_center()
@@ -542,6 +569,7 @@ fn indicator(
                         .size(size)
                         .rounded_full()
                         .bg(color)
+                        .forced_bg(gpui::SystemColor::CanvasText)
                         .child(
                             svg()
                                 .data(CHECK_SVG)
@@ -559,7 +587,15 @@ fn indicator(
                         .rounded_full()
                         .border_2()
                         .border_color(color)
-                        .child(div().size(px(8.)).rounded_full().bg(color))
+                        // Upstream's dot is an SVG circle in `currentColor`: forced colors
+                        // paint it in the text color, not Canvas.
+                        .child(
+                            div()
+                                .size(px(8.))
+                                .rounded_full()
+                                .bg(color)
+                                .forced_bg(gpui::SystemColor::CanvasText),
+                        )
                         .into_any_element()
                 }
             };
@@ -702,8 +738,12 @@ impl RenderOnce for Stepper {
             let part = theme.for_part("step-indicator", &part_props);
             let it = part.as_ref().map(ResolvedTheme::tokens).unwrap_or(t);
             let mode = std::mem::take(&mut step.indicator);
-            let indicator = indicator(mode, i, step.status, disabled, progress, it, indicator_size)
-                .map(|mut el| {
+            let look = IndicatorLook {
+                size: indicator_size,
+                forced: rustryx_primitives::forced_colors(cx).is_some(),
+            };
+            let indicator =
+                indicator(mode, i, step.status, disabled, progress, it, look).map(|mut el| {
                     if let Some(style) = el_style(&theme, &part_props) {
                         el = div()
                             .flex_none()
@@ -819,6 +859,7 @@ impl RenderOnce for Stepper {
                     .id(button_id.clone())
                     .relative()
                     .track_focus(&focus)
+                    .forced_color_role(gpui::ForcedColorRole::Button)
                     .role(Role::Button)
                     .aria_label(name.clone());
                 if let Some(description) = description_text.clone() {
@@ -937,7 +978,10 @@ impl RenderOnce for Stepper {
                     let body = div()
                         .flex()
                         .flex_col()
-                        .justify_start()
+                        .map(|mut el| {
+                            el.style().justify_content = Some(gpui::JustifyContent::FlexStart);
+                            el
+                        })
                         .flex_1()
                         .gap(s.s0_5)
                         .min_w_0()
@@ -1323,6 +1367,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Stepper`: its upstream props mapped to the Rust API, and its example.
 pub const STEPPER_DOC: ComponentDoc = ComponentDoc {
     name: "Stepper",
     rust_type: "rustryx::components::stepper::Stepper",
@@ -1340,6 +1385,7 @@ pub const STEPPER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("../pagination/examples.rs"),
 };
 
+/// The docs entry of `Step`: its upstream props mapped to the Rust API, and its example.
 pub const STEP_DOC: ComponentDoc = ComponentDoc {
     name: "Step",
     rust_type: "rustryx::components::stepper::Step",

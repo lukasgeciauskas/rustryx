@@ -323,9 +323,15 @@ impl RenderOnce for TabList {
             .read(cx)
             .clone();
         let follow = scroll.clone();
+        // Right to left a scrolling strip lays its tabs out reversed after a spacer (see
+        // `rtl_strip`), so the scroller's children are offset.
+        let tab_count = self.tabs.len();
+        let rtl_strip = scrolls && dir.is_rtl();
         let list = ListFocus::new(&self.id, self.tabs.len(), keys, window, cx)
             .rtl(dir.is_rtl())
-            .on_move(move |index, _, _| follow.scroll_to_item(index));
+            .on_move(move |index, _, _| {
+                follow.scroll_to_item(if rtl_strip { tab_count - index } else { index })
+            });
         let tab_stop = list.tab_stop(selected, window);
         // Core's keyboard hint, on keyboard entry (upstream useKeyboardHint()).
         let hint = crate::keyboard_hint::use_keyboard_hint(
@@ -390,7 +396,7 @@ impl RenderOnce for TabList {
                         };
                         div()
                             .flex()
-                            .flex_row()
+                            .flex_row_logical(dir)
                             .items_center()
                             .gap(t_gap)
                             .child(label_el)
@@ -407,7 +413,7 @@ impl RenderOnce for TabList {
                     .arrow_keys(false)
                     .hover_tint()
                     .flex()
-                    .flex_row()
+                    .flex_row_logical(dir)
                     .flex_none()
                     .items_center()
                     .justify_center()
@@ -484,10 +490,12 @@ impl RenderOnce for TabList {
                             .child(tab.label.clone()),
                     )
             });
+            let tab_selector = format!("{}-tab-{}", self.id, tab.value);
             let mut el = div()
+                .debug_selector(move || tab_selector)
                 .relative()
                 .flex()
-                .flex_row()
+                .flex_row_logical(dir)
                 .flex_none()
                 .items_center()
                 .justify_center()
@@ -574,7 +582,15 @@ impl RenderOnce for TabList {
                 (false, true) => Role::Link,
                 (false, false) => Role::Button,
             };
-            let el = el.role(role).aria_label(tab.label);
+            // A tab is a <button>, a link tab an <a>: their forced colors.
+            let el = el
+                .forced_color_role(if tab.href.is_some() {
+                    gpui::ForcedColorRole::Link
+                } else {
+                    gpui::ForcedColorRole::Button
+                })
+                .role(role)
+                .aria_label(tab.label);
             if is_tablist {
                 el.aria_selected(is_selected).into_any_element()
             } else {
@@ -582,16 +598,27 @@ impl RenderOnce for TabList {
             }
         });
 
-        let mut strip = div()
+        // Right to left the tabs run from the right edge. A browser scrolls such a strip
+        // from its right end; GPUI scrolls from the left, so a scrolling strip lays its
+        // tabs out reversed after a spacer that pushes them right while they fit, and
+        // starts (and stays pinned) at its right end (`rtl_scroll_pin`).
+        let mut tabs: Vec<AnyElement> = tabs.collect();
+        let strip = div()
             .id(ElementId::Name(format!("{:?}-strip", self.id).into()))
-            .flex()
-            .flex_row()
-            .items_stretch()
-            .gap(t.spacing.s0_5)
-            .flex_1()
-            .min_w_0()
-            .on_key_down(list.key_down_listener())
-            .children(tabs);
+            .flex();
+        let mut strip = if rtl_strip {
+            tabs.reverse();
+            tabs.insert(0, div().flex_1().min_w_0().into_any_element());
+            strip.flex_row()
+        } else {
+            strip.flex_row_logical(dir)
+        }
+        .items_stretch()
+        .gap(t.spacing.s0_5)
+        .flex_1()
+        .min_w_0()
+        .on_key_down(list.key_down_listener())
+        .children(tabs);
         if scrolls {
             // The scroll clip would cut the focus rings and the indicator
             // that hangs below the tabs: pad the strip by that much and pull
@@ -611,6 +638,9 @@ impl RenderOnce for TabList {
                 .track_scroll(&scroll);
         }
 
+        if rtl_strip {
+            rtl_scroll_pin(&self.id, &scroll, window, cx);
+        }
         // Arrows cap the edges the strip can scroll toward.
         let offset = scroll.offset().x;
         let max = scroll.max_offset().x;
@@ -639,11 +669,12 @@ impl RenderOnce for TabList {
                 .hover(|s| s.text_color(t.color.text_primary))
                 .on_click(move |_, window, _| {
                     let current = scroll.offset();
+                    // A reversed strip pages the other way.
                     let x = paged_offset(
                         current.x.as_f32(),
                         scroll.bounds().size.width.as_f32(),
                         scroll.max_offset().x.as_f32(),
-                        direction,
+                        if rtl_strip { -direction } else { direction },
                     );
                     scroll.set_offset(point(px(x), current.y));
                     window.refresh();
@@ -657,8 +688,12 @@ impl RenderOnce for TabList {
             theme.refine(el.style(), "tab-scroll-button", &[], None);
             el
         };
-        let at_start = scrolls && offset < px(-0.5);
-        let at_end = scrolls && offset > -max + px(0.5);
+        let (scrolled_left, scrolled_right) = (offset < px(-0.5), offset > -max + px(0.5));
+        let (at_start, at_end) = if rtl_strip {
+            (scrolls && scrolled_right, scrolls && scrolled_left)
+        } else {
+            (scrolls && scrolled_left, scrolls && scrolled_right)
+        };
         // The edges with hidden tabs fade (upstream's `mask-image`, fork patch R3).
         if window.supports_offscreen_layers()
             && let Some(mask) = strip_fade(
@@ -715,6 +750,42 @@ impl RenderOnce for TabList {
     }
 }
 
+/// Keeps a right-to-left strip's start (its right end) in place: it opens there, and when
+/// its scrollable width changes it keeps its distance from that end, as a browser keeps
+/// a right-to-left scroller's `scrollLeft` measured from the right.
+pub(crate) fn rtl_scroll_pin(
+    id: &ElementId,
+    scroll: &ScrollHandle,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    // (the distance scrolled from the start, the scrollable width it was measured at)
+    let pin = window.use_keyed_state(
+        ElementId::Name(format!("{id:?}-rtl-pin").into()),
+        cx,
+        |_, _| None::<(f32, f32)>,
+    );
+    let max = scroll.max_offset().x.as_f32();
+    let offset = scroll.offset().x.as_f32();
+    let next = match *pin.read(cx) {
+        // The first measure: open at the start.
+        None if max > 0. => {
+            scroll.set_offset(point(px(-max), scroll.offset().y));
+            window.refresh();
+            Some((0., max))
+        }
+        None => None,
+        Some((from_start, measured)) if (measured - max).abs() > 0.5 => {
+            let x = (from_start - max).clamp(-max, 0.);
+            scroll.set_offset(point(px(x), scroll.offset().y));
+            window.refresh();
+            Some((from_start, max))
+        }
+        Some(_) => Some((max + offset, max)),
+    };
+    pin.update(cx, |p, _| *p = next);
+}
+
 /// The strip's edge fade (upstream `fadeStart`, `fadeEnd`, `fadeBoth`): each edge that
 /// hides tabs fades from transparent at the strip's own edge (`bleed` in from the scroll
 /// box, so tabs never paint past the TabList's box or the arrow that caps the edge) to
@@ -750,6 +821,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `TabList`: its upstream props mapped to the Rust API, and its example.
 pub const TAB_LIST_DOC: ComponentDoc = ComponentDoc {
     name: "TabList",
     rust_type: "rustryx::components::tabs::TabList",
@@ -768,6 +840,7 @@ pub const TAB_LIST_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("../segmented/examples.rs"),
 };
 
+/// The docs entry of `Tab`: its upstream props mapped to the Rust API, and its example.
 pub const TAB_DOC: ComponentDoc = ComponentDoc {
     name: "Tab",
     rust_type: "rustryx::components::tabs::Tab",
@@ -792,6 +865,7 @@ pub const TAB_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("../segmented/examples.rs"),
 };
 
+/// The docs entry of `TabMenu`: its upstream props mapped to the Rust API, and its example.
 pub const TAB_MENU_DOC: ComponentDoc = ComponentDoc {
     name: "TabMenu",
     rust_type: "rustryx::components::tabs::TabMenu",

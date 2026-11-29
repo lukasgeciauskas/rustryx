@@ -13,6 +13,8 @@
 //!     });
 //! ```
 
+#![deny(missing_docs)]
+
 #[cfg(feature = "charts")]
 pub use rustryx_charts as charts;
 pub use rustryx_components as components;

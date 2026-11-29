@@ -12,6 +12,7 @@ use gpui::{
     AnyElement, App, BoxShadow, ElementId, FocusHandle, SharedString, StyleRefinement, Window, div,
     point, px,
 };
+use rustryx_i18n::LogicalStyled as _;
 use rustryx_primitives::{Politeness, announce, is_focus_visible, provide};
 use rustryx_theme::{ThemeStyled as _, current};
 
@@ -34,6 +35,7 @@ pub enum ChatComposerElevation {
 }
 
 impl ChatComposerElevation {
+    /// The upstream name of the elevation: `none` or `low`.
     pub fn as_str(self) -> &'static str {
         match self {
             ChatComposerElevation::None => "none",
@@ -45,11 +47,14 @@ impl ChatComposerElevation {
 /// Upstream `ChatComposerStatus['type']`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChatComposerStatusType {
+    /// An error: the error colors, announced assertively.
     Error,
+    /// A warning: the warning colors, announced politely.
     Warning,
 }
 
 impl ChatComposerStatusType {
+    /// The upstream name of the type: `error` or `warning`.
     pub fn as_str(self) -> &'static str {
         match self {
             ChatComposerStatusType::Error => "error",
@@ -61,12 +66,14 @@ impl ChatComposerStatusType {
 /// Upstream `ChatComposerStatus`: feedback above or below the body.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChatComposerStatus {
+    /// Upstream `type`: which status.
     pub status_type: ChatComposerStatusType,
     /// Upstream `message`: without one the bar shows and nothing is announced.
     pub message: Option<SharedString>,
 }
 
 impl ChatComposerStatus {
+    /// An error status with this message.
     pub fn error(message: impl Into<SharedString>) -> Self {
         ChatComposerStatus {
             status_type: ChatComposerStatusType::Error,
@@ -74,6 +81,7 @@ impl ChatComposerStatus {
         }
     }
 
+    /// A warning status with this message.
     pub fn warning(message: impl Into<SharedString>) -> Self {
         ChatComposerStatus {
             status_type: ChatComposerStatusType::Warning,
@@ -85,7 +93,9 @@ impl ChatComposerStatus {
 /// Upstream `statusPosition`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChatComposerStatusPosition {
+    /// Above the body.
     Top,
+    /// Below the body. The default.
     #[default]
     Bottom,
 }
@@ -247,6 +257,7 @@ impl Styled for ChatComposer {
 
 impl RenderOnce for ChatComposer {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         let rem = window.rem_size();
@@ -370,7 +381,7 @@ impl RenderOnce for ChatComposer {
             let mut bar = div()
                 .debug_selector(move || selector)
                 .relative()
-                .flex()
+                .flex_row_logical(rustryx_i18n::use_direction(cx))
                 .items_center()
                 .gap(t.spacing.s2)
                 .px(t.spacing.s4)
@@ -380,17 +391,22 @@ impl RenderOnce for ChatComposer {
                 .text_color(fg)
                 .child(Icon::new(icon).size(IconSize::Md))
                 .children(status.message.clone());
+            // Forced colors drop the status fill; a 1px CanvasText edge keeps its shape
+            // (upstream `statusError`, `statusWarning`).
+            let edge = crate::focus::forced_edge(cx);
             bar = match self.status_position {
                 ChatComposerStatusPosition::Top => bar
                     .pt(padding)
                     .pb(padding + radius)
                     .mb(-radius)
-                    .rounded_t(radius),
+                    .rounded_t(radius)
+                    .children(edge.map(|e| e.rounded_t(radius))),
                 ChatComposerStatusPosition::Bottom => bar
                     .pt(padding + radius)
                     .pb(padding)
                     .mt(-radius)
-                    .rounded_b(radius),
+                    .rounded_b(radius)
+                    .children(edge.map(|e| e.rounded_b(radius))),
             };
             bar
         });
@@ -518,24 +534,24 @@ impl RenderOnce for ChatComposer {
         if self.header_actions.is_some() || self.header_context.is_some() {
             body = body.child(
                 div()
-                    .flex()
+                    .flex_row_logical(dir)
                     .items_center()
                     .justify_between()
                     .gap(t.spacing.s2)
                     .min_h(px(28.))
                     .child(
                         div()
-                            .flex()
+                            .flex_row_logical(dir)
                             .items_center()
                             .gap(t.spacing.s1)
                             .children(self.header_actions),
                     )
                     .child(
                         div()
-                            .flex()
+                            .flex_row_logical(dir)
                             .items_center()
                             .gap(t.spacing.s2)
-                            .ml_auto()
+                            .margin_start(dir, gpui::Length::Auto)
                             .text_style(&t.text.supporting)
                             .text_color(t.color.text_secondary)
                             .children(self.header_context),
@@ -565,14 +581,14 @@ impl RenderOnce for ChatComposer {
         }
         let footer_left = div()
             .relative()
-            .flex()
+            .flex_row_logical(dir)
             .flex_wrap()
             .items_center()
             .gap(t.spacing.s1)
             .min_w_0()
             .children(self.footer_actions);
         let footer_right = div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s1)
             .flex_shrink_0()
@@ -590,7 +606,7 @@ impl RenderOnce for ChatComposer {
         body = body.child(
             div()
                 .debug_selector(move || footer_key)
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .justify_between()
                 .gap(t.spacing.s2)

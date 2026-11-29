@@ -296,6 +296,13 @@ impl RenderOnce for CircleCheckIndicator {
             .border_color(look.ring)
             // An inherit-shade spinner inside reads this colour.
             .text_color(t.color.on_accent);
+        // Forced colors drop the inset ring, so a 1px CanvasText border draws it.
+        if rustryx_primitives::forced_colors(cx).is_some() {
+            el = el
+                .border(px(1.))
+                .border_color(gpui::transparent_black())
+                .forced_border_color(gpui::SystemColor::CanvasText);
+        }
         if self.disabled {
             el = el.opacity(0.5);
         } else if let Some(group) = self.hover_group.clone() {
@@ -366,7 +373,8 @@ impl RenderOnce for CircleCheckIndicator {
                         svg()
                             .data(CHECK_SVG)
                             .size(px(geometry.check_size))
-                            .text_color(t.color.on_accent),
+                            .text_color(t.color.on_accent)
+                            .forced_text_color(gpui::SystemColor::CanvasText),
                     ),
                 )
             }
@@ -377,7 +385,9 @@ impl RenderOnce for CircleCheckIndicator {
                     .w(px(geometry.check_size))
                     .h(px(geometry.check_stroke))
                     .rounded_full()
-                    .bg(t.color.on_accent);
+                    .bg(t.color.on_accent)
+                    // Forced colors flatten the fill to Canvas: CanvasText keeps it.
+                    .forced_bg(gpui::SystemColor::CanvasText);
                 theme.refine(
                     bar.style(),
                     "circle-check-indicator-dash",

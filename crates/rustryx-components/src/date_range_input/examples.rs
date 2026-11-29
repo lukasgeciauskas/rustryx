@@ -12,6 +12,8 @@ fn last(days: i64) -> DateRange {
     DateRange::new(today.add_days(1 - days), today)
 }
 
+/// Builds the DateRangeInput examples: part of the gallery's Dates page, and DateRangeInput's
+/// doc example.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let report = window.use_keyed_state("dri-report", cx, |_, _| Some(last(7)));
     let stay = window.use_keyed_state("dri-stay", cx, |_, _| None::<DateRange>);

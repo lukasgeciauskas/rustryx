@@ -26,6 +26,8 @@ use crate::search::{SearchItem, Searchable as _, static_source};
 use crate::status::{Badge, BadgeVariant};
 use crate::text::{Text, TextType};
 
+/// Builds the Chat examples for the gallery: a conversation, bubbles, the composer and tool
+/// calls.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     Stack::vertical()

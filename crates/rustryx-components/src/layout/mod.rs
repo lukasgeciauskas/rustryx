@@ -24,10 +24,10 @@ pub use regions::{
     LayoutHeader, LayoutHeight, LayoutPanel, LayoutSlots, PaddingContainer,
 };
 pub(crate) use regions::{layout_reset, padding_container};
-pub(crate) use spacing::host_children;
 pub use spacing::{
     ContainerChild, ContainerCorners, ContainerPadding, Padding, Sizing, SpacingStep,
 };
+pub(crate) use spacing::{host_children, host_children_contents};
 pub(crate) use spacing::{padding_setters, size_setters};
 pub use stack::{Stack, StackAlign, StackDirection, StackItem, StackItemSize, StackWrap};
 
@@ -52,6 +52,7 @@ const PADDING: [PropMapping; 7] = [
     p("paddingBlockEnd", RustApi::Method("padding_block_end")),
 ];
 
+/// The docs entry of `Stack`: its upstream props mapped to the Rust API, and its example.
 pub const STACK_DOC: ComponentDoc = ComponentDoc {
     name: "Stack",
     rust_type: "rustryx::components::layout::Stack (Stack::horizontal() is HStack, Stack::vertical() is VStack)",
@@ -82,6 +83,7 @@ pub const STACK_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Center`: its upstream props mapped to the Rust API, and its example.
 pub const CENTER_DOC: ComponentDoc = ComponentDoc {
     name: "Center",
     rust_type: "rustryx::components::layout::Center",
@@ -105,6 +107,7 @@ pub const CENTER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Grid`: its upstream props mapped to the Rust API, and its example.
 pub const GRID_DOC: ComponentDoc = ComponentDoc {
     name: "Grid",
     rust_type: "rustryx::components::layout::Grid",
@@ -129,6 +132,7 @@ pub const GRID_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Divider`: its upstream props mapped to the Rust API, and its example.
 pub const DIVIDER_DOC: ComponentDoc = ComponentDoc {
     name: "Divider",
     rust_type: "rustryx::components::layout::Divider",
@@ -142,6 +146,7 @@ pub const DIVIDER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `AspectRatio`: its upstream props mapped to the Rust API, and its example.
 pub const ASPECT_RATIO_DOC: ComponentDoc = ComponentDoc {
     name: "AspectRatio",
     rust_type: "rustryx::components::layout::AspectRatio",
@@ -158,6 +163,8 @@ pub const ASPECT_RATIO_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `VisuallyHidden`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const VISUALLY_HIDDEN_DOC: ComponentDoc = ComponentDoc {
     name: "VisuallyHidden",
     rust_type: "rustryx::components::layout::VisuallyHidden",
@@ -170,6 +177,7 @@ pub const VISUALLY_HIDDEN_DOC: ComponentDoc = ComponentDoc {
 
 const NO_REFS: &str = "GPUI elements have no refs";
 
+/// The docs entry of `Layout`: its upstream props mapped to the Rust API, and its example.
 pub const LAYOUT_DOC: ComponentDoc = ComponentDoc {
     name: "Layout",
     rust_type: "rustryx::components::layout::Layout",
@@ -192,6 +200,8 @@ pub const LAYOUT_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `LayoutHeader`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const LAYOUT_HEADER_DOC: ComponentDoc = ComponentDoc {
     name: "LayoutHeader",
     rust_type: "rustryx::components::layout::LayoutHeader",
@@ -208,6 +218,8 @@ pub const LAYOUT_HEADER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `LayoutContent`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const LAYOUT_CONTENT_DOC: ComponentDoc = ComponentDoc {
     name: "LayoutContent",
     rust_type: "rustryx::components::layout::LayoutContent",
@@ -222,6 +234,8 @@ pub const LAYOUT_CONTENT_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `LayoutFooter`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const LAYOUT_FOOTER_DOC: ComponentDoc = ComponentDoc {
     name: "LayoutFooter",
     rust_type: "rustryx::components::layout::LayoutFooter",
@@ -237,6 +251,7 @@ pub const LAYOUT_FOOTER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `LayoutPanel`: its upstream props mapped to the Rust API, and its example.
 pub const LAYOUT_PANEL_DOC: ComponentDoc = ComponentDoc {
     name: "LayoutPanel",
     rust_type: "rustryx::components::layout::LayoutPanel",

@@ -18,9 +18,13 @@ use crate::utils::x_pixel;
 /// and the colors of rising and falling candles.
 #[derive(Clone, Debug)]
 pub struct CandlestickOptions {
+    /// The field holding each row's opening value.
     pub open: SharedString,
+    /// The field holding its high.
     pub high: SharedString,
+    /// The field holding its low.
     pub low: SharedString,
+    /// The field holding its closing value.
     pub close: SharedString,
     /// A rising candle's color: the success token by default.
     pub up_color: Option<Hsla>,
@@ -29,6 +33,7 @@ pub struct CandlestickOptions {
 }
 
 impl CandlestickOptions {
+    /// Candles from the open, high, low and close fields.
     pub fn new(
         open: impl Into<SharedString>,
         high: impl Into<SharedString>,
@@ -45,11 +50,13 @@ impl CandlestickOptions {
         }
     }
 
+    /// Sets the color of a rising candle.
     pub fn up_color(mut self, color: Hsla) -> Self {
         self.up_color = Some(color);
         self
     }
 
+    /// Sets the color of a falling candle.
     pub fn down_color(mut self, color: Hsla) -> Self {
         self.down_color = Some(color);
         self

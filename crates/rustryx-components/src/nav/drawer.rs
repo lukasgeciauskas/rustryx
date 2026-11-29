@@ -2,13 +2,14 @@
 //! `useCloseMobileDrawerOnActivate` (a row's activation closes the drawer) and
 //! `navItemStyles` (the drawer row's look).
 
+use rustryx_i18n::LogicalStyled;
 use std::rc::Rc;
 
 use rustryx_primitives::{ElementSize, use_context};
 use rustryx_theme::{ThemeStyled, Tokens};
 
 use crate::app_shell::AppShellMobile;
-use gpui::{App, Div, FontWeight, Modifiers, Stateful, Styled, Window};
+use gpui::{App, Div, FontWeight, Modifiers, ParentElement, Stateful, Styled, Window};
 
 type Action = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -51,14 +52,18 @@ pub(crate) fn nav_item_row(
     size: ElementSize,
     selected: bool,
     disabled: bool,
+    dir: rustryx_i18n::Direction,
 ) -> Stateful<Div> {
+    // The Highlight fill goes in a layer (see `crate::status::forced_fill`); `forced_bg`
+    // paints only while forced colors are on, so the layer is harmless otherwise.
+    let forced_highlight = true;
     let (min_h, pad) = match size {
         ElementSize::Sm => (t.size.element_sm, t.spacing.s1),
         ElementSize::Md => (t.size.element_md, t.spacing.s2),
         ElementSize::Lg => (t.size.element_lg, t.spacing.s2),
     };
     let mut el = el
-        .flex()
+        .flex_row_logical(dir)
         .items_center()
         .gap(t.spacing.s2)
         .w_full()
@@ -70,7 +75,21 @@ pub(crate) fn nav_item_row(
         .font_weight(FontWeight::NORMAL)
         .text_color(t.color.text_primary);
     if selected {
-        el = el.bg(t.color.neutral).font_weight(FontWeight::MEDIUM);
+        // Forced colors mark the current page with Highlight and HighlightText, without
+        // opting out (a Badge in the row keeps its own forced colors).
+        el = el
+            .bg(t.color.neutral)
+            .forced_text_color(gpui::SystemColor::HighlightText)
+            .font_weight(FontWeight::MEDIUM)
+            .relative()
+            .children(forced_highlight.then(|| {
+                gpui::div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(t.radius.element)
+                    .forced_color_adjust_none()
+                    .forced_bg(gpui::SystemColor::Highlight)
+            }));
     }
     if disabled {
         el = el.text_color(t.color.text_disabled);

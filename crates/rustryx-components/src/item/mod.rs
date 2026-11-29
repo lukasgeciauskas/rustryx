@@ -42,13 +42,17 @@ pub enum ItemAlign {
 /// Upstream `density`: the row's block padding.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ItemDensity {
+    /// Less block padding.
     Compact,
+    /// The standard block padding. The default.
     #[default]
     Balanced,
+    /// More block padding.
     Spacious,
 }
 
 impl ItemDensity {
+    /// The upstream name of the density: `compact`, `balanced` or `spacious`.
     pub fn as_str(self) -> &'static str {
         match self {
             ItemDensity::Compact => "compact",
@@ -328,8 +332,7 @@ impl RenderOnce for Item {
                 .child(label)
                 .children(description),
             ItemLayout::Inline => div()
-                .flex()
-                .flex_row()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s1)
                 .flex_1()
@@ -353,8 +356,7 @@ impl RenderOnce for Item {
 
         let mut el = div()
             .relative()
-            .flex()
-            .flex_row()
+            .flex_row_logical(dir)
             .gap(t.spacing.s2)
             .min_w_0();
         el = match self.align {
@@ -375,8 +377,7 @@ impl RenderOnce for Item {
             }
         }
         let body = div()
-            .flex()
-            .flex_row()
+            .flex_row_logical(dir)
             .flex_1()
             .min_w_0()
             .gap(t.spacing.s2)
@@ -585,6 +586,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Item`: its upstream props mapped to the Rust API, and its example.
 pub const ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "Item",
     rust_type: "rustryx::components::item::Item",

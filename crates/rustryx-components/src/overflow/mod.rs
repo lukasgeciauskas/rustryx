@@ -19,6 +19,7 @@ pub mod examples;
 #[cfg(test)]
 mod tests;
 
+use rustryx_i18n::LogicalStyled;
 use std::rc::Rc;
 
 use gpui::{
@@ -41,7 +42,9 @@ type ChangeFn = Rc<dyn Fn(&[OverflowItem], &mut Window, &mut App)>;
 /// and its key.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OverflowItem {
+    /// Its index among the items.
     pub index: usize,
+    /// Its key, if it has one.
     pub key: Option<SharedString>,
 }
 
@@ -89,6 +92,7 @@ pub struct OverflowList {
 }
 
 impl OverflowList {
+    /// An empty list with this element id, collapsing from the end.
     pub fn new(id: impl Into<ElementId>) -> Self {
         OverflowList {
             id: id.into(),
@@ -177,6 +181,7 @@ impl Styled for OverflowList {
 
 impl RenderOnce for OverflowList {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         let rem = window.rem_size();
@@ -302,7 +307,7 @@ impl RenderOnce for OverflowList {
             .h(px(0.))
             .overflow_hidden()
             .invisible()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(gap)
             .whitespace_nowrap();
@@ -323,7 +328,7 @@ impl RenderOnce for OverflowList {
             .flatten();
         let mut row = div()
             .id(self.id.clone())
-            .flex()
+            .flex_row_logical(dir)
             .gap(gap)
             .overflow_hidden()
             .min_w_0();
@@ -398,6 +403,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `OverflowList`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const OVERFLOW_LIST_DOC: ComponentDoc = ComponentDoc {
     name: "OverflowList",
     rust_type: "rustryx::components::overflow::OverflowList",

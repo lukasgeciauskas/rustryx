@@ -14,7 +14,7 @@ use gpui::{
     App, ElementId, ExternalPaths, Hsla, IntoElement, Length, ParentElement, PathPromptOptions,
     RenderOnce, Role, SharedString, StyleRefinement, Styled, Task, Window, div, prelude::*, px,
 };
-use rustryx_i18n::{I18n, current as i18n};
+use rustryx_i18n::{I18n, LogicalStyled, current as i18n};
 use rustryx_primitives::{
     ElementSize, Politeness, announce, control_focus, is_focus_visible, provide,
 };
@@ -31,7 +31,9 @@ use crate::status::{Spinner, SpinnerSize};
 /// A chosen file, upstream `File`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PickedFile {
+    /// Where the file is on disk.
     pub path: PathBuf,
+    /// The file's name, shown in the list.
     pub name: SharedString,
     /// Bytes.
     pub size: u64,
@@ -153,6 +155,7 @@ pub enum FileInputMode {
 }
 
 impl FileInputMode {
+    /// The upstream name of the mode: `input` or `dropzone`.
     pub fn as_str(self) -> &'static str {
         match self {
             FileInputMode::Input => "input",
@@ -628,7 +631,7 @@ impl RenderOnce for FileInput {
             let height = t.size.element_md.to_pixels(rem);
             let pad = ((height - line - t.border.width.to_pixels(rem) * 2.) / 2.).max(px(0.));
             surface
-                .flex_row()
+                .flex_row_logical(rustryx_i18n::use_direction(cx))
                 .items_center()
                 .gap(t.spacing.s2)
                 .py(pad)

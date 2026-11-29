@@ -2,6 +2,7 @@
 //! for choosing and ordering values, with immediate transfers, vertical reordering
 //! through Core's List and responsive scroll ownership.
 
+use rustryx_i18n::LogicalStyled;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -95,7 +96,9 @@ impl TransferListOption {
 /// Which list a row is in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TransferSide {
+    /// The selected list.
     Selected,
+    /// The available list.
     Available,
 }
 
@@ -596,6 +599,7 @@ impl TransferList {
     /// The list's content at `narrow`; `first` is the frame's first build, which moves
     /// focus after a transfer.
     fn build(&self, narrow: bool, first: bool, window: &mut Window, cx: &mut App) -> AnyElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = rustryx_theme::current(window, cx);
         let t = theme.tokens();
         let i18n = rustryx_i18n::current(cx);
@@ -779,9 +783,9 @@ impl TransferList {
             let fixed = ordering && !can_move(&option.value);
             let selector = format!("{id}-selected-{}", option.value);
             let end = div()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
-                .when(fixed, |d| d.mr(px(CLEARS_HANDLE_PX)))
+                .when(fixed, |d| d.margin_end(dir, px(CLEARS_HANDLE_PX)))
                 .debug_selector(move || selector)
                 .child(remove);
             let state = if option.is_transfer_disabled {
@@ -941,7 +945,7 @@ impl TransferList {
         let panel_header =
             |label_text: SharedString, heading: ElementId, action: Option<gpui::Div>| {
                 div()
-                    .flex()
+                    .flex_row_logical(dir)
                     .items_center()
                     .justify_between()
                     .gap(t.spacing.s2)
@@ -1046,7 +1050,8 @@ impl TransferList {
                     el = if narrow {
                         el.border_t(t.border.width).border_color(t.color.border)
                     } else {
-                        el.border_l(t.border.width).border_color(t.color.border)
+                        el.border_start(dir, t.border.width)
+                            .border_color(t.color.border)
                     };
                 }
                 theme.refine(
@@ -1087,7 +1092,7 @@ impl TransferList {
                 )
             });
             div()
-                .flex()
+                .flex_row_logical(dir)
                 .items_end()
                 .gap(t.spacing.s2)
                 .min_w_0()

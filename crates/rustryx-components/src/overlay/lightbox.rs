@@ -91,8 +91,10 @@ const WHEEL_PINCH_END: Duration = Duration::from_millis(160);
 /// Upstream `LightboxMediaType`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LightboxMediaKind {
+    /// An image. The default.
     #[default]
     Image,
+    /// A video.
     Video,
 }
 

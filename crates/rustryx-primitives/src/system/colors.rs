@@ -5,107 +5,11 @@
 //! `third_party/blink/renderer/core/layout/layout_theme.cc` and
 //! `ui/color/css_system_color_mixer.cc`.
 
-use gpui::{Hsla, Rgba, rgb};
+use gpui::{ForcedColors, Hsla, Rgba, rgb};
 
-/// One CSS system color (CSS Color 4, "System Colors"), by its keyword.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum SystemColor {
-    /// `AccentColor`: the background of accented user interface controls.
-    AccentColor,
-    /// `AccentColorText`: text on `AccentColor`.
-    AccentColorText,
-    /// `ActiveText`: text of an active link.
-    ActiveText,
-    /// `ButtonBorder`: the border of a button.
-    ButtonBorder,
-    /// `ButtonFace`: the face of a button.
-    ButtonFace,
-    /// `ButtonText`: text on a button.
-    ButtonText,
-    /// `Canvas`: the background of the page.
-    Canvas,
-    /// `CanvasText`: text on `Canvas`.
-    CanvasText,
-    /// `Field`: the background of an input field.
-    Field,
-    /// `FieldText`: text in an input field.
-    FieldText,
-    /// `GrayText`: disabled text.
-    GrayText,
-    /// `Highlight`: the background of selected text and items.
-    Highlight,
-    /// `HighlightText`: text on `Highlight`.
-    HighlightText,
-    /// `LinkText`: text of an unvisited link.
-    LinkText,
-    /// `Mark`: the background of marked text.
-    Mark,
-    /// `MarkText`: text on `Mark`.
-    MarkText,
-    /// `SelectedItem`: the background of a selected item, such as a checked checkbox.
-    SelectedItem,
-    /// `SelectedItemText`: text on `SelectedItem`.
-    SelectedItemText,
-    /// `VisitedText`: text of a visited link.
-    VisitedText,
-}
-
-impl SystemColor {
-    /// Every system color, in CSS's alphabetical order.
-    pub const ALL: [SystemColor; 19] = [
-        SystemColor::AccentColor,
-        SystemColor::AccentColorText,
-        SystemColor::ActiveText,
-        SystemColor::ButtonBorder,
-        SystemColor::ButtonFace,
-        SystemColor::ButtonText,
-        SystemColor::Canvas,
-        SystemColor::CanvasText,
-        SystemColor::Field,
-        SystemColor::FieldText,
-        SystemColor::GrayText,
-        SystemColor::Highlight,
-        SystemColor::HighlightText,
-        SystemColor::LinkText,
-        SystemColor::Mark,
-        SystemColor::MarkText,
-        SystemColor::SelectedItem,
-        SystemColor::SelectedItemText,
-        SystemColor::VisitedText,
-    ];
-
-    /// The CSS keyword, as upstream's styles write it: `CanvasText`.
-    pub fn css_name(self) -> &'static str {
-        match self {
-            SystemColor::AccentColor => "AccentColor",
-            SystemColor::AccentColorText => "AccentColorText",
-            SystemColor::ActiveText => "ActiveText",
-            SystemColor::ButtonBorder => "ButtonBorder",
-            SystemColor::ButtonFace => "ButtonFace",
-            SystemColor::ButtonText => "ButtonText",
-            SystemColor::Canvas => "Canvas",
-            SystemColor::CanvasText => "CanvasText",
-            SystemColor::Field => "Field",
-            SystemColor::FieldText => "FieldText",
-            SystemColor::GrayText => "GrayText",
-            SystemColor::Highlight => "Highlight",
-            SystemColor::HighlightText => "HighlightText",
-            SystemColor::LinkText => "LinkText",
-            SystemColor::Mark => "Mark",
-            SystemColor::MarkText => "MarkText",
-            SystemColor::SelectedItem => "SelectedItem",
-            SystemColor::SelectedItemText => "SelectedItemText",
-            SystemColor::VisitedText => "VisitedText",
-        }
-    }
-
-    /// The system color a CSS keyword names, ignoring ASCII case as CSS does.
-    pub fn from_css_name(name: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|color| color.css_name().eq_ignore_ascii_case(name.trim()))
-    }
-}
+/// One CSS system color (CSS Color 4, "System Colors"), by its keyword: GPUI's, which
+/// its forced colors (fork patch R25) and the `Styled::forced_*` rules name.
+pub use gpui::SystemColor;
 
 /// The palette forced colors draw with: every CSS system color.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -207,6 +111,11 @@ impl SystemColors {
             SystemColor::SelectedItemText => &mut self.selected_item_text,
             SystemColor::VisitedText => &mut self.visited_text,
         }
+    }
+
+    /// The palette as GPUI's forced colors take it (fork patch R25).
+    pub fn to_forced_colors(&self) -> ForcedColors {
+        ForcedColors::from_fn(|color| self.get(color))
     }
 
     /// A background as forced colors draw it: `Canvas` with the alpha of the color the

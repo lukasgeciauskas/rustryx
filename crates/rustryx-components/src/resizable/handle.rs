@@ -35,8 +35,11 @@ pub enum PillPlacement {
     /// The panel's side, flipping when it is collapsed.
     #[default]
     Auto,
+    /// At the inline start of the handle.
     Start,
+    /// At the inline end of the handle.
     End,
+    /// In the middle of the handle.
     Center,
 }
 
@@ -58,6 +61,7 @@ pub struct ResizeHandle {
 }
 
 impl ResizeHandle {
+    /// A handle with this element id, resizing horizontally.
     pub fn new(id: impl Into<ElementId>) -> Self {
         ResizeHandle {
             id: id.into(),

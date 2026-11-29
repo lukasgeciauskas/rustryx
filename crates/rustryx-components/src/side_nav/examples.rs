@@ -60,6 +60,7 @@ fn nav(id: &'static str, collapsed: bool) -> SideNav {
         )
 }
 
+/// Builds the SideNav examples, which the gallery shows on its Shell page.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let theme = current(window, cx);
     let t = theme.tokens().clone();

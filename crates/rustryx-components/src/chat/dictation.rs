@@ -33,6 +33,7 @@ pub trait DictationTarget {
 /// Upstream `UseChatDictationOptions`: the speech options, plus sounds and a target.
 #[derive(Clone, Default)]
 pub struct UseChatDictationOptions {
+    /// The speech recognition options the dictation runs with.
     pub speech: UseSpeechRecognitionOptions,
     /// Upstream `hasSounds`: a rising plop on start and a falling one on stop.
     pub sounds: bool,
@@ -198,7 +199,9 @@ fn play_cue(freqs: &[f32; 2], cx: &mut App) {
 /// Upstream `size` on ChatDictationButton.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChatDictationButtonSize {
+    /// The small size.
     Sm,
+    /// The medium size. The default.
     #[default]
     Md,
 }

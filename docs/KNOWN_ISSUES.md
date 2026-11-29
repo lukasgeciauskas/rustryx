@@ -34,14 +34,43 @@
 - **Scrollbars overlay the content (fork patch R17).** Where the platform keeps scrollbars
   (Windows with "Always show scrollbars", for example) a browser gives a scroll container a
   gutter; here the bar always draws over the content's end edge, so a layout never
-  changes when content starts to overflow. The bar stays on the right in right-to-left
-  text, since GPUI's elements have no direction.
+  changes when content starts to overflow. Right to left, a scroller whose element sets
+  `text_direction(Rtl)` (fork patch R25) draws its vertical bar on the left, as browsers
+  do; Rustryx's own scrollers set it, and the gallery sets it on its root.
 - **A wheel gesture is not latched (fork patch R17).** Browsers keep one gesture on the
   container it started in; here each event chains on its own, so a trackpad fling that
   reaches an inner box's edge goes on to scroll the page.
 - **A scroll container measures its direct children.** GPUI sizes the scrollable content
   from the children's boxes, not from their own overflow, so a child that should scroll
   sideways keeps its content width (`flex_none`, or a fixed width).
+
+- **Right to left: what GPUI's layout leaves to the app (M15).** GPUI's elements and its
+  layout engine (taffy) have no direction, so Rustryx mirrors each component itself. Three
+  things it cannot reach:
+  - Text has no `start` alignment: an app whose root reads right to left sets
+    `.text_direction(TextDirection::Rtl)` (fork patch R25: scrollbars on the left) and
+    `.text_right()` there, as the gallery does, so text starts on the right as CSS's
+    default `text-align: start` does.
+  - A fixed-width element in a column that stretches its children sits at the left edge,
+    where a browser puts it at the right (start) edge; give it `ml_auto()` (or wrap it in
+    a row that ends it) right to left.
+  - Single-line fields right-align their text right to left; multiline fields (TextArea,
+    CodeEditor) keep their lines left-aligned, and no text is reordered for bidirectional
+    runs (see "Inline text flow").
+
+- **Forced colors are Chromium's rules at paint time (fork patch R25, M15).** GPUI has no
+  CSS cascade, so: a text run whose color equals the inherited one counts as inherited and
+  any other run takes the inherited forced color; a `canvas` paints as part of its nearest
+  styled element; an element has one border color, not one per side; focus rings take the
+  `FocusVisible` role (Highlight), since GPUI has no outline; emoji keep their color glyphs.
+  Gradients drop, as Chromium drops non-`url()` background images. SVG paint takes the text
+  color, so the Spinner draws as a solid CanvasText ring and a completed Stepper step as a
+  disc that hides its check.
+- **Motion details (M15).** Spinner and a pulsing StatusDot without an icon animate in the
+  scene, without redrawing the window; under Reduce Motion GPUI holds scene animations, so the
+  Spinner turns (3 s a turn) by re-rendering. The StatusDot pulse eases with GPUI's quadratic
+  ease-in-out (CSS's `ease-in-out` is a cubic Bézier); Skeleton's shimmer still redraws every
+  frame; TabList's arrows scroll their strip at once, where upstream scrolls smoothly.
 
 ## Components
 
@@ -74,9 +103,7 @@
 
 - **Sticky columns and column resize in GPUI.** A pinned cell follows the table region's
   sideways scroll and paints over the cells that scroll under it, as `position: sticky`
-  does; each data cell is placed in its grid explicitly for that. A table's columns still
-  run left to right in a right-to-left layout (M15's RTL work), so start-pinned columns pin
-  to the left there too. A resize boundary is drawn deferred, over the body rows and inside
+  does; each data cell is placed in its grid explicitly for that. A resize boundary is drawn deferred, over the body rows and inside
   the scroll region; touch input stands in for a coarse pointer, which takes the boundary
   out of pointer reach but leaves its keyboard resize. An unbounded column's announced
   maximum is the window's width (upstream's window extent).
@@ -449,8 +476,8 @@
     `interactive` is accepted but does nothing (it only blocks touch scrolling).
   - DiffViewer: GPUI has no sticky positioning, so unwrapped code shifts inside its cell
     by one shared sideways offset (wheel and trackpad only) to keep the gutters still;
-    tabs draw as two spaces; no screen-reader column headers, forced-colors bar or
-    right-to-left handling.
+    tabs draw as two spaces; no screen-reader column headers. Right to left, the code area
+    stays left to right (as upstream's `dir="ltr"` code does) while the header mirrors.
   - CodeEditor's escape hint is its accessible description, not a hidden element.
   - SVGIcon resolves upstream's `var()`/`calc()` knockout widths to the values the
     code intends (a 0.75 gap for fills, stroke width plus twice the gap for strokes),

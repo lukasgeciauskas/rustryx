@@ -15,6 +15,8 @@ use crate::layout::{Divider, SpacingStep, Stack};
 use crate::text::{Heading, HeadingLevel, Text, TextType};
 use crate::token::{Token, TokenColor};
 
+/// Builds the gallery's Containers page, which is also the doc example of Card, Section,
+/// EmptyState, ClickableCard, SelectableCard, Collapsible and Token.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let plan = window.use_keyed_state("selected-plan", cx, |_, _| SharedString::from("pro"));
     let chosen = plan.read(cx).clone();

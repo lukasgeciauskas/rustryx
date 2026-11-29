@@ -57,7 +57,12 @@ pub enum RefreshEvent {
     PullStart,
     /// The pull moved to `overscroll`; `trigger` is the trigger distance for this
     /// scroll owner.
-    PullMove { overscroll: f64, trigger: f64 },
+    PullMove {
+        /// How far the content is pulled past its top.
+        overscroll: f64,
+        /// The distance that triggers a refresh.
+        trigger: f64,
+    },
     /// The finger lifted.
     PullEnd,
     /// The pull was taken away.
@@ -75,7 +80,10 @@ pub enum RefreshEffect {
     /// The pull reached the trigger: spin, announce, call the handler.
     Trigger,
     /// A refresh started without a pull; `call_handler` for the user's request.
-    Begin { call_handler: bool },
+    Begin {
+        /// Whether to call the refresh handler.
+        call_handler: bool,
+    },
     /// The finger let go: settle onto the inset or back to the top.
     Settle(SettleTarget),
     /// The refresh ended: remove the inset and hide the indicator.

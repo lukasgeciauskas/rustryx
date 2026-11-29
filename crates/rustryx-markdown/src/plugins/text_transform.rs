@@ -24,17 +24,24 @@ use crate::ast::{Block, Literal, Phrasing, Root};
 /// Upstream `MarkdownTextTransformContext['parentType']`: the node a matched text sits in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextParentType {
+    /// A heading.
     Heading,
+    /// A paragraph.
     Paragraph,
+    /// Strong text.
     Strong,
+    /// Emphasized text.
     Emphasis,
+    /// Struck text.
     Delete,
+    /// A table cell.
     TableCell,
 }
 
 /// Upstream `MarkdownTextTransformContext`.
 #[derive(Clone, Copy, Debug)]
 pub struct TextTransformContext {
+    /// The kind of node the text sits in.
     pub parent_type: TextParentType,
 }
 
@@ -55,10 +62,12 @@ pub struct TextTransformOptions {
     pub required_substrings: Option<Vec<String>>,
     /// Optionally decline or extend a claim.
     pub get_end_index: Option<Rc<TextEndIndex>>,
+    /// Rewrites one run of text.
     pub replace: Rc<TextReplace>,
 }
 
 impl TextTransformOptions {
+    /// A text transform: its name, the parents it applies in and its replacement.
     pub fn new(
         pattern: Regex,
         replace: impl Fn(&Captures<'_>, &TextTransformContext) -> Vec<Phrasing> + 'static,

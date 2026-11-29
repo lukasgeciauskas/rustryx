@@ -8,20 +8,29 @@ use rustryx_theme::{TextStyleTokens, Tokens};
 /// Upstream `type`: the semantic text type.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TextType {
+    /// Body text. The default.
     #[default]
     Body,
+    /// Larger body text.
     Large,
+    /// A label: medium weight.
     Label,
+    /// Smaller supporting text.
     Supporting,
+    /// Monospaced code text.
     Code,
+    /// The largest display style.
     Display1,
+    /// The middle display style.
     Display2,
+    /// The smallest display style.
     Display3,
     /// Size, weight and line height all come from the parent.
     Inherit,
 }
 
 impl TextType {
+    /// The upstream name of the type, such as `body` or `display-1`.
     pub fn as_str(self) -> &'static str {
         match self {
             TextType::Body => "body",
@@ -55,21 +64,32 @@ impl TextType {
 /// Upstream `size`: an explicit font size from the size scale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextSize {
+    /// Upstream `4xs`.
     Xs4,
+    /// Upstream `3xs`.
     Xs3,
+    /// Upstream `2xs`.
     Xs2,
     /// Upstream `xsm`, the `--font-size-xs` step.
     Xsm,
+    /// Upstream `sm`.
     Sm,
+    /// Upstream `base`.
     Base,
+    /// Upstream `lg`.
     Lg,
+    /// Upstream `xl`.
     Xl,
+    /// Upstream `2xl`.
     Xl2,
+    /// Upstream `3xl`.
     Xl3,
+    /// Upstream `4xl`.
     Xl4,
 }
 
 impl TextSize {
+    /// The upstream name of the size, such as `base` or `2xl`.
     pub fn as_str(self) -> &'static str {
         match self {
             TextSize::Xs4 => "4xs",
@@ -86,6 +106,7 @@ impl TextSize {
         }
     }
 
+    /// The size's `--font-size-*` token.
     pub fn token(self, t: &Tokens) -> AbsoluteLength {
         let s = &t.font.size;
         match self {
@@ -107,17 +128,22 @@ impl TextSize {
 /// Upstream `color`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextColor {
+    /// The primary text color.
     Primary,
+    /// The secondary text color.
     Secondary,
+    /// The disabled text color.
     Disabled,
     /// Upstream draws placeholder text in the secondary color.
     Placeholder,
+    /// The accent color.
     Accent,
     /// The parent's color.
     Inherit,
 }
 
 impl TextColor {
+    /// The upstream name of the color, such as `primary`.
     pub fn as_str(self) -> &'static str {
         match self {
             TextColor::Primary => "primary",
@@ -144,13 +170,18 @@ impl TextColor {
 /// Upstream `weight`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextWeight {
+    /// The normal weight token.
     Normal,
+    /// The medium weight token.
     Medium,
+    /// The semibold weight token.
     Semibold,
+    /// The bold weight token.
     Bold,
 }
 
 impl TextWeight {
+    /// The weight's `--font-weight-*` token.
     pub fn token(self, t: &Tokens) -> FontWeight {
         let w = &t.font.weight;
         match self {
@@ -162,13 +193,16 @@ impl TextWeight {
     }
 }
 
-/// Upstream `justify`: logical alignment (start/end follow the reading
-/// direction once RTL lands in M15; until then start is left).
+/// Upstream `justify`: logical alignment; start and end follow the reading
+/// direction (start is the right edge right to left).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Justify {
+    /// At the inline start. The default.
     #[default]
     Start,
+    /// Centered.
     Center,
+    /// At the inline end.
     End,
 }
 
@@ -176,9 +210,13 @@ pub enum Justify {
 /// like `Wrap`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TextWrap {
+    /// Wraps at the width. The default.
     #[default]
     Wrap,
+    /// Never wraps.
     Nowrap,
+    /// Upstream `balance`; wraps like `Wrap` here.
     Balance,
+    /// Upstream `pretty`; wraps like `Wrap` here.
     Pretty,
 }

@@ -32,8 +32,11 @@ pub const MENU_PRESS_HANDOFF_PX: f64 = UIKIT_HANDOFF;
 /// Upstream `MenuPressPointerType`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuPressPointerType {
+    /// A mouse: the press acts on the release, wherever the pointer went.
     Mouse,
+    /// A finger: UIKit's touch rules apply (the handoff travel before a pick).
     Touch,
+    /// A pen, held to a finger's rules.
     Pen,
 }
 
@@ -47,7 +50,9 @@ impl MenuPressPointerType {
 /// Where a press began.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuPressTarget {
+    /// The press landed on the menu's trigger.
     Trigger,
+    /// The press landed inside the open menu.
     Menu,
 }
 
@@ -406,18 +411,29 @@ pub(crate) fn menu_press_transition<T: Clone + PartialEq>(
 /// Upstream `MenuPressGesture`: where a press is, as released.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MenuPressGesture<T> {
+    /// Upstream `idle`: no gesture is live.
     Idle,
+    /// Upstream `triggerPress`: a finger rests on the trigger and the menu is not open yet.
     TriggerPress {
+        /// The pointer pressing the trigger.
         pointer: MenuPressPointerType,
+        /// When the press began, ms on the caller's clock.
         started_at: f64,
     },
+    /// Upstream `open`: the menu opened under a held pointer, which does not pick yet.
     Open {
+        /// The pointer holding the press.
         pointer: MenuPressPointerType,
+        /// When the menu opened, ms on the caller's clock.
         opened_at: f64,
     },
+    /// Upstream `tracking`: the pointer is held and the highlight follows it.
     Tracking {
+        /// The pointer holding the press.
         pointer: MenuPressPointerType,
+        /// Where the press began.
         origin: MenuPressTarget,
+        /// The enabled row under the pointer, if any.
         row: Option<T>,
     },
 }
@@ -425,38 +441,67 @@ pub enum MenuPressGesture<T> {
 /// Upstream `MenuPressEvent`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MenuPressEvent<T> {
+    /// Upstream `down`: a press lands on the trigger or in the menu.
     Down {
+        /// What the press landed on.
         target: MenuPressTarget,
+        /// The pointer pressing.
         pointer: MenuPressPointerType,
+        /// The enabled row under the press when it lands inside the menu.
         row: Option<T>,
+        /// When it happened, ms on the caller's clock.
         time: f64,
     },
+    /// Upstream `opened`: the menu opened while the trigger press is still held.
     Opened {
+        /// When it happened, ms on the caller's clock.
         time: f64,
     },
+    /// Upstream `move`: the held pointer moved.
     Move {
+        /// The enabled row under the pointer, if any.
         row: Option<T>,
+        /// Whether the pointer is inside the menu.
         in_menu: bool,
+        /// When it happened, ms on the caller's clock.
         time: f64,
     },
+    /// Upstream `up`: the pointer was released.
     Up {
+        /// The enabled row under the release, if any.
         row: Option<T>,
+        /// Whether the release is inside the menu.
         in_menu: bool,
+        /// Whether the release is back on the trigger, which never dismisses.
         on_trigger: bool,
+        /// When it happened, ms on the caller's clock.
         time: f64,
     },
+    /// Upstream `cancel`: the platform took the gesture (a pointer cancel, a second pointer, a
+    /// scroll).
     Cancel,
 }
 
 /// Upstream `MenuPressEffect`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MenuPressEffect<T> {
+    /// Nothing to do.
     None,
+    /// A mouse pressed the trigger: open the menu now, under the held pointer.
     Open,
+    /// Highlight this row.
     Highlight(T),
+    /// Clear the highlight.
     Clear,
+    /// Act on this row.
     Act(T),
-    Settle { stray: bool, dismiss: bool },
+    /// The gesture ends without a row acting.
+    Settle {
+        /// The platform still sends a click for this gesture, which must not act.
+        stray: bool,
+        /// The menu must close: a mouse was released outside it.
+        dismiss: bool,
+    },
 }
 
 /// Upstream `menuPressStep`: the machine as released, one step from a gesture and an

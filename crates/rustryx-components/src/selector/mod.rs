@@ -18,7 +18,9 @@ mod selector;
 mod tests;
 
 pub use option::SelectorOption;
-pub use options::{OptionActionFn, SelectorEntry, SelectorOptionData, selectable_options};
+pub use options::{
+    OptionActionFn, OptionIcon, OptionIconFn, SelectorEntry, SelectorOptionData, selectable_options,
+};
 pub(crate) use selector::trigger_line;
 pub use selector::{Selector, SelectorIndicatorPosition, SelectorVariant};
 
@@ -30,6 +32,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
 
 const NO_FORMS: &str = "GPUI apps have no HTML forms; read the value from your state";
 
+/// The docs entry of `Selector`: its upstream props mapped to the Rust API, and its example.
 pub const SELECTOR_DOC: ComponentDoc = ComponentDoc {
     name: "Selector",
     rust_type: "rustryx::components::selector::Selector",
@@ -85,6 +88,8 @@ pub const SELECTOR_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `SelectorOption`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const SELECTOR_OPTION_DOC: ComponentDoc = ComponentDoc {
     name: "SelectorOption",
     rust_type: "rustryx::components::selector::SelectorOption",

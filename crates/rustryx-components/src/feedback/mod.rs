@@ -27,11 +27,16 @@ use crate::motion::elapsed;
 /// Upstream `ProgressBar` `variant`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ProgressVariant {
+    /// The accent fill. The default.
     #[default]
     Accent,
+    /// The success color.
     Success,
+    /// The warning color.
     Warning,
+    /// The error color.
     Error,
+    /// The secondary text color, for progress that carries no status.
     Neutral,
 }
 
@@ -62,7 +67,9 @@ impl ProgressVariant {
 /// A target drawn on the track, upstream `marks` item.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProgressMark {
+    /// Where the mark sits, on the bar's value scale.
     pub value: f64,
+    /// Its accessible name, and the tooltip on the mark.
     pub label: SharedString,
 }
 
@@ -238,6 +245,9 @@ impl RenderOnce for ProgressBar {
                     .size_full()
                     .rounded(t.radius.full)
                     .bg(fill_color)
+                    // Forced colors drop the fill; a 1px edge keeps its shape (GrayText when
+                    // disabled), upstream `fill` and `fillDisabled`.
+                    .children(forced_fill_edge(self.disabled, t.radius.full, cx))
                     .opacity(opacity)
             } else {
                 let offset = slide_offset(elapsed(cx));
@@ -251,6 +261,9 @@ impl RenderOnce for ProgressBar {
                     .inset_start(dir, px(0.))
                     .rounded(t.radius.full)
                     .bg(fill_color)
+                    // Forced colors drop the fill; a 1px edge keeps its shape (GrayText when
+                    // disabled), upstream `fill` and `fillDisabled`.
+                    .children(forced_fill_edge(self.disabled, t.radius.full, cx))
                     .translate_x(relative(offset))
             }
         } else if rustryx_primitives::coarse_primary_pointer(window, cx) {
@@ -343,6 +356,9 @@ impl RenderOnce for ProgressBar {
                 .inset_start(dir, px(0.))
                 .rounded(t.radius.full)
                 .bg(fill_color)
+                // Forced colors drop the fill; a 1px edge keeps its shape (GrayText when
+                // disabled), upstream `fill` and `fillDisabled`.
+                .children(forced_fill_edge(self.disabled, t.radius.full, cx))
                 .when(drawn <= 0., |el| el.opacity(0.))
         } else {
             div()
@@ -357,6 +373,9 @@ impl RenderOnce for ProgressBar {
                 .inset_start(dir, px(0.))
                 .rounded(t.radius.full)
                 .bg(fill_color)
+                // Forced colors drop the fill; a 1px edge keeps its shape (GrayText when
+                // disabled), upstream `fill` and `fillDisabled`.
+                .children(forced_fill_edge(self.disabled, t.radius.full, cx))
         };
 
         let mark_id = self.id.clone();
@@ -422,9 +441,13 @@ impl RenderOnce for ProgressBar {
 /// Upstream `Banner` `status`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BannerStatus {
+    /// Information: the muted info colors.
     Info,
+    /// A warning: the muted warning colors.
     Warning,
+    /// An error: the muted error colors.
     Error,
+    /// A success: the muted success colors.
     Success,
 }
 
@@ -465,9 +488,15 @@ pub enum Collapsible {
     /// The children always show, with no toggle.
     No,
     /// A toggle, closed at first (`true`) or open (`{defaultIsOpen: true}`).
-    Uncontrolled { default_open: bool },
+    Uncontrolled {
+        /// Upstream `defaultIsOpen`: the banner starts open.
+        default_open: bool,
+    },
     /// A toggle whose state the app owns (`{isOpen, onOpenChange}`).
-    Controlled { open: bool },
+    Controlled {
+        /// Upstream `isOpen`: whether the banner is open.
+        open: bool,
+    },
 }
 
 type Callback = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -694,6 +723,7 @@ impl RenderOnce for Banner {
         });
 
         let mut header = div()
+            .relative()
             .flex_row_logical(dir)
             .items_start()
             .gap(t.spacing.s2)
@@ -701,10 +731,17 @@ impl RenderOnce for Banner {
             .px(t.spacing.s4)
             .bg(bg)
             .text_color(fg);
+        // Forced colors drop the status fill; a 1px CanvasText edge keeps its shape
+        // (upstream's forced-colors outline on each status).
+        let edge = crate::focus::forced_edge(cx);
         header = if open && has_children {
-            header.rounded_t(radius)
+            header
+                .rounded_t(radius)
+                .children(edge.map(|e| e.rounded_t(radius)))
         } else {
-            header.rounded(radius)
+            header
+                .rounded(radius)
+                .children(edge.map(|e| e.rounded(radius)))
         };
         theme.refine(
             header.style(),
@@ -799,6 +836,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `ProgressBar`: its upstream props mapped to the Rust API, and its example.
 pub const PROGRESS_BAR_DOC: ComponentDoc = ComponentDoc {
     name: "ProgressBar",
     rust_type: "rustryx::components::feedback::ProgressBar",
@@ -818,6 +856,7 @@ pub const PROGRESS_BAR_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `Banner`: its upstream props mapped to the Rust API, and its example.
 pub const BANNER_DOC: ComponentDoc = ComponentDoc {
     name: "Banner",
     rust_type: "rustryx::components::feedback::Banner",
@@ -841,6 +880,22 @@ pub const BANNER_DOC: ComponentDoc = ComponentDoc {
     ],
     example: include_str!("examples.rs"),
 };
+
+/// The progress fill's forced-colors edge: CanvasText, GrayText while disabled.
+fn forced_fill_edge(
+    disabled: bool,
+    radius: impl Into<gpui::AbsoluteLength> + Clone,
+    cx: &App,
+) -> Option<gpui::Div> {
+    crate::focus::forced_edge(cx).map(|edge| {
+        let edge = edge.rounded(radius);
+        if disabled {
+            edge.forced_border_color(gpui::SystemColor::GrayText)
+        } else {
+            edge
+        }
+    })
+}
 
 #[cfg(test)]
 mod tests {

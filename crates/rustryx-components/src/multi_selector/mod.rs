@@ -29,6 +29,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `MultiSelector`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const MULTI_SELECTOR_DOC: ComponentDoc = ComponentDoc {
     name: "MultiSelector",
     rust_type: "rustryx::components::multi_selector::MultiSelector",

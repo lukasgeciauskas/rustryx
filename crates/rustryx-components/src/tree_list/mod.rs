@@ -32,6 +32,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `TreeList`: its upstream props mapped to the Rust API, and its example.
 pub const TREE_LIST_DOC: ComponentDoc = ComponentDoc {
     name: "TreeList",
     rust_type: "rustryx::components::tree_list::TreeList",

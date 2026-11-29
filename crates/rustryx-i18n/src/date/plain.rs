@@ -11,9 +11,11 @@ use std::str::FromStr;
 /// (and the `ISODateString` it reads and writes). Ordered by time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PlainDate {
+    /// The year; 0 is 1 BCE.
     pub year: i32,
     /// 1 (January) through 12.
     pub month: u8,
+    /// The day of the month, from 1.
     pub day: u8,
 }
 
@@ -238,12 +240,19 @@ fn is_leap_year(year: i32) -> bool {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Weekday {
     #[default]
+    /// Sunday.
     Sunday,
+    /// Monday.
     Monday,
+    /// Tuesday.
     Tuesday,
+    /// Wednesday.
     Wednesday,
+    /// Thursday.
     Thursday,
+    /// Friday.
     Friday,
+    /// Saturday.
     Saturday,
 }
 
@@ -298,11 +307,14 @@ impl From<&str> for Weekday {
 /// A range of dates, both ends included, upstream `DateRange`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct DateRange {
+    /// The first date.
     pub start: PlainDate,
+    /// The last date.
     pub end: PlainDate,
 }
 
 impl DateRange {
+    /// The range from `start` to `end`, both included.
     pub fn new(start: PlainDate, end: PlainDate) -> Self {
         Self { start, end }
     }
@@ -316,7 +328,9 @@ impl DateRange {
 /// Bounds and a rejection test for [`nearest_accepted_date`].
 #[derive(Default)]
 pub struct AcceptedDates<'a> {
+    /// The earliest accepted date, if any.
     pub min: Option<PlainDate>,
+    /// The latest accepted date, if any.
     pub max: Option<PlainDate>,
     /// Rejects a date inside the bounds, such as a date constraint.
     pub is_disabled: Option<&'a dyn Fn(PlainDate) -> bool>,

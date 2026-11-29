@@ -58,9 +58,13 @@ pub const MENU_PRESS_LONG_PRESS_MS: f64 = LONG_PRESS_DURATION_MS;
 /// The release a row acts on: its pointer, place, button and modifiers.
 #[derive(Clone, Copy, Debug)]
 pub struct MenuRelease {
+    /// The pointer that released.
     pub pointer: MenuPressPointerType,
+    /// Where it released, in window coordinates.
     pub position: gpui::Point<Pixels>,
+    /// The mouse button released (the left one for a finger or a pen).
     pub button: MouseButton,
+    /// The keyboard modifiers held at the release.
     pub modifiers: Modifiers,
 }
 
@@ -104,6 +108,8 @@ pub struct MenuPressOptions {
 }
 
 impl MenuPressOptions {
+    /// Upstream `onTriggerPress`: opens the menu under the held pointer and returns whether it
+    /// opened.
     pub fn on_trigger_press(
         mut self,
         f: impl Fn(MenuPressPointerType, &mut Window, &mut App) -> bool + 'static,
@@ -112,6 +118,7 @@ impl MenuPressOptions {
         self
     }
 
+    /// Upstream `onHighlight`: moves the highlight to a row, or clears it with `None`.
     pub fn on_highlight(
         mut self,
         f: impl Fn(Option<SharedString>, &mut Window, &mut App) + 'static,
@@ -120,6 +127,7 @@ impl MenuPressOptions {
         self
     }
 
+    /// Upstream `onActivate`: acts on the row under the release.
     pub fn on_activate(
         mut self,
         f: impl Fn(SharedString, &MenuRelease, &mut Window, &mut App) + 'static,
@@ -128,26 +136,33 @@ impl MenuPressOptions {
         self
     }
 
+    /// Upstream `onDismiss`: closes the menu after a mouse was released outside it with nothing
+    /// acting.
     pub fn on_dismiss(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_dismiss = Some(Rc::new(f));
         self
     }
 
+    /// The scroller a resting pointer near its edge scrolls, while the menu's rows overflow it.
     pub fn scroller(mut self, handle: ScrollHandle) -> Self {
         self.scroller = Some(handle);
         self
     }
 
+    /// Upstream `longPressDelayMs`: how long a finger rests on the trigger before the menu
+    /// opens, ms.
     pub fn long_press_delay_ms(mut self, ms: f64) -> Self {
         self.long_press_delay_ms = Some(ms);
         self
     }
 
+    /// Upstream `isDisabled`: the menu takes no press gestures.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
+    /// The focus the menu takes when the highlight clears.
     pub fn menu_focus(mut self, focus: FocusHandle) -> Self {
         self.menu_focus = Some(focus);
         self
@@ -169,6 +184,7 @@ pub struct MenuPressRow {
 }
 
 impl MenuPressRow {
+    /// An enabled row with this key, with no focus handle or activation of its own yet.
     pub fn new(key: impl Into<SharedString>) -> Self {
         Self {
             key: key.into(),

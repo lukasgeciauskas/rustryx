@@ -93,6 +93,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
 const REFS: RustApi = RustApi::Waived("GPUI elements have no refs");
 const TEST_IDS: RustApi = RustApi::Waived("GPUI has no DOM test ids; tests use debug selectors");
 
+/// The docs entry of `ChatLayout`: its upstream props mapped to the Rust API, and its example.
 pub const CHAT_LAYOUT_DOC: ComponentDoc = ComponentDoc {
     name: "ChatLayout",
     rust_type: "rustryx::components::chat::ChatLayout",
@@ -110,6 +111,8 @@ pub const CHAT_LAYOUT_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ChatLayoutScrollButton`: its upstream props mapped to the Rust API, and
+/// its example.
 pub const CHAT_LAYOUT_SCROLL_BUTTON_DOC: ComponentDoc = ComponentDoc {
     name: "ChatLayoutScrollButton",
     rust_type: "rustryx::components::chat::ChatLayoutScrollButton",
@@ -121,6 +124,8 @@ pub const CHAT_LAYOUT_SCROLL_BUTTON_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ChatMessageList`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CHAT_MESSAGE_LIST_DOC: ComponentDoc = ComponentDoc {
     name: "ChatMessageList",
     rust_type: "rustryx::components::chat::ChatMessageList",
@@ -136,6 +141,7 @@ pub const CHAT_MESSAGE_LIST_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ChatMessage`: its upstream props mapped to the Rust API, and its example.
 pub const CHAT_MESSAGE_DOC: ComponentDoc = ComponentDoc {
     name: "ChatMessage",
     rust_type: "rustryx::components::chat::ChatMessage",
@@ -150,6 +156,8 @@ pub const CHAT_MESSAGE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ChatMessageBubble`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CHAT_MESSAGE_BUBBLE_DOC: ComponentDoc = ComponentDoc {
     name: "ChatMessageBubble",
     rust_type: "rustryx::components::chat::ChatMessageBubble",
@@ -164,6 +172,8 @@ pub const CHAT_MESSAGE_BUBBLE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ChatMessageMetadata`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CHAT_MESSAGE_METADATA_DOC: ComponentDoc = ComponentDoc {
     name: "ChatMessageMetadata",
     rust_type: "rustryx::components::chat::ChatMessageMetadata",
@@ -175,6 +185,8 @@ pub const CHAT_MESSAGE_METADATA_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ChatSystemMessage`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CHAT_SYSTEM_MESSAGE_DOC: ComponentDoc = ComponentDoc {
     name: "ChatSystemMessage",
     rust_type: "rustryx::components::chat::ChatSystemMessage",
@@ -189,6 +201,8 @@ pub const CHAT_SYSTEM_MESSAGE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ChatToolCalls`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CHAT_TOOL_CALLS_DOC: ComponentDoc = ComponentDoc {
     name: "ChatToolCalls",
     rust_type: "rustryx::components::chat::ChatToolCalls",
@@ -204,6 +218,8 @@ pub const CHAT_TOOL_CALLS_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ChatDictationButton`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CHAT_DICTATION_BUTTON_DOC: ComponentDoc = ComponentDoc {
     name: "ChatDictationButton",
     rust_type: "rustryx::components::chat::ChatDictationButton",
@@ -221,6 +237,8 @@ pub const CHAT_DICTATION_BUTTON_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ChatComposer`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CHAT_COMPOSER_DOC: ComponentDoc = ComponentDoc {
     name: "ChatComposer",
     rust_type: "rustryx::components::chat::ChatComposer",
@@ -249,6 +267,8 @@ pub const CHAT_COMPOSER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ChatComposerInput`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CHAT_COMPOSER_INPUT_DOC: ComponentDoc = ComponentDoc {
     name: "ChatComposerInput",
     rust_type: "rustryx::components::chat::ChatComposerInput",
@@ -290,6 +310,8 @@ pub const CHAT_COMPOSER_INPUT_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ChatComposerTokenElement`: its upstream props mapped to the Rust API, and
+/// its example.
 pub const CHAT_COMPOSER_TOKEN_ELEMENT_DOC: ComponentDoc = ComponentDoc {
     name: "ChatComposerTokenElement",
     rust_type: "rustryx::components::chat::ChatComposerTokenElement",
@@ -304,6 +326,8 @@ pub const CHAT_COMPOSER_TOKEN_ELEMENT_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ChatComposerDrawer`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CHAT_COMPOSER_DRAWER_DOC: ComponentDoc = ComponentDoc {
     name: "ChatComposerDrawer",
     rust_type: "rustryx::components::chat::ChatComposerDrawer",
@@ -322,6 +346,8 @@ pub const CHAT_COMPOSER_DRAWER_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ChatSendButton`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CHAT_SEND_BUTTON_DOC: ComponentDoc = ComponentDoc {
     name: "ChatSendButton",
     rust_type: "rustryx::components::chat::ChatSendButton",
@@ -340,6 +366,8 @@ pub const CHAT_SEND_BUTTON_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `ChatTokenizedText`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CHAT_TOKENIZED_TEXT_DOC: ComponentDoc = ComponentDoc {
     name: "ChatTokenizedText",
     rust_type: "rustryx::components::chat::ChatTokenizedText",
@@ -352,6 +380,8 @@ pub const CHAT_TOKENIZED_TEXT_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useChatPasteAsToken`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_CHAT_PASTE_AS_TOKEN_DOC: ComponentDoc = ComponentDoc {
     name: "useChatPasteAsToken",
     rust_type: "rustryx::components::chat::use_chat_paste_as_token",

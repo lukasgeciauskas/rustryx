@@ -48,6 +48,7 @@ pub enum PanelVariant {
     /// Nothing painted: the surface behind the table shows.
     #[default]
     Transparent,
+    /// The muted surface.
     Muted,
 }
 
@@ -531,6 +532,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTableRowExpansion`: its upstream params mapped to the Rust API, and
+/// its example.
 pub const USE_TABLE_ROW_EXPANSION_DOC: ComponentDoc = ComponentDoc {
     name: "useTableRowExpansion",
     rust_type: "rustryx::components::table::TableRowExpansion",

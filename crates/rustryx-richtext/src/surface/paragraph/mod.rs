@@ -65,8 +65,11 @@ pub const CARET_WIDTH: Pixels = px(1.5);
 /// A caret the caller draws in a paragraph.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Caret {
+    /// Its byte offset in the paragraph's text.
     pub offset: usize,
+    /// Which line an offset at a soft wrap sits on.
     pub affinity: Affinity,
+    /// Its color.
     pub color: Hsla,
     /// When the text or the caret last changed: the caret holds solid for a
     /// blink after it. `None` blinks from the start.
@@ -90,6 +93,7 @@ type LinkClickFn = Rc<dyn Fn(&LinkSpan, &ClickEvent, &mut Window, &mut App)>;
 pub struct ParagraphGeometry {
     /// Its bounds in the window.
     pub bounds: Bounds<Pixels>,
+    /// Its lines and their geometry.
     pub layout: Rc<ParagraphLayout>,
 }
 
@@ -841,14 +845,20 @@ impl Element for RichParagraph {
         cx: &mut App,
     ) {
         let layout = paint.layout.clone();
-        // The selection, behind the text.
+        // The selection, behind the text. Forced colors paint it in Highlight (the
+        // browser's `::selection` there); as a fill it would be forced to Canvas.
         if let Some((range, color)) = &self.selection {
-            for rect in layout.selection_rects(range.clone()) {
-                window.paint_quad(fill(
-                    Bounds::new(rect.origin + bounds.origin, rect.size),
-                    *color,
-                ));
-            }
+            let color = window
+                .forced_colors()
+                .map_or(*color, |palette| palette.get(gpui::SystemColor::Highlight));
+            window.with_forced_color_adjust(gpui::ForcedColorAdjust::None, |window| {
+                for rect in layout.selection_rects(range.clone()) {
+                    window.paint_quad(fill(
+                        Bounds::new(rect.origin + bounds.origin, rect.size),
+                        color,
+                    ));
+                }
+            });
         }
         match &layout.lines {
             Lines::Prose(lines) => {
@@ -947,16 +957,20 @@ impl Element for RichParagraph {
         }
         // The IME composition, underlined as platform fields do.
         if let Some(marked) = &self.marked {
-            for rect in layout.range_bounds(marked.clone()) {
-                let info_bottom = rect.bottom();
-                window.paint_quad(fill(
-                    Bounds::new(
-                        bounds.origin + point(rect.left(), info_bottom - px(2.)),
-                        size(rect.size.width, px(1.)),
-                    ),
-                    frame.text_color,
-                ));
-            }
+            // In the text's color, forced colors' included (a fill would turn Canvas).
+            let color = window.forced_color(gpui::ForcedColorProperty::Text, frame.text_color);
+            window.with_forced_color_adjust(gpui::ForcedColorAdjust::None, |window| {
+                for rect in layout.range_bounds(marked.clone()) {
+                    let info_bottom = rect.bottom();
+                    window.paint_quad(fill(
+                        Bounds::new(
+                            bounds.origin + point(rect.left(), info_bottom - px(2.)),
+                            size(rect.size.width, px(1.)),
+                        ),
+                        color,
+                    ));
+                }
+            });
         }
         self.paint_links(paint, window, cx);
         // The caret: solid for a moment after each change, then blinking (never
@@ -969,7 +983,11 @@ impl Element for RichParagraph {
                 .map_or(Duration::ZERO, |since| now.saturating_duration_since(since));
             let phase = elapsed.as_millis() / CARET_BLINK.as_millis();
             if reduced || phase.is_multiple_of(2) {
-                window.paint_quad(fill(rect, caret.color));
+                // `caret-color: auto` follows the text, forced colors' included.
+                let color = window.forced_color(gpui::ForcedColorProperty::Text, caret.color);
+                window.with_forced_color_adjust(gpui::ForcedColorAdjust::None, |window| {
+                    window.paint_quad(fill(rect, color))
+                });
             }
             if !reduced {
                 let wait = CARET_BLINK

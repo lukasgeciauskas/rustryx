@@ -9,7 +9,7 @@ use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, SharedString,
     Styled, Window,
 };
-use rustryx_i18n::current as i18n;
+use rustryx_i18n::{LogicalStyled, current as i18n};
 
 use super::format::{relative_date_options, resolve_date_zone};
 use super::model::{
@@ -631,6 +631,7 @@ fn date_time_editor(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let t18 = i18n(cx);
     let theme = rustryx_theme::current(window, cx);
     let parts = unix_seconds.map(|s| wall_clock_in_zone(s, &zone));
@@ -682,7 +683,7 @@ fn date_time_editor(
         time_input = time_input.width(gpui::relative(1.));
     }
     gpui::div()
-        .flex()
+        .flex_row_logical(dir)
         .flex_wrap()
         .gap(theme.tokens().spacing.s2)
         .child(date_input)

@@ -1,6 +1,7 @@
 //! Text: semantic body text with theme-driven type styles.
 //! Upstream: `packages/core/src/Text/Text.tsx`.
 
+use rustryx_i18n::LogicalStyled;
 use std::sync::Arc;
 
 use gpui::{
@@ -17,13 +18,20 @@ use super::typography::*;
 /// the heading font, as upstream's theme styles `h1`–`h6`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TextElement {
+    /// An inline run of text. The default.
     #[default]
     Span,
+    /// A paragraph.
     P,
+    /// A block.
     Div,
+    /// A form label.
     Label,
+    /// A level 1 heading, in the heading font.
     H1,
+    /// A level 2 heading, in the heading font.
     H2,
+    /// A level 3 heading, in the heading font.
     H3,
 }
 
@@ -31,30 +39,40 @@ pub enum TextElement {
 /// its full content in a tooltip.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TruncateTooltip {
+    /// The tooltip shows in the default place, above. The default.
     #[default]
     Default,
+    /// No tooltip.
     Off,
+    /// The tooltip shows above.
     Above,
+    /// The tooltip shows below.
     Below,
+    /// The tooltip shows at the inline start.
     Start,
+    /// The tooltip shows at the inline end.
     End,
 }
 
-/// Upstream `wordBreak`. GPUI breaks an over-long word only when it cannot
-/// fit a line, which is `BreakWord`; `BreakAll` draws the same.
 /// Upstream `display`: an inline Text flows with the text around it inside a
 /// paragraph (a Text with children); a block one takes a line of its own.
 /// A line limit makes a Text a block, as upstream.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TextDisplay {
+    /// Flows with the text around it. The default.
     #[default]
     Inline,
+    /// Takes a line of its own.
     Block,
 }
 
+/// Upstream `wordBreak`. GPUI breaks an over-long word only when it cannot
+/// fit a line, which is `BreakWord`; `BreakAll` draws the same.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WordBreak {
+    /// Breaks an over-long word only when it cannot fit a line.
     BreakWord,
+    /// Upstream `break-all`; draws as `BreakWord` here.
     BreakAll,
 }
 
@@ -143,7 +161,13 @@ impl Common {
     }
 
     /// Applies color, weight, wrapping, alignment and truncation to `el`.
-    pub fn apply(&self, mut el: Div, default_color: TextColor, theme: &ResolvedTheme) -> Div {
+    pub fn apply(
+        &self,
+        mut el: Div,
+        default_color: TextColor,
+        theme: &ResolvedTheme,
+        dir: rustryx_i18n::Direction,
+    ) -> Div {
         let t = theme.tokens();
         if let Some(color) = self.color.unwrap_or(default_color).token(t) {
             el = el.text_color(color);
@@ -151,10 +175,11 @@ impl Common {
         if let Some(weight) = self.weight {
             el = el.font_weight(weight.token(t));
         }
+        // Upstream `text-align: start` and `end`, which follow the direction.
         el = match self.justify {
-            Justify::Start => el.text_left(),
+            Justify::Start => el.text_start(dir),
             Justify::Center => el.text_center(),
-            Justify::End => el.text_right(),
+            Justify::End => el.text_end(dir),
         };
         if self.text_wrap == TextWrap::Nowrap {
             el = el.whitespace_nowrap();
@@ -409,7 +434,7 @@ impl Text {
         cx: &mut App,
     ) {
         let theme = current(window, cx);
-        let root = self.root(&theme);
+        let root = self.root_in(&theme, rustryx_i18n::use_direction(cx));
         self.common.inline(root, flow, window, cx);
     }
 }
@@ -430,6 +455,11 @@ impl Text {
     /// The styled root, before content: defaults, then theme rules, then the
     /// caller's style. Kept apart from `render` so tests can inspect it.
     pub(crate) fn root(&self, theme: &ResolvedTheme) -> Div {
+        self.root_in(theme, rustryx_i18n::Direction::Ltr)
+    }
+
+    /// [`Self::root`] in `dir`: `justify`'s start and end follow it.
+    pub(crate) fn root_in(&self, theme: &ResolvedTheme, dir: rustryx_i18n::Direction) -> Div {
         let t = theme.tokens();
         let mut el = div();
         if let Some(style) = self.text_type.tokens(t) {
@@ -454,7 +484,7 @@ impl Text {
         } else {
             TextColor::Primary
         };
-        el = self.common.apply(el, default_color, theme);
+        el = self.common.apply(el, default_color, theme, dir);
 
         let color = self.common.color.unwrap_or(default_color);
         let mut props = vec![("type", self.text_type.as_str()), ("color", color.as_str())];
@@ -475,7 +505,7 @@ impl Text {
 impl RenderOnce for Text {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
-        let mut el = self.root(&theme);
+        let mut el = self.root_in(&theme, rustryx_i18n::use_direction(cx));
         let trim = self.common.text_box_trim(&mut el, window);
         let (el, measured) = self.common.measure_truncation(el, window, cx);
         let (text, placement) = (self.common.text.clone(), self.common.truncate_tooltip);

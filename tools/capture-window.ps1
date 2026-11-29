@@ -3,20 +3,26 @@
 #   [-WaitSeconds 6] [-EnvName GALLERY_THEME -EnvValue butter]
 #
 # The capture reads the window's own content (see capture-common.ps1), so it
-# works even if the window opens behind others.
+# works even if the window opens behind others. By default the app runs
+# headless (GALLERY_HEADLESS=1): its window opens off every display, never
+# takes focus and stays out of the taskbar, so nothing appears on screen.
+# Pass -Visible to open it normally.
 
 param(
     [Parameter(Mandatory = $true)][string]$Exe,
     [Parameter(Mandatory = $true)][string]$Out,
     [int]$WaitSeconds = 6,
     [string]$EnvName = "",
-    [string]$EnvValue = ""
+    [string]$EnvValue = "",
+    [switch]$Visible
 )
 
 . (Join-Path $PSScriptRoot "capture-common.ps1")
 
 if ($EnvName -ne "") { [Environment]::SetEnvironmentVariable($EnvName, $EnvValue, "Process") }
-$p = Start-Process -FilePath $Exe -PassThru
+if (-not $Visible) { [Environment]::SetEnvironmentVariable("GALLERY_HEADLESS", "1", "Process") }
+# Hidden: the gallery is a console program, and a visible console window would take focus.
+$p = Start-Process -FilePath $Exe -PassThru -WindowStyle Hidden
 $hwnd = Wait-RustryxWindow $p.Id $WaitSeconds
 if ($hwnd -eq [IntPtr]::Zero) {
     $p.Refresh()

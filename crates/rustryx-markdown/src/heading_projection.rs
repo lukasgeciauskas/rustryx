@@ -16,7 +16,9 @@ use crate::slug::{slugify, unique_slug};
 /// Upstream `OutlineItem`: one heading of a document's outline.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct OutlineItem {
+    /// The heading's anchor id.
     pub id: String,
+    /// Its text.
     pub label: String,
     /// The heading's depth, 1 to 6.
     pub level: u8,
@@ -25,6 +27,7 @@ pub struct OutlineItem {
 /// An identified heading of a [`MarkdownHeadingProjection`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectedHeading {
+    /// The heading's anchor id.
     pub id: String,
     /// Its plain text, trimmed.
     pub label: String,

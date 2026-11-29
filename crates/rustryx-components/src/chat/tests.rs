@@ -329,3 +329,38 @@ fn the_log_is_a_live_container_for_what_renders_inside_it(cx: &mut TestAppContex
     assert_eq!(*inside.borrow(), Some(true));
     assert_eq!(*outside.borrow(), Some(false));
 }
+
+/// An idle layout (nothing streaming, no keyboard, no motion) asks for no frames: a
+/// redraw loop would spend the CPU on every frame while nothing changes.
+#[gpui::test]
+fn an_idle_chat_layout_draws_no_frames(cx: &mut TestAppContext) {
+    use std::cell::Cell;
+    let paints = Rc::new(Cell::new(0usize));
+    let counter = paints.clone();
+    let cx = host(cx, move || {
+        let counter = counter.clone();
+        div()
+            .w(px(600.))
+            .h(px(400.))
+            .flex()
+            .flex_col()
+            .child(ChatLayout::new("chat", div().h(px(40.))).child(messages(3)))
+            .child(
+                gpui::canvas(
+                    |_, _, _| {},
+                    move |_, _, _, _| counter.set(counter.get() + 1),
+                )
+                .size(px(1.)),
+            )
+            .into_any_element()
+    });
+    settle(cx);
+    let before = paints.get();
+    for _ in 0..20 {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(100));
+        cx.run_until_parked();
+    }
+    let drawn = paints.get() - before;
+    assert!(drawn <= 1, "{drawn} frames drawn while idle");
+}

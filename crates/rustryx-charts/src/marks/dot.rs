@@ -20,6 +20,7 @@ use crate::utils::x_pixel;
 /// A dot series' options (upstream `DotOptions`).
 #[derive(Clone, Debug, Default)]
 pub struct DotOptions {
+    /// Upstream `color`: one color or one per row; a palette color when unset.
     pub color: Option<ColorAccessor>,
     /// 4 by default.
     pub radius: Option<f64>,
@@ -27,34 +28,41 @@ pub struct DotOptions {
     pub opacity: Option<f64>,
     /// Spread points that land on one x side by side, centered on it.
     pub dodge: bool,
+    /// Upstream `label`: the series' name in the legend and tooltip.
     pub label: Option<SharedString>,
 }
 
 impl DotOptions {
+    /// The defaults, as upstream's.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Sets `color`.
     pub fn color(mut self, color: impl Into<ColorAccessor>) -> Self {
         self.color = Some(color.into());
         self
     }
 
+    /// Sets `radius`: each dot's radius, in pixels.
     pub fn radius(mut self, radius: f64) -> Self {
         self.radius = Some(radius);
         self
     }
 
+    /// Sets `opacity`, 0 to 1.
     pub fn opacity(mut self, opacity: f64) -> Self {
         self.opacity = Some(opacity);
         self
     }
 
+    /// Sets `dodge`: dots sharing an x spread apart.
     pub fn dodge(mut self, dodge: bool) -> Self {
         self.dodge = dodge;
         self
     }
 
+    /// Sets `label`: the series' name in the legend and tooltip.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self

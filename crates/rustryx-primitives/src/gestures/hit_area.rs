@@ -10,13 +10,18 @@
 /// A rect in window px.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct HitRect {
+    /// The left edge.
     pub left: f32,
+    /// The top edge.
     pub top: f32,
+    /// The right edge.
     pub right: f32,
+    /// The bottom edge.
     pub bottom: f32,
 }
 
 impl HitRect {
+    /// A rectangle from its edges.
     pub fn new(left: f32, top: f32, right: f32, bottom: f32) -> Self {
         HitRect {
             left,
@@ -70,9 +75,13 @@ impl HitRect {
 /// How far a hit area extends past its target on each side, px.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct HitInsets {
+    /// Extra reach above.
     pub top: f32,
+    /// Extra reach on the right.
     pub right: f32,
+    /// Extra reach below.
     pub bottom: f32,
+    /// Extra reach on the left.
     pub left: f32,
 }
 

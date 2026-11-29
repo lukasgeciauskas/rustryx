@@ -32,7 +32,9 @@ use rustryx_primitives::gestures::{
 /// Upstream `axis`: the one axis a drag may move along.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PanAxis {
+    /// Horizontal: the drag moves along x only.
     X,
+    /// Vertical: the drag moves along y only.
     Y,
 }
 
@@ -60,6 +62,7 @@ impl PanState {
         }
     }
 
+    /// The upstream name of the state: `began`, `changed`, `ended` or `cancelled`.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Began => "began",
@@ -73,8 +76,11 @@ impl PanState {
 /// Upstream `PanInput` (internal): what drives a drag.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PanInput {
+    /// A finger.
     Touch,
+    /// A mouse.
     Mouse,
+    /// A pen.
     Pen,
     /// A trackpad's scroll.
     Scroll,
@@ -83,6 +89,7 @@ pub enum PanInput {
 /// Upstream `PanGestureEvent`: one report of a drag.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PanGestureEvent {
+    /// Where the drag is.
     pub state: PanState,
     /// Movement since the drag began, px. The travel the drag needed to begin is not part
     /// of it, so an element that follows it does not jump.

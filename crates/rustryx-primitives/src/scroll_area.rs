@@ -24,14 +24,17 @@ pub enum ScrollAxis {
 }
 
 impl ScrollAxis {
+    /// Whether it scrolls sideways.
     pub fn inline(self) -> bool {
         matches!(self, ScrollAxis::Inline | ScrollAxis::Both)
     }
 
+    /// Whether it scrolls vertically.
     pub fn block(self) -> bool {
         matches!(self, ScrollAxis::Block | ScrollAxis::Both)
     }
 
+    /// Upstream's value for the axis.
     pub fn as_str(self) -> &'static str {
         match self {
             ScrollAxis::Inline => "inline",
@@ -57,7 +60,9 @@ pub enum ScrollOverscroll {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ScrollStickyContainment {
     #[default]
+    /// Only while the area scrolls.
     WhenScrollable,
+    /// Always.
     Always,
 }
 
@@ -65,7 +70,9 @@ pub enum ScrollStickyContainment {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ScrollRole {
     #[default]
+    /// A group.
     Group,
+    /// A region.
     Region,
 }
 
@@ -76,13 +83,17 @@ pub enum ScrollKeyboardAccess {
     Content,
     /// A named viewport that joins the tab order while it scrolls.
     Viewport {
+        /// The area's accessible label.
         label: SharedString,
+        /// Its role.
         role: ScrollRole,
     },
     /// As `Viewport`; upstream also hands forward Tab entry to a lone leading
     /// button or link, which GPUI cannot recognise (KNOWN_ISSUES).
     ContentOrViewport {
+        /// The area's accessible label.
         label: SharedString,
+        /// Its role.
         role: ScrollRole,
     },
 }
@@ -92,7 +103,9 @@ pub enum ScrollKeyboardAccess {
 pub struct ScrollAxisState {
     /// More than a pixel of content past the viewport on a requested axis.
     pub is_scrollable: bool,
+    /// Whether it is scrolled to the start.
     pub at_start: bool,
+    /// Whether it is scrolled to the end.
     pub at_end: bool,
 }
 
@@ -109,7 +122,9 @@ impl Default for ScrollAxisState {
 /// Upstream `ScrollableAreaState`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ScrollableAreaState {
+    /// The sideways axis.
     pub inline: ScrollAxisState,
+    /// The vertical axis.
     pub block: ScrollAxisState,
 }
 
@@ -123,13 +138,18 @@ impl ScrollableAreaState {
 /// Upstream `UseScrollableAreaOptions`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UseScrollableAreaOptions {
+    /// Which axes scroll.
     pub axis: ScrollAxis,
+    /// How the keyboard reaches it.
     pub keyboard_access: ScrollKeyboardAccess,
+    /// How overscroll chains.
     pub overscroll: ScrollOverscroll,
+    /// When sticky content is contained.
     pub sticky_containment: ScrollStickyContainment,
 }
 
 impl UseScrollableAreaOptions {
+    /// Options for `axis` and `keyboard_access`, with upstream's other defaults.
     pub fn new(axis: ScrollAxis, keyboard_access: ScrollKeyboardAccess) -> Self {
         UseScrollableAreaOptions {
             axis,
@@ -259,10 +279,12 @@ pub fn use_scrollable_area(
 }
 
 impl ScrollableArea {
+    /// The area's scroll handle.
     pub fn scroll_handle(&self) -> &ScrollHandle {
         &self.handle
     }
 
+    /// Its focus handle.
     pub fn focus_handle(&self) -> &FocusHandle {
         &self.focus
     }

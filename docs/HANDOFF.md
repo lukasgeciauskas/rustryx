@@ -5,26 +5,31 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-11-28, during M15: stages 1 (page templates, part one) and 2 (the system's settings) done._
+_Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned milestone is done._
 
 ## State
 
 - **Milestones done:** M0, M1, M1.5, M2, M3, M4, M5, M6, M7, M8, M9, M10, M11, macOS
-  support (a first-class platform), M12, M13 and M14. Details and dates are in
+  support (a first-class platform), M12, M13, M14 and M15: every milestone of the plan. Details and dates are in
   [`PLAN.md`](PLAN.md); each milestone's notes list what was pulled forward,
   invented or carried.
-- **Parity:** core 110/110, charts 6/6, lab 47/47, richtext 4/4, page templates 47/58 (`cargo run -q -p rustryx-cli -- parity`,
+- **Parity:** core 110/110, charts 6/6, lab 47/47, richtext 4/4, page templates 58/58 (`cargo run -q -p rustryx-cli -- parity`,
   which counts each package).
-- **Last commits on `main`:** M14's stages: `rustryx-richtext`'s headless layers (the Lexical
-  engine, the lossless Markdown round trip, the drawing layer), RichTextEditor and
-  RichTextView, then the toolbar, the auto-link plugin and the close. CI runs on
+- **Last commits on `main`:** M15's stages: the page templates, the system's accessibility
+  settings, then the templates' last part, the component audit (forced colors, reduced motion,
+  right to left), rustdoc everywhere and the close. CI runs on
   ubuntu, windows, macos and wasm for each push; check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `769561f35b2eefa2fe86cd970fad7b4c1a9ea36f` (patches R1, R3 and R5 to R24, with R3's Metal path and
+  `50dc966593cfee3e248dc2062b713a942e04f3e3` (patches R1, R3 and R5 to R25, with R3's Metal path and
   R16's macOS picker; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
+- **Captures are headless:** `tools/capture-window.ps1` runs the gallery with
+  `GALLERY_HEADLESS=1`: its console window starts hidden and its window opens off every
+  display as a tool window that never takes focus (`WindowOptions::offscreen`). The owner
+  plays full-screen games while sessions run: never launch the gallery or another windowed
+  program any other way, and tell helpers the same.
 - **Repository:** https://github.com/lukasgeciauskas/rustryx, public (made public for
   unlimited Actions minutes).
   Upstream Astryx (the specification) is at `../Astryx`.
@@ -50,7 +55,7 @@ _Last updated: 2026-11-28, during M15: stages 1 (page templates, part one) and 2
   don't leave stale "lands in Mx" notes behind (grep for them before closing a
   milestone).
 - **Permissions.** Ask before installing software or accepting any agreement.
-  Don't capture other apps' windows; only the gallery.
+  Don't capture other apps' windows; only the gallery, and only headless (above).
 - **Privacy.** The owner's email never goes to an outside service.
 - **Publish the gallery after each milestone.** Once a milestone is closed and its CI is
   green, run `cargo xtask deploy --scope lamit`: it builds the browser gallery in release
@@ -259,14 +264,33 @@ time:
   exceptions (look for `panicked at`), samples `requestAnimationFrame` intervals for a few
   seconds, and saves a screenshot. Gallery URLs take `?page=<title>` (spaces as `%20`).
 
-## Next: M15 RTL, high contrast, polish
+## Lessons from M15
 
-M14 (Rich text) is done: `rustryx-richtext` ports `@astryxdesign/richtext` (RichTextEditor,
-RichTextEditorToolbar, RichTextEditorAutoLinkPlugin, RichTextView) on a headless port of
-Lexical, with the lossless Markdown round trip. M15: right-to-left mirroring everywhere,
-Windows high contrast and macOS Increase Contrast, the reduced-motion audit with the
-system's Reduce Motion read natively, theme adaptation rules conditioned on contrast or
-reduced motion, the 58 page templates (in progress: `apps/gallery/src/templates`, the
-template icons through `tools/export` and codegen, `rustryx template`), the theme
-showcase, rustdoc on every public item, the README, and what KNOWN_ISSUES and the table
-above carry.
+- **Forced colors belong in the renderer.** A browser recolors by CSS property, so a theme-token
+  remap cannot reproduce it (one token colors both backgrounds and text). Fork patch R25
+  recolors at paint time by property and forced-color role, with `forced-color-adjust`;
+  components set roles and port upstream's explicit `@media (forced-colors: active)` rules.
+- **Right to left is explicit in GPUI.** Elements and taffy have no direction: mirror rows
+  with `flex_row_logical` (call it before `.inline_flex()`, which it would reset), use
+  `JustifyContent::FlexStart`/`FlexEnd` in a reversed row (`justify_start` does not flip),
+  set `text_direction(Rtl)` on scrollers, and test with `GALLERY_DIR=rtl`.
+- **A live clock read twice never agrees with itself.** A motion engine's settle check that
+  read the clock twice asked for a frame on every frame at rest; compare against one read.
+  One animating element redraws the whole window, so idle pages must be truly idle: the
+  scene-animated Spinner and StatusDot avoid full redraws.
+- **The browser probe passes its URL encoded.** Chrome's `/json/new?<url>` endpoint cuts an
+  unencoded URL at its first `&`, so a probe silently dropped `section`, `mode` and
+  `scroll`; encode it (`encodeURIComponent`), or the wrong page is measured.
+- **When new helpers cannot be started** (Claude Code's auto-mode check refused Agent calls
+  several times even after the owner approved), finished helpers can be resumed with
+  SendMessage, keeping their context; a helper near its context limit stops partway, so give
+  long work to a helper with room.
+
+## Next
+
+Every milestone of the plan is done: core 110/110, charts 6/6, lab 47/47, richtext 4/4 and
+58/58 page templates, with right to left, forced colors, reduced motion and rustdoc
+everywhere. What remains is in the carried table above and in KNOWN_ISSUES: backdrop blur
+(fork patch R2), the Linux media engine (waiting for the owner's decision on GStreamer),
+native pickers on Linux, and the GPUI limits KNOWN_ISSUES lists. `docs/MAINTENANCE.md` is
+the monthly Zed and upstream update.

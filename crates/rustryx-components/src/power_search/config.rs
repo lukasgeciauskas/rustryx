@@ -14,26 +14,37 @@ use super::model::{
 /// A field's type in [`create_power_search_config`] (upstream `FieldType`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FieldKind {
+    /// Text: contains, starts with, ends with, is, and their negations.
     String,
+    /// A number: equals, greater than, less than, and their variants.
     Number,
+    /// True or false: is true, is false.
     Boolean,
+    /// A date: before, after, or between two dates.
     Date,
+    /// One value from `enum_values`: is, is not.
     Enum,
+    /// Several values from `enum_values`: any of, none of.
     EnumList,
+    /// A list of strings: any of, none of.
     StringList,
 }
 
 /// One field to build (upstream `FieldDefinition`).
 #[derive(Clone, Debug)]
 pub struct FieldDefinition {
+    /// The field's key, which the rows' values are read by.
     pub key: SharedString,
+    /// Its type, which decides its operators.
     pub kind: FieldKind,
     /// The label; the key without one.
     pub label: Option<SharedString>,
+    /// The choices of an `Enum` or `EnumList` field.
     pub enum_values: Vec<EnumItem>,
 }
 
 impl FieldDefinition {
+    /// A field with this key and type, labeled by its key.
     pub fn new(key: impl Into<SharedString>, kind: FieldKind) -> Self {
         FieldDefinition {
             key: key.into(),
@@ -43,11 +54,13 @@ impl FieldDefinition {
         }
     }
 
+    /// The field's label.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
+    /// The choices of an `Enum` or `EnumList` field.
     pub fn enum_values(mut self, values: impl IntoIterator<Item = EnumItem>) -> Self {
         self.enum_values = values.into_iter().collect();
         self
@@ -157,16 +170,21 @@ fn build_field(def: &FieldDefinition) -> PowerSearchField {
 /// A row's value for one field, for [`PowerSearchConfigured::apply_filters`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum RowValue {
+    /// Text.
     String(SharedString),
+    /// A number.
     Number(f64),
+    /// True or false.
     Boolean(bool),
     /// Unix seconds.
     Date(i64),
+    /// A list of strings.
     Strings(Vec<SharedString>),
 }
 
 /// A row `apply_filters` can read (upstream: a record keyed by field).
 pub trait FilterRow {
+    /// The row's value for `field`, or `None` when it has none.
     fn value(&self, field: &str) -> Option<RowValue>;
 }
 
@@ -180,6 +198,7 @@ impl FilterRow for HashMap<SharedString, RowValue> {
 /// `createPowerSearchConfig`'s result).
 #[derive(Clone, Debug)]
 pub struct PowerSearchConfigured {
+    /// The built configuration.
     pub config: PowerSearchConfig,
 }
 

@@ -19,6 +19,7 @@ use crate::types::{
 /// A bar series' options (upstream `BarOptions`).
 #[derive(Clone, Debug, Default)]
 pub struct BarOptions {
+    /// Upstream `color`: one color or one per row; a palette color when unset.
     pub color: Option<ColorAccessor>,
     /// 1 by default.
     pub opacity: Option<f64>,
@@ -28,39 +29,47 @@ pub struct BarOptions {
     pub stack: Option<SharedString>,
     /// Bars with the same group share the band side by side.
     pub group: Option<SharedString>,
+    /// Upstream `label`: the series' name in the legend and tooltip.
     pub label: Option<SharedString>,
 }
 
 impl BarOptions {
+    /// The defaults, as upstream's.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Sets `color`.
     pub fn color(mut self, color: impl Into<ColorAccessor>) -> Self {
         self.color = Some(color.into());
         self
     }
 
+    /// Sets `opacity`, 0 to 1.
     pub fn opacity(mut self, opacity: f64) -> Self {
         self.opacity = Some(opacity);
         self
     }
 
+    /// Sets `radius`: the bars' corner radius, in pixels.
     pub fn radius(mut self, radius: f64) -> Self {
         self.radius = Some(radius);
         self
     }
 
+    /// Sets `stack`: series with the same stack id stack on each other.
     pub fn stack(mut self, stack: impl Into<SharedString>) -> Self {
         self.stack = Some(stack.into());
         self
     }
 
+    /// Sets `group`: bars with the same group id sit side by side.
     pub fn group(mut self, group: impl Into<SharedString>) -> Self {
         self.group = Some(group.into());
         self
     }
 
+    /// Sets `label`: the series' name in the legend and tooltip.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self

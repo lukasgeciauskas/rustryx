@@ -6,8 +6,11 @@ use gpui::SharedString;
 /// One cue: shown from `start` until `end`, in seconds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct VttCue {
+    /// When the cue starts, in seconds.
     pub start: f64,
+    /// When it ends.
     pub end: f64,
+    /// Its text.
     pub text: SharedString,
 }
 

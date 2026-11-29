@@ -15,7 +15,7 @@ use gpui::{
     px,
 };
 use rustryx::components::button::{Button, ButtonVariant, IconButton};
-use rustryx::components::containers::{Card, CardVariant, EmptyState};
+use rustryx::components::containers::{Card, CardVariant, EmptyState, Section};
 use rustryx::components::gestures::{LongPressOptions, use_long_press};
 use rustryx::components::icon::{IconColor, IconSize};
 use rustryx::components::layout::{
@@ -909,31 +909,28 @@ impl Render for KanbanBoard {
                 .with_priority(1),
             )
         });
-        // Upstream `<Section height="100dvh">`: the section's surface around a Layout that
-        // fills it and takes the section's inset as its own edge (a Section here wraps its
-        // children in a box of their own height, so its surface is drawn directly).
+        // Upstream `<Section height="100dvh">` around a Layout that fills it.
         div()
             .size_full()
-            .flex()
-            .flex_col()
-            .bg(t.color.background_surface)
             .relative()
             .when(self.drag.is_some(), |el| el.cursor(CursorStyle::ClosedHand))
             .child(
-                Layout::new()
-                    .height(LayoutHeight::Fill)
-                    .flex_1()
-                    .min_h_0()
-                    .header(
-                        LayoutHeader::new()
-                            .has_divider(true)
-                            .padding(SpacingStep::S4)
-                            .child(toolbar),
-                    )
-                    // Upstream's LayoutContent (padding 0) holds the board at its full height;
-                    // LayoutContent here wraps its children in a box of their own height, so
-                    // the board takes the content slot itself, as the main landmark.
-                    .content(board.role(Role::Main).flex_1().min_h_0()),
+                Section::new().h_full().child(
+                    Layout::new()
+                        .height(LayoutHeight::Fill)
+                        .header(
+                            LayoutHeader::new()
+                                .has_divider(true)
+                                .padding(SpacingStep::S4)
+                                .child(toolbar),
+                        )
+                        .content(
+                            LayoutContent::new("kanban-board-content")
+                                .role(Role::Main)
+                                .padding(SpacingStep::S0)
+                                .child(board.h_full()),
+                        ),
+                ),
             )
             .children(listeners)
             .children(floating)

@@ -39,6 +39,7 @@ pub struct SearchItem {
 }
 
 impl SearchItem {
+    /// An item with this id and label, in no group, with no keywords or data.
     pub fn new(id: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
         SearchItem {
             id: id.into(),
@@ -72,6 +73,7 @@ impl SearchItem {
         self.data.as_ref().and_then(|d| d.downcast_ref())
     }
 
+    /// The words a static source matches besides the label.
     pub fn keyword_list(&self) -> &[SharedString] {
         &self.keywords
     }
@@ -94,7 +96,9 @@ impl Searchable for SearchItem {
 /// A source's answer: now, or later. A failed answer is an empty one
 /// (upstream FR10).
 pub enum SearchAnswer<T> {
+    /// The results, now.
     Ready(Vec<T>),
+    /// The results, once the task finishes.
     Pending(Task<anyhow::Result<Vec<T>>>),
 }
 
@@ -104,12 +108,12 @@ impl<T> From<Vec<T>> for SearchAnswer<T> {
     }
 }
 
+type UpdateFn<T> = Rc<dyn Fn(Vec<T>, &mut App)>;
+
 /// Per-search context, upstream `SearchContext`: show a list before the
 /// answer settles. The first list shown for a query may replace the rows;
 /// later ones keep the rows already shown, in order, and add new ones after
 /// them. Calls for a query no longer current are ignored.
-type UpdateFn<T> = Rc<dyn Fn(Vec<T>, &mut App)>;
-
 pub struct SearchContext<T> {
     update: UpdateFn<T>,
 }

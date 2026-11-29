@@ -12,23 +12,35 @@ use super::{MediaBackend, MediaError, MediaEventKind, MediaFrame, MediaSource};
 /// What a [`FakeMediaBackend`] reports.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FakeMediaState {
+    /// Whether playback is paused.
     pub paused: bool,
+    /// Whether it reached the end.
     pub ended: bool,
+    /// The position, in seconds.
     pub current_time: f64,
+    /// The duration, in seconds.
     pub duration: f64,
+    /// The ranges loaded.
     pub buffered: Vec<Range<f64>>,
+    /// The volume, 0 to 1.
     pub volume: f64,
+    /// Whether it is muted.
     pub muted: bool,
+    /// The playback rate.
     pub playback_rate: f64,
+    /// The error, if any.
     pub error: Option<MediaError>,
+    /// The video's size, if known.
     pub video_size: Option<Size<u32>>,
     /// Whether `play()` is accepted.
     pub accepts_play: bool,
+    /// Whether the volume can be set (iOS cannot).
     pub can_set_volume: bool,
     /// How many times the element asked whether the volume can be set.
     pub volume_probes: usize,
     /// The sources loaded, in order.
     pub loads: Vec<MediaSource>,
+    /// The events fired, in order.
     pub events: Vec<MediaEventKind>,
 }
 

@@ -14,8 +14,11 @@ use crate::grammar::{CodeLanguageInput, FlatToken, GrammarDef, Painter, builtin}
 /// Upstream `SyntaxToken`: a painted span, in bytes from its line's start.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SyntaxToken {
+    /// The token's type, a syntax theme slot such as `keyword`.
     pub ty: Cow<'static, str>,
+    /// Its first byte in the line.
     pub start: usize,
+    /// The byte after its last.
     pub end: usize,
 }
 
@@ -204,9 +207,13 @@ pub fn parse_fence_language(info: Option<&str>) -> (String, bool) {
 /// Upstream `DiffLineKind`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DiffLineKind {
+    /// A line starting with `+`.
     Added,
+    /// A line starting with `-`.
     Removed,
+    /// A hunk header (`@@`) or file header.
     Header,
+    /// Any other line.
     Context,
 }
 

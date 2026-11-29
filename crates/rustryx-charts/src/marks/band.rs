@@ -27,6 +27,7 @@ pub struct BandOptions {
 }
 
 impl BandOptions {
+    /// A band between the `upper` and `lower` fields.
     pub fn new(upper: impl Into<SharedString>, lower: impl Into<SharedString>) -> Self {
         BandOptions {
             upper: upper.into(),
@@ -36,11 +37,13 @@ impl BandOptions {
         }
     }
 
+    /// Sets `color`.
     pub fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
     }
 
+    /// Sets `opacity`, 0 to 1.
     pub fn opacity(mut self, opacity: f64) -> Self {
         self.opacity = Some(opacity);
         self

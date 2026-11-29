@@ -137,3 +137,80 @@ fn shift_and_the_wheel_scroll_sideways(cx: &mut TestAppContext) {
     settle(cx);
     assert!(at(cx) > 0.);
 }
+
+/// The row of `row`, laid out right to left.
+fn rtl_row(
+    cx: &mut TestAppContext,
+    build: impl Fn(Carousel) -> Carousel + 'static,
+) -> &mut VisualTestContext {
+    cx.update(|cx| {
+        rustryx_i18n::set_i18n(
+            rustryx_i18n::I18n::new("en").dir(rustryx_i18n::Direction::Rtl),
+            cx,
+        )
+    });
+    row(cx, build)
+}
+
+/// How far a right-to-left row has scrolled from its start, the right edge.
+fn rtl_at(cx: &mut VisualTestContext) -> f32 {
+    let port = cx.debug_bounds("c-scroller").unwrap();
+    let first = cx.debug_bounds("c-item-0").unwrap();
+    f32::from(first.right() - port.right())
+}
+
+#[gpui::test]
+fn right_to_left_the_row_starts_at_the_right_edge_with_its_first_slide(cx: &mut TestAppContext) {
+    let cx = rtl_row(cx, |c| c);
+    settle(cx);
+    assert_eq!(rtl_at(cx), 0., "the first slide's right edge is the row's");
+    let first = cx.debug_bounds("c-item-0").unwrap();
+    let second = cx.debug_bounds("c-item-1").unwrap();
+    assert!(
+        second.right() <= first.left(),
+        "the second slide is to the first's left"
+    );
+    assert!(
+        cx.debug_bounds("c-prev").is_none(),
+        "nothing before the start"
+    );
+    let port = cx.debug_bounds("c-scroller").unwrap();
+    let next = cx.debug_bounds("c-next").unwrap();
+    assert!(
+        next.center().x < port.center().x,
+        "the button toward the end sits on the left"
+    );
+}
+
+#[gpui::test]
+fn right_to_left_next_steps_about_a_view_toward_the_left(cx: &mut TestAppContext) {
+    let cx = rtl_row(cx, |c| c);
+    settle(cx);
+    click(cx, "c-next");
+    wait(cx, 400);
+    assert_eq!(rtl_at(cx), 300., "a view less half an item, toward the end");
+    let port = cx.debug_bounds("c-scroller").unwrap();
+    let prev = cx.debug_bounds("c-prev").unwrap();
+    assert!(
+        prev.center().x > port.center().x,
+        "the button toward the start sits on the right"
+    );
+}
+
+#[gpui::test]
+fn right_to_left_scroll_to_brings_a_slide_to_the_start_edge(cx: &mut TestAppContext) {
+    let handle = CarouselHandle::new();
+    let cx = rtl_row(cx, {
+        let handle = handle.clone();
+        move |c| c.handle(handle.clone())
+    });
+    settle(cx);
+    cx.update(|window, cx| handle.scroll_to(9, window, cx));
+    wait(cx, 400);
+    assert_eq!(rtl_at(cx), 650., "the row's end, its left edge");
+    let port = cx.debug_bounds("c-scroller").unwrap();
+    let last = cx.debug_bounds("c-item-9").unwrap();
+    assert_eq!(last.left(), port.left());
+    assert!(handle.can_scroll_prev());
+    assert!(!handle.can_scroll_next());
+}

@@ -24,6 +24,7 @@ const PICTURE_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="
 /// Upstream `showRemoveOn`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ShowRemoveOn {
+    /// Always shown.
     Always,
     /// On hover or focus. The default.
     #[default]
@@ -48,6 +49,7 @@ pub struct Thumbnail {
 }
 
 impl Thumbnail {
+    /// A thumbnail with this element id and no image: the placeholder glyph.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Thumbnail {
             id: id.into(),
@@ -201,6 +203,10 @@ impl RenderOnce for Thumbnail {
         el.style().refine(&self.style);
         theme.refine(el.style(), "thumbnail", &[], None);
 
+        // A pressable thumbnail is a <button>: the platform's button in forced colors.
+        let el = el.when(self.on_click.is_some(), |el| {
+            el.forced_color_role(gpui::ForcedColorRole::Button)
+        });
         let el = el.role(if self.on_click.is_some() {
             Role::Button
         } else {
@@ -274,6 +280,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Thumbnail`: its upstream props mapped to the Rust API, and its example.
 pub const THUMBNAIL_DOC: ComponentDoc = ComponentDoc {
     name: "Thumbnail",
     rust_type: "rustryx::components::media::Thumbnail",

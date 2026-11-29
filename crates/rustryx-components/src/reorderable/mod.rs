@@ -83,14 +83,21 @@ pub struct ReorderableLabels {
     pub unnamed_item: Option<SharedString>,
     /// `{label}`.
     pub handle: Option<SharedString>,
+    /// The handle's action, named with it.
     pub handle_verb: Option<SharedString>,
     /// `{position}`.
     pub unnamed_handle: Option<SharedString>,
+    /// The handle's description: how to move the item by pointer and by keyboard.
     pub handle_hint: Option<SharedString>,
+    /// The move-up button's label ("Move up").
     pub move_up: Option<SharedString>,
+    /// The move-down button's label ("Move down").
     pub move_down: Option<SharedString>,
+    /// The move-left button's label ("Move left").
     pub move_left: Option<SharedString>,
+    /// The move-right button's label ("Move right").
     pub move_right: Option<SharedString>,
+    /// The button that ends keyboard moving ("Done").
     pub done: Option<SharedString>,
 }
 
@@ -355,6 +362,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `createReorderable`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const CREATE_REORDERABLE_DOC: ComponentDoc = ComponentDoc {
     name: "createReorderable",
     rust_type: "rustryx::components::reorderable::create_reorderable",

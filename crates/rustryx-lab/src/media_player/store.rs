@@ -14,15 +14,20 @@ use web_time::Instant;
 pub struct MediaTextTrackInfo {
     /// The track's `id`, or `language:label:index` when it has none.
     pub id: SharedString,
+    /// The track's label.
     pub label: SharedString,
+    /// Its language.
     pub language: SharedString,
+    /// Its kind.
     pub kind: MediaTextTrackKind,
 }
 
 /// A text track's `kind`: `'captions'` or `'subtitles'`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MediaTextTrackKind {
+    /// Captions.
     Captions,
+    /// Subtitles.
     Subtitles,
 }
 
@@ -30,7 +35,9 @@ pub enum MediaTextTrackKind {
 /// `MediaError`: 1 aborted, 2 network, 3 decode, 4 source not supported.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MediaPlayerError {
+    /// The media error's code.
     pub code: u16,
+    /// Its message.
     pub message: SharedString,
 }
 
@@ -146,7 +153,10 @@ fn clamp(value: f64, min: f64, max: f64) -> f64 {
 pub enum MediaStoreEvent {
     /// The state changed (upstream's `subscribe` listeners); `previous` is the
     /// state before.
-    Changed { previous: Box<MediaPlayerState> },
+    Changed {
+        /// The state before the change.
+        previous: Box<MediaPlayerState>,
+    },
 }
 
 /// Upstream `readTextTracks`: the caption and subtitle tracks, and the showing one.

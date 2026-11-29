@@ -22,6 +22,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `ScrollableArea`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const SCROLLABLE_AREA_DOC: ComponentDoc = ComponentDoc {
     name: "ScrollableArea",
     rust_type: "rustryx::components::scrollable_area::ScrollableArea",
@@ -52,6 +54,8 @@ pub const SCROLLABLE_AREA_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useScrollableArea`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_SCROLLABLE_AREA_DOC: ComponentDoc = ComponentDoc {
     name: "useScrollableArea",
     rust_type: "rustryx::components::scrollable_area::use_scrollable_area (rustryx_primitives::scroll_area)",

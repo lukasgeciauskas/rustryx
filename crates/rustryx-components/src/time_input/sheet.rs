@@ -12,7 +12,7 @@ use gpui::{
     prelude::*, px,
 };
 use rustryx_i18n::date::{HourFormat, PlainTime, clamp_time, format_locale_time, is_time_in_range};
-use rustryx_i18n::{current as i18n, use_direction};
+use rustryx_i18n::{LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::{ElementSize, control_focus, is_focus_visible, provide, resolve_size};
 use rustryx_theme::{ThemeStyled, current, scope};
 
@@ -161,6 +161,7 @@ pub(super) fn render_sheet(
             .items_center()
             .justify_center()
             .when(!inert, |el| el.cursor_pointer())
+            .forced_color_role(gpui::ForcedColorRole::Button)
             .role(Role::Button)
             .aria_label(i18n.format(
                 "@astryx.timeInput.openPicker",
@@ -301,7 +302,7 @@ pub(super) fn render_sheet(
     let wheel_time = shown.unwrap_or_else(|| PlainTime::now().truncated(input.seconds));
     let touch = rustryx_primitives::coarse_primary_pointer(window, cx);
     let mut wheels = div()
-        .flex()
+        .flex_row_logical(dir)
         .w_full()
         .min_w_0()
         .h(px(crate::wheel::options::PANE_HEIGHT as f32))

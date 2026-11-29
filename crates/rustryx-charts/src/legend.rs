@@ -3,6 +3,7 @@
 use gpui::prelude::*;
 use gpui::{App, Hsla, Role, SharedString, Window, div};
 use rustryx_components::text::{Text, TextType};
+use rustryx_i18n::LogicalStyled;
 
 use crate::swatch::{ChartSwatch, swatch_variant_for};
 
@@ -11,7 +12,9 @@ use crate::types::{SeriesDef, is_utility_mark_type};
 /// One legend entry (upstream `LegendItem`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct LegendItem {
+    /// The series' name.
     pub label: SharedString,
+    /// Its swatch color.
     pub color: Hsla,
     /// The mark type, which picks the swatch (a square for bars, a line otherwise).
     pub kind: Option<SharedString>,
@@ -49,10 +52,14 @@ pub(crate) fn legend_label(i18n: &rustryx_i18n::I18n) -> SharedString {
 /// Where the legend sits (upstream `LegendPosition`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LegendPosition {
+    /// Above the plot.
     Top,
     #[default]
+    /// Below the plot.
     Bottom,
+    /// At the plot's start side.
     Start,
+    /// At the plot's end side.
     End,
 }
 
@@ -60,8 +67,11 @@ pub enum LegendPosition {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LegendAlignment {
     #[default]
+    /// At the start.
     Start,
+    /// Centered.
     Center,
+    /// At the end.
     End,
 }
 
@@ -76,6 +86,7 @@ pub struct ChartLegend {
 }
 
 impl ChartLegend {
+    /// A legend with upstream's defaults: below the plot, centered.
     pub fn new() -> Self {
         Self::default()
     }
@@ -111,14 +122,15 @@ impl RenderOnce for ChartLegend {
         let position = self.position.unwrap_or_default();
         let alignment = self.alignment.unwrap_or_default();
         let vertical = matches!(position, LegendPosition::Start | LegendPosition::End);
+        // Rows run in the reading direction (CSS's flex rows).
+        let dir = rustryx_i18n::use_direction(cx);
         // Labels need not be unique, so each row is keyed by its index too.
         let rows = items.into_iter().enumerate().map(|(i, item)| {
             div()
                 .id(("chart-legend-item", i))
                 .debug_selector(move || format!("chart-legend-item-{i}"))
                 .role(Role::ListItem)
-                .flex()
-                .flex_row()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2)
                 .child(ChartSwatch::new(item.color).variant(swatch_variant_for(item.kind.as_ref())))
@@ -138,12 +150,18 @@ impl RenderOnce for ChartLegend {
                 LegendAlignment::End => list.items_end(),
             }
         } else {
-            let list = list.flex_row().flex_wrap().items_center().gap(t.spacing.s4);
-            match alignment {
-                LegendAlignment::Start => list.justify_start(),
-                LegendAlignment::Center => list.justify_center(),
-                LegendAlignment::End => list.justify_end(),
-            }
+            let mut list = list
+                .flex_row_logical(dir)
+                .flex_wrap()
+                .items_center()
+                .gap(t.spacing.s4);
+            // Start and end along the row, whichever way it runs.
+            list.style().justify_content = Some(match alignment {
+                LegendAlignment::Start => gpui::JustifyContent::FlexStart,
+                LegendAlignment::Center => gpui::JustifyContent::Center,
+                LegendAlignment::End => gpui::JustifyContent::FlexEnd,
+            });
+            list
         };
         list.children(rows).into_any_element()
     }

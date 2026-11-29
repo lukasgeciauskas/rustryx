@@ -64,10 +64,15 @@ impl CircularProgressSize {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum CircularProgressVariant {
     #[default]
+    /// The accent color.
     Accent,
+    /// The success color.
     Success,
+    /// The warning color.
     Warning,
+    /// The error color.
     Error,
+    /// The neutral color.
     Neutral,
     /// A variant a theme adds (upstream's `CircularProgressVariantMap` augmentation):
     /// the theme's `circular-progress-fill` rule for it colors the fill, which has no
@@ -156,11 +161,17 @@ impl ProgressValues {
 /// of its half is hidden, so its antialiased end never leaves a hairline at 6 o'clock.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FillTurns {
+    /// The right half's turn, 0 to 0.5.
     pub right: f64,
+    /// The left half's turn, 0 to 0.5.
     pub left: f64,
+    /// The rounded cap's turn.
     pub cap: f64,
+    /// Whether the right half shows.
     pub right_shown: bool,
+    /// Whether the left half shows.
     pub left_shown: bool,
+    /// Whether the rounded caps show.
     pub caps: bool,
 }
 

@@ -30,12 +30,19 @@ use crate::motion::uikit::gestures::pan as PAN;
 /// Movement that may begin a pan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PanDirection {
+    /// Any direction.
     Any,
+    /// Horizontal only.
     Horizontal,
+    /// Vertical only.
     Vertical,
+    /// Leftward only.
     Left,
+    /// Rightward only.
     Right,
+    /// Upward only.
     Up,
+    /// Downward only.
     Down,
 }
 
@@ -68,13 +75,16 @@ pub type PerPress = Rc<dyn Fn(&GestureTouch) -> f64>;
 /// first touch.
 #[derive(Clone)]
 pub enum Hysteresis {
+    /// A fixed distance, in points.
     Fixed(f64),
+    /// A distance per pointer type.
     PerPress(PerPress),
 }
 
 /// Upstream `PanGestureRecognizerOptions`.
 #[derive(Clone)]
 pub struct PanOptions {
+    /// The options every recognizer takes.
     pub base: RecognizerOptions,
     /// @default 1
     pub minimum_number_of_touches: usize,
@@ -124,19 +134,29 @@ impl PanOptions {
 /// A locked axis.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Axis {
+    /// The x axis.
     X,
+    /// The y axis.
     Y,
 }
 
 /// The pan's behavior.
 pub struct Pan {
+    /// The fewest fingers the pan needs.
     pub minimum_number_of_touches: usize,
+    /// The most fingers it accepts.
     pub maximum_number_of_touches: usize,
+    /// How far the touch must move before the pan begins, in points.
     pub hysteresis: f64,
+    /// The directions it recognizes.
     pub direction: PanDirection,
+    /// How much the movement must favor its axis to count.
     pub axis_ratio: f64,
+    /// Whether it keeps to the axis it began on.
     pub lock_axis: bool,
+    /// Whether it begins only at a scroller's edge.
     pub scroll_edge: bool,
+    /// Whether the first move alone decides.
     pub first_move_decides: bool,
     /// The axis a `lock_axis` pan locked to when it began.
     pub locked_axis: Option<Axis>,
@@ -157,7 +177,9 @@ pub type PanGestureRecognizer = Recognizer<Pan>;
 
 /// A behavior built on the pan (the pan itself, the screen-edge pan).
 pub trait PanLike: RecognizerBehavior {
+    /// The pan's state.
     fn pan(&self) -> &Pan;
+    /// The pan's state, mutably.
     fn pan_mut(&mut self) -> &mut Pan;
 }
 

@@ -7,6 +7,7 @@ use crate::layout::{SpacingStep, Stack};
 use crate::nav::{NavHeadingMenu, NavHeadingMenuItem, NavHeadingMenuSize, NavIcon};
 use crate::text::{Text, TextType};
 
+/// Builds the navigation part examples, which the gallery shows on its Shell page.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let theme = current(window, cx);
     let t = theme.tokens().clone();

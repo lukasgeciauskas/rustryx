@@ -67,6 +67,7 @@ fn chart_of(data: Rc<[Datum]>, series: Vec<SeriesDef>, width: f64) -> ChartConte
             .cloned()
             .zip(result.info.iter().cloned())
             .collect(),
+        sync_id: None,
         handlers: Default::default(),
     }
 }
@@ -645,6 +646,7 @@ fn tooltip_chart(
         ),
         y_scale: LinearScale::new().domain(0., 10.).range(200., 0.),
         y_band_scale: None,
+        sync_id: None,
         resolved: Rc::new(
             resolved
                 .into_iter()

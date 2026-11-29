@@ -26,7 +26,9 @@ use crate::number::{is_invisible, nfkc, to_ascii_digits};
 pub struct PlainTime {
     /// 0 through 23.
     pub hour: u8,
+    /// 0 through 59.
     pub minute: u8,
+    /// 0 through 59.
     pub second: u8,
 }
 
@@ -164,11 +166,14 @@ pub fn set_time_now(now: Option<PlainTime>) {
 /// (`2026-03-21T14:30` or with seconds).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PlainDateTime {
+    /// The date.
     pub date: super::PlainDate,
+    /// The time of day.
     pub time: PlainTime,
 }
 
 impl PlainDateTime {
+    /// The time `time` on `date`.
     pub fn new(date: super::PlainDate, time: PlainTime) -> Self {
         Self { date, time }
     }

@@ -16,9 +16,7 @@ use rustryx_i18n::date::{
     HourFormat, PlainTime, adjust_time, format_locale_time, is_time_in_range, resolve_hour_format,
 };
 use rustryx_i18n::{current as i18n, use_direction};
-use rustryx_primitives::editing::{
-    EditorStyle, FieldSettings, FocusFn, TextEditState, text_editor,
-};
+use rustryx_primitives::editing::{EditorStyle, FieldSettings, FocusFn, TextEditState};
 use rustryx_primitives::{
     ElementSize, Politeness, announce, is_focus_visible, prefers_reduced_motion, provide,
     resolve_size,
@@ -671,19 +669,20 @@ impl RenderOnce for TimeInput {
             reduced_motion: prefers_reduced_motion(cx),
             spelling_color: t.color.error,
         };
-        let mut editor = text_editor("editor", &editor_state, style, cx)
-            .flex_1()
-            .min_w_0()
-            .font_stack(&t.font.family.body)
-            .text_style(&t.text.body)
-            .role(Role::TextInput)
-            .aria_label(name)
-            .aria_value(SharedString::from(display.clone()))
-            .aria_disabled(self.disabled)
-            .aria_busy(busy)
-            .aria_required(crate::field::resolve(self.required, self.optional, cx).required)
-            .aria_invalid(invalid)
-            .aria_placeholder(placeholder);
+        let mut editor =
+            crate::input::control::forced_text_editor("editor", &editor_state, style, cx)
+                .flex_1()
+                .min_w_0()
+                .font_stack(&t.font.family.body)
+                .text_style(&t.text.body)
+                .role(Role::TextInput)
+                .aria_label(name)
+                .aria_value(SharedString::from(display.clone()))
+                .aria_disabled(self.disabled)
+                .aria_busy(busy)
+                .aria_required(crate::field::resolve(self.required, self.optional, cx).required)
+                .aria_invalid(invalid)
+                .aria_placeholder(placeholder);
         if !described.is_empty() {
             editor = editor.aria_description(SharedString::from(described.join(" ")));
         }

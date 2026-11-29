@@ -1,6 +1,7 @@
 //! Upstream lab `MediaPlayer/VideoPlayer.tsx`: a ready-made video player whose
 //! controls float in a frosted bar over the video.
 
+use rustryx_i18n::LogicalStyled;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -268,6 +269,7 @@ fn control_bar(
     window: &mut Window,
     cx: &mut App,
 ) -> (AnyElement, bool) {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = current(window, cx);
     let page = theme.clone();
     let key = element_key(&context.id);
@@ -347,7 +349,7 @@ fn control_bar(
         .left(inset)
         .right(inset)
         .bottom(inset - inset * (1. - shown_amount))
-        .flex()
+        .flex_row_logical(dir)
         .items_center()
         .gap(gap)
         .p(padding)

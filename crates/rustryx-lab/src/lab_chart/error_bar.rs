@@ -55,8 +55,11 @@ pub type Segment = ((f64, f64), (f64, f64));
 /// One error bar: its x, the upper bound's y and the lower's.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ErrorBarGeometry {
+    /// Its x.
     pub x: f64,
+    /// The top end's y.
     pub y_top: f64,
+    /// The bottom end's y.
     pub y_bottom: f64,
 }
 

@@ -22,6 +22,7 @@ use rustryx_components::status::{
 use rustryx_components::text::{Text, TextColor, TextType, TextWeight};
 use rustryx_components::time::{Timestamp, TimestampFormat, TimestampValue};
 use rustryx_i18n::Arg;
+use rustryx_i18n::LogicalStyled;
 use rustryx_primitives::{ElementSize, Politeness, announce};
 
 use super::context::{HistoryState, Scope, scoped};
@@ -173,7 +174,7 @@ pub(crate) fn rail_segment(
     let left = t.spacing.s3.to_pixels(rem) + t.border.width.to_pixels(rem);
     div()
         .absolute()
-        .left(left)
+        .inset_start(rustryx_i18n::use_direction(cx), left)
         .w(t.spacing.s0_5)
         .bg(t.color.border_emphasized)
         .top(if from_avatar { avatar + gap } else { px(0.) })
@@ -194,7 +195,7 @@ pub(crate) fn collapsed_rail(window: &Window, cx: &App) -> AnyElement {
         .absolute()
         .top(avatar + t.spacing.s1.to_pixels(rem))
         .bottom_0()
-        .left(left)
+        .inset_start(rustryx_i18n::use_direction(cx), left)
         .w(t.spacing.s0_5)
         .bg(gpui::linear_gradient(
             180.,
@@ -285,6 +286,7 @@ pub(crate) fn anchor_quote(
     window: &Window,
     cx: &App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = rustryx_theme::current(window, cx);
     let t = theme.tokens();
     let i18n = rustryx_i18n::current(cx);
@@ -292,7 +294,7 @@ pub(crate) fn anchor_quote(
     let color = (!orphaned && !resolved).then_some(highlight);
     let quote = quoted_passage(&anchor.quote, color, window, cx);
     div()
-        .flex()
+        .flex_row_logical(dir)
         .items_center()
         .gap(t.spacing.s2)
         .w_full()
@@ -323,6 +325,7 @@ pub(crate) fn progress_status(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     announce_status(
         ElementId::Name(format!("{id}-progress").into()),
         Some(progress.label.clone()),
@@ -336,8 +339,9 @@ pub(crate) fn progress_status(
     let label = Text::new(progress.label.clone())
         .text_type(TextType::Body)
         .color(TextColor::Secondary);
-    // The light band crosses the label left to right over twice the slow token.
-    let label = if reduced {
+    // The light band crosses the label left to right over twice the slow token; forced
+    // colors drop it, as reduced motion does (the label reads in CanvasText there).
+    let label = if reduced || rustryx_primitives::forced_colors(cx).is_some() {
         label.into_any_element()
     } else {
         let period = t.duration.slow_max.as_secs_f64() * 2.;
@@ -373,7 +377,7 @@ pub(crate) fn progress_status(
             .into_any_element()
     };
     div()
-        .flex()
+        .flex_row_logical(dir)
         .flex_wrap()
         .items_center()
         .gap(t.spacing.s1)
@@ -572,6 +576,7 @@ pub(crate) fn activity_event_row(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let anchor = event_anchor_id(&event.id);
     let selector = format!("comments-event-{}", event.id);
     if let Some(render) = render {
@@ -589,7 +594,7 @@ pub(crate) fn activity_event_row(
         .unwrap_or_else(|| format!("#{anchor}").into());
     let description = (event.actor.is_some() || event.description.is_some()).then(|| {
         div()
-            .flex()
+            .flex_row_logical(dir)
             .flex_wrap()
             .items_center()
             .gap(t.spacing.s1)
@@ -617,11 +622,11 @@ pub(crate) fn activity_event_row(
     .href(href)
     .child(time);
     div()
-        .flex()
+        .flex_row_logical(rustryx_i18n::use_direction(cx))
         .items_start()
         .gap(t.spacing.s2)
         .w_full()
-        .pl(t.spacing.s3)
+        .padding_start(rustryx_i18n::use_direction(cx), t.spacing.s3)
         .py(t.spacing.s1)
         .debug_selector(move || selector)
         .child(
@@ -760,6 +765,7 @@ fn version_section(
     window: &Window,
     cx: &App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = rustryx_theme::current(window, cx);
     let t = theme.tokens();
     let i18n = rustryx_i18n::current(cx);
@@ -778,7 +784,7 @@ fn version_section(
                 .gap(t.spacing.s1_5)
                 .child(
                     div()
-                        .flex()
+                        .flex_row_logical(dir)
                         .flex_wrap()
                         .items_center()
                         .gap(t.spacing.s1)
@@ -813,6 +819,7 @@ fn version_section(
 }
 
 fn loading_row(index: u32, card: bool, window: &Window, cx: &App) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = rustryx_theme::current(window, cx);
     let t = theme.tokens();
     let rem = window.rem_size();
@@ -826,7 +833,7 @@ fn loading_row(index: u32, card: bool, window: &Window, cx: &App) -> AnyElement 
             .index(index * 7 + n)
     };
     let content = div()
-        .flex()
+        .flex_row_logical(dir)
         .items_start()
         .gap(t.spacing.s2)
         .w_full()
@@ -845,7 +852,7 @@ fn loading_row(index: u32, card: bool, window: &Window, cx: &App) -> AnyElement 
                 .gap(t.spacing.s1)
                 .child(
                     div()
-                        .flex()
+                        .flex_row_logical(dir)
                         .items_center()
                         .gap(t.spacing.s1)
                         .child(bar(
@@ -873,7 +880,7 @@ fn loading_row(index: u32, card: bool, window: &Window, cx: &App) -> AnyElement 
                 )
                 .child(
                     div()
-                        .flex()
+                        .flex_row_logical(dir)
                         .items_center()
                         .gap(t.spacing.s1)
                         .child(bar(
@@ -936,6 +943,7 @@ pub(crate) fn composer_loading_skeleton(
     window: &Window,
     cx: &App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = rustryx_theme::current(window, cx);
     let t = theme.tokens();
     let rem = window.rem_size();
@@ -962,19 +970,23 @@ pub(crate) fn composer_loading_skeleton(
                 )
                 .child(
                     div()
-                        .flex()
+                        .flex_row_logical(dir)
                         .items_center()
                         .justify_between()
                         .w_full()
-                        .child(div().flex().items_center().gap(t.spacing.s0_5).children(
-                            (0..action_count).map(|i| {
-                                Skeleton::new()
-                                    .width(action)
-                                    .height(action)
-                                    .radius(SkeletonRadius::R2)
-                                    .index(23 + i as u32)
-                            }),
-                        ))
+                        .child(
+                            div()
+                                .flex_row_logical(dir)
+                                .items_center()
+                                .gap(t.spacing.s0_5)
+                                .children((0..action_count).map(|i| {
+                                    Skeleton::new()
+                                        .width(action)
+                                        .height(action)
+                                        .radius(SkeletonRadius::R2)
+                                        .index(23 + i as u32)
+                                })),
+                        )
                         .child(
                             Skeleton::new()
                                 .width(action)

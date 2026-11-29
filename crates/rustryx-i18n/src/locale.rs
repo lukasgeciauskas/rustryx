@@ -69,8 +69,11 @@ pub fn locale_chain(tag: &str) -> Vec<String> {
 /// A unit of an elapsed duration, upstream `ElapsedDurationUnit`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DurationUnit {
+    /// Hours.
     Hour,
+    /// Minutes.
     Minute,
+    /// Seconds.
     Second,
 }
 

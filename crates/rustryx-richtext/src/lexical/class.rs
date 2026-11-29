@@ -37,6 +37,7 @@ pub struct DomConversion {
     /// a code block's div (1) and a Google Docs title span (3); a custom
     /// conversion wins over them only with a higher priority.
     pub priority: u8,
+    /// Makes the element's node.
     pub conversion: DomConversionFn,
     /// The element's content is the node's rendering, not more document (a
     /// forChild that returns null): its children's nodes are dropped.

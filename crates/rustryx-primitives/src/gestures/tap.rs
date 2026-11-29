@@ -23,14 +23,19 @@ use crate::motion::uikit::gestures::tap as TAP;
 /// Upstream `TapGestureRecognizerOptions`.
 #[derive(Clone)]
 pub struct TapOptions {
+    /// The options every recognizer takes.
     pub base: RecognizerOptions,
     /// @default 1
     pub number_of_taps_required: u32,
     /// @default 1
     pub number_of_touches_required: usize,
+    /// How far the finger may move and still tap, in points.
     pub allowable_movement: f64,
+    /// The longest pause between taps of a multi-tap, in seconds.
     pub maximum_interval_between_taps: f64,
+    /// How far apart a multi-tap's taps may land, in points.
     pub allowable_separation: f64,
+    /// How long a tap may hold, in seconds.
     pub maximum_tap_duration: f64,
 }
 
@@ -60,11 +65,17 @@ impl TapOptions {
 
 /// The tap's behavior; its settings are public fields.
 pub struct Tap {
+    /// How many taps it needs.
     pub number_of_taps_required: u32,
+    /// How many fingers it needs.
     pub number_of_touches_required: usize,
+    /// How far the finger may move and still tap, in points.
     pub allowable_movement: f64,
+    /// The longest pause between taps of a multi-tap, in seconds.
     pub maximum_interval_between_taps: f64,
+    /// How far apart a multi-tap's taps may land, in points.
     pub allowable_separation: f64,
+    /// How long a tap may hold, in seconds.
     pub maximum_tap_duration: f64,
     tap_count: u32,
     is_tap_in_progress: bool,

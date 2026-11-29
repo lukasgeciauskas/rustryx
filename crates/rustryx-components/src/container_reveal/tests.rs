@@ -25,12 +25,11 @@ struct Row {
 
 impl gpui::RenderOnce for Row {
     fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
-        let reveal = super::reveal::use_container_reveal_with(
+        let reveal = use_container_reveal(
             "row",
             UseContainerRevealOptions {
                 enabled: self.enabled,
             },
-            self.options,
             window,
             cx,
         );
@@ -156,5 +155,44 @@ fn a_hover_delay_waits(cx: &mut TestAppContext) {
     cx.executor()
         .advance_clock(std::time::Duration::from_millis(400));
     settle(cx);
+    assert!(in_flow(cx));
+}
+
+#[derive(gpui::IntoElement)]
+struct RowFromElsewhere;
+
+impl gpui::RenderOnce for RowFromElsewhere {
+    fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+        let reveal = use_container_reveal("row", Default::default(), window, cx);
+        // A row made elsewhere (as a table's row hook receives it) takes the reveal, and
+        // its children come afterwards.
+        let row = div()
+            .id("made-elsewhere")
+            .debug_selector(|| "row".into())
+            .flex()
+            .w(px(200.))
+            .h(px(40.));
+        div().p(px(20.)).child(
+            reveal
+                .apply(row, ContainerRevealOptions::default())
+                .child(div().w(px(100.)).h(px(40.)))
+                .child(
+                    reveal
+                        .content(Default::default())
+                        .debug_selector(|| "content".into())
+                        .w(px(40.))
+                        .h(px(40.)),
+                ),
+        )
+    }
+}
+
+// ContainerReveal can wrap an element it did not make (a table row).
+#[gpui::test]
+fn a_reveal_applies_to_an_element_made_elsewhere(cx: &mut TestAppContext) {
+    let cx = host(cx, || RowFromElsewhere.into_any_element());
+    settle(cx);
+    assert!(!in_flow(cx));
+    hover(cx);
     assert!(in_flow(cx));
 }

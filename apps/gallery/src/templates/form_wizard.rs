@@ -323,12 +323,20 @@ impl FormWizard {
         }
     }
 
-    /// Upstream `goNext`. (Upstream also focuses the first field in error; GPUI's text
-    /// fields expose no focus handle to the page, so focus stays on the button.)
+    /// Upstream `goNext`: a blocked step sends focus to its first field in error, which
+    /// shows that field and makes its message the field's description.
     fn go_next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.mark_attempted(self.step);
         cx.notify();
-        if !self.errors(self.step).is_empty() {
+        if let Some((first, _)) = self.errors(self.step).first() {
+            match *first {
+                "name" => TextInput::focus("form-wizard-name", window, cx),
+                "slug" => TextInput::focus("form-wizard-slug", window, cx),
+                "invites" => TextArea::focus("form-wizard-invites", window, cx),
+                "seats" => NumberInput::focus("form-wizard-seats", window, cx),
+                // The terms checkbox takes no focus request.
+                _ => {}
+            }
             return;
         }
         if self.step == STEPS.len() - 1 {

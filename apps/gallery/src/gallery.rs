@@ -62,6 +62,22 @@ pub fn apply_accessibility_start(
     }
 }
 
+/// Lays the pages out in `direction`: the app's locale with that text direction.
+pub fn set_direction(direction: rustryx::i18n::Direction, cx: &mut App) {
+    let i18n = rustryx::i18n::current(cx).dir(direction);
+    rustryx::i18n::set_i18n(i18n, cx);
+}
+
+/// Applies the start state's direction (`GALLERY_DIR`, in the browser the query's `dir`):
+/// `rtl` or `ltr`.
+pub fn apply_direction_start(direction: Option<&str>, cx: &mut App) {
+    match direction.map(|d| d.trim().to_ascii_lowercase()).as_deref() {
+        Some("rtl") => set_direction(rustryx::i18n::Direction::Rtl, cx),
+        Some("ltr") => set_direction(rustryx::i18n::Direction::Ltr, cx),
+        _ => {}
+    }
+}
+
 /// Core's defaults plus every theme compiled into the gallery.
 pub fn available_themes() -> Vec<Arc<Theme>> {
     let mut themes = vec![Arc::new(Theme::default())];
@@ -135,6 +151,11 @@ impl Gallery {
                 ThemeMode::System => "system",
                 ThemeMode::Light => "light",
                 ThemeMode::Dark => "dark",
+            }
+            .to_string(),
+            dir: match rustryx::i18n::use_direction(cx) {
+                rustryx::i18n::Direction::Rtl => "rtl",
+                rustryx::i18n::Direction::Ltr => "ltr",
             }
             .to_string(),
             contrast: overrides
@@ -261,6 +282,23 @@ impl Render for Gallery {
                         .map(|(_, label, palette)| (Some(Some(palette())), *label)),
                 )
                 .collect();
+        // The text direction pages lay out in, as the app's InternationalizationProvider
+        // sets it, so layers (popovers, dialogs, toasts) follow it too.
+        let direction = rustryx::i18n::use_direction(cx);
+        let direction_chips = [
+            (rustryx::i18n::Direction::Ltr, "LTR"),
+            (rustryx::i18n::Direction::Rtl, "RTL"),
+        ]
+        .map(|(value, label)| {
+            chip(
+                ElementId::Name(format!("dir-{label}").into()),
+                label.into(),
+                direction == value,
+                &resolved,
+                forced.as_ref(),
+            )
+            .on_click(move |_, _, cx| set_direction(value, cx))
+        });
         let forced_chips = forced_choices.into_iter().map(|(value, label)| {
             setting_chip(
                 format!("forced-{label}"),
@@ -333,6 +371,11 @@ impl Render for Gallery {
 
         div()
             .size_full()
+            // Right to left, every scroller's vertical bar runs on the left (R17), and text
+            // starts on the right, as CSS's default `text-align: start` does there.
+            .when(direction.is_rtl(), |d| {
+                d.text_direction(gpui::TextDirection::Rtl).text_right()
+            })
             .flex()
             .flex_col()
             .bg(shell.body)
@@ -341,6 +384,9 @@ impl Render for Gallery {
             .text_style(&t.text.body)
             .child(
                 div()
+                    // The shell paints forced colors itself (ShellColors), as a browser
+                    // forces a page; the page below is forced by GPUI (fork patch R25).
+                    .forced_color_adjust_none()
                     .flex()
                     .flex_wrap()
                     .items_center()
@@ -363,7 +409,10 @@ impl Render for Gallery {
                     .children(motion_chips)
                     .child(div().w(px(16.)))
                     .child(div().text_style(&t.text.label).child("Forced colors"))
-                    .children(forced_chips),
+                    .children(forced_chips)
+                    .child(div().w(px(16.)))
+                    .child(div().text_style(&t.text.label).child("Direction"))
+                    .children(direction_chips),
             )
             .child(
                 div()
@@ -374,6 +423,7 @@ impl Render for Gallery {
                         // The page list scrolls when the window is too short for it.
                         div()
                             .id("pages")
+                            .forced_color_adjust_none()
                             .w(px(200.))
                             .flex_none()
                             .min_h_0()

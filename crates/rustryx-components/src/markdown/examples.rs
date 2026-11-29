@@ -67,6 +67,7 @@ fn main() {
 Character references read as their characters: &copy; &amp; &#x2713;.
 ";
 
+/// Builds the Markdown examples for the gallery.
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     Stack::vertical()

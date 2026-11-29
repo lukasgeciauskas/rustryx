@@ -6,6 +6,7 @@ use gpui::{
     AnyElement, App, IntoElement, Length, ParentElement, RenderOnce, StyleRefinement, Styled,
     Window, div, px, relative,
 };
+use rustryx_i18n::LogicalStyled;
 use rustryx_theme::{ThemeStyled as _, current};
 use smallvec::SmallVec;
 
@@ -22,6 +23,7 @@ pub enum ChatMessageBubbleVariant {
 }
 
 impl ChatMessageBubbleVariant {
+    /// The upstream name of the variant: `filled` or `ghost`.
     pub fn as_str(self) -> &'static str {
         match self {
             ChatMessageBubbleVariant::Filled => "filled",
@@ -34,8 +36,11 @@ impl ChatMessageBubbleVariant {
 /// tighten (FR5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChatBubbleGroup {
+    /// The first bubble of a run: its sender-side bottom corner tightens.
     First,
+    /// A bubble inside a run: both sender-side corners tighten.
     Middle,
+    /// The last bubble of a run: its sender-side top corner tightens.
     Last,
 }
 
@@ -56,6 +61,7 @@ pub struct ChatMessageBubble {
 }
 
 impl ChatMessageBubble {
+    /// An empty filled bubble, alone (not in a run).
     pub fn new() -> Self {
         Self::default()
     }
@@ -190,21 +196,35 @@ impl RenderOnce for ChatMessageBubble {
             if let Some(context) = &context {
                 context.name_row.set(true);
             }
-            let row = div()
-                .flex()
+            let mut row = div()
+                .flex_row_logical(dir)
                 .items_center()
                 .h(t.spacing.s5)
                 .px(meta_pad)
                 .mb(-reduced);
-            let row = if user { row.justify_end() } else { row };
+            // The user's side is the inline end (the row runs in the reading direction).
+            if user {
+                row.style().justify_content = Some(gpui::JustifyContent::FlexEnd);
+            }
             row.child(name)
         });
         let metadata = self.metadata.map(|metadata| {
-            let row = div().px(meta_pad).mt(-reduced);
-            let row = if user { row.flex().justify_end() } else { row };
+            let mut row = div().px(meta_pad).mt(-reduced);
+            if user {
+                row = row.flex_row_logical(dir);
+                row.style().justify_content = Some(gpui::JustifyContent::FlexEnd);
+            }
             row.child(metadata)
         });
-        let alignment = |d: gpui::Div| if user { d.items_end() } else { d.items_start() };
+        // The user's side is the inline end: the left right to left.
+        let at_end = user != dir.is_rtl();
+        let alignment = |d: gpui::Div| {
+            if at_end {
+                d.items_end()
+            } else {
+                d.items_start()
+            }
+        };
         alignment(div().flex().flex_col().w_full().min_w_0())
             .children(name)
             .child(el.children(self.children))

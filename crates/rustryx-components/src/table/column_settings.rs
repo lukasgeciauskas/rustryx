@@ -25,6 +25,7 @@ pub struct ColumnSettingsOption {
 }
 
 impl ColumnSettingsOption {
+    /// A column with this key and picker name, hideable and in no group.
     pub fn new(key: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
         Self {
             key: key.into(),
@@ -53,10 +54,12 @@ type KeysFn = Rc<dyn Fn(Vec<SharedString>, &mut Window, &mut App)>;
 /// plugin's config).
 #[derive(Clone)]
 pub struct ColumnSettingsConfig {
+    /// Every column the picker offers.
     pub columns: Rc<[ColumnSettingsOption]>,
     /// The shown columns, in order.
     pub active_column_keys: Vec<SharedString>,
     on_change: KeysFn,
+    /// The columns a reset restores; every column when unset.
     pub default_column_keys: Option<Vec<SharedString>>,
 }
 
@@ -131,6 +134,7 @@ pub struct ColumnSettingsState {
     /// Ready for [`use_table_column_settings`] (upstream
     /// `columnSettingsConfig`).
     pub config: ColumnSettingsConfig,
+    /// The shown columns, in order.
     pub active_column_keys: Vec<SharedString>,
 }
 
@@ -212,6 +216,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTableColumnSettings`: its upstream params mapped to the Rust API, and
+/// its example.
 pub const USE_TABLE_COLUMN_SETTINGS_DOC: ComponentDoc = ComponentDoc {
     name: "useTableColumnSettings",
     rust_type: "rustryx::components::table::TableColumnSettings",
@@ -230,6 +236,8 @@ pub const USE_TABLE_COLUMN_SETTINGS_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useTableColumnSettingsState`: its upstream params mapped to the Rust API,
+/// and its example.
 pub const USE_TABLE_COLUMN_SETTINGS_STATE_DOC: ComponentDoc = ComponentDoc {
     name: "useTableColumnSettingsState",
     rust_type: "rustryx::components::table::use_table_column_settings_state",

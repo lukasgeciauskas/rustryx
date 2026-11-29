@@ -45,6 +45,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `createPanGesture`: its upstream options mapped to the Rust API, and its
+/// example.
 pub const CREATE_PAN_GESTURE_DOC: ComponentDoc = ComponentDoc {
     name: "createPanGesture",
     rust_type: "rustryx::components::gestures::create_pan_gesture -> PanGesture",
@@ -65,6 +67,8 @@ pub const CREATE_PAN_GESTURE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `usePanGesture`: its upstream options mapped to the Rust API, and its
+/// example.
 pub const USE_PAN_GESTURE_DOC: ComponentDoc = ComponentDoc {
     name: "usePanGesture",
     rust_type: "rustryx::components::gestures::use_pan_gesture -> PanGesture",
@@ -83,6 +87,8 @@ pub const USE_PAN_GESTURE_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useLongPress`: its upstream options mapped to the Rust API, and its
+/// example.
 pub const USE_LONG_PRESS_DOC: ComponentDoc = ComponentDoc {
     name: "useLongPress",
     rust_type: "rustryx::components::gestures::use_long_press -> LongPressHandlers",
@@ -108,6 +114,8 @@ pub const USE_LONG_PRESS_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `useMenuPress`: its upstream options mapped to the Rust API, and its
+/// example.
 pub const USE_MENU_PRESS_DOC: ComponentDoc = ComponentDoc {
     name: "useMenuPress",
     rust_type: "rustryx::components::gestures::menu_press::use_menu_press -> MenuPress",
@@ -157,6 +165,8 @@ pub const USE_MENU_PRESS_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `usePressFeedback`: its upstream options mapped to the Rust API, and its
+/// example.
 pub const USE_PRESS_FEEDBACK_DOC: ComponentDoc = ComponentDoc {
     name: "usePressFeedback",
     rust_type: "rustryx::components::gestures::use_press_feedback -> PressFeedback",

@@ -32,7 +32,6 @@ use gpui::{
 };
 use rustryx_primitives::editing::{
     EditorStyle, FieldSettings, InlineObjects, KeyboardHints, OBJECT, ObjectId, TextEditState,
-    text_editor,
 };
 use rustryx_primitives::{
     EscapeBehavior, LayerAlign, LayerOptions, LayerPosition, Placement, anchored_layer,
@@ -569,6 +568,7 @@ pub struct ChatComposerInputHandle {
 }
 
 impl ChatComposerInputHandle {
+    /// A handle not attached to an input yet; give it to one with `ChatComposerInput::handle`.
     pub fn new() -> Self {
         Self::default()
     }
@@ -697,6 +697,7 @@ pub struct ChatComposerInput {
 }
 
 impl ChatComposerInput {
+    /// An empty composer input with this element id.
     pub fn new(id: impl Into<ElementId>) -> Self {
         ChatComposerInput {
             id: id.into(),
@@ -1058,7 +1059,7 @@ impl RenderOnce for ChatComposerInput {
         let editor_key = format!("{key}-editor");
         let has_triggers = !triggers.is_empty();
         let menu_open = !disabled && menu.is_visible(cx);
-        let mut field = text_editor(
+        let mut field = crate::input::control::forced_text_editor(
             ElementId::Name(editor_key.clone().into()),
             &editor,
             style,
@@ -1109,6 +1110,8 @@ impl RenderOnce for ChatComposerInput {
                         placement: Placement::Above,
                         align: LayerAlign::Start,
                         offset,
+                        // Start-aligned to the trigger in the reading direction.
+                        rtl: rustryx_i18n::use_direction(cx).is_rtl(),
                         ..Default::default()
                     },
                     move |window, cx| hide.hide(window, cx),

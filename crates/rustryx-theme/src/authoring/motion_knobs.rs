@@ -84,7 +84,9 @@ pub struct ThemeMotionKnobs {
 pub struct ResolvedMotionKnobs {
     /// The tempo, within [`TEMPO_RANGE`].
     pub tempo: f64,
+    /// The motion's character.
     pub character: MotionCharacter,
+    /// How the theme meets reduced motion (`system` until upstream ships `always`).
     pub reduced_motion: ThemeReducedMotion,
     /// Whether the theme sets `tempo` itself. A motion scale alone implies a
     /// tempo for its CSS durations only; the animator's springs stay at tempo 1

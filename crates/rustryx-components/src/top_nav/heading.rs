@@ -7,6 +7,7 @@
 //! holding a named menu (FR7); it opens on hover after 150 ms, at once from another open
 //! menu of the nav (FR5), and a choice or Escape closes it (FR8, FR9).
 
+use rustryx_i18n::LogicalStyled;
 use std::any::TypeId;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -55,6 +56,7 @@ pub struct TopNavHeading {
 }
 
 impl TopNavHeading {
+    /// An empty heading with this element id.
     pub fn new(id: impl Into<ElementId>) -> Self {
         TopNavHeading {
             id: id.into(),
@@ -153,6 +155,7 @@ enum Line {
 
 impl RenderOnce for TopNavHeading {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens().clone();
         let rem = window.rem_size();
@@ -185,17 +188,20 @@ impl RenderOnce for TopNavHeading {
                     move || s
                 })
                 .relative()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2)
                 .min_h(t.spacing.s8)
                 .min_w_0()
-                .pl(if self.logo_is_nav_icon {
-                    px(0.)
-                } else {
-                    t.spacing.s2.to_pixels(rem)
-                })
-                .pr(t.spacing.s2)
+                .padding_start(
+                    dir,
+                    if self.logo_is_nav_icon {
+                        px(0.)
+                    } else {
+                        t.spacing.s2.to_pixels(rem)
+                    },
+                )
+                .padding_end(dir, t.spacing.s2)
                 .rounded(t.radius.element)
                 .font_stack(&t.font.family.body)
                 .text_color(t.color.text_primary);
@@ -255,6 +261,7 @@ impl RenderOnce for TopNavHeading {
                         .text_style(&t.text.large)
                         .font_weight(FontWeight::SEMIBOLD)
                         .cursor_pointer()
+                        .forced_color_role(gpui::ForcedColorRole::Link)
                         .role(Role::Link)
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
@@ -291,7 +298,7 @@ impl RenderOnce for TopNavHeading {
                 )
                 .child(
                     div()
-                        .flex()
+                        .flex_row_logical(dir)
                         .items_center()
                         .gap(t.spacing.s1)
                         .min_w_0()
@@ -308,9 +315,14 @@ impl RenderOnce for TopNavHeading {
                         .map(|s| line(s, Line::Sub, self.subheading_href.clone(), links)),
                 )
         };
-        let end = self
-            .header_end_content
-            .map(|c| div().flex().flex_none().items_center().ml_auto().child(c));
+        let end = self.header_end_content.map(|c| {
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .margin_start(dir, gpui::Length::Auto)
+                .child(c)
+        });
 
         // FR2: no heading and no menu: the logo alone, a link when it has an href.
         if heading.is_none() && !has_menu {
@@ -318,6 +330,7 @@ impl RenderOnce for TopNavHeading {
             if let Some(href) = self.heading_href.clone() {
                 let links = links.clone();
                 el = el
+                    .forced_color_role(gpui::ForcedColorRole::Link)
                     .role(Role::Link)
                     .cursor_pointer()
                     .when_some(self.logo_label.clone(), |el, l| el.aria_label(l))
@@ -330,6 +343,7 @@ impl RenderOnce for TopNavHeading {
             let href = self.heading_href.clone().unwrap_or_default();
             let links = links.clone();
             return root(self.id.clone())
+                .forced_color_role(gpui::ForcedColorRole::Link)
                 .role(Role::Link)
                 .cursor_pointer()
                 .when_some(heading.clone(), |el, h| el.aria_label(h))
@@ -350,6 +364,7 @@ impl RenderOnce for TopNavHeading {
                             let links = links.clone();
                             logo_box(logo)
                                 .id(ElementId::Name(format!("{}-logo", self.id).into()))
+                                .forced_color_role(gpui::ForcedColorRole::Link)
                                 .role(Role::Link)
                                 .cursor_pointer()
                                 .when_some(logo_link_label.clone(), |el, l| el.aria_label(l))
@@ -429,6 +444,7 @@ impl RenderOnce for TopNavHeading {
                 .text_color(t.color.icon_secondary)
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover_color))
+                .forced_color_role(gpui::ForcedColorRole::Button)
                 .role(Role::Button)
                 .aria_label(open_label)
                 .aria_expanded(open)
@@ -469,6 +485,7 @@ impl RenderOnce for TopNavHeading {
                 let links = links.clone();
                 logo_box(logo)
                     .id(ElementId::Name(format!("{}-logo", self.id).into()))
+                    .forced_color_role(gpui::ForcedColorRole::Link)
                     .role(Role::Link)
                     .cursor_pointer()
                     .when_some(logo_link_label.clone(), |el, l| el.aria_label(l))
@@ -516,21 +533,25 @@ impl RenderOnce for TopNavHeading {
                 .id(ElementId::Name(
                     format!("{}-popover-heading", self.id).into(),
                 ))
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2)
                 .w_full()
                 .min_h(t.spacing.s8)
-                .pl(if self.logo_is_nav_icon {
-                    px(0.)
-                } else {
-                    t.spacing.s2.to_pixels(rem)
-                })
-                .pr(t.spacing.s2)
+                .padding_start(
+                    dir,
+                    if self.logo_is_nav_icon {
+                        px(0.)
+                    } else {
+                        t.spacing.s2.to_pixels(rem)
+                    },
+                )
+                .padding_end(dir, t.spacing.s2)
                 .mt(t.spacing.s1)
                 .mb(t.spacing.s2)
                 .mx(t.spacing.s1)
                 .cursor_pointer()
+                .forced_color_role(gpui::ForcedColorRole::Button)
                 .role(Role::Button)
                 .aria_label(heading.clone().unwrap_or_default())
                 .on_click(move |_, window, cx| hover.close(window, cx))
@@ -550,7 +571,7 @@ impl RenderOnce for TopNavHeading {
                         }))
                         .child(
                             div()
-                                .flex()
+                                .flex_row_logical(dir)
                                 .items_center()
                                 .gap(t.spacing.s1)
                                 .children(heading.clone().map(|h| {
@@ -595,7 +616,7 @@ impl RenderOnce for TopNavHeading {
             .padding(crate::layout::SpacingStep::S0)
             .min_w(block_size.width + px(16.))
             .mt(-(block_size.height + px(8.)))
-            .ml(px(-8.))
+            .margin_start(dir, px(-8.))
             .content_fn(move |window, cx| {
                 let theme = current(window, cx);
                 let t = theme.tokens().clone();

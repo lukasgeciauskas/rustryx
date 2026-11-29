@@ -24,14 +24,18 @@ pub struct KeyboardCurve {
 /// How the keyboard's cover changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyboardTransitionKind {
+    /// The keyboard appears.
     Show,
+    /// It hides.
     Hide,
+    /// Its height changes.
     Change,
 }
 
 /// One change of the keyboard's cover, as the guide reports it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct KeyboardTransition {
+    /// What the transition is.
     pub kind: KeyboardTransitionKind,
     /// Inset presented at `start`, px.
     pub from: f64,

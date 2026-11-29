@@ -18,9 +18,13 @@ use super::context::{ChartContext, use_chart};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ZoomToolbarPosition {
     #[default]
+    /// The top right corner.
     TopRight,
+    /// The top left corner.
     TopLeft,
+    /// The bottom right corner.
     BottomRight,
+    /// The bottom left corner.
     BottomLeft,
 }
 

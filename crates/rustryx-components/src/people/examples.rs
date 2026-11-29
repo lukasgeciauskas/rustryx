@@ -10,6 +10,7 @@ use crate::people::{
 };
 use crate::text::{Text, TextType};
 
+/// Builds the gallery's People page, which is also the doc example of Avatar and AvatarGroup.
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let row = || {

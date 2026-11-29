@@ -74,8 +74,11 @@ pub enum LeafKind {
 /// One leaf of a drawn paragraph, and its range in the paragraph's text.
 #[derive(Clone, Debug)]
 pub struct Leaf {
+    /// The engine node the leaf draws.
     pub key: NodeKey,
+    /// Its byte range in the paragraph's text.
     pub range: Range<usize>,
+    /// What it is.
     pub kind: LeafKind,
 }
 
@@ -95,10 +98,12 @@ pub struct TextEntry {
     pub id: NodeId,
     /// The element whose inline children it draws.
     pub element: NodeKey,
+    /// Prose or code.
     pub kind: EntryKind,
     /// Its text: text as written, a tab as \t, a line break as \n and an inline
     /// decorator as U+FFFC, as the surface lays it out.
     pub text: String,
+    /// Its leaves, in order.
     pub leaves: Vec<Leaf>,
 }
 
@@ -118,13 +123,16 @@ impl TextEntry {
 /// and a byte offset in its text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct TextPos {
+    /// The paragraph's index in document order.
     pub entry: usize,
+    /// The byte offset in its text.
     pub offset: usize,
 }
 
 /// Where a block that draws no text sits: a rule, an atomic block.
 #[derive(Clone, Copy, Debug)]
 pub struct BlockSlot {
+    /// The block's engine node.
     pub key: NodeKey,
     /// The first paragraph after it (which may be past the last one).
     pub next_entry: usize,
@@ -133,6 +141,7 @@ pub struct BlockSlot {
 /// The map from drawn text back to the engine's nodes. See the module docs.
 #[derive(Clone, Debug, Default)]
 pub struct DocumentMap {
+    /// Every drawn paragraph, in document order.
     pub entries: Vec<TextEntry>,
     by_id: HashMap<NodeId, usize>,
     leaf_of: HashMap<NodeKey, (usize, usize)>,
@@ -342,7 +351,9 @@ pub struct ReconcileOptions {
 /// The display tree and its map.
 #[derive(Clone)]
 pub struct Reconciled {
+    /// The display tree the surface draws.
     pub document: Rc<Document>,
+    /// The map from its text back to the engine's nodes.
     pub map: Rc<DocumentMap>,
 }
 

@@ -76,7 +76,9 @@ pub struct SelectionOverlay {
 /// The selection's look: its color, the caret's.
 #[derive(Clone, Copy, Debug)]
 pub struct SelectionLook {
+    /// The selection highlight.
     pub selection: Hsla,
+    /// The caret.
     pub caret: Hsla,
 }
 

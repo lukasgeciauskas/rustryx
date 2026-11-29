@@ -2,6 +2,7 @@
 //! (upstream lab `Comments/CommentComposer.tsx`): a growing input with typeahead
 //! triggers and image paste, above attach and emoji buttons and Post.
 
+use rustryx_i18n::LogicalStyled;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -48,6 +49,7 @@ pub(crate) fn agent_command_trigger(
     agents: &[CommentAgentCommand],
     cx: &App,
 ) -> Option<ChatComposerTrigger> {
+    let dir = rustryx_i18n::use_direction(cx);
     if agents.is_empty() {
         return None;
     }
@@ -90,7 +92,7 @@ pub(crate) fn agent_command_trigger(
                 avatar = avatar.src(logo.clone());
             }
             div()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(px(8.))
                 .child(avatar)
@@ -372,6 +374,7 @@ impl RenderOnce for ComposerElement {
 }
 
 fn render_composer(props: ComposerBase, window: &mut Window, cx: &mut App) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = rustryx_theme::current(window, cx);
     let t = theme.tokens();
     let i18n = rustryx_i18n::current(cx);
@@ -501,7 +504,7 @@ fn render_composer(props: ComposerBase, window: &mut Window, cx: &mut App) -> An
                 .rounded(t.radius.inner)
                 .child(
                     div()
-                        .flex()
+                        .flex_row_logical(dir)
                         .items_start()
                         .gap(t.spacing.s1)
                         .w_full()
@@ -625,7 +628,7 @@ fn render_composer(props: ComposerBase, window: &mut Window, cx: &mut App) -> An
             popover
         });
         let footer = div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s0_5)
             .children(attach.map(|b| {
@@ -683,7 +686,7 @@ fn render_composer(props: ComposerBase, window: &mut Window, cx: &mut App) -> An
         .flatten()
         .map(|label| {
             div()
-                .flex()
+                .flex_row_logical(dir)
                 .flex_wrap()
                 .items_center()
                 .gap(t.spacing.s1)
@@ -694,7 +697,7 @@ fn render_composer(props: ComposerBase, window: &mut Window, cx: &mut App) -> An
                 )
                 .children(props.on_cancel.clone().map(|cancel| {
                     div()
-                        .flex()
+                        .flex_row_logical(dir)
                         .items_center()
                         .gap(t.spacing.s1)
                         .child(separator(TextType::Supporting))

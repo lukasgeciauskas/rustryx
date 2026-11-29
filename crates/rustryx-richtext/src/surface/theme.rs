@@ -171,7 +171,9 @@ pub struct ChipLook {
     pub padding_x: Pixels,
     /// The block padding above and below (zero by default).
     pub padding_y: Pixels,
+    /// The chip's corner radius.
     pub radius: Pixels,
+    /// Its fill, if any.
     pub background: Option<Hsla>,
 }
 

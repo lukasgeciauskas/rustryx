@@ -29,6 +29,7 @@ use crate::CalendarSystem;
 /// How typed text reads in a calendar (`CalendarDateParseResult`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DateParse {
+    /// No text.
     Empty,
     /// Part of a date: nothing to report yet.
     Incomplete,
@@ -36,16 +37,21 @@ pub enum DateParse {
     Unreadable,
     /// A readable date that the calendar does not have.
     Nonexistent {
+        /// Whether more typing cannot change its meaning.
         is_complete: bool,
     },
     /// A date the constraints reject.
     OutOfRange {
+        /// The date read.
         date: PlainDate,
+        /// Whether more typing cannot change its meaning.
         is_complete: bool,
     },
     /// A date; `is_complete` when more typing cannot change its meaning.
     Value {
+        /// The date read.
         date: PlainDate,
+        /// Whether more typing cannot change its meaning.
         is_complete: bool,
     },
 }

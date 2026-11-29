@@ -5,7 +5,9 @@
 /// A point of a time series (upstream `M4Point`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct M4Point {
+    /// The x.
     pub x: f64,
+    /// The y.
     pub y: f64,
 }
 

@@ -64,7 +64,7 @@ pub(crate) fn tooltip_description(cx: &App) -> Option<SharedString> {
     use_context::<TooltipDescribes>(cx).map(|d| d.0)
 }
 
-type OpenFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
+pub(crate) type OpenFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
 /// A tooltip's state between frames, shared with a [`TooltipController`].
 pub struct TooltipState {
@@ -129,6 +129,31 @@ impl TooltipState {
     fn visible(&self) -> bool {
         self.enabled && self.controlled.unwrap_or(self.shown)
     }
+
+    /// A state kept between frames under `key`, open at first when `default_open`.
+    pub(crate) fn keyed(
+        key: ElementId,
+        default_open: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Entity<Self> {
+        window.use_keyed_state(key, cx, move |_, cx| TooltipState::new(default_open, cx))
+    }
+}
+
+/// Whether `state` shows.
+pub(crate) fn is_visible(state: &Entity<TooltipState>, cx: &App) -> bool {
+    state.read(cx).visible()
+}
+
+/// Opens it now, bypassing the hover delay (upstream `show`).
+pub(crate) fn show_now(state: &Entity<TooltipState>, window: &mut Window, cx: &mut App) {
+    show(state, false, window, cx);
+}
+
+/// Closes it now (upstream `hide`).
+pub(crate) fn hide_now(state: &Entity<TooltipState>, window: &mut Window, cx: &mut App) {
+    hide(state, window, cx);
 }
 
 /// Opens the tooltip now (or, when controlled, asks to).
@@ -239,10 +264,12 @@ impl TooltipController {
         TooltipController(window.use_keyed_state(key, cx, |_, cx| TooltipState::new(false, cx)))
     }
 
+    /// Shows the tooltip and holds it open until `hide`.
     pub fn show(&self, window: &mut Window, cx: &mut App) {
         show(&self.0, true, window, cx);
     }
 
+    /// Hides the tooltip.
     pub fn hide(&self, window: &mut Window, cx: &mut App) {
         hide(&self.0, window, cx);
     }
@@ -264,7 +291,9 @@ pub type ContentFn = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 /// What a tooltip shows.
 #[derive(Clone)]
 pub enum TooltipContent {
+    /// Text.
     Text(SharedString),
+    /// Any element, built each time the tooltip shows.
     Element(ContentFn),
     /// An element for this frame: a hover card's content.
     #[doc(hidden)]
@@ -451,11 +480,339 @@ impl Styled for Tooltip {
     }
 }
 
+/// What a trigger's listeners need besides the state: its timing and how a press or a
+/// tap treats it.
+#[derive(Clone, Copy)]
+pub(crate) struct TriggerTiming {
+    /// Hover time before it opens.
+    pub delay: Duration,
+    /// Time before it closes once the pointer leaves the trigger and the surface.
+    pub leave_delay: Duration,
+    pub touch: TouchTrigger,
+    /// The trigger performs an action of its own on a tap.
+    pub acts: bool,
+    /// A press on the trigger closes a preview.
+    pub press_closes: bool,
+}
+
+impl TriggerTiming {
+    /// The timing for an open `delay` and a close `hide_delay` (with no hide delay, the
+    /// pointer still gets [`HOVER_BRIDGE`] to cross onto the surface).
+    pub(crate) fn new(
+        delay: Duration,
+        hide_delay: Duration,
+        touch: TouchTrigger,
+        acts: bool,
+        press_closes: bool,
+    ) -> Self {
+        TriggerTiming {
+            delay,
+            leave_delay: if hide_delay.is_zero() {
+                HOVER_BRIDGE
+            } else {
+                hide_delay
+            },
+            touch,
+            acts,
+            press_closes,
+        }
+    }
+}
+
+/// The pointer entering or leaving the trigger (upstream `handleMouseEnter` and
+/// `handleMouseLeave`): it opens after the delay and closes after the leave delay.
+pub(crate) fn trigger_hover(
+    state: &Entity<TooltipState>,
+    timing: TriggerTiming,
+) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+    let state = state.clone();
+    move |hovered, window, cx| {
+        if *hovered {
+            let suppressed = state.update(cx, |s, _| {
+                s.over_trigger = true;
+                s.suppressed
+            });
+            if !suppressed && !state.read(cx).visible() {
+                schedule(&state, true, timing.delay, window, cx);
+            } else {
+                state.update(cx, |s, _| s.timer = None);
+            }
+        } else {
+            state.update(cx, |s, _| {
+                s.over_trigger = false;
+                s.suppressed = false;
+            });
+            let pinned = state.read(cx).pinned;
+            if !pinned {
+                schedule(&state, false, timing.leave_delay, window, cx);
+            }
+        }
+    }
+}
+
+/// A press on the trigger closes a preview (FR6).
+pub(crate) fn trigger_press(
+    state: &Entity<TooltipState>,
+    timing: TriggerTiming,
+) -> impl Fn(&gpui::MouseDownEvent, &mut Window, &mut App) + 'static {
+    let state = state.clone();
+    move |_, window, cx| {
+        if window.last_input_was_touch() || !timing.press_closes {
+            return;
+        }
+        let (shown, pinned, controlled) = {
+            let s = state.read(cx);
+            (s.visible(), s.pinned, s.controlled.is_some())
+        };
+        state.update(cx, |s, _| s.suppressed = true);
+        if shown && !pinned && !controlled {
+            hide(&state, window, cx);
+        } else {
+            state.update(cx, |s, _| s.timer = None);
+        }
+    }
+}
+
+/// A tap where there is no hover (FR5): it opens or closes per the touch trigger.
+pub(crate) fn trigger_tap(
+    state: &Entity<TooltipState>,
+    timing: TriggerTiming,
+) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static {
+    let state = state.clone();
+    move |_, window, cx| {
+        if !window.last_input_was_touch() {
+            return;
+        }
+        let taps = match timing.touch {
+            TouchTrigger::Tap => true,
+            TouchTrigger::Auto => !timing.acts,
+            TouchTrigger::None => false,
+        };
+        if taps {
+            if state.read(cx).visible() {
+                hide(&state, window, cx);
+            } else {
+                show(&state, true, window, cx);
+            }
+        }
+    }
+}
+
+/// Takes the component's controlled state, enablement and callback for this frame.
+/// Disabling drops a pending open (FR7).
+pub(crate) fn sync_props(
+    state: &Entity<TooltipState>,
+    open: Option<bool>,
+    enabled: bool,
+    on_open_change: Option<OpenFn>,
+    cx: &mut App,
+) {
+    let was_enabled = state.read(cx).enabled;
+    state.update(cx, |s, _| {
+        s.controlled = open;
+        s.enabled = enabled;
+        s.on_open_change = on_open_change;
+        if !enabled && was_enabled {
+            s.timer = None;
+            s.shown = false;
+            s.pinned = false;
+        }
+    });
+}
+
+/// Focus in the trigger (`within`) opens it per `focus_trigger`; focus leaving closes it,
+/// pinned or not, unless the pointer holds it (FR4, FR12). Focus inside a card's surface
+/// holds it open. Returns whether focus is inside the surface.
+pub(crate) fn sync_focus(
+    state: &Entity<TooltipState>,
+    within_trigger: bool,
+    focus_trigger: FocusTrigger,
+    text_entry: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> bool {
+    let card = state.read(cx).surface.clone();
+    let in_card = card.contains_focused(window, cx);
+    let within = within_trigger || in_card;
+    let opens = in_card
+        || (within
+            && match focus_trigger {
+                FocusTrigger::Never => false,
+                FocusTrigger::Always => true,
+                FocusTrigger::Auto => text_entry || window.last_input_was_keyboard(),
+            });
+    let was_focused = state.read(cx).focused;
+    if opens != was_focused {
+        state.update(cx, |s, _| s.focused = opens);
+        let state = state.clone();
+        window.defer(cx, move |window, cx| {
+            if opens {
+                show(&state, false, window, cx);
+            } else {
+                let (pinned, over) = {
+                    let s = state.read(cx);
+                    (s.pinned, s.over_trigger || s.over_surface)
+                };
+                if pinned || !over {
+                    hide(&state, window, cx);
+                }
+            }
+        });
+    }
+    let was_within = state.update(cx, |s, _| std::mem::replace(&mut s.within, within));
+    if was_within && !within && state.read(cx).pinned {
+        // Focus left a pinned tooltip's trigger (FR12).
+        let state = state.clone();
+        window.defer(cx, move |window, cx| hide(&state, window, cx));
+    }
+    in_card
+}
+
+/// Whether it shows this frame; a card that closed with focus inside it gives focus
+/// back to its trigger (HoverCard FR6, FR7).
+pub(crate) fn sync_visibility(
+    state: &Entity<TooltipState>,
+    text_trigger: bool,
+    in_card: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> bool {
+    let visible = state.read(cx).visible();
+    let was_visible = state.update(cx, |s, _| {
+        s.text_trigger = text_trigger;
+        std::mem::replace(&mut s.was_visible, visible)
+    });
+    if was_visible && !visible && in_card {
+        let state = state.clone();
+        window.defer(cx, move |window, cx| return_focus(&state, window, cx));
+    }
+    visible
+}
+
+/// What the surface shows and how it sits against its anchor.
+pub(crate) struct SurfaceSpec<'a> {
+    pub id: &'a ElementId,
+    pub content: &'a TooltipContent,
+    pub surface: &'a Surface,
+    pub style: &'a StyleRefinement,
+    pub placement: Placement,
+    pub alignment: LayerAlign,
+    /// The text that names a tooltip's surface.
+    pub describes: Option<SharedString>,
+    pub leave_delay: Duration,
+}
+
+/// Hangs the surface on `anchored` while it shows: its entrance, its hover holding it
+/// open, presses kept inside it (FR11), and its dismissal.
+pub(crate) fn with_surface(
+    mut anchored: rustryx_primitives::AnchoredLayer,
+    state: &Entity<TooltipState>,
+    spec: SurfaceSpec<'_>,
+    visible: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> rustryx_primitives::AnchoredLayer {
+    if !visible {
+        state.update(cx, |s, _| s.shown_at = None);
+        return anchored;
+    }
+    let theme = current(window, cx);
+    let t = theme.tokens();
+    let rtl = use_direction(cx).is_rtl();
+    let card = state.read(cx).surface.clone();
+    let is_card = matches!(spec.surface, Surface::Card { .. });
+    // The entrance from the anchor's side (upstream `layerAnimations`).
+    let now = cx.background_executor().now();
+    let since = state.update(cx, |s, _| *s.shown_at.get_or_insert(now));
+    let side = state.read(cx).side;
+    let content = match spec.content {
+        TooltipContent::Text(text) => text.clone().into_any_element(),
+        TooltipContent::Element(build) => build(window, cx),
+        TooltipContent::Ready(element) => element
+            .borrow_mut()
+            .take()
+            .unwrap_or_else(|| div().into_any_element()),
+    };
+    let selector = format!("{}-surface", spec.id);
+    let mut surface = div()
+        .id(ElementId::Name(format!("{}-surface", spec.id).into()))
+        .debug_selector(|| selector)
+        .rounded(t.radius.container)
+        .font_stack(&t.font.family.body)
+        .text_style(&t.text.body);
+    surface = match spec.surface {
+        Surface::Tooltip => surface
+            .max_w(px(MAX_WIDTH))
+            .py(t.spacing.s1)
+            .px(t.spacing.s2)
+            .bg(t.color.background_inverted)
+            .text_color(t.color.background_surface)
+            .role(Role::Tooltip),
+        Surface::Card { label } => {
+            let cap = super::motion::viewport_cap(t, window);
+            let card = surface
+                .track_focus(&card)
+                .occlude()
+                .max_w(cap.width)
+                .max_h(cap.height)
+                .overflow_y_scroll()
+                .p(t.spacing.s3)
+                .bg(t.color.background_surface)
+                .text_color(t.color.text_primary)
+                .shadow_token(&t.shadow.med);
+            match label {
+                Some(label) => card.role(Role::Dialog).aria_label(label.clone()),
+                None => card.role(Role::Group),
+            }
+        }
+    };
+    let leave_delay = spec.leave_delay;
+    surface = surface
+        .on_hover({
+            let state = state.clone();
+            move |hovered, window, cx| {
+                state.update(cx, |s, _| s.over_surface = *hovered);
+                if *hovered {
+                    state.update(cx, |s, _| s.timer = None);
+                } else if !state.read(cx).pinned {
+                    schedule(&state, false, leave_delay, window, cx);
+                }
+            }
+        })
+        // A press on the surface acts only within it (FR11).
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(|_, _, cx| cx.stop_propagation())
+        .child(content);
+    if let Some(d) = &spec.describes {
+        surface = surface.aria_label(d.clone());
+    }
+    let target = if is_card { "hover-card" } else { "tooltip" };
+    theme.refine(surface.style(), target, &[], None);
+    surface.style().refine(spec.style);
+    let surface = super::motion::entrance(surface, since, side, rtl, t, window, cx);
+    let options = LayerOptions {
+        placement: spec.placement,
+        align: spec.alignment,
+        offset: super::motion::clearance(t, window),
+        margin: super::motion::gutter(t, window),
+        rtl,
+        priority: 1,
+    };
+    let (dismiss_state, placed_state) = (state.clone(), state.clone());
+    anchored = anchored
+        .surface(surface, options, move |window, cx| {
+            hide(&dismiss_state, window, cx)
+        })
+        .on_placed(move |position, _, cx| {
+            placed_state.update(cx, |s, _| s.side = position.side);
+        });
+    anchored
+}
+
 impl RenderOnce for Tooltip {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
         let t = theme.tokens();
-        let rtl = use_direction(cx).is_rtl();
         let state = match &self.controller {
             Some(controller) => controller.0.clone(),
             None => {
@@ -467,77 +824,31 @@ impl RenderOnce for Tooltip {
                 )
             }
         };
-        let was_enabled = state.read(cx).enabled;
-        state.update(cx, |s, _| {
-            s.controlled = self.open;
-            s.enabled = self.enabled;
-            s.on_open_change = self.on_open_change.clone();
-            // Disabling drops a pending open (FR7).
-            if !self.enabled && was_enabled {
-                s.timer = None;
-                s.shown = false;
-                s.pinned = false;
-            }
-        });
-
-        // Focus in the trigger opens it per `focus_trigger`; focus leaving
-        // closes it, pinned or not, unless the pointer holds it (FR4, FR12).
-        let (group, card) = {
-            let s = state.read(cx);
-            (s.group.clone(), s.surface.clone())
-        };
-        let in_card = card.contains_focused(window, cx);
-        let within = group.contains_focused(window, cx) || in_card;
-        let opens = in_card
-            || (within
-                && match self.focus_trigger {
-                    FocusTrigger::Never => false,
-                    FocusTrigger::Always => true,
-                    FocusTrigger::Auto => self.text_entry || window.last_input_was_keyboard(),
-                });
-        let was_focused = state.read(cx).focused;
-        if opens != was_focused {
-            state.update(cx, |s, _| s.focused = opens);
-            let state = state.clone();
-            window.defer(cx, move |window, cx| {
-                if opens {
-                    show(&state, false, window, cx);
-                } else {
-                    let (pinned, over) = {
-                        let s = state.read(cx);
-                        (s.pinned, s.over_trigger || s.over_surface)
-                    };
-                    if pinned || !over {
-                        hide(&state, window, cx);
-                    }
-                }
-            });
-        }
-        let was_within = state.update(cx, |s, _| std::mem::replace(&mut s.within, within));
-        if was_within && !within && state.read(cx).pinned {
-            // Focus left a pinned tooltip's trigger (FR12).
-            let state = state.clone();
-            window.defer(cx, move |window, cx| hide(&state, window, cx));
-        }
-
-        let visible = state.read(cx).visible();
-        let text_trigger = self.text.is_some();
-        let was_visible = state.update(cx, |s, _| {
-            s.text_trigger = text_trigger;
-            std::mem::replace(&mut s.was_visible, visible)
-        });
-        if was_visible && !visible && in_card {
-            // The card closed with focus inside it: back to the trigger
-            // (HoverCard FR6, FR7).
-            let state = state.clone();
-            window.defer(cx, move |window, cx| return_focus(&state, window, cx));
-        }
-        let (delay, hide_delay) = (self.delay, self.hide_delay);
-        let leave_delay = if hide_delay.is_zero() {
-            HOVER_BRIDGE
-        } else {
-            hide_delay
-        };
+        sync_props(
+            &state,
+            self.open,
+            self.enabled,
+            self.on_open_change.clone(),
+            cx,
+        );
+        let group = state.read(cx).group.clone();
+        let within_trigger = group.contains_focused(window, cx);
+        let in_card = sync_focus(
+            &state,
+            within_trigger,
+            self.focus_trigger,
+            self.text_entry,
+            window,
+            cx,
+        );
+        let visible = sync_visibility(&state, self.text.is_some(), in_card, window, cx);
+        let timing = TriggerTiming::new(
+            self.delay,
+            self.hide_delay,
+            self.touch_trigger,
+            self.trigger_acts,
+            self.press_closes,
+        );
 
         // The trigger: the element, or a focusable span of text.
         let is_card = matches!(self.surface, Surface::Card { .. });
@@ -577,172 +888,35 @@ impl RenderOnce for Tooltip {
             },
             (None, None) => div().into_any_element(),
         };
-        let touch = self.touch_trigger;
-        let acts = self.trigger_acts;
-        let press_closes = self.press_closes;
         let wrapper = div()
             .id(ElementId::Name(format!("{}-trigger", self.id).into()))
             .display_contents()
             .track_focus(&group)
-            .on_hover({
-                let state = state.clone();
-                move |hovered, window, cx| {
-                    if *hovered {
-                        let suppressed = state.update(cx, |s, _| {
-                            s.over_trigger = true;
-                            s.suppressed
-                        });
-                        if !suppressed && !state.read(cx).visible() {
-                            schedule(&state, true, delay, window, cx);
-                        } else {
-                            state.update(cx, |s, _| s.timer = None);
-                        }
-                    } else {
-                        state.update(cx, |s, _| {
-                            s.over_trigger = false;
-                            s.suppressed = false;
-                        });
-                        let pinned = state.read(cx).pinned;
-                        if !pinned {
-                            schedule(&state, false, leave_delay, window, cx);
-                        }
-                    }
-                }
-            })
-            .on_mouse_down(MouseButton::Left, {
-                let state = state.clone();
-                move |_, window, cx| {
-                    if window.last_input_was_touch() || !press_closes {
-                        return;
-                    }
-                    // A press on the trigger closes a preview (FR6).
-                    let (shown, pinned, controlled) = {
-                        let s = state.read(cx);
-                        (s.visible(), s.pinned, s.controlled.is_some())
-                    };
-                    state.update(cx, |s, _| s.suppressed = true);
-                    if shown && !pinned && !controlled {
-                        hide(&state, window, cx);
-                    } else {
-                        state.update(cx, |s, _| s.timer = None);
-                    }
-                }
-            })
-            .on_click({
-                let state = state.clone();
-                move |_, window, cx| {
-                    // A tap where there is no hover (FR5).
-                    if !window.last_input_was_touch() {
-                        return;
-                    }
-                    let taps = match touch {
-                        TouchTrigger::Tap => true,
-                        TouchTrigger::Auto => !acts,
-                        TouchTrigger::None => false,
-                    };
-                    if taps {
-                        if state.read(cx).visible() {
-                            hide(&state, window, cx);
-                        } else {
-                            show(&state, true, window, cx);
-                        }
-                    }
-                }
-            })
+            .on_hover(trigger_hover(&state, timing))
+            .on_mouse_down(MouseButton::Left, trigger_press(&state, timing))
+            .on_click(trigger_tap(&state, timing))
             .child(trigger);
 
-        let mut anchored = anchored_layer(
+        let anchored = anchored_layer(
             ElementId::Name(format!("{}-layer", self.id).into()),
             wrapper,
         );
-        if visible {
-            // The entrance from the anchor's side (upstream `layerAnimations`).
-            let now = cx.background_executor().now();
-            let since = state.update(cx, |s, _| *s.shown_at.get_or_insert(now));
-            let side = state.read(cx).side;
-            let content = match &self.content {
-                TooltipContent::Text(text) => text.clone().into_any_element(),
-                TooltipContent::Element(build) => build(window, cx),
-                TooltipContent::Ready(element) => element
-                    .borrow_mut()
-                    .take()
-                    .unwrap_or_else(|| div().into_any_element()),
-            };
-            let selector = format!("{}-surface", self.id);
-            let mut surface = div()
-                .id(ElementId::Name(format!("{}-surface", self.id).into()))
-                .debug_selector(|| selector)
-                .rounded(t.radius.container)
-                .font_stack(&t.font.family.body)
-                .text_style(&t.text.body);
-            surface = match &self.surface {
-                Surface::Tooltip => surface
-                    .max_w(px(MAX_WIDTH))
-                    .py(t.spacing.s1)
-                    .px(t.spacing.s2)
-                    .bg(t.color.background_inverted)
-                    .text_color(t.color.background_surface)
-                    .role(Role::Tooltip),
-                Surface::Card { label } => {
-                    let cap = super::motion::viewport_cap(t, window);
-                    let card = surface
-                        .track_focus(&card)
-                        .occlude()
-                        .max_w(cap.width)
-                        .max_h(cap.height)
-                        .overflow_y_scroll()
-                        .p(t.spacing.s3)
-                        .bg(t.color.background_surface)
-                        .text_color(t.color.text_primary)
-                        .shadow_token(&t.shadow.med);
-                    match label {
-                        Some(label) => card.role(Role::Dialog).aria_label(label.clone()),
-                        None => card.role(Role::Group),
-                    }
-                }
-            };
-            surface = surface
-                .on_hover({
-                    let state = state.clone();
-                    move |hovered, window, cx| {
-                        state.update(cx, |s, _| s.over_surface = *hovered);
-                        if *hovered {
-                            state.update(cx, |s, _| s.timer = None);
-                        } else if !state.read(cx).pinned {
-                            schedule(&state, false, leave_delay, window, cx);
-                        }
-                    }
-                })
-                // A press on the surface acts only within it (FR11).
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(|_, _, cx| cx.stop_propagation())
-                .child(content);
-            if let Some(d) = &describes {
-                surface = surface.aria_label(d.clone());
-            }
-            let target = if is_card { "hover-card" } else { "tooltip" };
-            theme.refine(surface.style(), target, &[], None);
-            surface.style().refine(&self.style);
-            let surface = super::motion::entrance(surface, since, side, rtl, t, window, cx);
-            let options = LayerOptions {
+        with_surface(
+            anchored,
+            &state,
+            SurfaceSpec {
+                id: &self.id,
+                content: &self.content,
+                surface: &self.surface,
+                style: &self.style,
                 placement: self.placement,
-                align: self.alignment,
-                offset: super::motion::clearance(t, window),
-                margin: super::motion::gutter(t, window),
-                rtl,
-                priority: 1,
-            };
-            let (dismiss_state, placed_state) = (state.clone(), state.clone());
-            anchored = anchored
-                .surface(surface, options, move |window, cx| {
-                    hide(&dismiss_state, window, cx)
-                })
-                .on_placed(move |position, _, cx| {
-                    placed_state.update(cx, |s, _| s.side = position.side);
-                });
-        } else {
-            state.update(cx, |s, _| s.shown_at = None);
-        }
-        anchored
+                alignment: self.alignment,
+                describes,
+                leave_delay: timing.leave_delay,
+            },
+            visible,
+            window,
+            cx,
+        )
     }
 }

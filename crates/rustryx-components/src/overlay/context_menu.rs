@@ -175,6 +175,7 @@ pub struct ContextMenu {
 }
 
 impl ContextMenu {
+    /// An empty context menu with this element id: no rows yet, enabled.
     pub fn new(id: impl Into<ElementId>) -> Self {
         ContextMenu {
             id: id.into(),
@@ -285,17 +286,27 @@ pub type InvokeFn = Rc<dyn Fn(Option<Point<Pixels>>, &mut Window, &mut App)>;
 
 /// What [`with_context_menu`] opens.
 pub struct ContextSpec {
+    /// The menu's element id.
     pub id: ElementId,
+    /// The rows.
     pub entries: Vec<MenuEntry>,
     /// Custom content in place of the rows (upstream `createContextMenu`'s `render`).
     pub render: Option<ContentFn>,
+    /// Builds the rows when the menu is invoked, in place of `entries`.
     pub entries_fn: Option<EntriesFn>,
+    /// The menu's width; its content's width by default.
     pub menu_width: Option<Length>,
+    /// The rows' size.
     pub size: MenuSize,
+    /// The menu's accessible name ("Context menu" by default).
     pub label: Option<SharedString>,
+    /// Called when the menu opens or closes.
     pub on_open_change: Option<OpenFn>,
+    /// Called as the menu is invoked, before it opens.
     pub on_invoke: Option<InvokeFn>,
+    /// Which surface the menu opens as: a popover, or a sheet on touch.
     pub presentation: PopoverPresentation,
+    /// Nothing opens the menu.
     pub disabled: bool,
 }
 
@@ -477,6 +488,9 @@ pub fn with_context_menu(
         .bg(t.color.background_popover)
         .rounded(t.radius.container)
         .shadow_token(&t.shadow.low)
+        // Forced colors drop the shadow, the surface's only edge: a 1px CanvasText
+        // border (upstream `surfaceEdgeStyles`, Dialog's forced-colors border).
+        .map(|el| crate::focus::with_forced_border(el, cx))
         .font_stack(&t.font.family.body)
         .text_style(&t.text.body)
         .text_color(t.color.text_primary)
@@ -580,7 +594,9 @@ pub struct ContextMenuOptions {
     pub label: Option<SharedString>,
     /// Nothing opens it.
     pub disabled: bool,
+    /// Called when the menu opens or closes.
     pub on_open_change: Option<OpenFn>,
+    /// Which surface the menu opens as: a popover, or a sheet on touch.
     pub presentation: PopoverPresentation,
     /// ContextMenu's own props beyond the shared ones.
     pub(crate) extras: ContextExtras,
@@ -596,31 +612,37 @@ pub(crate) struct ContextExtras {
 }
 
 impl ContextMenuOptions {
+    /// Adds rows.
     pub fn items(mut self, items: impl IntoIterator<Item = MenuEntry>) -> Self {
         self.items.extend(items);
         self
     }
 
+    /// Draws custom content in place of the rows.
     pub fn render(mut self, f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self {
         self.render = Some(Rc::new(f));
         self
     }
 
+    /// The menu's accessible name.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
+    /// Whether nothing opens the menu.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
+    /// Called when the menu opens or closes.
     pub fn on_open_change(mut self, f: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self {
         self.on_open_change = Some(Rc::new(f));
         self
     }
 
+    /// Which surface the menu opens as.
     pub fn presentation(mut self, presentation: PopoverPresentation) -> Self {
         self.presentation = presentation;
         self

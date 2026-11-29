@@ -15,10 +15,15 @@ use crate::markdown::task_list::{TaskState, get_task_state, set_task_state};
 /// What a marker typed at the start of an item makes of it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListItemMarker {
+    /// `# ` and friends: out of the list as a heading.
     Heading(HeadingTag),
+    /// `> `: out of the list as a quote.
     Quote,
+    /// `- `, `* ` or `+ `: a bulleted list.
     Bullet,
+    /// `1. `: a numbered list, starting at the number typed.
     Number(u32),
+    /// `[ ] ` or `[x] `: a task, checked or not.
     Task(bool),
 }
 

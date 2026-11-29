@@ -11,28 +11,46 @@ use rustryx_components::icon::{Icon, IconColor, IconSize};
 
 /// Upstream `COMMENT_ICON_KEYS`: stable icon-registry keys for the family's glyphs.
 pub mod comment_icon_keys {
+    /// The add-reaction icon's slot.
     pub const ADD_REACTION: &str = "comment:addReaction";
+    /// The reply icon's slot.
     pub const REPLY: &str = "comment:reply";
+    /// The copy-link icon's slot.
     pub const COPY_LINK: &str = "comment:copyLink";
+    /// The resolve icon's slot.
     pub const RESOLVE: &str = "comment:resolve";
+    /// The edit icon's slot.
     pub const EDIT: &str = "comment:edit";
+    /// The delete icon's slot.
     pub const DELETE: &str = "comment:delete";
+    /// The attach icon's slot.
     pub const ATTACH: &str = "comment:attach";
+    /// The emoji icon's slot.
     pub const EMOJI: &str = "comment:emoji";
+    /// The activity event icon's slot.
     pub const EVENT: &str = "comment:event";
 }
 
 /// Upstream `CommentIconName`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CommentIconName {
+    /// Add reaction.
     AddReaction,
+    /// Reply.
     Reply,
+    /// Copy link.
     CopyLink,
+    /// Resolve.
     Resolve,
+    /// Edit.
     Edit,
+    /// Delete.
     Delete,
+    /// Attach.
     Attach,
+    /// Emoji.
     Emoji,
+    /// Activity event.
     Event,
 }
 

@@ -12,9 +12,11 @@ use rustryx_theme::authoring::js::{js_number_to_string, js_parse_float, js_trim}
 pub enum ChartValue {
     /// `null`.
     Null,
+    /// A boolean.
     Bool(bool),
     /// A JavaScript number, NaN and the infinities included.
     Number(f64),
+    /// Text.
     Text(SharedString),
     /// A JavaScript `Date`: milliseconds since the Unix epoch (NaN for an invalid date).
     Date(f64),
@@ -228,6 +230,7 @@ impl<T: Into<ChartValue>> From<Option<T>> for ChartValue {
 pub struct Datum(Rc<Vec<(SharedString, ChartValue)>>);
 
 impl Datum {
+    /// An empty row.
     pub fn new() -> Self {
         Self::default()
     }

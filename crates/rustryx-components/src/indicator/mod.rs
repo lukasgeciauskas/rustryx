@@ -8,7 +8,7 @@
 
 use gpui::{
     AnyElement, App, Hsla, IntoElement, ParentElement, Pixels, RenderOnce, SharedString,
-    StyleRefinement, Styled, Window, div, prelude::*, px, svg,
+    StyleRefinement, Styled, SystemColor, Window, div, prelude::*, px, svg,
 };
 use rustryx_theme::color::mix_srgb;
 use rustryx_theme::current;
@@ -27,14 +27,17 @@ pub use theme::{
 /// Upstream indicator `state`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum IndicatorState {
+    /// Not checked. The default.
     #[default]
     Unchecked,
+    /// Checked.
     Checked,
     /// A checkbox standing for a partly checked group.
     Indeterminate,
 }
 
 impl IndicatorState {
+    /// Whether it draws a mark: checked or indeterminate.
     pub fn is_on(self) -> bool {
         self != IndicatorState::Unchecked
     }
@@ -61,12 +64,15 @@ impl From<bool> for IndicatorState {
 /// The `sm | md` size of choice controls: checkboxes, radios, switches.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChoiceSize {
+    /// The small size.
     Sm,
+    /// The medium size. The default.
     #[default]
     Md,
 }
 
 impl ChoiceSize {
+    /// The upstream name of the size: `sm` or `md`.
     pub fn as_str(self) -> &'static str {
         match self {
             ChoiceSize::Sm => "sm",
@@ -218,6 +224,7 @@ pub struct CheckboxIndicator {
 }
 
 impl CheckboxIndicator {
+    /// A checkbox mark in this state, at the medium size.
     pub fn new(state: impl Into<IndicatorState>) -> Self {
         CheckboxIndicator {
             state: state.into(),
@@ -281,11 +288,20 @@ impl RenderOnce for CheckboxIndicator {
                     .data(CHECK_SVG)
                     .size(check)
                     .flex_none()
-                    .text_color(p.foreground),
+                    .text_color(p.foreground)
+                    // Forced colors: CanvasText on the Canvas box (upstream
+                    // `checkmarkVisible`'s forced-colors color).
+                    .forced_text_color(SystemColor::CanvasText),
             ),
-            IndicatorState::Indeterminate => {
-                el.child(div().w(dash).h(px(2.)).rounded_full().bg(t.color.on_accent))
-            }
+            IndicatorState::Indeterminate => el.child(
+                div()
+                    .w(dash)
+                    .h(px(2.))
+                    .rounded_full()
+                    .bg(t.color.on_accent)
+                    // Forced colors drop the fill: the bar keeps CanvasText.
+                    .forced_bg(SystemColor::CanvasText),
+            ),
             IndicatorState::Unchecked => el,
         }
         .into_any_element()
@@ -304,6 +320,7 @@ pub struct RadioIndicator {
 }
 
 impl RadioIndicator {
+    /// A radio mark, checked or not, at the medium size.
     pub fn new(checked: bool) -> Self {
         RadioIndicator {
             state: checked.into(),
@@ -360,7 +377,15 @@ impl RenderOnce for RadioIndicator {
             ChoiceSize::Md => px(10.),
         };
         el.when(self.state.is_on(), |el| {
-            el.child(div().size(dot).rounded_full().bg(t.color.on_accent))
+            el.child(
+                div()
+                    .size(dot)
+                    .rounded_full()
+                    .bg(t.color.on_accent)
+                    // Forced colors drop the fill: the dot keeps CanvasText, so a
+                    // chosen radio stays told apart (upstream `dot`'s forced rule).
+                    .forced_bg(SystemColor::CanvasText),
+            )
         })
         .into_any_element()
     }
@@ -379,6 +404,7 @@ pub struct CheckIndicator {
 }
 
 impl CheckIndicator {
+    /// A check mark, checked or not, at the medium size.
     pub fn new(checked: bool) -> Self {
         CheckIndicator {
             state: checked.into(),
@@ -435,6 +461,7 @@ impl RenderOnce for CheckIndicator {
 // ----------------------------------------------------------------------------
 // Docs
 
+/// The docs entry of `Indicator`: its upstream props mapped to the Rust API, and its example.
 pub const INDICATOR_DOC: ComponentDoc = ComponentDoc {
     name: "Indicator",
     rust_type: "rustryx::components::indicator::{CheckboxIndicator, RadioIndicator, CheckIndicator}",

@@ -16,9 +16,13 @@ use crate::gradient::{Gradient, GradientDirection, StopPosition, gradient, stop}
 /// The edge a fade sits on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FadeEdge {
+    /// The top edge: the content fades out upward.
     Top,
+    /// The bottom edge: the content fades out downward.
     Bottom,
+    /// The left edge.
     Left,
+    /// The right edge.
     Right,
 }
 
@@ -55,7 +59,9 @@ pub const SCROLL_FADE: Pixels = px(36.);
 /// at `offset` from it. An edge's last stop is where the content shows in full.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EdgeStop {
+    /// The distance from the edge, inward.
     pub offset: Pixels,
+    /// The mask's alpha there: 0 hides the content, 1 shows it in full.
     pub alpha: f32,
 }
 

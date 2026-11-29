@@ -235,6 +235,7 @@ fn icon_only_buttons_are_square() {
         rustryx_i18n::Direction::Ltr,
         rem,
         None,
+        false,
     );
     let height = theme.tokens().size.element_md;
     assert_eq!(el.style().size.height, Some(Length::from(height)));
@@ -263,6 +264,7 @@ fn group_members_round_only_the_outer_corners() {
             ltr,
             rem,
             None,
+            false,
         );
         let c = el.style().corner_radii.clone();
         let divider = el.style().border_widths.left.is_some();
@@ -348,4 +350,121 @@ fn buttons_in_a_block_flow_side_by_side(cx: &mut TestAppContext) {
     cx.simulate_click(point(px(68.), px(36.)), Modifiers::none());
     cx.run_until_parked();
     assert_eq!(*clicks.borrow(), ["second"]);
+}
+
+/// The border widths a Button root gets, as (top, right, bottom, left) in pixels (0 where
+/// unset), and its forced-colors border color.
+fn edges(
+    variant: ButtonVariant,
+    group: Option<GroupMember>,
+    forced: bool,
+) -> ([f32; 4], Option<gpui::SystemColor>) {
+    let theme = theme();
+    let mut el = Button::new("b", "B").variant(variant).root(
+        &theme,
+        ElementSize::Md,
+        group,
+        rustryx_i18n::Direction::Ltr,
+        px(16.),
+        None,
+        forced,
+    );
+    let w = |l: Option<gpui::AbsoluteLength>| l.map_or(0., |l| f32::from(l.to_pixels(px(16.))));
+    let b = el.style().border_widths.clone();
+    (
+        [w(b.top), w(b.right), w(b.bottom), w(b.left)],
+        el.style().forced_border_color,
+    )
+}
+
+// Upstream Button.forcedColors.a11y.chromium.spec.ts: "primary, secondary and destructive
+// keep a visible border on every side", in ButtonText (destructive CanvasText).
+#[test]
+fn forced_colors_solid_variants_keep_a_visible_border_on_every_side() {
+    use gpui::SystemColor;
+    for (variant, color) in [
+        (ButtonVariant::Primary, SystemColor::ButtonText),
+        (ButtonVariant::Secondary, SystemColor::ButtonText),
+        (ButtonVariant::Destructive, SystemColor::CanvasText),
+    ] {
+        assert_eq!(edges(variant, None, true), ([1.; 4], Some(color)));
+    }
+}
+
+// "ghost stays borderless" and "<variant> gains no border" outside forced colors.
+#[test]
+fn forced_colors_ghost_stays_borderless_and_nothing_gains_a_border_outside() {
+    assert_eq!(edges(ButtonVariant::Ghost, None, true), ([0.; 4], None));
+    for variant in [
+        ButtonVariant::Primary,
+        ButtonVariant::Secondary,
+        ButtonVariant::Ghost,
+        ButtonVariant::Destructive,
+    ] {
+        assert_eq!(edges(variant, None, false), ([0.; 4], None));
+    }
+}
+
+// "Connected ButtonGroup: in forced colors the dividers stay and the group's outer edge
+// closes, with no doubled seam".
+#[test]
+fn forced_colors_a_connected_group_closes_its_outer_edge_without_doubled_seams() {
+    let member = |orientation, first, last| GroupMember {
+        orientation,
+        first,
+        last,
+        disabled: false,
+    };
+    let divider = f32::from(theme().tokens().border.width.to_pixels(px(16.)));
+    let h = Orientation::Horizontal;
+    // [top, right, bottom, left]: lead = left, trail = right.
+    assert_eq!(
+        edges(ButtonVariant::Primary, Some(member(h, true, false)), true).0,
+        [1., 0., 1., 1.]
+    );
+    assert_eq!(
+        edges(ButtonVariant::Primary, Some(member(h, false, false)), true).0,
+        [1., 0., 1., divider]
+    );
+    assert_eq!(
+        edges(ButtonVariant::Primary, Some(member(h, false, true)), true).0,
+        [1., 1., 1., divider]
+    );
+    let v = Orientation::Vertical;
+    assert_eq!(
+        edges(ButtonVariant::Secondary, Some(member(v, true, false)), true).0,
+        [1., 1., 0., 1.]
+    );
+    assert_eq!(
+        edges(ButtonVariant::Secondary, Some(member(v, false, true)), true).0,
+        [divider, 1., 1., 1.]
+    );
+    // Outside forced colors only the dividers.
+    assert_eq!(
+        edges(ButtonVariant::Primary, Some(member(h, true, false)), false).0,
+        [0.; 4]
+    );
+    assert_eq!(
+        edges(ButtonVariant::Primary, Some(member(h, false, true)), false).0,
+        [0., 0., 0., divider]
+    );
+}
+
+// A Button paints as the platform's button in forced colors.
+#[test]
+fn forced_colors_a_button_takes_the_button_role() {
+    let theme = theme();
+    let mut el = Button::new("b", "B").root(
+        &theme,
+        ElementSize::Md,
+        None,
+        rustryx_i18n::Direction::Ltr,
+        px(16.),
+        None,
+        true,
+    );
+    assert_eq!(
+        el.style().forced_color_role,
+        Some(gpui::ForcedColorRole::Button)
+    );
 }

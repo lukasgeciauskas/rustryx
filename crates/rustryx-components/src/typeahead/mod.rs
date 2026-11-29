@@ -24,6 +24,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
 const SOURCE: &str =
     "source (Typeahead::new, or from_rc; source_key names a source built each render)";
 
+/// The docs entry of `Typeahead`: its upstream props mapped to the Rust API, and its example.
 pub const TYPEAHEAD_DOC: ComponentDoc = ComponentDoc {
     name: "Typeahead",
     rust_type: "rustryx::components::typeahead::Typeahead",
@@ -70,6 +71,8 @@ pub const TYPEAHEAD_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `BaseTypeahead`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const BASE_TYPEAHEAD_DOC: ComponentDoc = ComponentDoc {
     name: "BaseTypeahead",
     rust_type: "rustryx::components::typeahead::BaseTypeahead",
@@ -117,6 +120,8 @@ pub const BASE_TYPEAHEAD_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `TypeaheadItem`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const TYPEAHEAD_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "TypeaheadItem",
     rust_type: "rustryx::components::typeahead::TypeaheadItem",

@@ -26,6 +26,7 @@ use super::{DurationBounce, MotionSpring, SpringDescription};
 pub struct MotionRole {
     /// The table path, e.g. `springs.sheetDetent`.
     pub id: String,
+    /// What kind of value the role takes.
     pub kind: MotionRoleKind,
     /// The CSS custom property that would carry the role's value.
     pub variable: String,
@@ -36,10 +37,13 @@ pub struct MotionRole {
 /// A value in a motion table, as the registry walks it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum TableValue {
+    /// A spring.
     Spring(SpringDescription),
+    /// A number.
     Number(f64),
     /// A list of numbers: a curve when there are four.
     Numbers(Vec<f64>),
+    /// Text.
     Text(&'static str),
 }
 

@@ -16,7 +16,7 @@ use gpui::{
     StatefulInteractiveElement, StyleRefinement, Styled, Window, canvas, div, point, prelude::*,
     px,
 };
-use rustryx_i18n::{current as i18n, use_direction};
+use rustryx_i18n::{LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::{ListPitch, WindowedList, provide, use_context};
 use rustryx_theme::current;
 use smallvec::SmallVec;
@@ -83,6 +83,7 @@ impl Table<super::model::Record> {
 }
 
 impl<T: TableRecord> Table<T> {
+    /// An empty table with this element id.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Table {
             id: id.into(),
@@ -299,6 +300,9 @@ fn key_text(key: &RowKey) -> String {
 struct Region {
     scroll: ScrollHandle,
     focus: FocusHandle,
+    /// Right to left, whether the region was brought to its inline start (the right
+    /// edge) once it could scroll, as a right-to-left scroller starts there.
+    rtl_started: bool,
 }
 
 impl<T: TableRecord> RenderOnce for Table<T> {
@@ -328,6 +332,7 @@ impl<T: TableRecord> RenderOnce for Table<T> {
             |_, cx| Region {
                 scroll: ScrollHandle::new(),
                 focus: cx.focus_handle().tab_stop(false),
+                rtl_started: false,
             },
         );
         let (scroll, focus) = {
@@ -339,6 +344,16 @@ impl<T: TableRecord> RenderOnce for Table<T> {
                 r.focus.clone(),
             )
         };
+        // A right-to-left region starts at its right edge, where its first columns are
+        // (browsers start a right-to-left scroller at its inline start).
+        if dir.is_rtl() && !region.read(cx).rtl_started {
+            let max = scroll.max_offset().x;
+            if max > px(0.) {
+                let y = scroll.offset().y;
+                scroll.set_offset(gpui::point(-max, y));
+                region.update(cx, |r, _| r.rtl_started = true);
+            }
+        }
         let plugins: Vec<Rc<dyn TablePlugin<T>>> = order_plugins(&self.plugins);
         let label = self.label.clone();
         let data_mode = self.data.is_some() || self.columns.is_some() || self.children.is_empty();
@@ -483,7 +498,8 @@ impl<T: TableRecord> RenderOnce for Table<T> {
             scroll_state.inline,
             crate::scrollable_area::fade::FadeScrollbar::Native,
             rustryx_primitives::coarse_primary_pointer(window, cx),
-            focus_visible,
+            // Forced colors drop the fade as a ring does (upstream `scrollEdgeFade`).
+            focus_visible || rustryx_primitives::forced_colors(cx).is_some(),
             (wrapper.fade_off_start, wrapper.fade_off_end),
             &rustryx_effects::edge_fade_stops(px(0.), t.spacing.s8.to_pixels(rem)),
             dir,
@@ -492,6 +508,9 @@ impl<T: TableRecord> RenderOnce for Table<T> {
         );
         // The viewport itself is masked (fork patch R3), as upstream's `mask-image`.
         region_el = fades.mask(region_el);
+        // Right to left its vertical scrollbar runs along the left edge, as browsers
+        // place it.
+        region_el = region_el.text_direction(crate::gpui_direction(dir));
         let mut overlay = crate::scrollable_area::fade::visible_box(&scroll).children(fades.edges);
         if focus_visible {
             overlay = overlay.child(crate::focus::focus_ring_inset(t, px(0.), rem));
@@ -732,12 +751,19 @@ fn pin_cell(
     viewport: &ScrollHandle,
     backdrop: Option<RowBackdrop>,
     theme: &rustryx_theme::ResolvedTheme,
+    dir: rustryx_i18n::Direction,
 ) -> gpui::Stateful<gpui::Div> {
     use super::plugin::PinEdge;
     let t = theme.tokens();
     let scrolled = -viewport.offset().x;
     let max = viewport.max_offset().x;
-    let (shift, under) = match pin.edge {
+    // Right to left a start-pinned column holds the right edge, an end-pinned one
+    // the left (upstream's `inset-inline-start` and `inset-inline-end`).
+    let edge = match (pin.edge, dir.is_rtl()) {
+        (PinEdge::Start, false) | (PinEdge::End, true) => PinEdge::Start,
+        (PinEdge::End, false) | (PinEdge::Start, true) => PinEdge::End,
+    };
+    let (shift, under) = match edge {
         PinEdge::Start => (scrolled, scrolled > px(0.5)),
         PinEdge::End => (scrolled - max, scrolled < max - px(0.5)),
     };
@@ -753,7 +779,7 @@ fn pin_cell(
         let shadow = t.color.shadow;
         let clear = gpui::Hsla { a: 0., ..shadow };
         let strip = div().absolute().top_0().bottom_0().w(width);
-        el = el.child(match pin.edge {
+        el = el.child(match edge {
             PinEdge::Start => strip.right(-width).bg(gpui::linear_gradient(
                 90.,
                 gpui::linear_color_stop(shadow, 0.),
@@ -767,6 +793,16 @@ fn pin_cell(
         });
     }
     el
+}
+
+/// The grid line a column starts on: its place from the left, so right to left the
+/// first column takes the last line.
+fn grid_column(index: usize, count: usize, dir: rustryx_i18n::Direction) -> i16 {
+    if dir.is_rtl() {
+        (count.max(index + 1) - index) as i16
+    } else {
+        index as i16 + 1
+    }
 }
 
 /// A plugin's synthetic row: one cell across every column.
@@ -845,7 +881,12 @@ fn render_data<T: TableRecord>(
     for p in plugins {
         columns = p.transform_columns(columns, window, cx);
     }
-    let tracks = column_tracks(&columns);
+    // Right to left the columns run from the right edge: the tracks reverse and each
+    // cell takes the mirrored line (`grid_column`).
+    let mut tracks = column_tracks(&columns);
+    if style.dir.is_rtl() {
+        tracks.reverse();
+    }
     let min_width = resolve_table_min_width(&columns);
     let count = columns.len();
     let row_model = admitted_row_model(plugins);
@@ -1011,6 +1052,8 @@ fn render_data<T: TableRecord>(
             .grid()
             .grid_template_columns(tracks.clone())
             .w_full()
+            // Right to left the tracks pack against the right edge (CSS's `start`).
+            .when(style.dir.is_rtl(), |row| row.justify_end())
             .role(Role::Row);
         theme.refine(row.style(), "table-row", &[], None);
         row.style().refine(&props.style);
@@ -1211,6 +1254,7 @@ fn header_cell<T>(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = current(window, cx);
     let t = theme.tokens();
     let rem = window.rem_size();
@@ -1312,7 +1356,7 @@ fn header_cell<T>(
         label
     } else {
         div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s1.to_pixels(rem))
             .w_full()
@@ -1330,15 +1374,15 @@ fn header_cell<T>(
             move || s.clone()
         })
         .track_focus(&cell_focus)
-        .col_start(index as i16 + 1)
-        .col_end(index as i16 + 2)
+        .col_start(grid_column(index, count, style.dir))
+        .col_end(grid_column(index, count, style.dir) + 1)
         // One row: an explicit line keeps auto-placement from wrapping a
         // pinned cell, which paints last, onto a row of its own.
         .row_start(1)
         .row_end(2)
         .role(Role::ColumnHeader);
     if let Some(pin) = props.pinned {
-        el = pin_cell(el, pin, viewport, None, &theme);
+        el = pin_cell(el, pin, viewport, None, &theme, style.dir);
     }
     if let Some(label) = props.aria_label.clone().or_else(|| col.header_text()) {
         el = el.aria_label(label);
@@ -1358,7 +1402,7 @@ fn header_cell<T>(
     } else {
         el.child(
             div()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2.to_pixels(rem))
                 .min_w_0()
@@ -1438,8 +1482,8 @@ fn body_cell<T: TableRecord>(
     let mut el = cell(&theme, style, place, rem)
         .id(ElementId::Name(selector.clone().into()))
         .debug_selector(move || selector.clone())
-        .col_start(index as i16 + 1)
-        .col_end(index as i16 + 2)
+        .col_start(grid_column(index, count, style.dir))
+        .col_end(grid_column(index, count, style.dir) + 1)
         // One row: an explicit line keeps auto-placement from wrapping a
         // pinned cell, which paints last, onto a row of its own.
         .row_start(1)
@@ -1447,7 +1491,7 @@ fn body_cell<T: TableRecord>(
         .role(Role::Cell);
     let pinned = props.pinned;
     if let Some(pin) = pinned {
-        el = pin_cell(el, pin, viewport, Some(backdrop.clone()), &theme);
+        el = pin_cell(el, pin, viewport, Some(backdrop.clone()), &theme, style.dir);
     }
     theme.refine(
         el.style(),
@@ -1507,6 +1551,8 @@ fn body_row(
         .grid()
         .grid_template_columns(tracks)
         .w_full()
+        // Right to left the tracks pack against the right edge (CSS's `start`).
+        .when(style.dir.is_rtl(), |row| row.justify_end())
         .role(Role::Row);
     // One resolver paints the row from every plugin's state (FR21).
     let state = RowState {

@@ -13,6 +13,7 @@
 //! - The draft (FR15b): Done replays its edits; a dismissal of a changed
 //!   draft asks first (FR15c).
 
+use rustryx_i18n::LogicalStyled;
 use std::rc::Rc;
 
 use gpui::{
@@ -192,6 +193,7 @@ pub(crate) fn row_parts(
 
 /// The flow's sheets, while open.
 pub(crate) fn flow(p: SheetProps, window: &mut Window, cx: &mut App) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = current(window, cx);
     let t = theme.tokens();
     let t18 = i18n(cx);
@@ -480,7 +482,7 @@ pub(crate) fn flow(p: SheetProps, window: &mut Window, cx: &mut App) -> AnyEleme
         let rows = draft.filters.clone();
         let has_rows = !rows.is_empty();
         let header = div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .gap(t.spacing.s2)
             .pb(t.spacing.s3)
@@ -542,7 +544,7 @@ pub(crate) fn flow(p: SheetProps, window: &mut Window, cx: &mut App) -> AnyEleme
                             .split_once('\u{E000}')
                             .unwrap_or((message.as_str(), ""));
                         div()
-                            .flex()
+                            .flex_row_logical(dir)
                             .flex_wrap()
                             .child(before.to_string())
                             .child(div().font_weight(gpui::FontWeight::BOLD).child(v.clone()))
@@ -636,7 +638,7 @@ pub(crate) fn flow(p: SheetProps, window: &mut Window, cx: &mut App) -> AnyEleme
             let done = done.clone();
             let state_c = state.clone();
             div()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2)
                 .pt(t.spacing.s3)
@@ -1304,7 +1306,7 @@ pub(crate) fn flow(p: SheetProps, window: &mut Window, cx: &mut App) -> AnyEleme
         };
         let cancel_b = cancel.clone();
         let footer = div()
-            .flex()
+            .flex_row_logical(dir)
             .gap(t.spacing.s2)
             .pt(t.spacing.s3)
             .child(
@@ -1697,6 +1699,7 @@ pub(crate) struct TriggerProps {
 /// The sheet presentation's field (FR11): display-only tokens, or the
 /// placeholder, in one button that opens the flow; the end lane after it.
 pub(crate) fn trigger_field(p: TriggerProps, window: &mut Window, cx: &mut App) -> AnyElement {
+    let dir = rustryx_i18n::use_direction(cx);
     let theme = current(window, cx);
     let t = theme.tokens();
     let t18 = i18n(cx);
@@ -1766,13 +1769,14 @@ pub(crate) fn trigger_field(p: TriggerProps, window: &mut Window, cx: &mut App) 
     let mut trigger = div()
         .id(ElementId::Name(format!("{}-trigger", p.id).into()))
         .debug_selector(move || selector)
-        .flex()
+        .flex_row_logical(dir)
         .flex_1()
         .min_w_0()
         .flex_wrap()
         .items_center()
         .gap(t.spacing.s1)
         .track_focus(&focus)
+        .forced_color_role(gpui::ForcedColorRole::Button)
         .role(Role::Button)
         .aria_label(SharedString::from(format!("{} {}", p.label, shown_text)))
         .aria_has_popup(gpui::HasPopup::Dialog)
@@ -1832,7 +1836,7 @@ pub(crate) fn trigger_field(p: TriggerProps, window: &mut Window, cx: &mut App) 
                 .flex_none()
                 .items_center()
                 .gap(t.spacing.s2)
-                .ml_auto()
+                .margin_start(dir, gpui::Length::Auto)
                 .child(lane)
         }));
     let control = crate::overlay::disabled_reason(

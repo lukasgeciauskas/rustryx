@@ -174,10 +174,14 @@ impl RenderOnce for ChatMessage {
         );
         root.style().refine(&self.style);
 
+        // The column hugs the sender's side: the inline end for the user (the left right
+        // to left), the inline start otherwise.
+        let rtl = dir.is_rtl();
         let align = |d: gpui::Div| match sender {
             ChatMessageSender::System => d.items_center(),
-            ChatMessageSender::User => d.items_end(),
-            ChatMessageSender::Assistant => d.items_start(),
+            ChatMessageSender::User if !rtl => d.items_end(),
+            ChatMessageSender::Assistant if rtl => d.items_end(),
+            _ => d.items_start(),
         };
         let mut column_el = align(div().flex().flex_col().flex_1().min_w_0());
         if system {

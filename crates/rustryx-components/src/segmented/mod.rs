@@ -1,7 +1,7 @@
 //! SegmentedControl. Upstream: `SegmentedControl/`.
 //!
 //! A change of selection slides the selected surface, one lens, from the old segment to
-//! the new one ([`lens`], FR9 and FR10). A press is tracked as UIKit's segmented control
+//! the new one (`lens`, FR9 and FR10). A press is tracked as UIKit's segmented control
 //! tracks it (FR11-FR14, upstream `useSegmentedTouchTracking.ts`): a press tracker reports
 //! the press from landing to lift, and a horizontal pan carries the lens. Neither claims
 //! a vertical drag, which still scrolls the page. A tap selects through the segment's
@@ -25,7 +25,7 @@ use gpui::{
     AnyElement, App, ElementId, IntoElement, ParentElement, RenderOnce, Role, SharedString,
     StyleRefinement, Styled, Toggled, Window, div, prelude::*, px, relative,
 };
-use rustryx_i18n::use_direction;
+use rustryx_i18n::{LogicalStyled, use_direction};
 use rustryx_primitives::gestures::host::{
     GestureAttachment, after_gesture, gesture_area, gesture_host,
 };
@@ -55,6 +55,7 @@ pub enum SegmentLayout {
 }
 
 impl SegmentLayout {
+    /// The upstream name of the layout: `hug` or `fill`.
     pub fn as_str(self) -> &'static str {
         match self {
             SegmentLayout::Hug => "hug",
@@ -470,6 +471,11 @@ impl RenderOnce for SegmentedControl {
                 &[("size", size.as_str()), ("selected", "selected")],
                 None,
             );
+            // It carries the selected surface as forced colors resolve it (Highlight), opted
+            // out so it is not forced again (upstream's lens pseudo-elements).
+            layer = layer
+                .forced_color_adjust_none()
+                .forced_bg(gpui::SystemColor::Highlight);
             let id = format!("{}-{selector}", self.id);
             layer
                 .absolute()
@@ -500,7 +506,7 @@ impl RenderOnce for SegmentedControl {
                 let mut seg = div()
                     .relative()
                     .flex()
-                    .flex_row()
+                    .flex_row_logical(dir)
                     .items_center()
                     .justify_center()
                     .gap(t.spacing.s1)
@@ -546,6 +552,23 @@ impl RenderOnce for SegmentedControl {
                     ],
                     None,
                 );
+                // Forced colors: a segment is a <button> (ButtonFace, ButtonText); the one
+                // showing the selected face opts out and paints Highlight and HighlightText
+                // (upstream `selected`, WCAG 1.4.11).
+                seg = seg.forced_color_role(gpui::ForcedColorRole::Button);
+                if face.map_or(is_selected, |f| f == i) {
+                    seg = seg
+                        .forced_color_adjust_none()
+                        .forced_text_color(gpui::SystemColor::HighlightText);
+                    if is_selected && !carried {
+                        // The Highlight fill as the segment's first layer, under its label.
+                        seg = seg.children(crate::status::forced_fill(
+                            gpui::SystemColor::Highlight,
+                            inner_radius,
+                            cx,
+                        ));
+                    }
+                }
                 if is_selected && carried {
                     // The lens carries the surface: the destination paints none of its own.
                     seg = seg.bg(gpui::transparent_black()).shadow(Vec::new());
@@ -662,8 +685,8 @@ impl RenderOnce for SegmentedControl {
         // Upstream: `inline-flex`, and `fit-content` so a stretching parent never
         // widens a hugging control.
         let mut el = div()
+            .flex_row_logical(dir)
             .inline_flex()
-            .flex_row()
             .items_center()
             .gap(t.spacing.s0_5)
             .p(t.spacing.s0_5)
@@ -754,6 +777,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `SegmentedControl`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const SEGMENTED_CONTROL_DOC: ComponentDoc = ComponentDoc {
     name: "SegmentedControl",
     rust_type: "rustryx::components::segmented::SegmentedControl",
@@ -771,6 +796,8 @@ pub const SEGMENTED_CONTROL_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `SegmentedControlItem`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const SEGMENTED_CONTROL_ITEM_DOC: ComponentDoc = ComponentDoc {
     name: "SegmentedControlItem",
     rust_type: "rustryx::components::segmented::SegmentedControlItem",

@@ -131,7 +131,7 @@ impl RenderOnce for Toolbar {
                 .flex()
                 .items_center()
                 .gap(gap)
-                .when(!vertical, |el| el.flex_row().flex_wrap())
+                .when(!vertical, |el| el.flex_row_logical(dir).flex_wrap())
                 .when(vertical, |el| el.flex_col().items_stretch())
                 .children(content)
         };
@@ -140,13 +140,17 @@ impl RenderOnce for Toolbar {
         bar = if vertical {
             bar.flex_col().items_stretch()
         } else {
-            bar.flex_row().flex_wrap().items_center()
+            bar.flex_row_logical(dir).flex_wrap().items_center()
         };
         bar = match self.center_content {
             Some(center) => bar
                 .child(lane(self.start_content).flex_1().min_w_0())
                 .child(lane(Some(center)).justify_center().flex_none())
-                .child(lane(self.end_content).flex_1().min_w_0().justify_end()),
+                .child(lane(self.end_content).flex_1().min_w_0().map(|mut el| {
+                    // Toward the row's main end, which a mirrored row puts on the left.
+                    el.style().justify_content = Some(gpui::JustifyContent::FlexEnd);
+                    el
+                })),
             None => match (self.start_content, self.end_content) {
                 (Some(start), Some(end)) => bar
                     .justify_between()
@@ -188,6 +192,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `Toolbar`: its upstream props mapped to the Rust API, and its example.
 pub const TOOLBAR_DOC: ComponentDoc = ComponentDoc {
     name: "Toolbar",
     rust_type: "rustryx::components::toolbar::Toolbar",

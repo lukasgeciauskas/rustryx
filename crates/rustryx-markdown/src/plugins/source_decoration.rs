@@ -17,7 +17,9 @@ const ENVELOPE_VERSION: u64 = 1;
 /// Upstream `MarkdownSourceDecoration`: one decoration recorded on a node.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceDecoration {
+    /// The decoration's name.
     pub name: String,
+    /// Its data, if any.
     pub data: Option<DataValue>,
 }
 
@@ -28,6 +30,7 @@ pub struct SourceDecorationRange {
     pub start: usize,
     /// Exclusive byte offset.
     pub end: usize,
+    /// The decoration's data, if any.
     pub data: Option<DataValue>,
 }
 

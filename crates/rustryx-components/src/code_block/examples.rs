@@ -10,6 +10,7 @@ const TS: &str = "import {useState} from 'react';\n\n// A counter that starts at
 const DIFF: &str = "--- a/counter.ts\n+++ b/counter.ts\n@@ -1,3 +1,3 @@\n const start = 0;\n-let count = start;\n+let count = start + 1;\n console.log(count);\n";
 const GQL: &str = "query Viewer($first: Int = 10) {\n  viewer { name repositories(first: $first) { totalCount } }\n}\n";
 
+/// Builds the CodeBlock examples, which the gallery shows on its Content page.
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     Stack::vertical()

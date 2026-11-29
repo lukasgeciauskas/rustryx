@@ -2,6 +2,7 @@
 //! Pagination controls above, below or around the table. The caller owns
 //! the page and the rows of it.
 
+use rustryx_i18n::LogicalStyled;
 use std::rc::Rc;
 
 use gpui::{
@@ -21,9 +22,12 @@ type PageFn = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 /// Where the controls go (upstream `position`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TablePaginationPosition {
+    /// Below the table. The default.
     #[default]
     Below,
+    /// Above the table.
     Above,
+    /// Above and below the table.
     Both,
     /// Not rendered: the caller places a Pagination itself.
     None,
@@ -32,9 +36,12 @@ pub enum TablePaginationPosition {
 /// How the controls align (upstream `align`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TablePaginationAlign {
+    /// At the inline start.
     Start,
+    /// Centered. The default.
     #[default]
     Center,
+    /// At the inline end.
     End,
 }
 
@@ -158,6 +165,7 @@ impl TablePagination {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let gap = theme.tokens().spacing.s2.to_pixels(window.rem_size());
         let on_change = self.on_page_change.clone();
@@ -197,16 +205,17 @@ impl TablePagination {
         };
         let row = div()
             .debug_selector(move || selector.into())
-            .flex()
+            .flex_row_logical(dir)
             .w_full();
         let row = if above { row.mb(gap) } else { row.mt(gap) };
-        match self.align {
-            TablePaginationAlign::Start => row.justify_start(),
-            TablePaginationAlign::Center => row.justify_center(),
-            TablePaginationAlign::End => row.justify_end(),
-        }
-        .child(pagination)
-        .into_any_element()
+        // Start and end along the row, which runs in the reading direction.
+        let mut row = row;
+        row.style().justify_content = Some(match self.align {
+            TablePaginationAlign::Start => gpui::JustifyContent::FlexStart,
+            TablePaginationAlign::Center => gpui::JustifyContent::Center,
+            TablePaginationAlign::End => gpui::JustifyContent::FlexEnd,
+        });
+        row.child(pagination).into_any_element()
     }
 }
 
@@ -272,6 +281,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTablePagination`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_TABLE_PAGINATION_DOC: ComponentDoc = ComponentDoc {
     name: "useTablePagination",
     rust_type: "rustryx::components::table::TablePagination",

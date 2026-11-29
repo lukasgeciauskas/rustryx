@@ -45,6 +45,7 @@ pub trait GestureClock {
     fn now(&self) -> f64;
     /// Runs `callback` after `ms`.
     fn set_timeout(&self, callback: Box<dyn FnOnce()>, ms: f64) -> TimerHandle;
+    /// Cancels the timer `handle`.
     fn clear_timeout(&self, handle: TimerHandle);
     /// Runs `callback` once the current work is done (`queueMicrotask`).
     fn queue_microtask(&self, callback: Box<dyn FnOnce()>) {
@@ -147,8 +148,11 @@ impl GestureClock for ManualClock {
 /// swallowed now and replayed if the recognizers holding it all fail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClickDisposition {
+    /// Let the click through.
     Allow,
+    /// Swallow the click.
     Suppress,
+    /// Hold the click until the arena decides.
     Defer,
 }
 
@@ -156,8 +160,11 @@ pub enum ClickDisposition {
 /// the innermost view-level consumer under it.
 #[derive(Clone)]
 pub struct ArenaBeganInput {
+    /// The touch.
     pub input: TouchBeganInput,
+    /// The recognizers that may claim it, innermost first.
     pub recognizers: Vec<AnyRecognizer>,
+    /// The view that gets the raw touches, if any.
     pub consumer: Option<Rc<dyn TouchConsumer>>,
 }
 
@@ -189,8 +196,11 @@ pub struct ArenaCallbacks {
 /// Upstream `GestureArenaOptions`.
 #[derive(Clone, Default)]
 pub struct ArenaOptions {
+    /// The clock timers run on; the platform's by default.
     pub clock: Option<Rc<dyn GestureClock>>,
+    /// The platform's environment; the default by default.
     pub environment: Option<Rc<dyn GestureEnvironment>>,
+    /// The arena's callbacks.
     pub callbacks: ArenaCallbacks,
 }
 
@@ -246,6 +256,7 @@ pub struct GestureArena(Rc<ArenaInner>);
 pub struct WeakArena(Weak<ArenaInner>);
 
 impl WeakArena {
+    /// The arena, if it still exists.
     pub fn upgrade(&self) -> Option<GestureArena> {
         self.0.upgrade().map(GestureArena)
     }

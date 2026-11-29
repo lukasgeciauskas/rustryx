@@ -282,6 +282,7 @@ impl GestureAttachment {
         *self.0.consumer.borrow_mut() = consumer;
     }
 
+    /// The view that gets raw touches, if any.
     pub fn consumer(&self) -> Option<Rc<dyn TouchConsumer>> {
         self.0.consumer.borrow().clone()
     }
@@ -872,6 +873,7 @@ impl GestureHost {
         id
     }
 
+    /// Stops listening with `id`.
     pub fn remove_fingers_listener(&self, id: u64) {
         self.0
             .finger_listeners

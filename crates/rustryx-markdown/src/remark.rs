@@ -150,8 +150,11 @@ fn known_field<'a>(node_type: &str, field: &'a str) -> &'a str {
 /// Upstream `MarkdownRemarkMessage`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RemarkMessage {
+    /// What is wrong.
     pub reason: String,
+    /// Whether parsing stopped there.
     pub fatal: bool,
+    /// The rule that reported it, if any.
     pub rule_id: Option<String>,
 }
 

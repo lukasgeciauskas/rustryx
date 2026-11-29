@@ -35,6 +35,7 @@ use rustryx_theme::{ThemeStyled, current};
 /// Upstream `size`: the code's text size.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CodeEditorSize {
+    /// Small.
     Sm,
     /// The default.
     #[default]
@@ -591,6 +592,8 @@ fn render(props: CodeEditor, window: &mut Window, cx: &mut App) -> AnyElement {
     let mut container = div()
         .id(ElementId::Name(format!("{id}-scroll").into()))
         .track_scroll(&scroll)
+        // Its scrollbar stays where a left-to-right scroller keeps it.
+        .text_direction(gpui::TextDirection::Ltr)
         .overflow_scroll()
         .flex()
         .flex_1()

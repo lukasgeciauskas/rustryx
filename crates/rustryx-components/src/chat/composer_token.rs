@@ -3,6 +3,7 @@
 //! `useChatPasteAsToken.ts`: the atomic chips a composer's text carries, and the
 //! paste behavior that turns a long paste into one.
 
+use rustryx_i18n::LogicalStyled;
 use std::rc::Rc;
 
 use gpui::Refineable as _;
@@ -207,12 +208,13 @@ impl ChatPastedTextToken {
 
 impl RenderOnce for ChatPastedTextToken {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         let label = format_pasted_text_label(&self.text, cx);
         let expand = rustryx_i18n::current(cx).t("@astryx.chat.pastedText.expand");
         let mut footer = div()
-            .flex()
+            .flex_row_logical(dir)
             .items_center()
             .justify_between()
             .gap(t.spacing.s2)

@@ -90,6 +90,7 @@ pub struct TableGroupedRows {
 
 /// The hook's result (upstream `UseTableGroupedRowsResult`).
 pub struct GroupedRows<T> {
+    /// The plugin, ready to pass to the table.
     pub plugin: TableGroupedRows,
     /// The rows to show, groups in order, collapsed groups left out: the
     /// table's `data`.
@@ -200,7 +201,7 @@ fn header_row(
                 let content: AnyElement = match &render {
                     Some(f) => f(&key, count, collapsed),
                     None => div()
-                        .flex()
+                        .flex_row_logical(dir)
                         .gap(px(4.))
                         .font_weight(t.font.weight.semibold)
                         .text_color(t.color.text_primary)
@@ -227,7 +228,7 @@ fn header_row(
                 let inner = div()
                     .relative()
                     .left(offset)
-                    .flex()
+                    .flex_row_logical(dir)
                     .items_center()
                     .gap(t.spacing.s1.to_pixels(rem))
                     .padding_start(dir, t.spacing.s1.to_pixels(rem))
@@ -325,6 +326,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTableGroupedRows`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_TABLE_GROUPED_ROWS_DOC: ComponentDoc = ComponentDoc {
     name: "useTableGroupedRows",
     rust_type: "rustryx::components::table::use_table_grouped_rows",

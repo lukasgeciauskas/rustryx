@@ -9,7 +9,7 @@ use gpui::{
     ScrollHandle, SharedString, Stateful, StyleRefinement, Styled, Subscription, Task, Window, div,
     prelude::*, px, relative,
 };
-use rustryx_i18n::{Arg, current as i18n, use_direction};
+use rustryx_i18n::{Arg, LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::editing::TextEditState;
 use rustryx_primitives::typeahead::is_shortcut_chord;
 use rustryx_primitives::{
@@ -66,7 +66,11 @@ pub enum TriggerDisplay {
 /// value created from the query (FR9). Every other change passes none.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MultiSelectorChange {
-    Create { query: SharedString },
+    /// A value created from the query.
+    Create {
+        /// The query it was created from.
+        query: SharedString,
+    },
 }
 
 /// What a caller-rendered trigger takes (upstream
@@ -117,6 +121,8 @@ pub struct MultiSelectorController {
 }
 
 impl MultiSelectorController {
+    /// A controller for the selector with this id; make it in the render that draws the
+    /// selector.
     pub fn new(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> Self {
         let id: ElementId = id.into();
         MultiSelectorController {
@@ -1594,6 +1600,7 @@ impl MultiSelector {
     /// with the value, a busy spinner, the clear button, and the status or
     /// disclosure icon.
     fn trigger_box(&mut self, a: TriggerArgs<'_>, window: &mut Window, cx: &mut App) -> AnyElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t18 = i18n(cx);
         let rem = window.rem_size();
@@ -1652,7 +1659,7 @@ impl MultiSelector {
                 })
                 .relative()
                 .flex()
-                .flex_row()
+                .flex_row_logical(dir)
                 .self_start()
                 .rounded(t.radius.element)
                 .bg(fill)
@@ -1911,6 +1918,8 @@ impl MultiSelector {
         if editable_search && self.required {
             described.push(t18.t("@astryx.field.required"));
         }
+        // The trigger is a <button>: forced colors paint it as the platform's button.
+        control = control.forced_color_role(gpui::ForcedColorRole::Button);
         control = if editable_search {
             control
                 .role(Role::Button)
@@ -1993,6 +2002,7 @@ impl MultiSelector {
     /// The panel content (FR2, FR5): the search row, the rows in their
     /// groups, and the empty state.
     fn panel(&self, a: PanelArgs<'_>, window: &mut Window, cx: &mut App) -> AnyElement {
+        let dir = rustryx_i18n::use_direction(cx);
         let theme = current(window, cx);
         let t = theme.tokens();
         let rem = window.rem_size();
@@ -2051,7 +2061,7 @@ impl MultiSelector {
                     .flex_none()
                     .when(
                         self.indicator_position == SelectorIndicatorPosition::End,
-                        |el| el.ml_auto(),
+                        |el| el.margin_start(dir, gpui::Length::Auto),
                     )
                     .child(
                         CheckboxIndicator::new(state)
@@ -2085,7 +2095,7 @@ impl MultiSelector {
                 .id(ElementId::Name(format!("{}-row-{index}", self.id).into()))
                 .debug_selector(move || selector)
                 .relative()
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2)
                 .w_full()
@@ -2180,7 +2190,7 @@ impl MultiSelector {
                 .id(ElementId::Name(
                     format!("{}-row-{index}-option", self.id).into(),
                 ))
-                .flex()
+                .flex_row_logical(dir)
                 .items_center()
                 .gap(t.spacing.s2)
                 .flex_1()
@@ -2358,6 +2368,8 @@ impl MultiSelector {
             .min_h_0()
             .max_h(px(300.).min(cap.height))
             .overflow_y_scroll()
+            // The vertical bar runs along the start edge right to left.
+            .text_direction(crate::gpui_direction(rustryx_i18n::use_direction(cx)))
             .track_scroll(&scroll)
             .p(t.spacing.s1)
             .role(if grid { Role::Grid } else { Role::ListBox })

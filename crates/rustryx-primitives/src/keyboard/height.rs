@@ -225,7 +225,9 @@ impl FieldKind {
 /// A focusable control as it was drawn this frame.
 #[derive(Clone, Debug)]
 pub struct KeyboardField {
+    /// The field's focus handle.
     pub focus: FocusHandle,
+    /// What kind of field it is.
     pub kind: FieldKind,
     /// Where it was drawn, window coordinates (with any ride's translate).
     pub bounds: Bounds<Pixels>,
@@ -378,16 +380,24 @@ pub enum KeyboardHeightEvent {
     },
     /// Focus moved into `target` (from `related`).
     FocusIn {
+        /// The keyboard's height, in points.
         height: f64,
+        /// When, in milliseconds.
         time: f64,
+        /// The field that took focus.
         target: FocusTarget,
+        /// The field that lost it.
         related: FocusTarget,
     },
     /// Focus moved out of `target` (to `related`).
     FocusOut {
+        /// The keyboard's height, in points.
         height: f64,
+        /// When, in milliseconds.
         time: f64,
+        /// The field that lost focus.
         target: FocusTarget,
+        /// The field that took it.
         related: FocusTarget,
     },
 }

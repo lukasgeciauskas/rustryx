@@ -19,6 +19,7 @@ hot-reload = ["gpui/hot-reload", "dep:backtrace"]
 anyhow.workspace = true
 rustryx = { workspace = true, features = ["json-themes", "charts", "lab", "richtext"] }
 gpui.workspace = true
+web-time.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

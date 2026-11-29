@@ -139,6 +139,7 @@ impl Default for Typeahead {
 }
 
 impl Typeahead {
+    /// An empty typeahead buffer.
     pub fn new() -> Self {
         Typeahead {
             buffer: String::new(),

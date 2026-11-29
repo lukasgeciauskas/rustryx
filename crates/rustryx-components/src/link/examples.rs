@@ -6,6 +6,7 @@ use crate::layout::{SpacingStep, Stack, StackAlign};
 use crate::link::Link;
 use crate::text::{Text, TextColor, TextType};
 
+/// Builds the Link examples: the gallery's Links page, and the doc example.
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let row = || {

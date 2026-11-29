@@ -10,7 +10,7 @@ mod menu;
 mod tests;
 
 pub(crate) use drawer::{close_drawer_after, drawer_close, nav_item_row};
-pub use icon::NavIcon;
+pub use icon::{NavIcon, NavItemIcon};
 pub(crate) use menu::{NavHeadingClose, NavHeadingDismiss, NavHeadingMenuHost};
 pub use menu::{NavHeadingMenu, NavHeadingMenuItem, NavHeadingMenuSize};
 
@@ -20,6 +20,7 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `NavIcon`: its upstream props mapped to the Rust API, and its example.
 pub const NAV_ICON_DOC: ComponentDoc = ComponentDoc {
     name: "NavIcon",
     rust_type: "rustryx::components::nav::NavIcon",
@@ -27,6 +28,8 @@ pub const NAV_ICON_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `NavHeadingMenu`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const NAV_HEADING_MENU_DOC: ComponentDoc = ComponentDoc {
     name: "NavHeadingMenu",
     rust_type: "rustryx::components::nav::NavHeadingMenu (rows: NavHeadingMenuItem)",

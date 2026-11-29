@@ -71,8 +71,11 @@ use super::tree::{
 /// composition, in the paragraph's own offsets.
 #[derive(Clone, Debug, Default)]
 pub struct Decoration {
+    /// The selected range and its color.
     pub selection: Option<(Range<usize>, Hsla)>,
+    /// The caret.
     pub caret: Option<Caret>,
+    /// The IME composition's range, drawn underlined.
     pub marked: Option<Range<usize>>,
 }
 

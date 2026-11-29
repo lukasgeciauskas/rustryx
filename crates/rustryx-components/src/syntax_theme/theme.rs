@@ -13,24 +13,43 @@ use rustryx_theme::{Appearance, current};
 /// The syntax colors code draws with, resolved for the current mode.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SyntaxColors {
+    /// Keywords (`fn`, `if`, `return`).
     pub keyword: Hsla,
+    /// String literals.
     pub string: Hsla,
+    /// Comments.
     pub comment: Hsla,
+    /// Number literals.
     pub number: Hsla,
+    /// Function names.
     pub function: Hsla,
+    /// Type names.
     pub r#type: Hsla,
+    /// Variables.
     pub variable: Hsla,
+    /// Operators.
     pub operator: Hsla,
+    /// Constants and built-in values.
     pub constant: Hsla,
+    /// Markup tags.
     pub tag: Hsla,
+    /// Markup attributes.
     pub attribute: Hsla,
+    /// Object properties.
     pub property: Hsla,
+    /// Punctuation.
     pub punctuation: Hsla,
+    /// The code block's background.
     pub background: Hsla,
+    /// An added line's background, in a diff.
     pub added: Hsla,
+    /// A removed line's background, in a diff.
     pub removed: Hsla,
+    /// A diff's hunk headers.
     pub diff_header: Hsla,
+    /// The `+` marker of an added line.
     pub added_marker: Hsla,
+    /// The `-` marker of a removed line.
     pub removed_marker: Hsla,
 }
 

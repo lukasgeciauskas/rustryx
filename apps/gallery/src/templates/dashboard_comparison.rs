@@ -701,14 +701,18 @@ impl DataDashboard {
                             AreaOptions::new()
                                 .label("Mobile")
                                 .color(colors[0])
-                                .gradient(true),
+                                .stroke_width(1.5)
+                                .gradient(true)
+                                .gradient_opacity(0.3, 0.04),
                         ),
                         area(
                             "desktop",
                             AreaOptions::new()
                                 .label("Desktop")
                                 .color(colors[1])
-                                .gradient(true),
+                                .stroke_width(1.5)
+                                .gradient(true)
+                                .gradient_opacity(0.3, 0.04),
                         ),
                         // Upstream's `fill="none"`: the tablet series is a bare line.
                         line(

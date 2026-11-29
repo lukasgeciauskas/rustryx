@@ -465,6 +465,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `ClickableCard`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const CLICKABLE_CARD_DOC: ComponentDoc = ComponentDoc {
     name: "ClickableCard",
     rust_type: "rustryx::components::containers::ClickableCard",
@@ -486,6 +488,8 @@ pub const CLICKABLE_CARD_DOC: ComponentDoc = ComponentDoc {
     example: include_str!("examples.rs"),
 };
 
+/// The docs entry of `SelectableCard`: its upstream props mapped to the Rust API, and its
+/// example.
 pub const SELECTABLE_CARD_DOC: ComponentDoc = ComponentDoc {
     name: "SelectableCard",
     rust_type: "rustryx::components::containers::SelectableCard",

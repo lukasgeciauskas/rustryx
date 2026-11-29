@@ -9,7 +9,7 @@ use gpui::{
     KeyDownEvent, Length, MouseButton, ParentElement, RenderOnce, Role, SharedString, Stateful,
     StyleRefinement, Styled, Task, Window, div, prelude::*, px,
 };
-use rustryx_i18n::{current as i18n, use_direction};
+use rustryx_i18n::{LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::{
     ElementSize, LayerAlign, Placement, control_focus, is_focus_visible, prefers_reduced_motion,
     provide, resolve_size,
@@ -66,9 +66,13 @@ pub struct ComplexSelectorState {
 pub struct ComplexTrigger {
     /// The control's focus (upstream `ref`): focus returns here on close.
     pub focus: FocusHandle,
+    /// Whether the popup is open (upstream `aria-expanded`).
     pub expanded: bool,
+    /// Whether the selector is loading (upstream `aria-busy`).
     pub busy: bool,
+    /// Whether a value is required.
     pub required: bool,
+    /// Whether the selector takes no input.
     pub disabled: bool,
     label: SharedString,
     toggle: CloseFn,
@@ -126,6 +130,8 @@ pub struct ComplexSelectorController {
 }
 
 impl ComplexSelectorController {
+    /// A controller for the selector with this id; make it in the render that draws the
+    /// selector.
     pub fn new(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> Self {
         let id: ElementId = id.into();
         ComplexSelectorController {
@@ -529,7 +535,7 @@ impl<V: Clone + 'static> RenderOnce for ComplexSelector<V> {
                         })
                         .relative()
                         .flex()
-                        .flex_row()
+                        .flex_row_logical(dir)
                         .self_start()
                         .rounded(t.radius.element)
                         .bg(fill)

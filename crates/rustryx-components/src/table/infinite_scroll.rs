@@ -285,6 +285,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTableInfiniteScroll`: its upstream params mapped to the Rust API, and
+/// its example.
 pub const USE_TABLE_INFINITE_SCROLL_DOC: ComponentDoc = ComponentDoc {
     name: "useTableInfiniteScroll",
     rust_type: "rustryx::components::table::use_table_infinite_scroll",

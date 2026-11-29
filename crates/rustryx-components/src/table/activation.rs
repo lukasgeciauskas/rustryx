@@ -152,6 +152,8 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
     PropMapping { prop, rust }
 }
 
+/// The docs entry of `useTableActivation`: its upstream params mapped to the Rust API, and its
+/// example.
 pub const USE_TABLE_ACTIVATION_DOC: ComponentDoc = ComponentDoc {
     name: "useTableActivation",
     rust_type: "rustryx::components::table::TableActivation",

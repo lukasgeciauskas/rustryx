@@ -13,17 +13,24 @@
 /// Why an event starts a new gesture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WheelBoundary {
+    /// The first event.
     First,
+    /// After an idle pause.
     Idle,
+    /// The direction reversed.
     Reversal,
+    /// A sudden jump in speed.
     Jump,
+    /// A gap between events.
     Gap,
 }
 
 /// The phase of a wheel gesture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WheelPhase {
+    /// A finger on the trackpad.
     Finger,
+    /// Momentum after it lifted.
     Momentum,
 }
 
@@ -32,6 +39,7 @@ pub enum WheelPhase {
 pub struct WheelSegment {
     /// Why this event starts a new gesture, or `None` when it continues one.
     pub boundary: Option<WheelBoundary>,
+    /// The segment's phase.
     pub phase: WheelPhase,
     /// The gesture's number, from 1.
     pub gesture: u32,
@@ -71,7 +79,9 @@ fn sign(value: f64) -> f64 {
 /// Upstream `WheelSegmenter`.
 #[derive(Clone, Debug)]
 pub struct WheelSegmenter {
+    /// The current gesture's number.
     pub gesture: u32,
+    /// Its phase.
     pub phase: WheelPhase,
     last: f64,
     previous: f64,

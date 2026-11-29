@@ -14,8 +14,11 @@ use rustryx_theme::ThemeStyled;
 /// sentiment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StatDeltaDirection {
+    /// Up.
     Up,
+    /// Down.
     Down,
+    /// Flat.
     Flat,
 }
 
@@ -58,12 +61,16 @@ impl StatDeltaDirection {
 /// A change's tone (upstream `StatDeltaSentiment`), which overrides the direction's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StatDeltaSentiment {
+    /// Good.
     Positive,
+    /// Bad.
     Negative,
+    /// Neither good nor bad.
     Neutral,
 }
 
 impl StatDeltaSentiment {
+    /// Upstream's value for the sentiment.
     pub fn as_str(self) -> &'static str {
         match self {
             StatDeltaSentiment::Positive => "positive",
@@ -78,12 +85,14 @@ impl StatDeltaSentiment {
 pub struct StatDelta {
     /// Formatted change text, such as "+12.4%".
     pub value: SharedString,
+    /// Which way the value moved.
     pub direction: StatDeltaDirection,
     /// For inverted metrics where down is good (error rate, latency).
     pub sentiment: Option<StatDeltaSentiment>,
 }
 
 impl StatDelta {
+    /// A delta of `value`, moving `direction`.
     pub fn new(value: impl Into<SharedString>, direction: StatDeltaDirection) -> Self {
         StatDelta {
             value: value.into(),
@@ -92,6 +101,7 @@ impl StatDelta {
         }
     }
 
+    /// Sets whether the movement is good or bad.
     pub fn sentiment(mut self, sentiment: StatDeltaSentiment) -> Self {
         self.sentiment = Some(sentiment);
         self
@@ -106,13 +116,17 @@ impl StatDelta {
 /// The value's size (upstream `StatSize`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StatSize {
+    /// Small.
     Sm,
     #[default]
+    /// Medium.
     Md,
+    /// Large.
     Lg,
 }
 
 impl StatSize {
+    /// Upstream's value for the size.
     pub fn as_str(self) -> &'static str {
         match self {
             StatSize::Sm => "sm",
