@@ -11,15 +11,15 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
 
 - **Milestones done:** M0, M1, M1.5, M2, M3, M4, M5, M6, M7, M8, M9, M10, M11, macOS
   support (a first-class platform), M12, M13, M14 and M15: every milestone of the first plan.
-  Added since and done: M16 (the last right-to-left gaps, then backdrop blur) and M17
-  (headless agent tooling after rune). Details and dates are in
+  Added since and done: M16 (the last right-to-left gaps, then backdrop blur), M17
+  (headless agent tooling after rune), M18 (closed 2026-11-30) and M25 (LAM ASM readiness,
+  2026-11-30, ahead of M19 to M24, which are in progress). Details and dates are in
   [`PLAN.md`](PLAN.md); each milestone's notes list what was pulled forward,
   invented or carried.
-- **Parity:** core 110/110, charts 6/6, lab 47/47, richtext 4/4, page templates 58/58 (`cargo run -q -p rustryx-cli -- parity`,
-  which counts each package).
-- **Last commits on `main`:** M16 and M17: layout direction (R27) and the right-to-left
-  gaps, backdrop blur (R2) on every renderer and the four components upstream blurs behind,
-  and the headless tooling after rune (pictures, both trees, scripts, keycaps, CI's
+- **Parity:** core 110/110, charts 6/6, lab 47/47,- **Last commits on `main`:** M25, LAM ASM readiness: stage 1 (`2a3b497`), the pins of
+  R42/R43, R44 to R46 and R47/R48, and stages 2 and 3 (`e801b6d`). CI runs on ubuntu,
+  windows, macos and wasm for each push; check it with `gh run list`.
+
   headless runs). CI runs on
   ubuntu, windows, macos and wasm for each push; check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
@@ -387,19 +387,15 @@ time:
 
 ## Next
 
-- M18 to M24 (`docs/PLAN.md`) take the port to 1.0. M18 is closed (CI green on
-  `b20c035` and `b3629c1`, gallery deployed 2026-11-30, build folders cleaned). Built
-  since: the GStreamer media engine (M19), GTK 4 pickers (fork patch R16 on Linux),
-  backdrop filters with Chromium's mirrored edge, Skia's downsampling and `saturate`
-  (R35), hover through key presses (R36), scroll latching (R37), R28 to R34, `Intl`'s
-  date forms and M21 stage 3's relations (`aria-controls` in about 35 cases, header
-  `aria-labelledby`, live regions), with `--a11y` reporting relations, and R41's text
-  content in use (decoration `aria_hidden` as upstream marks it, the inline flow's and
-  rich text's painted text, `AnnounceRenderedText`, names read from content). To find
-  decoration that leaks into the tree, diff the text nodes of every scene's `--a11y` dump
-  before and after a change (`--list-scenes`, about 40 s for all of them).
-- Next, in order: RichTextEditor's relations (M21); the rest of M20 (letter spacing as
-  R38, sticky containment, the scrolling bundle, partial redraw, paragraph bidi,
-  per-side forced-colors borders); M19 stage 3 (hot-patching on Linux needs `dx` in
-  WSL: ask the owner before installing); M21 stages 2 and 3's audits; M22 to M24.
-  `docs/MAINTENANCE.md` is the monthly Zed and upstream update.
+- **M25, LAM ASM readiness, is done (2026-11-30).** Rustryx is the UI layer of LAM ASM's Rust
+  rewrite, desktop and web both; `docs/LAM_ASM.md` maps LAM ASM's UI onto Rustryx, lists
+  what M25 added (ColorPicker, `save_file`, `route`, the tray and `notify`, credential
+  fields, DomHost and Turnstile, HoldButton, `web_push`, the web template, the
+  `wasm-release` profile, label presses) and the fork patches under them (R44 to R48), and
+  what needs a real machine before LAM ASM ships. `examples/lam-asm` is the proof: every
+  kind of screen LAM ASM has, native and web, tested headless in CI.
+- Next, in order, all planned in `docs/PLAN.md` and none blocking LAM ASM: Rustryx adopting
+  R42 and R43 (snapping in Carousel and TabList, ScrollableArea's keys); M21's Storybook
+  comparison (the captures exist) and audits; the rest of M20 (gutters, `position: fixed`,
+  partial redraw, paragraph bidi); M23's phone-first performance budgets for LAM ASM's PWA;
+  M19 stage 3, M22 and M24. `docs/MAINTENANCE.md` is the monthly Zed and upstream update.

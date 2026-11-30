@@ -1555,7 +1555,7 @@ The remaining primitives:
     ChatReasoning's shimmer, a chart) draws at about 50 to 60 ms a frame in headless
     Chrome (tools/browser-check.mjs), where a page at rest draws at 5 ms; GPUI repaints
     the whole window for any animation frame.
-- **M25 LAM ASM readiness (first; decided 2026-11-30).** Rustryx is the UI layer of LAM ASM's
+- **M25 LAM ASM readiness (first; decided and done 2026-11-30; the details and what needs a real machine are in [LAM_ASM.md](LAM_ASM.md)).** Rustryx is the UI layer of LAM ASM's
   Rust rewrite (`../../LAM ASM`), the desktop app and the hosted web/PWA both in Rust (the
   owner's choice). Its React UI (about 40,600 lines, 22 apps) uses a small kit Rustryx covers
   (Button, Card, Badge, Dialog, Sheet, Menu, Popover, Tooltip, Switch, Checkbox, Segmented,
@@ -1572,13 +1572,16 @@ The remaining primitives:
     with headless snapshot tests in CI, proving every part LAM ASM needs.
   - Stage 2, native desktop (fork): a system tray icon with a menu and a state colour (LAM
     ASM's tray), Windows first; desktop notifications (Windows toasts, macOS
-    UNUserNotificationCenter, Linux's org.freedesktop.Notifications).
+    UNUserNotificationCenter, Linux's org.freedesktop.Notifications). Done: R47 and R48
+    (`b2f0ad8`); in Rustryx, tray pictures (`rustryx::icons::tray`), `notify` (a desktop
+    notification or a Toast), the example's desktop module and `rustryx docs desktop`.
   - Stage 3, web (fork's gpui_web): screen readers (the AccessKit tree mirrored to a hidden
     ARIA DOM, with focus and actions back to GPUI; DESIGN.md requires WCAG 2.2 AA);
     password autofill (credential fields as real DOM inputs with `autocomplete`, their values
     synced); a host for a real DOM element at an element's bounds (Turnstile's widget);
     the PWA's host page (manifest, service worker) and Web Push subscription from Rust; a
     release wasm build that is small enough for phones (size settings, wasm-opt; measured).
+    Done in the fork: R44 to R46 (`66deab3`).
   - Stage 3 in Rustryx (2026-11-30), on R44 to R46: TextInput's credential fields
     (`credential`, `credential_form`, upstream's `autoComplete` as `auto_complete`;
     `rustryx_primitives::editing::credential` reports them and applies autofill as the user's

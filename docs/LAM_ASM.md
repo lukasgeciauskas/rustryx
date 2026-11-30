@@ -50,7 +50,7 @@ forced colours, right to left, and screen-reader support on native platforms.
 | A LAM ASM-like example app proving every part, native and web, snapshot-tested in CI | `examples/lam-asm` | done (M25 stage 1): every screen type, 10 headless snapshot tests |
 | A system tray icon with a menu and a state colour | the fork (R47); tray pictures in `rustryx::icons::tray` (a status dot or tint in a token colour, 16 to 32 px at 1x and 2x) | done (M25 stage 2): the example's `desktop` module (green, amber and red icon, the menu, hide to tray), 9 tests on the test platform; `rustryx docs desktop` |
 | Desktop notifications | the fork (R48); `rustryx::primitives::notify` (a desktop notification when allowed, else a Toast; actions and a response either way) | done (M25 stage 2): the example's problem alert opens the window; Windows' identity and activator in `desktop::start`; on the web, Toasts and `web_push` (stage 3) |
-| Screen readers on the web (an ARIA mirror of the accessibility tree) | the fork's gpui_web (R44) | built in the fork (`66deab3`); Rustryx wiring next |
+| Screen readers on the web (an ARIA mirror of the accessibility tree) | the fork's gpui_web (R44); Rustryx's accessibility tree as it is | done (M25 stage 3): no Rustryx wiring needed. Chrome's own accessibility tree of the example's web build (2026-11-30) reads its landmarks (banner, main, navigation), links, the accounts table's column headers and cells, the scheduler's grid with row and column headers, switches with their descriptions, the console's log and radio group, the sign-in form's email and password fields, Turnstile's frame and the ColorPicker's value |
 | Password autofill on the web (real DOM credential inputs) | the fork's gpui_web (R45); TextInput's `credential` and `auto_complete` (upstream `autoComplete`) | done (M25 stage 3): username, email as username, email, current and new password, one-time code, in a named form; the example's sign-in uses them |
 | A real DOM element at an element's box on the web (Turnstile) | the fork's gpui_web (R46); DomHost and Turnstile (extensions) | done (M25 stage 3): Turnstile loads Cloudflare's script, renders the widget in a hosted element, hands `on_token` the token and renders again on a theme, size or reset-key change; natively nothing (the example's desktop sign-in offers the device flow) |
 | The PWA's host page (manifest, service worker), Web Push from Rust | `tools/web-template`, `cargo xtask web --app <example>`, `rustryx_primitives::web_push` | done (M25 stage 3): manifest and icons, a service worker (offline start, versioned cache, push messages shown and their clicks focusing the app), the download's progress; `web_push` asks for permission and subscribes through the service worker's PushManager with a VAPID key. The example's page is the template's |
@@ -96,14 +96,50 @@ Debug builds are 127 MB (the example) and 206 MB (the gallery).
   7.5 MB for the gallery; the template's service worker keeps it after the first visit.
 
 Not Rustryx's job (LAM ASM's Rust code, with ordinary crates): start at sign-in, a single
-instance, WebSockets, Stripe (server-side; the app links out), the connector's file
-protocol.
+instance, WebSockets, Stripe (server-side; the app links out with `open_url`, as the Excel
+download does), the connector's file protocol, and the few browser calls LAM ASM makes
+outside its UI (`visibilitychange` in its preferences and reminders, `display-mode:
+standalone` in its push setup: a line of `web-sys` each). A rescan of LAM ASM's frontend
+(2026-11-30) found nothing else: it uses no drag and drop, canvas, iframes, media, IndexedDB
+or workers, and its charts are Recharts' line, bar (with per-bar colours), scatter, reference
+line, grid and tooltip, all in rustryx-charts.
+
+### What needs a real machine (not checked here)
+
+Everything above is tested headless or in headless Chrome. These need a person, a desktop or
+a server, and are worth doing once before LAM ASM ships:
+
+- The tray icon in Windows' notification area, macOS's menu bar and a Linux desktop's tray
+  host (`cargo run -p gpui --example astryx_tray` in the fork, or the example app); a real
+  toast, its click after the app has quit (the COM activator), and macOS's permission prompt.
+- Web Push end to end: a VAPID key pair, a push server, a message reaching the service worker.
+- Turnstile with a real site key, and Tab into and out of its frame in a real browser.
+- Password managers' save prompt after a real sign-in (the form leaving the page is the
+  signal; nothing stores a `PasswordCredential`).
+- A screen reader (NVDA, VoiceOver, TalkBack) over the web build, and on phones the frame rate
+  and memory of the release build (the gallery's and the example's pages draw in about 5 ms
+  at rest in headless Chrome on SwiftShader).
 
 ## Later (planned, documented, not needed for LAM ASM)
 
-The rest of M19 to M24 in [PLAN.md](PLAN.md): the side-by-side check against upstream's
-Storybook (`tools/storybook-shots.mjs` captures it), the remaining scrolling work
-(gutters, content measured past direct children, position fixed), partial redraw,
-paragraph bidi, per-side forced-colours borders, M22's system media controls and native
-dictation, M23's profiling, and M24's renames and the 1.0 release. Known differences are
-in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+M25 went first; these stay planned in [PLAN.md](PLAN.md) and follow it. None of them blocks
+LAM ASM.
+
+- **M21, fidelity:** the side-by-side check of every component against upstream's Storybook
+  (`tools/storybook-shots.mjs` captured all 3,088 stories; the comparison is still to do),
+  and the accessibility audits of stages 2 and 3. R41's limits: `aria-hidden` text still
+  counts in `text_content` (TableSelectionToolbar, Selector), and a tooltip that repeats its
+  trigger's name stays in the tree.
+- **M20, layout and scrolling:** Rustryx adopting R42 and R43 (Carousel and TabList snapping,
+  ScrollableArea's keys through `scroll_by_keyboard`); scrollbar gutters, content measured
+  past direct children, `position: fixed`; partial redraw; paragraph bidi; per-side
+  forced-colours borders; letter spacing beyond LogStream and Sankey.
+- **M19 stage 3:** hot-patching on Linux (needs a display in WSL).
+- **M22:** system media controls and native dictation.
+- **M23:** profiling and performance budgets (phones first, for LAM ASM's PWA).
+- **M24:** the renames and the 1.0 release.
+- **Smaller items found during M25:** a `Layout` set to fill inside AppShell's scroller grows
+  with its content; headless `--tree` doesn't list a text field's text; the touch keyboard's
+  textarea stays in its corner while a field has focus on the web (R44); element transforms
+  don't move the web's ARIA mirror or DOM overlays; HoldButton's sweep disappears under forced
+  colours. Each is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) or the fork's notes.
