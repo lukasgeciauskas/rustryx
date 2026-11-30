@@ -141,10 +141,3 @@ serde_json = { opt-level = 3 }
 debug = "limited"
 lto = "thin"
 codegen-units = 1
-
-# BEGIN gpui-local (cargo xtask gpui-local; never commit)
-[patch."https://github.com/lukasgeciauskas/zed"]
-gpui = { path = "../zed-astryx/crates/gpui" }
-gpui_platform = { path = "../zed-astryx/crates/gpui_platform" }
-gpui_web = { path = "../zed-astryx/crates/gpui_web" }
-# END gpui-local
