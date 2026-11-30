@@ -35,6 +35,14 @@ pub struct Node {
     pub expanded: Option<bool>,
     /// Its toggled state (`true`, `false`, `mixed`), for checkboxes and switches.
     pub toggled: Option<String>,
+    /// The nodes it controls (`aria-controls`), by id.
+    pub controls: Vec<u64>,
+    /// The nodes whose text names it (`aria-labelledby`), by id.
+    pub labelled_by: Vec<u64>,
+    /// The nodes whose text describes it (`aria-describedby`), by id.
+    pub described_by: Vec<u64>,
+    /// Its live region's politeness (`polite`, `assertive`), if it is one.
+    pub live: Option<String>,
     /// How deep it sits under the window's root (the root is 0).
     pub depth: usize,
     /// Its children's ids.
@@ -112,6 +120,14 @@ impl Tree {
                     accesskit::Toggled::True => "true".to_string(),
                     accesskit::Toggled::False => "false".to_string(),
                     accesskit::Toggled::Mixed => "mixed".to_string(),
+                }),
+                controls: node.controls().iter().map(|id| id.0).collect(),
+                labelled_by: node.labelled_by().iter().map(|id| id.0).collect(),
+                described_by: node.described_by().iter().map(|id| id.0).collect(),
+                live: node.live().and_then(|live| match live {
+                    accesskit::Live::Off => None,
+                    accesskit::Live::Polite => Some("polite".to_string()),
+                    accesskit::Live::Assertive => Some("assertive".to_string()),
                 }),
                 depth,
                 children,
@@ -198,6 +214,18 @@ impl Tree {
                 }
                 if let Some(toggled) = &node.toggled {
                     object.insert("toggled".into(), json!(toggled));
+                }
+                for (key, ids) in [
+                    ("controls", &node.controls),
+                    ("labelledBy", &node.labelled_by),
+                    ("describedBy", &node.described_by),
+                ] {
+                    if !ids.is_empty() {
+                        object.insert(key.into(), json!(ids));
+                    }
+                }
+                if let Some(live) = &node.live {
+                    object.insert("live".into(), json!(live));
                 }
                 Value::Object(object)
             })

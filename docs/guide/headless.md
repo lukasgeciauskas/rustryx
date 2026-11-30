@@ -133,7 +133,8 @@ Colors are `#rrggbbaa` as painted, forced colors applied.
 `--a11y` writes `{"focus", "nodes": [...], "selectors": [...]}`: each node's `id`, `role`,
 `name`, `value`, `description`, `placeholder`, `numericValue`, `bounds` (`[x, y, w, h]`,
 logical pixels), `depth`, and `focused`, `disabled`, `selected`, `expanded`, `toggled` when
-set; then every debug selector with its bounds. An element is in the tree when it has an id
+set, the relations `controls`, `labelledBy` and `describedBy` (node ids) and `live`
+(`polite`, `assertive`) when it has them; then every debug selector with its bounds. An element is in the tree when it has an id
 and a role, as for a screen reader; give your own interactive elements both.
 
 ## In Rust: `Headless`

@@ -106,6 +106,63 @@ fn clicks_an_element_by_its_accessible_name_and_reads_the_tree() {
     assert!(h.click("Nothing by this name").is_err());
 }
 
+/// A disclosure whose button controls a region named by a heading.
+struct Disclosure;
+
+impl Render for Disclosure {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .child(
+                div()
+                    .id("toggle")
+                    .role(Role::Button)
+                    .aria_label("Details")
+                    .aria_controls(["details"])
+                    .size(px(20.)),
+            )
+            .child(
+                div()
+                    .id("title")
+                    .role(Role::Heading)
+                    .aria_label("Shipping")
+                    .aria_id("title")
+                    .size(px(20.)),
+            )
+            .child(
+                div()
+                    .id("region")
+                    .role(Role::Region)
+                    .aria_id("details")
+                    .aria_labelled_by(["title"])
+                    .aria_live(gpui::accesskit::Live::Polite)
+                    .size(px(20.)),
+            )
+    }
+}
+
+// The tree tells relations and live regions, for an audit against upstream's ARIA.
+#[test]
+fn the_tree_tells_relations_and_live_regions() {
+    let _turn = turn();
+    let mut h = Headless::without_pictures(());
+    h.open(size(px(100.), px(50.)), 1.0, |_, cx| cx.new(|_| Disclosure))
+        .unwrap();
+    let tree = h.tree();
+    let region = tree
+        .nodes
+        .iter()
+        .find(|node| node.role == "Region")
+        .expect("the region");
+    let title = tree.find("Shipping").expect("the heading");
+    assert_eq!(region.labelled_by, vec![title.id]);
+    assert_eq!(region.live.as_deref(), Some("polite"));
+    let toggle = tree.find("Details").expect("the button");
+    assert_eq!(toggle.controls, vec![region.id]);
+    let json = tree.to_json();
+    assert!(json.to_string().contains("\"controls\""), "{json}");
+}
+
 #[test]
 fn draws_the_frame_where_the_renderer_starts() {
     let _turn = turn();
