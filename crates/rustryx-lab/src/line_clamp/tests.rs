@@ -123,6 +123,32 @@ fn mixed_children_share_the_clamped_lines(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_tooltip_reads_the_text_inside_any_element_child(cx: &mut TestAppContext) {
+    // Upstream's tooltip is the element's text content: text inside a plain element child
+    // (an inline box here) is read too (fork patch R41), its whitespace collapsed.
+    let cx = host(cx, || {
+        LineClamp::new("boxed", 1)
+            .child(div().child("Astryx"))
+            .child(" is an open source design system that grew inside Meta over many years.")
+            .into_any_element()
+    });
+    tab(cx);
+    cx.activate_accessibility();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let tree = cx.accessibility_tree().expect("a tree");
+    let tip = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.role() == Role::Tooltip)
+        .and_then(|(_, node)| node.label().map(str::to_string));
+    assert_eq!(
+        tip.as_deref(),
+        Some("Astryx is an open source design system that grew inside Meta over many years.")
+    );
+}
+
+#[gpui::test]
 fn element_children_are_measured_too_and_their_text_fills_the_tooltip(cx: &mut TestAppContext) {
     // Upstream measures the element's text content, whatever wraps it.
     let cx = host(cx, || {

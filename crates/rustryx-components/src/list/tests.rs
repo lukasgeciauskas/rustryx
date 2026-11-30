@@ -612,7 +612,6 @@ fn a_header_names_the_list_through_aria_labelledby(cx: &mut TestAppContext) {
             .child(
                 List::new("l")
                     .header(div().child("Settings"))
-                    .label("Settings")
                     .child(ListItem::new("a", "Alpha")),
             )
             .child(List::new("plain").child(ListItem::new("b", "Beta")))

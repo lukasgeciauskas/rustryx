@@ -21,7 +21,7 @@ mod tests;
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ElementId, SharedString, StyleRefinement, Window, div};
+use gpui::{AnyElement, App, ElementId, Role, SharedString, StyleRefinement, Window, div};
 use rustryx_components::button::{ButtonVariant, IconButton};
 use rustryx_components::doc::{ComponentDoc, PropMapping, RustApi};
 use rustryx_components::icon::{Icon, IconColor};
@@ -120,8 +120,9 @@ impl DialogHeroHeader {
     }
 
     /// Upstream `title` as an element (a pre-styled Heading): drawn in place of the
-    /// level-2 Heading, taking the focus a visible title takes. The `title` text still
-    /// names the dialog, since GPUI cannot read an element's text.
+    /// level-2 Heading, taking the focus a visible title takes, and naming the dialog by
+    /// the text it renders (upstream's `aria-labelledby` to the title; fork patches R31
+    /// and R41). The `title` text is then not used.
     pub fn title_element(mut self, heading: impl IntoElement) -> Self {
         self.title_element = Some(heading.into_any_element());
         self
@@ -233,11 +234,16 @@ impl RenderOnce for DialogHeroHeader {
             .clone();
         // The title names the dialog (upstream's `titleId`) whether or not it is shown;
         // only a visible one takes the initial focus.
+        let title_name: SharedString = "dialog-hero-header-title".into();
         if let Some(scope) = scope {
             if auto_focus {
                 scope.title(title_focus.clone(), self.title.clone());
             } else {
                 scope.name(self.title.clone());
+            }
+            // An element title names the dialog by its text.
+            if self.title_element.is_some() {
+                scope.title_labelled_by(title_name.clone());
             }
         }
 
@@ -267,9 +273,17 @@ impl RenderOnce for DialogHeroHeader {
             title = title.track_focus(&title_focus);
         }
         let title = match self.title_element {
-            Some(heading) => title.child(heading),
+            // A node the dialog's `aria-labelledby` reads, named by its own text so that
+            // the focus it takes lands on a named node.
+            Some(heading) => title
+                .role(Role::Group)
+                .aria_id(title_name.clone())
+                .aria_labelled_by([title_name])
+                .child(heading),
             None => {
-                let mut heading = Heading::new(HeadingLevel::H2, self.title.clone());
+                // Upstream's level-2 Heading: a heading node.
+                let mut heading = Heading::new(HeadingLevel::H2, self.title.clone())
+                    .id(ElementId::Name("dialog-hero-header-heading".into()));
                 if let Some(lines) = self.max_lines {
                     heading = heading.max_lines(lines);
                 }

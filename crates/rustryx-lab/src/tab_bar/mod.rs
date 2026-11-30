@@ -342,6 +342,7 @@ pub struct TabBar {
     on_reselect: Option<ValueFn>,
     label: Option<SharedString>,
     aria_label: Option<SharedString>,
+    aria_labelled_by: Vec<SharedString>,
     more_value: SharedString,
     items: Vec<TabBarItem>,
     style: StyleRefinement,
@@ -357,6 +358,7 @@ impl TabBar {
             on_reselect: None,
             label: None,
             aria_label: None,
+            aria_labelled_by: Vec::new(),
             more_value: "more".into(),
             items: Vec::new(),
             style: StyleRefinement::default(),
@@ -389,6 +391,16 @@ impl TabBar {
     /// Upstream `aria-label`: names the tab list, and wins over `label`.
     pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
         self.aria_label = Some(label.into());
+        self
+    }
+
+    /// Upstream `aria-labelledby`: the `aria_id`s of the elements whose text names the
+    /// tab list (fork patches R31 and R41); it wins over `aria_label` and `label`.
+    pub fn aria_labelled_by(
+        mut self,
+        names: impl IntoIterator<Item = impl Into<SharedString>>,
+    ) -> Self {
+        self.aria_labelled_by = names.into_iter().map(Into::into).collect();
         self
     }
 
@@ -851,7 +863,9 @@ fn item_face(
         _ => (item.icon)(window, cx),
     };
     vec![
+        // Upstream's `aria-hidden` icon.
         div()
+            .aria_hidden(true)
             .absolute()
             .left(px(((size - ICON_SIZE) / 2.) as f32))
             .top(px((ICON_CENTER_Y - ICON_SIZE / 2.) as f32))
@@ -892,12 +906,13 @@ impl RenderOnce for TabBar {
         let touch = coarse_primary_pointer(window, cx);
         let i18n = i18n(cx);
         let now = cx.background_executor().now();
-        // The tab list always has a name.
-        let list_label = self
-            .aria_label
-            .clone()
-            .or(self.label.clone())
-            .unwrap_or_else(|| i18n.t("@astryx.tabList.label"));
+        // The tab list always has a name: the labelling elements' text, else a label.
+        let list_label = self.aria_labelled_by.is_empty().then(|| {
+            self.aria_label
+                .clone()
+                .or(self.label.clone())
+                .unwrap_or_else(|| i18n.t("@astryx.tabList.label"))
+        });
         let overflow = overflow_items(&self.items).to_vec();
         let has_more = !overflow.is_empty();
         // UITabBarController shows four tabs and More past five.
@@ -1328,7 +1343,9 @@ impl RenderOnce for TabBar {
                 )
                 .child(clip);
             let left = ITEM_INSET + rest;
+            // Upstream's `aria-hidden` lens: its copy of the items is not read.
             div()
+                .aria_hidden(true)
                 .absolute()
                 .left(px(inline_x(left, size) as f32))
                 .top(px(ITEM_INSET as f32))
@@ -1348,8 +1365,10 @@ impl RenderOnce for TabBar {
             .map(|(index, item)| {
                 let left = centers[index] + BADGE_OFFSET_X;
                 let selector = format!("{}-badge-{}", self.id, item.value);
+                // Upstream's `aria-hidden` badges: each tab's name says its badge.
                 div()
                     .debug_selector(move || selector)
+                    .aria_hidden(true)
                     .absolute()
                     .left(px(inline_x(left, 0.) as f32))
                     .top(px((ITEM_INSET + BADGE_OFFSET_Y) as f32))
@@ -1393,7 +1412,7 @@ impl RenderOnce for TabBar {
             d.borrow_mut().insert(
                 self.id.to_string(),
                 Drawn {
-                    list_label: list_label.clone(),
+                    list_label: list_label.clone().unwrap_or_default(),
                     tabs: items
                         .iter()
                         .enumerate()
@@ -1436,7 +1455,8 @@ impl RenderOnce for TabBar {
             .backdrop_saturate(1.8)
             .shadow_token(&t.shadow.med)
             .role(Role::TabList)
-            .aria_label(list_label)
+            .when_some(list_label.clone(), |el, label| el.aria_label(label))
+            .aria_labelled_by(self.aria_labelled_by.clone())
             .aria_orientation(gpui::Orientation::Horizontal)
             .on_key_down(key_down)
             .child(measure_capsule);

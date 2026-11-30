@@ -307,7 +307,9 @@ impl Link {
             name = format!("{name}, {new_tab}").into();
         }
         let activate = (!self.disabled).then(|| self.activation(form, cx));
-        // The stand-in: the tab stop, role, name and keyboard activation.
+        // The stand-in: the tab stop, role, name and keyboard activation, and the
+        // link's text, which the flow reports from inside it (fork patch R41).
+        let group_text = crate::text::GroupText::default();
         let mut proxy = div()
             .id(self.id.clone())
             .track_focus(&focus)
@@ -349,7 +351,8 @@ impl Link {
             on_click: activate,
             focus: Some(focus),
             ring,
-            proxy: Some(proxy.into_any_element()),
+            proxy: Some(proxy.child(group_text.recorder()).into_any_element()),
+            text: Some(group_text),
         };
         flow.styled(&refinement, |flow| {
             flow.grouped(group, |flow| {

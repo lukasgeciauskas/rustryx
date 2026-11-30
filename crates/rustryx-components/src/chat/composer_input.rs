@@ -1168,8 +1168,11 @@ impl RenderOnce for ChatComposerInput {
         if empty {
             let selector = format!("{key}-placeholder");
             root = root.child(
+                // Upstream's `aria-hidden` placeholder: the field's own placeholder
+                // property carries it for assistive technology.
                 div()
                     .debug_selector(move || selector)
+                    .aria_hidden(true)
                     .absolute()
                     .top_0()
                     .left_0()

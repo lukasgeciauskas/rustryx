@@ -30,7 +30,7 @@ use gpui::{
     InspectorElementId, IntoElement, LayoutId, MouseButton, MouseClickEvent, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, RenderOnce, ShapedLine, SharedString,
     Size, Style, Styled as _, TextAlign, TextOverflow, TextStyle, TextStyleRefinement, ViewElement,
-    WhiteSpace, Window, div, point, px, quad, size, transparent_black,
+    WhiteSpace, Window, canvas, div, point, px, quad, size, transparent_black,
 };
 use smallvec::SmallVec;
 use unicode_linebreak::{BreakOpportunity, linebreaks};
@@ -68,6 +68,36 @@ pub(crate) struct InlineGroup {
     /// Takes the group's tab stop, role, name and keyboard activation; laid
     /// out over its first fragment, under the fragments' own hitboxes.
     pub proxy: Option<AnyElement>,
+    /// Where the stand-in reports the group's text as its own (fork patch R41): the
+    /// flow fills it just before the stand-in paints, in the group's place among the
+    /// flow's text. The stand-in holds [`GroupText::recorder`] for it.
+    pub text: Option<GroupText>,
+}
+
+/// The text a group's stand-in reports while it paints (fork patch R41), so that
+/// `text_content`, names and the text nodes of the accessibility tree read a link's
+/// words inside the link, as a browser reads an `<a>`'s text.
+#[derive(Clone, Default)]
+pub(crate) struct GroupText(Rc<RefCell<Option<PlacedText>>>);
+
+/// Text and the bounds it paints in.
+type PlacedText = (SharedString, Bounds<Pixels>);
+
+impl GroupText {
+    /// An empty element for the stand-in: it reports the text the flow left here.
+    pub fn recorder(&self) -> gpui::Canvas<()> {
+        let text = self.0.clone();
+        canvas(
+            |_, _, _| {},
+            move |_, _, window, _| {
+                if let Some((text, bounds)) = text.borrow_mut().take() {
+                    window.record_text_content(text, bounds);
+                }
+            },
+        )
+        .absolute()
+        .size_0()
+    }
 }
 
 enum Item {
@@ -397,7 +427,87 @@ impl Seg {
     }
 }
 
+/// A piece of the flow's text as it is reported (fork patch R41), in document order.
+enum TextPiece {
+    /// Text outside groups between two inline boxes: its items and its text, a newline
+    /// for each hard break.
+    Text { items: Range<usize>, text: String },
+    /// A group's text, reported inside its stand-in.
+    Group(usize),
+    /// An inline box, which paints its own text.
+    Box(usize),
+}
+
 impl FlowData {
+    /// The flow's text in pieces: runs of text outside groups, each group once, and the
+    /// inline boxes between them.
+    fn text_pieces(&self) -> Vec<TextPiece> {
+        let mut pieces: Vec<TextPiece> = Vec::new();
+        for (ix, item) in self.items.iter().enumerate() {
+            match item {
+                Item::Text {
+                    text, group: None, ..
+                } => match pieces.last_mut() {
+                    Some(TextPiece::Text { items, text: run }) => {
+                        items.end = ix + 1;
+                        run.push_str(text);
+                    }
+                    _ => pieces.push(TextPiece::Text {
+                        items: ix..ix + 1,
+                        text: text.to_string(),
+                    }),
+                },
+                Item::Text {
+                    group: Some(group), ..
+                } => {
+                    if !pieces
+                        .iter()
+                        .any(|piece| matches!(piece, TextPiece::Group(g) if g == group))
+                    {
+                        pieces.push(TextPiece::Group(*group));
+                    }
+                }
+                Item::Break { hard: true } => {
+                    if let Some(TextPiece::Text { items, text }) = pieces.last_mut() {
+                        items.end = ix + 1;
+                        text.push('\n');
+                    }
+                }
+                Item::Break { hard: false } => {}
+                Item::Box { index } => pieces.push(TextPiece::Box(*index)),
+            }
+        }
+        for piece in &mut pieces {
+            if let TextPiece::Text { text, .. } = piece {
+                text.truncate(text.trim_end_matches('\n').len());
+            }
+        }
+        pieces
+    }
+
+    /// A group's text, a newline for each hard break inside it.
+    fn group_text(&self, group: usize) -> SharedString {
+        let mut text = String::new();
+        let mut inside = false;
+        for item in &self.items {
+            match item {
+                Item::Text {
+                    text: run,
+                    group: g,
+                    ..
+                } => {
+                    inside = *g == Some(group);
+                    if inside {
+                        text.push_str(run);
+                    }
+                }
+                Item::Break { hard: true } if inside => text.push('\n'),
+                _ => {}
+            }
+        }
+        text.trim_end_matches('\n').to_string().into()
+    }
+
     /// The flow's text, a newline for each hard break.
     fn text(&self) -> SharedString {
         let mut text = String::new();
@@ -894,6 +1004,63 @@ pub struct FlowPaint {
     proxies: Vec<bool>,
 }
 
+/// How far a flow's paint has reported its text (fork patch R41).
+struct TextReport {
+    /// The next piece to report.
+    next: usize,
+    /// Each group's stand-in has painted, its text with it.
+    proxies_painted: Vec<bool>,
+}
+
+impl TextReport {
+    /// Reports the pieces before the inline box `stop` (all that are left for `None`)
+    /// and moves past it: text outside groups from the flow, a group's text from inside
+    /// its stand-in, which paints now.
+    #[allow(clippy::too_many_arguments)]
+    fn until(
+        &mut self,
+        stop: Option<usize>,
+        pieces: &[TextPiece],
+        piece_bounds: &[Option<Bounds<Pixels>>],
+        flow: Bounds<Pixels>,
+        frame: &mut FlowFrame,
+        paint: &FlowPaint,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        while let Some(piece) = pieces.get(self.next) {
+            let ix = self.next;
+            self.next += 1;
+            match piece {
+                TextPiece::Box(index) => {
+                    if Some(*index) == stop {
+                        return;
+                    }
+                }
+                TextPiece::Text { text, .. } => {
+                    window.record_text_content(text.clone(), piece_bounds[ix].unwrap_or(flow));
+                }
+                TextPiece::Group(group) => {
+                    let text = frame.data.group_text(*group);
+                    let placed = paint.fragments[*group]
+                        .iter()
+                        .map(|(b, _)| *b)
+                        .reduce(|a, b| a.union(&b));
+                    let entry = &mut frame.groups[*group];
+                    match (paint.proxies[*group], entry.proxy.as_mut(), &entry.text) {
+                        (true, Some(proxy), Some(sink)) => {
+                            *sink.0.borrow_mut() = Some((text, placed.unwrap_or(flow)));
+                            proxy.paint(window, cx);
+                            self.proxies_painted[*group] = true;
+                        }
+                        _ => window.record_text_content(text, placed.unwrap_or(flow)),
+                    }
+                }
+            }
+        }
+    }
+}
+
 impl Element for InlineFlow {
     type RequestLayoutState = FlowFrame;
     type PrepaintState = FlowPaint;
@@ -1057,6 +1224,47 @@ impl Element for InlineFlow {
         window: &mut Window,
         cx: &mut App,
     ) {
+        // The text, reported as it reads (fork patch R41): each run of text between
+        // inline boxes from the flow, each box's own as it paints, and each group's
+        // inside its stand-in, which paints in the group's place.
+        let pieces = frame.data.text_pieces();
+        let mut piece_bounds: Vec<Option<Bounds<Pixels>>> = vec![None; pieces.len()];
+        {
+            let mut item_piece = vec![None; frame.data.items.len()];
+            for (ix, piece) in pieces.iter().enumerate() {
+                if let TextPiece::Text { items, .. } = piece {
+                    for item in items.clone() {
+                        item_piece[item] = Some(ix);
+                    }
+                }
+            }
+            for (line, dx) in paint.lines.lines.iter().zip(&paint.offsets) {
+                for fragment in &line.fragments {
+                    if let Fragment::Text {
+                        shaped,
+                        item: Some(item),
+                        x,
+                        line_height,
+                        baseline,
+                        ..
+                    } = fragment
+                        && let Some(piece) = item_piece[*item]
+                    {
+                        let placed = Bounds {
+                            origin: bounds.origin
+                                + point(*dx + *x, line.top + line.baseline - *baseline),
+                            size: size(shaped.width, *line_height),
+                        };
+                        let union = piece_bounds[piece].map_or(placed, |b| b.union(&placed));
+                        piece_bounds[piece] = Some(union);
+                    }
+                }
+            }
+        }
+        let mut reported = TextReport {
+            next: 0,
+            proxies_painted: vec![false; frame.groups.len()],
+        };
         for (line, dx) in paint.lines.lines.iter().zip(&paint.offsets) {
             for fragment in &line.fragments {
                 match fragment {
@@ -1084,6 +1292,16 @@ impl Element for InlineFlow {
                             .ok();
                     }
                     Fragment::Box { index, .. } => {
+                        reported.until(
+                            Some(*index),
+                            &pieces,
+                            &piece_bounds,
+                            bounds,
+                            frame,
+                            paint,
+                            window,
+                            cx,
+                        );
                         let atomic = &mut frame.boxes[*index];
                         window.with_text_style(Some(atomic.style.clone()), |window| {
                             atomic.element.paint(window, cx)
@@ -1092,9 +1310,20 @@ impl Element for InlineFlow {
                 }
             }
         }
+        reported.until(
+            None,
+            &pieces,
+            &piece_bounds,
+            bounds,
+            frame,
+            paint,
+            window,
+            cx,
+        );
 
         for (index, group) in frame.groups.iter_mut().enumerate() {
             if paint.proxies[index]
+                && !reported.proxies_painted[index]
                 && let Some(proxy) = group.proxy.as_mut()
             {
                 proxy.paint(window, cx);

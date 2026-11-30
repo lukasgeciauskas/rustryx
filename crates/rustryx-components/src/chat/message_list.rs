@@ -227,11 +227,16 @@ impl RenderOnce for ChatMessageList {
                     .flex()
                     .justify_center()
                     .py(t.spacing.s3)
-                    .child(Spinner::new(ElementId::Name(
-                        format!("{}-loading", self.id).into(),
-                    )))
+                    // Upstream `aria-hidden`: the list's busy state is announced (FR6).
+                    .child(
+                        Spinner::new(ElementId::Name(format!("{}-loading", self.id).into()))
+                            .decorative(),
+                    )
             }))
-            .children((self.align == ChatListAlign::Bottom).then(|| div().flex_1().min_h_0()))
+            .children(
+                (self.align == ChatListAlign::Bottom)
+                    .then(|| div().flex_1().min_h_0().aria_hidden(true)),
+            )
             .map(|inner| {
                 if has_children {
                     inner.children(self.children)

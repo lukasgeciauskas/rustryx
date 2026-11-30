@@ -97,6 +97,9 @@ pub(crate) struct FocusRequests {
     /// A header title that names the dialog but takes no focus (a visually
     /// hidden one).
     name: RefCell<Option<SharedString>>,
+    /// The `aria_id` of a header's title element whose text names the layer
+    /// (`aria-labelledby`), in place of a title's text.
+    title_ref: RefCell<Option<SharedString>>,
 }
 
 impl FocusScope {
@@ -116,6 +119,18 @@ impl FocusScope {
     /// visually hidden one).
     pub fn name(&self, text: SharedString) {
         *self.0.name.borrow_mut() = Some(text);
+    }
+
+    /// A header's title given as content (upstream: a heading element with the dialog's
+    /// `titleId`): the layer is named by the text it renders, through
+    /// `aria-labelledby` to the node named `aria_id` (fork patches R31 and R41).
+    pub fn title_labelled_by(&self, aria_id: SharedString) {
+        *self.0.title_ref.borrow_mut() = Some(aria_id);
+    }
+
+    /// The `aria_id` of the title element that names the layer, if any.
+    pub fn title_ref(&self) -> Option<SharedString> {
+        self.0.title_ref.borrow().clone()
     }
 
     pub(crate) fn requested(&self) -> Option<FocusHandle> {
@@ -340,16 +355,18 @@ impl RenderOnce for Dialog {
 
         let viewport = window.viewport_size();
         let now = cx.background_executor().now();
-        let (surface_focus, since, direction, scope, title) = state.update(cx, |s, _| {
-            let since = *s.shown_at.get_or_insert(now);
-            (
-                s.surface.clone(),
-                since,
-                s.direction,
-                s.focus.clone(),
-                s.title.clone(),
-            )
-        });
+        let (surface_focus, since, direction, scope, title, title_ref) =
+            state.update(cx, |s, _| {
+                let since = *s.shown_at.get_or_insert(now);
+                (
+                    s.surface.clone(),
+                    since,
+                    s.direction,
+                    s.focus.clone(),
+                    s.title.clone(),
+                    s.title_ref.clone(),
+                )
+            });
         let report = self.on_open_change.clone();
         let close = move |window: &mut Window, cx: &mut App| {
             if let Some(f) = &report {
@@ -452,7 +469,13 @@ impl RenderOnce for Dialog {
             Role::Dialog
         };
         surface = surface.role(role).aria_modal(true);
-        if let Some(name) = self.label.clone().or(title) {
+        // An explicit label, else the header's title: its element's text through
+        // `aria-labelledby` (fork patches R31 and R41), or its text.
+        if let Some(name) = self.label.clone() {
+            surface = surface.aria_label(name);
+        } else if let Some(title_ref) = title_ref {
+            surface = surface.aria_labelled_by([title_ref]);
+        } else if let Some(name) = title {
             surface = surface.aria_label(name);
         }
         if let Some(description) = &self.description {

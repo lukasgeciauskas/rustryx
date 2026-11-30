@@ -326,7 +326,7 @@ impl gpui::Render for GripHost {
         use crate::reorderable::{ReorderableOptions, create_reorderable};
 
         let list = List::new("mail")
-            .label("Mail")
+            .aria_label("Mail")
             .reorderable(create_reorderable(ReorderableOptions::new(|_, _, _| {})))
             .children(
                 ["Inbox", "Sent"]

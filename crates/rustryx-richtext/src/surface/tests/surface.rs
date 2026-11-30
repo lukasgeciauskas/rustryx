@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::{
-    Bounds, InteractiveElement, IntoElement, Modifiers, ParentElement, Pixels, Styled,
-    TestAppContext, VisualTestContext, div, px,
+    Bounds, InteractiveElement, IntoElement, Modifiers, ParentElement, Pixels,
+    StatefulInteractiveElement as _, Styled, TestAppContext, VisualTestContext, div, px,
 };
 use rustryx_i18n::Direction;
 
@@ -48,6 +48,51 @@ fn rtl(surface: impl IntoElement) -> gpui::AnyElement {
 
 fn code_id(doc: &Document, index: usize) -> NodeId {
     doc.blocks[index].id()
+}
+
+// Fork patch R41: each paragraph reports the text it paints, so `text_content` reads the
+// document as `innerText` does. Where the runs' stand-ins expose a paragraph to assistive
+// technology the reported text is hidden from it, so it is read once; a code block's text,
+// which no stand-in exposes, becomes text nodes.
+#[gpui::test]
+fn a_documents_text_is_its_text_content_and_is_read_once(cx: &mut TestAppContext) {
+    let doc = Rc::new(document("Hello **bold** world\n\n```\nlet x = 1;\n```\n"));
+    let cx = host(cx, move || {
+        div()
+            .id("wrap")
+            .aria_id("wrap")
+            .w(px(600.))
+            .child(DocumentSurface::new("doc", doc.clone()))
+            .into_any_element()
+    });
+    let text = cx
+        .update(|window, _| window.text_content_by_aria_id("wrap"))
+        .expect("the document painted");
+    let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(words.contains("Hello bold world"), "{words}");
+    assert!(words.contains("let x = 1;"), "{words}");
+    cx.activate_accessibility();
+    settle(cx);
+    let tree = cx.accessibility_tree().expect("a tree");
+    let values: Vec<&str> = tree
+        .nodes
+        .iter()
+        .filter_map(|(_, node)| node.value())
+        .collect();
+    assert!(
+        !values.iter().any(|v| v.contains("Hello bold world")),
+        "the paragraph is read from its runs, not again as one text node: {values:?}"
+    );
+    assert!(
+        tree.nodes
+            .iter()
+            .any(|(_, node)| node.label() == Some("bold")),
+        "the strong run keeps its stand-in"
+    );
+    assert!(
+        values.iter().any(|v| v.contains("let x = 1;")),
+        "the code's text is a text node: {values:?}"
+    );
 }
 
 #[gpui::test]

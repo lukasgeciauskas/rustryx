@@ -1283,6 +1283,8 @@ fn listbox<T: Searchable>(
             .text_size(t.text.supporting.size)
             .line_height(relative(t.text.supporting.leading))
             .text_color(t.color.text_secondary)
+            // Upstream's `aria-hidden` heading: the group's label names it.
+            .aria_hidden(true)
             .child(heading.clone());
         theme.refine(heading_el.style(), "typeahead-group-heading", &[], None);
         let rows_el: Vec<AnyElement> = members

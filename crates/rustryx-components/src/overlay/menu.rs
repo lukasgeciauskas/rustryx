@@ -1428,7 +1428,8 @@ impl RenderOnce for MenuList {
                                 .child(title.clone())
                         };
                         theme.refine(heading.style(), "dropdown-menu-section-heading", &[], None);
-                        children.push(heading.into_any_element());
+                        // Upstream's `aria-hidden` heading: the group's label names it.
+                        children.push(heading.aria_hidden(true).into_any_element());
                     }
                     stack.push((title, children));
                     continue;

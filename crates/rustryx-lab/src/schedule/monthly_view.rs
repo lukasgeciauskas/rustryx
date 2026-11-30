@@ -717,7 +717,11 @@ fn monthly_view(
                             false,
                             pill_time.clone(),
                         ));
-                        wrapper.child(inner.child(pill)).into_any_element()
+                        // Upstream's `aria-hidden` chip: the hidden table reads the events.
+                        wrapper
+                            .aria_hidden(true)
+                            .child(inner.child(pill))
+                            .into_any_element()
                     }
                     Some(render) => {
                         let name = format_month_event_name(
@@ -746,7 +750,8 @@ fn monthly_view(
                                         ))
                                         .role(Role::Label)
                                         .aria_label(SharedString::from(name))
-                                        .child(pill),
+                                        // Upstream's `aria-hidden` pill beside its name.
+                                        .child(div().aria_hidden(true).child(pill)),
                                 )
                                 .into_any_element()
                         } else {

@@ -1036,7 +1036,6 @@ impl TransferList {
         } else {
             let mut list = List::new(name(&id, "selected-list"))
                 .density(ItemDensity::Compact)
-                .label(selected_label.clone())
                 .header(VisuallyHidden::new().child(selected_label.clone()))
                 .children(selected_rows);
             if let Some(r) = list_reorderable {
@@ -1056,7 +1055,6 @@ impl TransferList {
         } else {
             List::new(name(&id, "available-list"))
                 .density(ItemDensity::Compact)
-                .label(available_label.clone())
                 .header(VisuallyHidden::new().child(available_label.clone()))
                 .children(available_rows)
                 .into_any_element()

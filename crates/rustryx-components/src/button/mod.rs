@@ -626,7 +626,9 @@ impl RenderOnce for Button {
                     .map(|icon| provide(IconDefaultSize(icon_size), icon)),
             )
             .children(label_text)
-            .children(self.end_content.filter(|_| !self.icon_only));
+            .children(self.end_content.filter(|_| !self.icon_only))
+            // Upstream `aria-hidden={isLoadingState}` on the content under the spinner.
+            .aria_hidden(self.loading || pending);
         let content = match fill {
             Some(fill) if self.variant.solid() => {
                 provide(ButtonFill { fill, on_fill: fg }, content).into_any_element()
@@ -634,7 +636,9 @@ impl RenderOnce for Button {
             _ => content.into_any_element(),
         };
         let spinner = revealed.then(|| {
+            // Upstream's `aria-hidden` spinner overlay.
             div()
+                .aria_hidden(true)
                 .absolute()
                 .top_0()
                 .left_0()

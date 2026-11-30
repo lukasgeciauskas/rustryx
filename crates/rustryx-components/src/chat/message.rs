@@ -147,16 +147,24 @@ impl RenderOnce for ChatMessage {
         let metadata = self.metadata.filter(|_| !system);
         let has_avatar = avatar.is_some();
 
-        // Upstream `aria-labelledby={hasName ? nameId : undefined}`: the visible name
-        // labels the article; the sender fallback stays its `aria-label`.
+        // Upstream `aria-labelledby={hasName ? nameId : undefined}` over the sender fallback
+        // `aria-label`: accname reads the visible name's text first (step 2B; fork patches
+        // R31 and R41) and the fallback only when the name renders no text, which the last
+        // frame tells (an explicit label here would win over the relation).
         let name_id: gpui::SharedString = format!("{}-name", self.id).into();
+        let name_is_blank = name.is_some()
+            && window
+                .text_content_by_aria_id(&name_id)
+                .is_some_and(|text| text.trim().is_empty());
         let mut root = div()
             .id(self.id.clone())
             .role(Role::Article)
-            .aria_label(i18n.format(
-                "@astryx.chatMessage.messageFrom",
-                &[("sender", sender.as_str().into())],
-            ))
+            .when(name.is_none() || name_is_blank, |el| {
+                el.aria_label(i18n.format(
+                    "@astryx.chatMessage.messageFrom",
+                    &[("sender", sender.as_str().into())],
+                ))
+            })
             .when(name.is_some(), |el| el.aria_labelled_by([name_id.clone()]))
             .relative()
             .flex()

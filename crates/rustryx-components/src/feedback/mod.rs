@@ -766,7 +766,14 @@ impl RenderOnce for Banner {
             None,
         );
         let header = header
-            .child(div().flex_none().pt(px(2.)).child(status_icon))
+            // Upstream's `aria-hidden` icon wrapper: the status is in the message.
+            .child(
+                div()
+                    .flex_none()
+                    .pt(px(2.))
+                    .aria_hidden(true)
+                    .child(status_icon),
+            )
             .child(
                 div()
                     .flex()

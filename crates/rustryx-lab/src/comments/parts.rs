@@ -172,7 +172,9 @@ pub(crate) fn rail_segment(
     let gap = t.spacing.s1.to_pixels(rem);
     let row_gap = t.spacing.s2.to_pixels(rem);
     let left = t.spacing.s3.to_pixels(rem) + t.border.width.to_pixels(rem);
+    // Upstream's `aria-hidden` rail.
     div()
+        .aria_hidden(true)
         .absolute()
         .inset_start(rustryx_i18n::use_direction(cx), left)
         .w(t.spacing.s0_5)
@@ -192,6 +194,7 @@ pub(crate) fn collapsed_rail(window: &Window, cx: &App) -> AnyElement {
     let left = t.spacing.s3.to_pixels(rem) + t.border.width.to_pixels(rem);
     let from = t.color.border_emphasized;
     div()
+        .aria_hidden(true)
         .absolute()
         .top(avatar + t.spacing.s1.to_pixels(rem))
         .bottom_0()
@@ -205,11 +208,16 @@ pub(crate) fn collapsed_rail(window: &Window, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// Upstream `MetadataSeparator`: a secondary `·`.
+/// Upstream `MetadataSeparator`: a secondary `·`, hidden from assistive technology.
 pub(crate) fn separator(text_type: TextType) -> AnyElement {
-    Text::new("\u{b7}")
-        .text_type(text_type)
-        .color(TextColor::Secondary)
+    div()
+        .flex_none()
+        .aria_hidden(true)
+        .child(
+            Text::new("\u{b7}")
+                .text_type(text_type)
+                .color(TextColor::Secondary),
+        )
         .into_any_element()
 }
 
@@ -563,6 +571,7 @@ pub(crate) fn avatar_frame(
 pub(crate) fn avatar_spacer(window: &Window, cx: &App) -> AnyElement {
     div()
         .flex_none()
+        .aria_hidden(true)
         .w(avatar_size(window, cx))
         .into_any_element()
 }

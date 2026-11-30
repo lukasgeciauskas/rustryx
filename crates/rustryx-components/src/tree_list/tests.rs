@@ -608,6 +608,48 @@ mod motion {
     }
 }
 
+// AR1: a row is named by its label element (`aria-labelledby`), content included (fork
+// patches R31 and R41), not by its description or the `label` text that content replaces;
+// typeahead matches the text the content renders.
+#[gpui::test]
+fn a_row_is_named_and_matched_by_the_text_its_label_renders(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let cx = crate::segmented::tests::host(cx, || {
+        TreeList::new(
+            "animals",
+            vec![
+                TreeListItemData::new("a", "Alpha").description("First"),
+                TreeListItemData::new("b", "Beta"),
+                TreeListItemData::new("z", "unused").label_content(|_, _| {
+                    div()
+                        .flex()
+                        .child("Zebra")
+                        .child(div().child("crossing"))
+                        .into_any_element()
+                }),
+            ],
+        )
+        .aria_label("Animals")
+        .into_any_element()
+    });
+    let tree = a11y_tree(cx);
+    let (_, alpha) = tree.find(Role::TreeItem, "Alpha");
+    assert_eq!(alpha.description(), Some("First"));
+    tree.find(Role::TreeItem, "Zebra crossing");
+    assert!(tree.try_find(Role::TreeItem, "unused").is_none());
+    // Typeahead from the first row: "z" reaches the row whose content says "Zebra".
+    press(cx, "tab");
+    press(cx, "z");
+    let focused = cx.update(|window, cx| {
+        window
+            .focused(cx)
+            .and_then(|focus| focus.text_content(window))
+            .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
+    });
+    assert_eq!(focused.as_deref(), Some("Zebra crossing"));
+}
+
 #[gpui::test]
 fn a_header_names_the_tree_through_aria_labelledby(cx: &mut TestAppContext) {
     use crate::a11y_support::a11y_tree;
@@ -617,8 +659,7 @@ fn a_header_names_the_tree_through_aria_labelledby(cx: &mut TestAppContext) {
             .w(px(300.))
             .child(
                 TreeList::new("with", vec![TreeListItemData::new("a", "Alpha")])
-                    .header(div().child("Files"))
-                    .aria_label("Files"),
+                    .header(div().flex().child("Project").child(div().child("files"))),
             )
             .child(
                 TreeList::new("without", vec![TreeListItemData::new("b", "Beta")])
@@ -627,7 +668,8 @@ fn a_header_names_the_tree_through_aria_labelledby(cx: &mut TestAppContext) {
             .into_any_element()
     });
     let tree = a11y_tree(cx);
-    let (_, with_header) = tree.find(Role::Tree, "Files");
+    // Named by the text its header renders (fork patches R31 and R41).
+    let (_, with_header) = tree.find(Role::Tree, "Project files");
     assert_eq!(
         tree.labelled_by(with_header),
         [(Role::Group, None)],

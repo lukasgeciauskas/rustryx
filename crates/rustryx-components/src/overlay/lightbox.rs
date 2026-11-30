@@ -846,8 +846,10 @@ impl RenderOnce for Lightbox {
             });
             let page_selector = format!("{}-page-{i}", self.id);
             pages.push(
+                // Upstream's `aria-hidden` neighbours: only the current page is read.
                 div()
                     .debug_selector(move || page_selector.clone())
+                    .aria_hidden(!current_page)
                     .absolute()
                     .top_0()
                     .left(px(offset as f32))

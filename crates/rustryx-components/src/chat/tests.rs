@@ -405,4 +405,21 @@ fn the_log_is_polite_and_a_named_message_is_labelled_by_its_name(cx: &mut TestAp
         [vec![(Role::Group, None)], vec![]],
         "upstream's aria-labelledby: nameId, only with a name"
     );
+    // Fork patch R41: the named message is read by its name row's text, as accname reads
+    // `aria-labelledby` before `aria-label`; one without a name by the sender fallback.
+    // Each message's text is a text node inside it, which the live log delivers.
+    let names: Vec<_> = articles.iter().map(|(_, node)| node.label()).collect();
+    assert_eq!(names, [Some("Ada"), Some("Message from user")]);
+    let text_in = |article: &gpui::accesskit::Node| {
+        let mut stack: Vec<_> = article.children().to_vec();
+        let mut text = Vec::new();
+        while let Some(id) = stack.pop() {
+            let node = tree.node(id);
+            text.extend(node.value().map(str::to_string));
+            stack.extend(node.children().iter().copied());
+        }
+        text
+    };
+    assert!(text_in(articles[0].1).contains(&"Hello".to_string()));
+    assert!(text_in(articles[1].1).contains(&"Hi".to_string()));
 }

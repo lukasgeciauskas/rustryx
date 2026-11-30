@@ -17,8 +17,9 @@ use std::time::Duration;
 
 use accesskit::{Live, Role};
 use gpui::{
-    App, Bounds, Element, ElementId, Global, GlobalElementId, InspectorElementId, IntoElement,
-    LayoutId, ParentElement as _, Pixels, SharedString, Style, Styled as _, Window, WindowId, div,
+    AnyElement, App, Bounds, Element, ElementId, Global, GlobalElementId, InspectorElementId,
+    IntoElement, LayoutId, ParentElement as _, Pixels, SharedString, Style, Styled as _, Window,
+    WindowId, canvas, div,
 };
 
 /// How urgently a message is read, upstream `AnnouncePoliteness`.
@@ -182,6 +183,178 @@ pub fn in_live_container(cx: &App) -> bool {
 /// not announced, one that appears later is.
 pub fn page_loaded(window: &Window, cx: &mut App) -> bool {
     channel(window, cx).borrow().loaded
+}
+
+/// Announces the text an element rendered, upstream `useAnnounceRenderedText`: content a
+/// caller gives as an element (a picker's empty message, a selection count) is read as it
+/// renders, through the polite live region or the owner's announcer.
+///
+/// The target is the element named with `aria_id`; its text comes from the frame that
+/// painted it (fork patch R41's `Window::text_content_by_aria_id`, the DOM's `innerText`),
+/// so text a child component generates is read too, block boxes apart and whitespace
+/// collapsed as upstream's `renderedText` reads it. Parts marked `aria_hidden` are read as
+/// well: GPUI's text content keeps them, as `innerText` does, where upstream leaves them out.
+///
+/// Render [`Self::probe`] each frame inside the target (or anywhere that paints while the
+/// target does): with `shown` false it re-arms and draws nothing.
+#[must_use = "an announcement does nothing until its probe is rendered"]
+pub struct AnnounceRenderedText {
+    key: ElementId,
+    target: SharedString,
+    shown: bool,
+    occasion: SharedString,
+    skip_first_render: bool,
+    politeness: Politeness,
+    replace_key: Option<SharedString>,
+    fallback_text: Option<SharedString>,
+    once_per_occasion: bool,
+}
+
+/// What [`AnnounceRenderedText`] remembers between frames.
+struct RenderedTextState {
+    /// The occasion and text last spoken, or `None` once the target hid (re-armed).
+    spoken: Option<String>,
+    announced_occasion: Option<SharedString>,
+    first_run: bool,
+    /// The owner rendered in the window's first frame: part of the page the person
+    /// arrived at.
+    rendered_with_page: bool,
+}
+
+impl AnnounceRenderedText {
+    /// Announces the text of the element whose `aria_id` is `target` while `shown`,
+    /// keeping its state under `key`.
+    pub fn new(key: impl Into<ElementId>, target: impl Into<SharedString>, shown: bool) -> Self {
+        AnnounceRenderedText {
+            key: key.into(),
+            target: target.into(),
+            shown,
+            occasion: SharedString::default(),
+            skip_first_render: false,
+            politeness: Politeness::Polite,
+            replace_key: None,
+            fallback_text: None,
+            once_per_occasion: false,
+        }
+    }
+
+    /// Upstream's `occasion`: a new reason to speak the same words again (for a search
+    /// that matches nothing, the query).
+    pub fn occasion(mut self, occasion: impl Into<SharedString>) -> Self {
+        self.occasion = occasion.into();
+        self
+    }
+
+    /// Upstream `skipFirstRender`: text present as the window first draws is silent, and
+    /// so is text inside a live container, which speaks its own content.
+    pub fn skip_first_render(mut self, skip: bool) -> Self {
+        self.skip_first_render = skip;
+        self
+    }
+
+    /// Upstream `politeness` (polite by default).
+    pub fn politeness(mut self, politeness: Politeness) -> Self {
+        self.politeness = politeness;
+        self
+    }
+
+    /// Upstream `announce` given an owner's `hasReplace` announcer: the text replaces
+    /// what the same `key` wrote and has not been read yet ([`announce_replacing`]).
+    pub fn replacing(mut self, key: impl Into<SharedString>) -> Self {
+        self.replace_key = Some(key.into());
+        self
+    }
+
+    /// Upstream `fallbackText`: said when the target renders no text.
+    pub fn fallback_text(mut self, text: impl Into<SharedString>) -> Self {
+        self.fallback_text = Some(text.into());
+        self
+    }
+
+    /// Upstream `isOncePerOccasion`: text that changes later under the same occasion
+    /// stays silent.
+    pub fn once_per_occasion(mut self, once: bool) -> Self {
+        self.once_per_occasion = once;
+        self
+    }
+
+    /// The probe: render it each frame. While shown it reads the target's text once the
+    /// frame has painted and speaks it when it is new; hidden, it re-arms.
+    #[track_caller]
+    pub fn probe(self, window: &mut Window, cx: &mut App) -> AnyElement {
+        let state = window.use_keyed_state(self.key.clone(), cx, |window, cx| RenderedTextState {
+            spoken: None,
+            announced_occasion: None,
+            first_run: true,
+            rendered_with_page: !page_loaded(window, cx),
+        });
+        if !self.shown {
+            state.update(cx, |s, _| {
+                s.first_run = false;
+                s.spoken = None;
+            });
+            return gpui::Empty.into_any_element();
+        }
+        // A live container speaks its own content.
+        if self.skip_first_render && in_live_container(cx) {
+            state.update(cx, |s, _| s.first_run = false);
+            return gpui::Empty.into_any_element();
+        }
+        canvas(
+            |_, _, _| {},
+            move |_, _, window, cx| {
+                // After the frame: the target's text is in the frame just painted.
+                window.defer(cx, move |window, cx| self.speak(&state, window, cx));
+            },
+        )
+        .absolute()
+        .size_0()
+        .into_any_element()
+    }
+
+    fn speak(self, state: &gpui::Entity<RenderedTextState>, window: &mut Window, cx: &mut App) {
+        let first_run = state.update(cx, |s, _| std::mem::replace(&mut s.first_run, false));
+        let Some(text) = window.text_content_by_aria_id(&self.target) else {
+            return;
+        };
+        let mut text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        if text.is_empty()
+            && let Some(fallback) = &self.fallback_text
+        {
+            text = fallback.to_string();
+        }
+        if text.is_empty() {
+            // Nothing readable on screen either.
+            return;
+        }
+        let spoken = format!("{}\u{0}{text}", self.occasion);
+        let (repeat, rendered_with_page, announced_occasion) = {
+            let s = state.read(cx);
+            (
+                s.spoken.as_deref() == Some(spoken.as_str()),
+                s.rendered_with_page,
+                s.announced_occasion.clone(),
+            )
+        };
+        if repeat {
+            return;
+        }
+        state.update(cx, |s, _| s.spoken = Some(spoken));
+        if self.once_per_occasion && announced_occasion.as_ref() == Some(&self.occasion) {
+            return;
+        }
+        let occasion = self.occasion.clone();
+        state.update(cx, |s, _| s.announced_occasion = Some(occasion));
+        let page_load = (first_run && rendered_with_page) || !page_loaded(window, cx);
+        if self.skip_first_render && page_load {
+            // Part of the page the person arrived at: remembered, not said.
+            return;
+        }
+        match self.replace_key {
+            Some(key) => announce_replacing(key, text, self.politeness, window, cx),
+            None => announce(text, self.politeness, window, cx),
+        }
+    }
 }
 
 /// The text a live region holds now, for tests.

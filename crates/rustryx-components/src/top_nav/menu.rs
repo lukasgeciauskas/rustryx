@@ -498,8 +498,9 @@ impl TopNavMenu {
                         crate::focus::focus_ring_inset(&t, t.radius.element.to_pixels(rem), rem)
                     }))
                 }))
-                // Collapsing, the group is inert (fork patch R20).
+                // Collapsing, the group is inert (fork patch R20) and `aria-hidden`.
                 .inert(!is_expanded)
+                .aria_hidden(!is_expanded)
                 .into_any_element()
         });
         let mut section = div().flex().flex_col().child(header).child(rows);

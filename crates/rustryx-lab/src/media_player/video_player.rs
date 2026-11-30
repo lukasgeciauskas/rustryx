@@ -218,9 +218,11 @@ fn status_layer(
                     .rounded_full()
                     .when_some(frosted_blur(cx), |d, blur| d.backdrop_blur(blur))
                     .bg(frosted)
+                    // Upstream's `aria-hidden` large play control.
+                    .aria_hidden(true)
                     .child(
                         // The bar's play control does the same job, so this one stays out
-                        // of the tab order.
+                        // of the tab order and the accessibility tree.
                         MediaPlayButton::new()
                             .id(context.part("big-play"))
                             .size(rustryx_primitives::ElementSize::Lg)

@@ -288,8 +288,11 @@ impl RenderOnce for ChatComposerDrawer {
                 // Presentation only (FR10): nothing inside takes a tab stop.
                 provide(
                     OutOfTabOrder,
+                    // Upstream's `aria-hidden`, inert toggle content: the toggle's name
+                    // says it.
                     div()
                         .debug_selector(move || summary_key)
+                        .aria_hidden(true)
                         .flex_row_logical(dir)
                         .items_center()
                         .h(t.spacing.s5)
@@ -309,6 +312,7 @@ impl RenderOnce for ChatComposerDrawer {
                     .right_0()
                     .flex()
                     .justify_center()
+                    .aria_hidden(true)
                     .when(summary_shown > 0., |el| el.opacity(1. - summary_shown))
                     .child(
                         div()

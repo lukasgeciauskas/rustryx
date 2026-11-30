@@ -75,9 +75,11 @@ impl TreeListVariant {
 pub struct TreeListItemData {
     /// The node's id, unique in the tree.
     pub id: SharedString,
-    /// The row's name and typeahead text, shown unless `label_content` is set.
+    /// Upstream `label` as text: shown, and so the row's name and typeahead text, unless
+    /// `label_content` is set.
     pub label: SharedString,
-    /// Upstream's `label` node: rich content in the label's place.
+    /// Upstream's `label` node: rich content in the label's place, whose text names the
+    /// row and is what typeahead matches (fork patch R41).
     pub label_content: Option<SlotFn>,
     /// Secondary text under the label.
     pub description: Option<SharedString>,
@@ -124,8 +126,9 @@ impl TreeListItemData {
         }
     }
 
-    /// Upstream `label` as a node: shown in the label's place; `label` stays
-    /// the row's name.
+    /// Upstream `label` as a node: shown in the label's place. The row is named by the
+    /// text it renders (AR1, through `aria-labelledby`; fork patches R31 and R41), and
+    /// typeahead matches that text; `label` stands in for a row that has not drawn yet.
     #[must_use]
     pub fn label_content(
         mut self,
@@ -348,6 +351,7 @@ pub struct TreeList {
     variant: TreeListVariant,
     header: Option<AnyElement>,
     aria_label: Option<SharedString>,
+    aria_labelled_by: Vec<SharedString>,
     on_key_down: Option<KeyFn>,
     animated_layout: Option<AnimatedLayout>,
     style: StyleRefinement,
@@ -366,6 +370,7 @@ impl TreeList {
             variant: TreeListVariant::LineGuides,
             header: None,
             aria_label: None,
+            aria_labelled_by: Vec::new(),
             on_key_down: None,
             animated_layout: None,
             style: StyleRefinement::default(),
@@ -389,17 +394,26 @@ impl TreeList {
         variant: TreeListVariant,
     }
 
-    /// Upstream `header`: above the tree, which names it through `aria-labelledby`. GPUI
-    /// cannot read the header's text, so give that text as [`aria_label`](Self::aria_label)
-    /// too.
+    /// Upstream `header`: above the tree, which names it through `aria-labelledby`: the
+    /// tree's name is the text the header renders (fork patches R31 and R41).
     pub fn header(mut self, header: impl IntoElement) -> Self {
         self.header = Some(header.into_any_element());
         self
     }
 
-    /// Upstream `aria-label`: the tree's name.
+    /// Upstream `aria-label`: the tree's name, without a header.
     pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
         self.aria_label = Some(label.into());
+        self
+    }
+
+    /// Upstream `aria-labelledby`: the `aria_id`s of the elements whose text names the
+    /// tree, without a header.
+    pub fn aria_labelled_by(
+        mut self,
+        names: impl IntoIterator<Item = impl Into<SharedString>>,
+    ) -> Self {
+        self.aria_labelled_by = names.into_iter().map(Into::into).collect();
         self
     }
 
@@ -419,6 +433,11 @@ impl Styled for TreeList {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
+}
+
+/// The `aria_id` of a row's label element, which names the row.
+fn label_name(tree: &ElementId, item: &SharedString) -> SharedString {
+    format!("{tree}-label-{item}").into()
 }
 
 impl RenderOnce for TreeList {
@@ -671,6 +690,17 @@ impl RenderOnce for TreeList {
             })
             .collect();
         let labels: Vec<SharedString> = visible.iter().map(|v| v.item.label.clone()).collect();
+        // A row whose label is content is matched by the text it rendered (upstream's
+        // `matchLabelledBy`).
+        let content_labels: Vec<Option<SharedString>> = visible
+            .iter()
+            .map(|v| {
+                v.item
+                    .label_content
+                    .is_some()
+                    .then(|| label_name(&self.id, &v.item.id))
+            })
+            .collect();
         let on_key = {
             let (state, handles, toggle, activate, user) = (
                 state.clone(),
@@ -704,11 +734,23 @@ impl RenderOnce for TreeList {
                         "up" | "down" | "left" | "right" | "home" | "end" | "enter" | "space"
                     );
                 if typed {
+                    let texts: Vec<SharedString> = labels
+                        .iter()
+                        .zip(&content_labels)
+                        .map(|(label, content)| {
+                            content
+                                .as_ref()
+                                .and_then(|name| window.text_content_by_aria_id(name))
+                                .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
+                                .filter(|text| !text.is_empty())
+                                .map_or_else(|| label.clone(), SharedString::from)
+                        })
+                        .collect();
                     let found = state.update(cx, |s, _| {
                         s.typeahead.key(
                             &event.keystroke,
-                            labels.len(),
-                            |i| labels.get(i).map(|l| l.as_ref()),
+                            texts.len(),
+                            |i| texts.get(i).map(|l| l.as_ref()),
                             current,
                             |i| disabled[i],
                         )
@@ -925,13 +967,18 @@ impl RenderOnce for TreeList {
                 } else {
                     px(0.)
                 };
-            let mut label =
-                div()
-                    .text_color(t.color.text_primary)
-                    .child(match &item.label_content {
-                        Some(f) => f(window, cx),
-                        None => item.label.clone().into_any_element(),
-                    });
+            // Upstream's label element, which names the row (AR1, `aria-labelledby`): a
+            // node here, so that the relation reads its text.
+            let label_id = label_name(&self.id, &item.id);
+            let mut label = div()
+                .id(ElementId::Name(label_id.clone()))
+                .role(Role::Label)
+                .aria_id(label_id.clone())
+                .text_color(t.color.text_primary)
+                .child(match &item.label_content {
+                    Some(f) => f(window, cx),
+                    None => item.label.clone().into_any_element(),
+                });
             theme.refine(
                 label.style(),
                 "tree-list-item-label",
@@ -1065,7 +1112,7 @@ impl RenderOnce for TreeList {
                 .py(row_gap / 2.)
                 .when_some(handle.clone(), |el, h| el.track_focus(&h))
                 .role(Role::TreeItem)
-                .aria_label(item.label.clone())
+                .aria_labelled_by([label_id])
                 .aria_level(v.level + 1)
                 .aria_position_in_set(v.pos)
                 .aria_size_of_set(v.set)
@@ -1136,12 +1183,17 @@ impl RenderOnce for TreeList {
             .role(Role::Tree)
             .on_key_down(on_key)
             .children(rows);
-        if let Some(label) = self.aria_label.clone() {
-            tree = tree.aria_label(label);
-        }
-        // Upstream `aria-labelledby={hasHeader ? headerId : ariaLabelledby}`.
+        // Upstream `aria-label={hasHeader ? undefined : ariaLabel}` and
+        // `aria-labelledby={hasHeader ? headerId : ariaLabelledby}`.
         if has_header {
             tree = tree.aria_labelled_by([header_name]);
+        } else {
+            if let Some(label) = self.aria_label.clone() {
+                tree = tree.aria_label(label);
+            }
+            if !self.aria_labelled_by.is_empty() {
+                tree = tree.aria_labelled_by(self.aria_labelled_by.clone());
+            }
         }
         if !self_animating {
             return root.children(header).child(tree);

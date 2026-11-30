@@ -199,11 +199,13 @@ impl RenderOnce for Breadcrumbs {
                         Some(f) => f(),
                         None => div().child("/").mirror_in_rtl(dir).into_any_element(),
                     };
+                    // Upstream's `aria-hidden` separator: decoration between items.
                     div()
                         .flex()
                         .items_center()
                         .py(t.spacing.s1)
                         .text_color(t.color.text_secondary)
+                        .aria_hidden(true)
                         .child(glyph)
                 });
                 let content = div()

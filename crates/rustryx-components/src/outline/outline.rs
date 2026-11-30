@@ -538,8 +538,10 @@ impl RenderOnce for Outline {
                     .role(Role::ListItem)
                     .child(link)
             }));
-        // The track and the indicator, hidden from assistive technology.
+        // The track and the indicator, hidden from assistive technology (upstream's
+        // `aria-hidden`).
         let track = div()
+            .aria_hidden(true)
             .relative()
             .w(px(2.))
             .flex_none()

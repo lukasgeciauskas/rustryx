@@ -81,6 +81,8 @@ Each patch lands before the components that need it.
 | R39 | A hidden pointer (**landed**, `5945275`, one commit with R40) | `CursorStyle::None` and `cursor_none()`, CSS `cursor: none`: the pointer hides while it is over the element and shows again when it leaves or another style applies, a redraw with the pointer at rest included. Windows sets no cursor (`SetCursor(NULL)`), macOS a transparent cursor in the view's cursor rect (as WebKit does), X11 the invisible cursor that hiding while typing uses, Wayland a null cursor surface and the web the page's `cursor: none`; the test platform records it (`TestAppContext::cursor_style`) | VideoPlayer's idle surface: upstream's MediaPlayer sets `cursor: none` after two idle seconds of play (M22) |
 | R40 | A clipboard write that reports (**landed**, `5945275`, one commit with R39) | `App::write_to_clipboard_async(item)`, a `Task<Result<(), ClipboardWriteError>>` beside Zed's `read_from_clipboard_async`: `Unavailable`, `Denied`, `UnsupportedContent` or `Failed`, from each platform's own outcome (Windows' `OpenClipboard`, `EmptyClipboard` and `SetClipboardData`; macOS's `setData:forType:`; X11's selection owner read back; Wayland's data device, focus and serial; the browser's `writeText` promise). `write_to_clipboard` is unchanged; `TestAppContext::set_clipboard_write_error` makes writes fail | CodeBlock's failed copy state and `onCopyError`; the failed states of Markdown's copy-link and Timestamp's copy buttons (M22) |
 | R41 | Text content (**landed**, `2d9e49c`) | Each frame records the text each text element paints (its whole text, before wrapping or truncation) under the elements it paints inside. `Window::text_content(&GlobalElementId)`, `Window::text_content_by_aria_id(name)` and `FocusHandle::text_content(window)` read an element's text from the last frame as `innerText` joins it; `Window::record_text_content` reports text an element paints itself. In the accessibility tree a node with no label whose role takes its name from its contents (WAI-ARIA's list: button, link, heading, cell, row, tab, option, menu item, tree item, tooltip and others) is named by that text, a node labelled or described by others (R31) takes their text, a `Label` with no value takes its text as its value, and each text element painted where no node holds its text becomes a `Label` text node, in paint order. `aria_hidden(bool)` keeps a subtree out of all of it except `text_content`. A label, value or description set explicitly never changes | TableSelectionToolbar's count label, Selector's and MultiSelector's empty texts, LineClamp's tooltip, DialogHeroHeader's, CommentPin's and TabBar's names from element children, TreeList's and List's headers, the chat log and LogStream announcing text, static text for screen readers (M21) |
+| R42 | CSS scroll snap (**landed**, `9cae299`, one commit with R43) | `snap_x()`, `snap_y()` or `snap_both()` with `snap_mandatory()` or `snap_proximity()` on a scroller (`scroll-snap-type`); `snap_start()`, `snap_center()`, `snap_end()` or `snap_align(block, inline)` on any descendant (`scroll-snap-align`, its nearest scroller the container); `snap_always()` (`scroll-snap-stop`); `scroll_padding*` and `scroll_margin`. Chromium's snap selection (`cc/input/scroll_snap_data.cc`, `snap_selection_strategy.cc`) ported step for step. It snaps when a trackpad or touch gesture ends (R37's pause; a finger still down holds it), when a scrollbar drag ends, on a wheel's notch (the next snap position), on keys (`ScrollHandle::scroll_by_keyboard`), on scripts (`set_offset`, `scroll_to_offset`, `scroll_by`, `scroll_to_item*`) and after a resize or a content change (back to the same areas); momentum aims at the snap position it predicts (`SnapFlingController`); proximity snaps within a third of the snapport | Carousel (M9, KNOWN_ISSUES' "Carousel snapping settles after the gesture"), DateInput's Wheel and MonthScroller pager (M8), TouchDateField and TouchDateTimeField |
+| R43 | Smooth scrolling (**landed**, `9cae299`, one commit with R42) | `ScrollBehavior` (`Auto`, `Instant`, `Smooth`) on `ScrollHandle::scroll_to_offset`, `scroll_by`, `scroll_to_item_with`, `scroll_to_top_of_item_with`, `ScrollAnchor::scroll_to_with` and `UniformListScrollHandle::scroll_to_item_with`/`scroll_to_item_strict_with`; `scroll_smooth()` is CSS `scroll-behavior: smooth` for `Auto`. Desktop Chromium's programmatic curve, `cubic-bezier(0.4, 0, 0, 1)` for `sqrt(distance) / 60` s (at most 1.5 s), starting on the next frame; a user's wheel, trackpad, touch or thumb press stops it; reduced motion makes it instant. `is_scroll_animating`, `target_offset`, `stop_scroll_animation` | TabList's arrows (KNOWN_ISSUES' motion entry), Carousel's buttons, Outline's scroll spy, TabBar's panels, Tour, the keyboard target's scroll into view |
 
 ### How each patch works
 
@@ -641,8 +643,8 @@ Each patch lands before the components that need it.
     `FocusHandle::text_content(window)` return the last frame's text, `None` when nothing by that
     key painted and an empty string when it painted no text. `Window::record_text_content(text,
     bounds)` is for an element that paints shaped lines itself; Rustryx's inline flow
-    (`text/inline.rs`) and the rich-text paragraph don't call it yet, so their text is absent
-    until they do (a text field holds its text as its own node's value).
+    (`text/inline.rs`, a link's words from inside its stand-in) and the rich-text paragraph
+    call it (M21; a text field holds its text as its own node's value).
   - `aria_hidden(bool)` (`InteractiveElement`; `Element::is_aria_hidden`, forwarded by `Div` and
     `Stateful`): `aria-hidden="true"`. The subtree leaves the accessibility tree (a depth counter
     beside R20's `inert_depth`) and its text, and inert text, is marked hidden: no name or text
@@ -741,3 +743,106 @@ Each patch lands before the components that need it.
     of a combobox outside, and an `Increment` listener, each on reusing frames),
     `window::a11y::tests::a_replayed_range_rebuilds_its_nodes_under_the_current_node` (a range
     replayed under another parent, twice: the nodes as built, focus by handle, bounds).
+- **R42 (scroll snap) and R43 (smooth scrolling), as built (M20; built, uncommitted):**
+  - Style (`style.rs`, `styled.rs`): `scroll_snap_axis` (`ScrollSnapAxis::{None, X, Y,
+    Both}`), `scroll_snap_strictness` (`Proximity` by default, `Mandatory`),
+    `scroll_snap_align` (`ScrollSnapAlign { block, inline }` of `SnapAlign::{None, Start,
+    Center, End}`), `scroll_snap_stop` (`Normal`, `Always`), `scroll_padding` (percentages of
+    the scrollport), `scroll_margin` and `scroll_behavior` (`ScrollBehavior::{Auto, Instant,
+    Smooth}`), with Tailwind-style methods (`snap_x`, `snap_mandatory`, `snap_start`,
+    `snap_always`, `scroll_padding_x`, `scroll_smooth`, …).
+  - Selection (`elements/scroll_snap.rs`): a port of `SnapContainerData::FindSnapPosition` and
+    its helpers (closest valid area, areas larger than the snapport covering it and dodging
+    the areas that intrude, the `scroll-snap-stop: always` search, the mandatory search
+    without direction when nothing lies ahead, mutual visibility on both axes, an aligned
+    descendant over its ancestor, alternatives aligned on both axes, the last targets first
+    after layout) with the strategies `EndPosition`, `Direction`, `Displacement`, `PageScroll`
+    and `TargetElement`; Blink's proximity of a third of the snapport; `ScrollUtils`' page
+    steps (87.5%, at most 40 px of overlap on macOS). Left out: `scroll-snap-type: pair`, the
+    logical `block`/`inline` axis values, the browser controls' snapport adjustment, `:target`
+    and the snap events.
+  - Collection (`elements/div.rs`, `window.rs`): `Interactivity::prepaint` pushes a
+    `SnapFrame` for each element with an `overflow_*_scroll` offset, so the nearest scroller
+    owns the snap areas inside it, as CSS's nearest scroll container does (one that doesn't
+    snap still keeps them from the scrollers around it; `overflow_hidden` is not one, as R18
+    reads it as `clip`). An element with `scroll_snap_align` records its box, grown by
+    `scroll_margin`, in its scroller's content coordinates (snapped to device pixels as
+    children's offsets are), its global id's hash as its identity (else its place in tree
+    order), its nearest snap area ancestor, and whether a focused element prepainted inside
+    it. After the children, the container (snapport: the padding box less `scroll_padding`;
+    its largest scroll position) replaces the last frame's, keeping the areas it was snapped
+    to. In a right-to-left scroller `start` and `end` trade places on the horizontal axis, as
+    Chromium resolves them physically; R27 still keeps such a scroller's offsets starting at
+    its left.
+  - When it snaps:
+    - A gesture's end: each precise scroll event the scroller takes re-arms a 100 ms task
+      (R37's pause; `ScrollGesture` gained a serial); when it runs with no finger down,
+      `SnapAtScrollEnd`: `EndPosition` on the axes the gesture moved, animated as cc animates
+      it (`MouseWheelScrollAnimationCreate`: `ease-in-out`, 12 frames at 60 Hz up to 120 px,
+      down to 6 from 480 px).
+    - Momentum: events after the gesture's `Ended` (macOS's momentum, GPUI's touch fling) are
+      inertial; from the second, the decay between deltas predicts where it would rest
+      (`kSnapFlingDecayPrediction`) and a `Displacement` search picks the snap position. A
+      fast fling toward the first or last one, or one inside an area larger than the snapport,
+      runs on held inside its range (`kConstrainedNativeFling`); otherwise `SnapFlingCurve` (a
+      0.92 decay each 16 ms frame) takes over and the rest of the momentum, its `Ended` too,
+      is dropped.
+    - A wheel's notch (`ScrollDelta::Lines`) on a snapping axis: `Direction` from where the
+      notch lands (the running notch animation's target plus this notch), animated with the
+      same `ease-in-out` and retargeted by the next notch keeping its velocity
+      (`UpdateTarget`). Chromium animates the notch and then the snap; here one animation
+      reaches the same end.
+    - The scrollbar: releasing a dragged thumb snaps on its axis (`EndPosition`); a press on
+      the track pages to the `PageScroll` snap position, at once as R17 pages.
+    - Keys: `ScrollHandle::scroll_by_keyboard(ScrollGranularity::{Line, Page, Document},
+      ScrollDirection, ScrollBehavior) -> bool` follows `ScrollManager::LogicalScroll`:
+      `SnapForDirection` (a 40 px step), `SnapForPageScroll` or `SnapForDocumentScroll`,
+      animated as a script's smooth scroll; with no snap position, the 40 px, page or
+      whole-way step, animated as `kKeyboard` (`ease-in-out`, 150 ms), a key during it going
+      on from its target. It returns `false` when it cannot move, so the key can go on to an
+      ancestor. GPUI has no keyboard scrolling of its own: Rustryx's ScrollableArea calls
+      `set_offset`, which in a mandatory container snaps an arrow's 40 px back; it should call
+      this instead.
+    - Scripts: `set_offset` and `scroll_to_offset` snap as `scrollTo` (`EndPosition` on both
+      axes), `scroll_by` as `scrollBy` (`Displacement`), `scroll_to_item*`,
+      `ScrollAnchor::scroll_to*` and the uniform list's `scroll_to_item*` as `scrollIntoView`
+      (`EndPosition`).
+    - Layout: when a container's data changes while nothing moves it (no animation, gesture or
+      thumb drag), `SnapAfterLayout` (`TargetElement`) goes back to the same areas at once.
+      The frame's children are placed by then, so the next frame shows it, one frame late. The
+      first frame snaps too, as Chromium's first layout does.
+  - Smooth scrolling (`elements/smooth_scroll.rs`): a `ScrollMotion` per scroller, in
+    `ScrollHandleState` or the element's state, ticked in `clamp_scroll_position` on the
+    executor's clock with animation frames while it runs. An animation starts at its first
+    frame, as `ProgrammaticScrollAnimator`'s does (cc's own snap animations start one frame
+    in). Ports of `ScrollOffsetAnimationCurve` (`kDeltaBased`, `kConstant` and `kInverseDelta`
+    durations, `UpdateTarget` with its initial slope and velocity bound), `gfx::CubicBezier`
+    (value and slope) and `SnapFlingCurve`. A second smooth scroll to the same target carries
+    on; to another it starts again from where the scroller is (Chromium's programmatic
+    animator doesn't retarget). A wheel, trackpad or touch scroll that moves the scroller, a
+    press on its thumb, `set_offset` and instant scrolls stop it. `App::reduce_motion` makes
+    smooth scrolls and snaps instant (Chromium's `ScrollAnimatorEnabled`), but not a snap
+    fling, which stands in for momentum.
+  - Limits: Windows precision touchpads (DirectManipulation) send their inertia before
+    `Ended`, so it isn't predicted and the snap follows 100 ms after it stops. A precise
+    gesture's snap waits for R37's 100 ms pause, where Chromium snaps at a touch's lift. Areas
+    inside a cached view whose prepaint is reused, or in a deferred draw, are missing from
+    that frame's data; a uniform list has its visible rows' areas only.
+  - Tests: `scroll_snap::tests` (Chromium's `scroll_snap_data_unittest.cc` expectations:
+    alignment, clamping, independent axes, tree order and descendants, visibility, proximity,
+    mandatory going back, snap-stop, the target after layout, covering and dodging; page
+    steps), `smooth_scroll::tests` (the Bézier against R33's solver, durations, curve values,
+    a retarget keeping its velocity, the snap fling, the decay prediction),
+    `scroll_snap_tests` (in a window, on the executor's clock):
+    `a_released_swipe_rests_on_the_nearest_snap_position` (nothing before the 100 ms pause,
+    then 120 to 200 in 200 ms, half way at half time),
+    `proximity_snaps_only_near_a_snap_position`, `a_held_finger_does_not_snap`,
+    `a_wheel_notch_goes_to_the_next_snap_position`,
+    `momentum_aims_at_the_snap_position_it_predicts`, `keys_go_to_snap_positions`,
+    `keys_scroll_lines_and_pages_without_snapping`, `scripts_snap`,
+    `a_scrollbar_drag_snaps_when_released`, `a_resize_keeps_the_snapped_item`,
+    `inserted_content_keeps_the_snapped_item`, `a_smooth_scroll_eases_as_chromium_does`
+    (against R33's solver at 100 ms, there at sqrt(400) / 60 s),
+    `user_input_interrupts_a_smooth_scroll`,
+    `instant_scrolls_and_reduced_motion_do_not_animate`, `scrolling_to_an_item_can_be_smooth`,
+    `an_anchor_scrolls_into_view_smoothly`, `a_uniform_list_scrolls_to_an_item_smoothly`.

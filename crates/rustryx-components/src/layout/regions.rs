@@ -1103,6 +1103,9 @@ impl RenderOnce for LayoutPanel {
         let clip = clip.child(held.child(panel));
         // AR2: a closing or collapsed panel is inert (fork patch R20): out of the tab order,
         // the pointer's targets and the accessibility tree until it opens.
-        clip.inert(collapsed).into_any_element()
+        // Upstream pairs it with `aria-hidden`.
+        clip.inert(collapsed)
+            .aria_hidden(collapsed)
+            .into_any_element()
     }
 }

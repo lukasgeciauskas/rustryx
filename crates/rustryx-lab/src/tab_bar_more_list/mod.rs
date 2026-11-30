@@ -82,7 +82,7 @@ impl RenderOnce for TabBarMoreList {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let label = i18n(cx).t("@astryx.tabBar.more");
         let rtl = use_direction(cx).is_rtl();
-        let mut list = List::new(self.id.clone()).label(label).dividers(true);
+        let mut list = List::new(self.id.clone()).aria_label(label).dividers(true);
         list.style().refine(&self.style);
         #[cfg(test)]
         DRAWN.with(|d| {
@@ -108,8 +108,9 @@ impl RenderOnce for TabBarMoreList {
                     None => ListItem::new(id, item_label(item)),
                     Some(name) => ListItem::new_element(
                         id,
+                        // Upstream's `aria-hidden` label beside the spoken name.
                         div()
-                            .child(div().child(item_label(item)))
+                            .child(div().aria_hidden(true).child(item_label(item)))
                             .child(VisuallyHidden::new().child(name)),
                     ),
                 };
@@ -118,9 +119,12 @@ impl RenderOnce for TabBarMoreList {
                 let chevron = Icon::new(if rtl { "chevronLeft" } else { "chevronRight" });
                 let mut end = div().flex().items_center().gap_2();
                 if has_badge(item_badge(item)) {
+                    // Upstream's `aria-hidden` badge: the row's name says it.
                     end = end.child(
-                        Badge::new(item_badge(item).cloned().unwrap_or_default())
-                            .variant(BadgeVariant::Error),
+                        div().aria_hidden(true).child(
+                            Badge::new(item_badge(item).cloned().unwrap_or_default())
+                                .variant(BadgeVariant::Error),
+                        ),
                     );
                 }
                 row = row

@@ -393,7 +393,9 @@ impl RenderOnce for Pagination {
                             .into_iter()
                             .enumerate()
                             .map(|(i, slot)| match slot {
+                                // Upstream's `aria-hidden` gap between page numbers.
                                 PageSlot::Ellipsis => div()
+                                    .aria_hidden(true)
                                     .flex()
                                     .items_center()
                                     .justify_center()
@@ -537,7 +539,8 @@ impl RenderOnce for Pagination {
                         .flex_row_logical(dir)
                         .items_center()
                         .gap(t.spacing.s1)
-                        .child(label(noun, "pagination-input-label"))
+                        // Upstream's `aria-hidden` noun: the field is named "Go to page".
+                        .child(label(noun, "pagination-input-label").aria_hidden(true))
                         .child(input)
                         .children(total.map(|total| {
                             label(

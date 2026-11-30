@@ -499,6 +499,8 @@ fn indicator(
                     .justify_center()
                     .size(size)
                     .text_color(color)
+                    // Upstream's `aria-hidden` indicator: the step's name carries it.
+                    .aria_hidden(true)
                     .child(el)
                     .into_any_element(),
             )
@@ -558,6 +560,8 @@ fn indicator(
                     .text_color(fg)
                     .text_size(t.font.size.xs)
                     .font_weight(t.font.weight.semibold)
+                    // Upstream's `aria-hidden` indicator: the step's name carries it.
+                    .aria_hidden(true)
                     .child((index + 1).to_string())
                     .children(edge)
                     .into_any_element()
@@ -1313,12 +1317,15 @@ impl RenderOnce for Stepper {
                     .min_w_0()
                     .children(control(-1))
                     .child(
+                        // Upstream's `aria-hidden` summary: the current step is announced
+                        // once, in the list.
                         div()
                             .flex()
                             .flex_col()
                             .flex_grow(1.)
                             .min_w_0()
                             .text_center()
+                            .aria_hidden(true)
                             .children(summary),
                     )
                     .children(control(1));

@@ -421,9 +421,15 @@ impl RenderOnce for Slider {
                 .h(px(TRACK))
         }
         .rounded_full()
-        .bg(track_color);
+        .bg(track_color)
+        // Upstream's `aria-hidden` track: the thumbs are the sliders.
+        .aria_hidden(true);
         let fill = {
-            let fill = div().absolute().rounded_full().bg(t.color.accent);
+            let fill = div()
+                .absolute()
+                .rounded_full()
+                .bg(t.color.accent)
+                .aria_hidden(true);
             if vertical {
                 let mut f = fill
                     .left(px((THUMB - TRACK) / 2.))
@@ -487,7 +493,8 @@ impl RenderOnce for Slider {
                         .translate_x(relative(if rtl { 0.5 } else { -0.5 }))
                 }
             });
-            div().children([tick]).children(label)
+            // Upstream's `aria-hidden` marks: a mark's label is not the slider's value.
+            div().aria_hidden(true).children([tick]).children(label)
         });
 
         let value_display = self.value_display;

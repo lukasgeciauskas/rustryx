@@ -264,12 +264,17 @@ impl RenderOnce for FieldLabel {
             )
             .child(self.label)
             .children(marker.map(|marker| {
+                // Upstream's `aria-hidden` dot: the label reads "… Optional", not the
+                // separator.
                 div()
+                    .flex()
+                    .flex_row_logical(rustryx_i18n::use_direction(cx))
                     .text_size(t.text.supporting.size)
                     .line_height(relative(t.text.supporting.leading))
                     .font_weight(t.font.weight.normal)
                     .text_color(t.color.text_secondary)
-                    .child(format!("∙ {marker}"))
+                    .child(div().aria_hidden(true).child("∙\u{a0}"))
+                    .child(marker)
             }));
         theme.refine(label.style(), "field-label", &[], None);
         label.style().refine(&self.style);

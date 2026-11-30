@@ -251,6 +251,23 @@ fn fr5_loading_shows_no_empty_state(cx: &mut TestAppContext) {
     assert_eq!(announced(cx), "No options");
 }
 
+// FR5 with content (upstream `emptyText` is any node): the panel shows it, and the live
+// region speaks the text it renders, a child component's included (fork patch R41).
+#[gpui::test]
+fn fr5_an_empty_text_element_is_announced_by_its_text(cx: &mut TestAppContext) {
+    let (cx, _) = host(cx, Vec::new(), None, |s| {
+        s.empty_text(
+            div()
+                .flex()
+                .child("Nothing here.")
+                .child(div().child("Add a fruit first.")),
+        )
+    });
+    click_trigger(cx);
+    assert!(shown(cx, "s-empty"));
+    assert_eq!(announced(cx), "Nothing here. Add a fruit first.");
+}
+
 #[gpui::test]
 fn fr6_read_only_keeps_the_value_and_offers_no_change(cx: &mut TestAppContext) {
     let (cx, setup) = host(cx, fruits(), Some("Apple"), |s| {

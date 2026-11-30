@@ -2093,9 +2093,12 @@ pub(crate) fn place_item(
         *rc.preview.borrow_mut() = Some(element);
         let place = div().w(size.width).h(size.height).flex_none();
         return match (shift, copy()) {
+            // The copy left in place is upstream's `aria-hidden` clone: the item itself
+            // is read where it moves.
             (false, Some(copy)) => place
                 .overflow_hidden()
                 .opacity(MOVING_OPACITY)
+                .aria_hidden(true)
                 .child(copy)
                 .into_any_element(),
             _ => place.into_any_element(),

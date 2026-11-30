@@ -12,7 +12,9 @@ mod tests;
 
 pub use heading::{DisplayType, Heading, HeadingLevel};
 pub use inline::{FlowReport, InlineFlow};
-pub(crate) use inline::{InlineBuilder, InlineGroup, InlineGroupState, InlineRing, InlineSpan};
+pub(crate) use inline::{
+    GroupText, InlineBuilder, InlineGroup, InlineGroupState, InlineRing, InlineSpan,
+};
 pub use text::{Text, TextDisplay, TextElement, TruncateTooltip, WordBreak};
 pub use typography::{Justify, TextColor, TextSize, TextType, TextWeight, TextWrap};
 

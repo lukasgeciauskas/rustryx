@@ -158,6 +158,13 @@
     use the box's own last baseline.
   - Bidirectional text is laid out left to right, and text in a paragraph cannot be
     selected.
+  - The flow reports its text to GPUI (fork patch R41's `record_text_content`): each run of
+    text between inline boxes, and each link's words from inside the link's stand-in, so
+    `text_content` reads them as one paragraph's `innerText`, but with a line break around
+    each inline box and link where a browser keeps them on one line (R41's own limit for
+    inline-level boxes; names and announcements collapse the breaks into spaces). Text
+    inside an inline box that a line clamp cuts off entirely is never painted, so it is
+    absent.
 - **Spell checking depends on the platform's dictionaries.** Windows and macOS use the
   system checker (`ISpellChecker`, `NSSpellChecker`, the one Safari and Chrome use on a
   Mac). Linux reads Hunspell dictionaries from `/usr/share/hunspell` and similar folders
@@ -173,7 +180,11 @@
   names the surface it controls by the surface's `aria_id`, as upstream names an id, and a
   GPUI element is an accessibility node only with a role and an element id. Where upstream
   names a role-less `<div>` (a Collapsible's, Banner's or drawer menu's content, a
-  CodeBlock region, a ChatToolCalls group) the port gives it the `group` role.
+  CodeBlock region, a ChatToolCalls group) the port gives it the `group` role. The same
+  holds for `aria-labelledby`, whose targets' text names the owner (fork patch R41): List's
+  and TreeList's headers, a ChatMessage's name row and DialogHeroHeader's element title are
+  `group` nodes and a TreeList row's label a `label` node for it, and an app that passes
+  `aria_labelled_by` (TabBar, TreeList) names an element with an id and a role.
   ComplexSelector names its dialog, not the role-less content `<div>` inside it.
   HoverCard's text trigger is a role-less span and so names nothing. A surface that is not
   drawn or is inert this frame (a closed popup, a collapsed CodeBlock, PowerSearch's sheet
@@ -199,14 +210,15 @@
   `searchSource` object; a Rust value built in `render` is new every frame. A source kept
   in an `Rc` (`CommandPalette::from_rc`) or named with `source_key` re-runs the open
   palette's query when it changes (FR9); a plain `new(source)` never does.
-- **TableSelectionToolbar's count label is text.** Upstream's `renderSelectionLabel` returns
-  any node and announces the text it renders (FR4); GPUI cannot read an element's text, so
-  the Rust callback returns the label's text, which the toolbar shows and announces.
-- **Selector's and MultiSelector's empty texts are text.** Upstream's `emptyText` and
-  `emptySearchText` take any node and announce the words it renders; here they are
-  strings, which the live region speaks. A trigger whose search makes it a button is always described as
-  required when it is, since its name is the bare label (upstream's name can carry the
-  label's marker).
+- **Announced rendered text keeps its `aria_hidden` parts.** Upstream's
+  `useAnnounceRenderedText` (TableSelectionToolbar's count, Selector's and MultiSelector's
+  empty texts) reads what an element renders and leaves out its `aria-hidden` parts. Here
+  `AnnounceRenderedText` reads the element's text from the frame that painted it (fork
+  patch R41's `text_content`, the DOM's `innerText`), which keeps text inside
+  `aria_hidden` elements as `innerText` does, so such parts are announced too.
+- **A Selector trigger whose search makes it a button is always described as required
+  when it is,** since its name is the bare label (upstream's name can carry the label's
+  marker).
 - **A ComplexSelector's trigger has no separate value.** `trigger_label` and
   `placeholder` are elements, as upstream's nodes are, so the combobox carries the shown
   value as the text inside it rather than as an accessible value.
@@ -214,15 +226,11 @@
   focus-in listener does not fire when focus moves between an element and its
   descendants, and the clear button sits inside the trigger's box. A press on the clear
   button also focuses the trigger first, where upstream leaves focus as it was.
-- **A TreeList row's name is its text `label`, and a header names the tree only as a
-  relation.** Upstream's `label` takes any node and names the row by its text; here
-  `label` is the name (and typeahead text) and `label_content` the node shown in its
-  place. A header now names the tree through `aria-labelledby` (fork patch R31), but
-  AccessKit takes a node's own label before its labelled-by nodes and reads no text from
-  a header's content, so pass the header's text as `aria_label` too.
-- **A List's header names it only as a relation.** The list points `aria-labelledby` at
-  its header, as upstream does, but AccessKit reads no text from the header's content, so
-  a List still takes its name as text from `label`.
+- **A TreeList row takes no container props.** Upstream spreads any props on a row (the
+  Canvas Editor template makes each row a reveal container that way); here a row's
+  content goes through `label_content`, `start_content` and `end_content`, so that template
+  puts the lock button inside `label_content`, and the row, named by its label's text
+  (fork patches R31 and R41), reads "Photo Unlock Photo" where upstream's reads "Photo".
 - **A bleeding List's corners follow its host's direct child.** Hosts tell each direct
   child whether it is first or last; a List nested deeper (in a Stack inside a Card)
   reads its ancestor's place, where CSS's `:first-child` reads the List's own.
@@ -351,12 +359,12 @@
   spec, so their names are the port's; diagnostics are deduplicated per parse rather than
   per process. The Remark adapter runs a Rust function over the mdast subset as
   `serde_json` values. Offsets, spans and decoration ranges are UTF-8 bytes.
-- **Chat's log announces names, not text (M10).** ChatMessageList is a polite live `log`
-  and a named ChatMessage points `aria-labelledby` at its name row (fork patch R31), but
-  AccessKit announces only the named nodes added to a live region (a message's "Message
-  from assistant"), takes a node's own label before its labelled-by nodes and reads no
-  text from them, so a message is read by its sender fallback, not its `name`. A
-  bubble's name row lowers the avatar a frame after it first renders.
+- **Chat's name row (M10).** A bubble's name row lowers the avatar a frame after it first
+  renders. A named ChatMessage is read by its name row's text (`aria-labelledby`, fork
+  patches R31 and R41) and its text is text nodes the live log delivers; the sender
+  fallback (`aria-label`) names it only when the name row painted no text in the last
+  frame, since an explicit label here would win over the relation where accname reads the
+  relation first.
 - **The composer's edges (M10).** Lines holding tokens wrap with the port's own greedy
   wrapper, which assumes left-to-right glyph order, so right-to-left text beside a token may
   wrap wrongly. A caller cancels a built-in key with `window.prevent_default()` and must
@@ -466,20 +474,20 @@
   intends.
 
 - **Lab components, where GPUI differs (M13).**
-  - LineClamp's tooltip text comes from its text and inline Text and Link children;
-    text inside another element child is not measured.
-  - DialogHeroHeader, CommentPin, TabBar and others name things from text props: GPUI
-    cannot read an element's text, so a title given as an element still needs its text.
+  - LineClamp's tooltip is the root's text content as the last frame painted it (fork
+    patch R41), any element child's included; text inside an element child that the clamp
+    cuts off entirely is never painted, so it is missing from the tooltip, where upstream's
+    `textContent` has it.
   - LogStream's scrollbar is GPUI's (its level labels take upstream's 0.08em letter
-    spacing, fork patch R38; Sankey's labels and grid take theirs too). The log
-    is `aria-live` polite while following and off otherwise (fork patch R31), but a row's
-    text is no accessibility node, so AccessKit has nothing to announce: appended rows
-    are announced through `announce`.
+    spacing, fork patch R38; Sankey's labels and grid take theirs too).
+  - A tooltip's surface stays in the accessibility tree when its text repeats its
+    trigger's name: upstream hides it then (`aria-hidden` unless it describes the trigger
+    or is pinned), but here the trigger decides whether it is described after the surface
+    is built.
   - Tour: Tab from a callout wraps to the page's first tab stop (the callout is drawn
     above the page, so its stops come last); it still leaves the callout.
   - TabBar sits at the bottom of its nearest
-    positioned ancestor (upstream `position: fixed`); TabBarMoreList's badge may be
-    read twice by a screen reader.
+    positioned ancestor (upstream `position: fixed`).
   - NavigationStack's back swipe starts anywhere on the screen (no separate edge
     recognizer), and its scroll-edge veil is a band and one gradient.
   - An interrupted PageControl window slide restarts from where it is drawn without its
@@ -575,7 +583,10 @@
     and insets follow each block's direction (AST-061 FR6).
   - Deletion, emphasis and strong cannot nest for assistive technology (GPUI's synthetic
     text children are leaves); AccessKit has no role for subscript or superscript, which go
-    in the description; code text is not exposed, as in core CodeBlock.
+    in the description. A paragraph reports its text to GPUI (fork patch R41), hidden from
+    assistive technology where the runs' stand-ins expose it, so `text_content` reads it
+    and a screen reader reads it once; a code block's text, which no stand-in exposes, is
+    text nodes, as core CodeBlock's is.
   - Struck text keeps the primary color (upstream's editor theme); a highlight uses the
     browser's default yellow on black and sub- and superscript the browser's default size
     and shift, since no token exists; underline and strikethrough together draw both.

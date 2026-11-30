@@ -632,7 +632,8 @@ impl RenderOnce for EmptyState {
                 .mt(t.spacing.s1);
             if compact { row.flex_col() } else { row }.child(actions)
         });
-        el.children(self.icon)
+        // Upstream's `aria-hidden` icon wrapper: decoration above the title.
+        el.children(self.icon.map(|icon| div().aria_hidden(true).child(icon)))
             .child(
                 div()
                     .flex()

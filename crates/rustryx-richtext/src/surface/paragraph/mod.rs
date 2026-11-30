@@ -17,7 +17,11 @@
 //!   tests them itself ([ParagraphLayout::link_at]). A disabled link never
 //!   navigates and takes no tab stop.
 //! - Each run is exposed to assistive technology with its semantics
-//!   ([crate::surface::semantics]), a link as a link.
+//!   ([crate::surface::semantics]), a link as a link. The paragraph's text is
+//!   reported to GPUI as painted text (fork patch R41), so `Window::text_content`
+//!   reads it; where the runs' stand-ins expose it, it is hidden from assistive
+//!   technology, which would read it twice, and a code block's text is exposed as
+//!   text nodes.
 //!
 //! The line breaking follows core's inline text flow (`rustryx_components::text`,
 //! itself adapted from GPUI's text layout) so the same paragraph breaks into the
@@ -46,7 +50,8 @@ use gpui::{
     InspectorElementId, InteractiveElement as _, IntoElement as _, LayoutId, MouseButton,
     MouseClickEvent, MouseDownEvent, MouseUpEvent, ParentElement as _, Pixels, Point, Role,
     SharedString, StatefulInteractiveElement as _, Style, Styled as _, TextAlign, TextStyle,
-    TextStyleRefinement, Window, accesskit, div, fill, point, px, quad, size, transparent_black,
+    TextStyleRefinement, Window, accesskit, canvas, div, fill, point, px, quad, size,
+    transparent_black,
 };
 use rustryx_syntax::TokenLine;
 use web_time::Instant;
@@ -442,6 +447,9 @@ struct LinkHit {
 /// What a paragraph keeps from prepaint to paint.
 pub struct ParagraphPaint {
     layout: Rc<ParagraphLayout>,
+    /// Reports the paragraph's text (fork patch R41); hidden from assistive technology
+    /// where the stand-ins below expose it.
+    text_record: Option<AnyElement>,
     proxies: Vec<AnyElement>,
     links: Vec<LinkHit>,
     caret: Option<Bounds<Pixels>>,
@@ -820,6 +828,37 @@ impl Element for RichParagraph {
             }
         }
 
+        // The paragraph's text for `text_content` and names (fork patch R41), its boxes'
+        // left to them. Where stand-ins expose its runs and links to assistive
+        // technology, the text is hidden from it, so it is not read twice.
+        let text: SharedString = match (&frame.prose, &frame.code) {
+            (Some(prepared), _) => prepared
+                .content
+                .text
+                .chars()
+                .filter(|c| *c != OBJECT)
+                .collect::<String>()
+                .into(),
+            (None, Some(code)) => code.text.clone(),
+            (None, None) => SharedString::default(),
+        };
+        let text_record = (!text.trim().is_empty()).then(|| {
+            let mut record = div()
+                .aria_hidden(!proxies.is_empty())
+                .child(canvas(
+                    |_, _, _| {},
+                    move |_, _, window, _| window.record_text_content(text, bounds),
+                ))
+                .into_any_element();
+            record.layout_as_root(
+                size(px(0.), px(0.)).map(AvailableSpace::Definite),
+                window,
+                cx,
+            );
+            record.prepaint_at(bounds.origin, window, cx);
+            record
+        });
+
         let caret = self.caret.map(|caret| {
             let at = layout.position_for_offset(caret.offset, caret.affinity);
             Bounds::new(
@@ -829,6 +868,7 @@ impl Element for RichParagraph {
         });
         ParagraphPaint {
             layout,
+            text_record,
             proxies,
             links,
             caret,
@@ -952,6 +992,9 @@ impl Element for RichParagraph {
                         .ok();
                 }
             }
+        }
+        if let Some(record) = &mut paint.text_record {
+            record.paint(window, cx);
         }
         for proxy in &mut paint.proxies {
             proxy.paint(window, cx);

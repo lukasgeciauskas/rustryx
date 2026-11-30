@@ -711,6 +711,7 @@ impl TriggerMenu {
             for (heading, rows) in groups {
                 let mut section = div().flex().flex_col();
                 if let Some(heading) = heading.clone() {
+                    // Upstream's `aria-hidden` heading: the group's label names it.
                     section = section.child(
                         div()
                             .px(t.spacing.s2)
@@ -718,6 +719,7 @@ impl TriggerMenu {
                             .pb(t.spacing.s1)
                             .text_style(&t.text.supporting)
                             .text_color(t.color.text_secondary)
+                            .aria_hidden(true)
                             .child(heading),
                     );
                 }

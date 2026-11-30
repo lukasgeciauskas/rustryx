@@ -308,8 +308,10 @@ fn sort_control<T>(
     });
     let rank_selector = format!("table-sort-{key}-rank");
     let rank_el = rank.map(|r| {
+        // Upstream's `aria-hidden` rank: the description says the priority.
         div()
             .debug_selector(move || rank_selector.clone())
+            .aria_hidden(true)
             .flex_none()
             .text_size(px(10.))
             .line_height(px(10.))

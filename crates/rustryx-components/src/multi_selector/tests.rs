@@ -231,6 +231,24 @@ fn fr2_an_empty_list_says_so_and_loading_says_nothing(cx: &mut TestAppContext) {
     assert!(shown(cx, "m-busy"), "FR11: busy shows the spinner");
 }
 
+// FR13 with content (upstream `emptySearchText` is any node): what it renders is said once
+// per query, a child component's text included (fork patch R41).
+#[gpui::test]
+fn fr13_an_empty_search_element_is_announced_by_its_text(cx: &mut TestAppContext) {
+    let (cx, _, _) = host(cx, fruits(), &[], |m, _, _| {
+        m.search(true).empty_search_text(
+            div()
+                .flex()
+                .child("No fruit matches.")
+                .child(div().child("Try another name.")),
+        )
+    });
+    click(cx, "m-control");
+    type_text(cx, "zz");
+    assert!(shown(cx, "m-empty"));
+    assert_eq!(announced(cx), "No fruit matches. Try another name.");
+}
+
 #[gpui::test]
 fn fr2_sections_and_dividers_group_the_rows(cx: &mut TestAppContext) {
     let options = vec![

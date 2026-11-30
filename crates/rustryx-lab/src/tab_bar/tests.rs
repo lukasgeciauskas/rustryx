@@ -150,6 +150,8 @@ struct Setup {
     items: Vec<TabBarItem>,
     label: Option<&'static str>,
     aria_label: Option<&'static str>,
+    /// Names the bar through `aria_labelled_by` with a heading drawn beside it.
+    labelled_by: bool,
     follows: bool,
     i18n: Option<I18n>,
 }
@@ -187,6 +189,17 @@ impl Render for Host {
         if let Some(label) = self.setup.aria_label {
             bar = bar.aria_label(label);
         }
+        if self.setup.labelled_by {
+            bar = bar.aria_labelled_by(["bar-heading"]);
+        }
+        let heading = self.setup.labelled_by.then(|| {
+            div()
+                .id("bar-heading")
+                .role(Role::Group)
+                .aria_id("bar-heading")
+                .child("Main")
+                .child(div().child("navigation"))
+        });
         let panels = self.panels.iter().map(|(id, handles)| {
             let mut panel = TabBarPanel::new(id.clone()).w(px(400.));
             for (i, handle) in handles.iter().enumerate() {
@@ -209,6 +222,7 @@ impl Render for Host {
             .relative()
             .w(px(402.))
             .h(px(874.))
+            .children(heading)
             .children(panels)
             .child(bar);
         match &self.setup.i18n {
@@ -233,6 +247,7 @@ fn setup(value: &str) -> Setup {
         items: four(),
         label: Some("Sections"),
         aria_label: None,
+        labelled_by: false,
         follows: true,
         i18n: None,
     }
@@ -348,6 +363,27 @@ fn gives_aria_label_to_the_tab_list_over_label(cx: &mut TestAppContext) {
     s.aria_label = Some("Main sections");
     let _ = mount(cx, s);
     assert_eq!(drawn().list_label.as_ref(), "Main sections");
+}
+
+// Upstream `aria-labelledby`: the tab list is named by the labelling elements' text (fork
+// patches R31 and R41), over `aria-label` and `label`.
+#[gpui::test]
+fn names_its_tab_list_by_the_text_of_its_aria_labelledby(cx: &mut TestAppContext) {
+    let mut s = setup("home");
+    s.aria_label = Some("Ignored");
+    s.labelled_by = true;
+    let (_, cx, _, _) = mount(cx, s);
+    cx.activate_accessibility();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let tree = cx.accessibility_tree().expect("a tree");
+    let list = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.role() == Role::TabList)
+        .map(|(_, node)| node.label().map(str::to_string))
+        .expect("the tab list");
+    assert_eq!(list.as_deref(), Some("Main navigation"));
 }
 
 #[gpui::test]

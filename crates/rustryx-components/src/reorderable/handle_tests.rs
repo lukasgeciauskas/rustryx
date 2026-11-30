@@ -155,7 +155,7 @@ fn rows(r: Rows) -> impl Fn() -> AnyElement + 'static {
         }
         let p = r.prefix;
         let mut list = List::new(format!("{p}mail"))
-            .label("Mail")
+            .aria_label("Mail")
             .edge(r.edge)
             .list_style(r.list_style);
         if r.reorderable {

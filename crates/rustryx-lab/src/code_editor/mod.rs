@@ -585,6 +585,8 @@ fn render(props: CodeEditor, window: &mut Window, cx: &mut App) -> AnyElement {
             .border_color(t.color.border)
             .font_stack(&t.font.family.code)
             .line_height(relative(leading))
+            // Upstream's `aria-hidden` gutter: line numbers are not the code.
+            .aria_hidden(true)
             .debug_selector({
                 let s = format!("{id}-gutter");
                 move || s

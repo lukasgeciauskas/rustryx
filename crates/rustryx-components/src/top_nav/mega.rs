@@ -599,8 +599,9 @@ impl TopNavMegaMenu {
                         .overflow_hidden()
                         .child(f)
                 }))
-                // Collapsing, the group is inert (fork patch R20).
+                // Collapsing, the group is inert (fork patch R20) and `aria-hidden`.
                 .inert(!is_expanded)
+                .aria_hidden(!is_expanded)
                 .into_any_element()
         });
         div()

@@ -414,7 +414,8 @@ impl RenderOnce for TabList {
                             .items_center()
                             .gap(t_gap)
                             .child(label_el)
-                            .child(chevron)
+                            // Upstream's `aria-hidden` chevron.
+                            .child(div().flex().aria_hidden(true).child(chevron))
                             .child(indicator)
                             .into_any_element()
                     };
@@ -683,6 +684,8 @@ impl RenderOnce for TabList {
                 .text_color(t.color.text_secondary)
                 .cursor_pointer()
                 .hover(|s| s.text_color(t.color.text_primary))
+                // Upstream's `aria-hidden` scroll buttons: pointer aids only.
+                .aria_hidden(true)
                 .on_click(move |_, window, _| {
                     let current = scroll.offset();
                     // A reversed strip pages the other way.

@@ -10,11 +10,12 @@
 //! is never one of them while it stays visible.
 //!
 //! Truncation is what the flow reports as it lays its lines out at the clamp's width:
-//! whether the clamp ended a line in an ellipsis, and the full text of every child
-//! (strings, and the text of inline Texts, Headings, Links and spans; upstream reads the
-//! element's text content). A clamped root shows that text in a tooltip on hover and
-//! keyboard focus, and becomes a tab stop so the tooltip can be reached without a
-//! pointer.
+//! whether the clamp ended a line in an ellipsis. The tooltip's text is the root's text
+//! content (upstream `useTruncation` reads the element's `textContent`), read from the
+//! frame that painted it (fork patch R41), so text inside any element child counts, its
+//! whitespace collapsed as the tooltip shows it. A clamped root shows that text in a
+//! tooltip on hover and keyboard focus, and becomes a tab stop so the tooltip can be
+//! reached without a pointer.
 
 pub mod examples;
 
@@ -23,7 +24,8 @@ mod tests;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, ElementId, IntoElement, ParentElement, Role, StyleRefinement, Window, div, px,
+    AnyElement, App, ElementId, IntoElement, ParentElement, Role, SharedString, StyleRefinement,
+    Window, div, px,
 };
 use rustryx_components::doc::{ComponentDoc, PropMapping, RustApi};
 use rustryx_components::overlay::Tooltip;
@@ -118,16 +120,22 @@ impl RenderOnce for LineClamp {
         let theme = current(window, cx);
         let t = theme.tokens();
         let rem = window.rem_size();
-        // What the flow measured last frame: whether the clamp cut content off, and the
-        // full text content (upstream `useTruncation` over the element's text).
+        // What the flow measured last frame: whether the clamp cut content off (upstream
+        // `useTruncation`), and the root's full text content as it painted then.
         let measured = window.use_keyed_state(
             ElementId::Name(format!("{}-line-clamp-truncated", self.id).into()),
             cx,
             |_, _| FlowReport::default(),
         );
         let report = measured.read(cx).clone();
+        let text_name: SharedString = format!("{}-line-clamp-text", self.id).into();
+        let text: SharedString = window
+            .text_content_by_aria_id(&text_name)
+            .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|text| !text.is_empty())
+            .map_or_else(|| report.text.clone(), SharedString::from);
         let tooltip = self.truncate_tooltip && self.max_lines > 0;
-        let enabled = tooltip && report.truncated && !report.text.is_empty();
+        let enabled = tooltip && report.truncated && !text.trim().is_empty();
 
         let mut root = div().relative().min_w_0();
         if self.max_lines > 0 {
@@ -140,7 +148,10 @@ impl RenderOnce for LineClamp {
         theme.refine(root.style(), "line-clamp", &[], None);
         root.style().refine(&self.style);
         let selector = format!("{}-line-clamp", self.id);
-        let mut root = root.id(self.id.clone()).debug_selector(move || selector);
+        let mut root = root
+            .id(self.id.clone())
+            .aria_id(text_name)
+            .debug_selector(move || selector);
         if self.element == LineClampElement::P {
             root = root.role(Role::Paragraph);
         }
@@ -163,14 +174,11 @@ impl RenderOnce for LineClamp {
         if !tooltip {
             return root.into_any_element();
         }
-        Tooltip::new(
-            ElementId::Name(format!("{}-tooltip", self.id).into()),
-            report.text,
-        )
-        .enabled(enabled)
-        .placement(self.placement)
-        .child(root)
-        .into_any_element()
+        Tooltip::new(ElementId::Name(format!("{}-tooltip", self.id).into()), text)
+            .enabled(enabled)
+            .placement(self.placement)
+            .child(root)
+            .into_any_element()
     }
 }
 

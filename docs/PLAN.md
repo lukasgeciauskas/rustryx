@@ -1555,6 +1555,36 @@ The remaining primitives:
     ChatReasoning's shimmer, a chart) draws at about 50 to 60 ms a frame in headless
     Chrome (tools/browser-check.mjs), where a page at rest draws at 5 ms; GPUI repaints
     the whole window for any animation frame.
+- **M25 LAM ASM readiness (first; decided 2026-11-30).** Rustryx is the UI layer of LAM ASM's
+  Rust rewrite (`../../LAM ASM`), the desktop app and the hosted web/PWA both in Rust (the
+  owner's choice). Its React UI (about 40,600 lines, 22 apps) uses a small kit Rustryx covers
+  (Button, Card, Badge, Dialog, Sheet, Menu, Popover, Tooltip, Switch, Checkbox, Segmented,
+  Tabs, Skeleton, Toast with Undo, sortable tables, text/number/password/date/time/file
+  fields, Selector, Typeahead, CommandPalette, AppShell, SideNav, TopNav, charts with
+  candlesticks and a brush, LogStream, Markdown). What it needs beyond that, in order:
+  - Stage 1, Rustryx: a ColorPicker (LAM ASM's two colour fields; not in Astryx, so a
+    documented extension in Astryx's style); `save_file` (a save dialog natively, a download
+    on the web: AI Review's export); URL routing on the web (the address and the back button
+    follow the app's route, as `?page=` does for the gallery); a LAM ASM-like example app
+    (`examples/`: the shell, MT5 Account Stats with its balance and candlestick charts and
+    profit calendar, a scheduler's week grid, the console's log stream, settings forms,
+    dialogs with the safety tiers, toasts with Undo, the command palette), native and web,
+    with headless snapshot tests in CI, proving every part LAM ASM needs.
+  - Stage 2, native desktop (fork): a system tray icon with a menu and a state colour (LAM
+    ASM's tray), Windows first; desktop notifications (Windows toasts, macOS
+    UNUserNotificationCenter, Linux's org.freedesktop.Notifications).
+  - Stage 3, web (fork's gpui_web): screen readers (the AccessKit tree mirrored to a hidden
+    ARIA DOM, with focus and actions back to GPUI; DESIGN.md requires WCAG 2.2 AA);
+    password autofill (credential fields as real DOM inputs with `autocomplete`, their values
+    synced); a host for a real DOM element at an element's bounds (Turnstile's widget);
+    the PWA's host page (manifest, service worker) and Web Push subscription from Rust; a
+    release wasm build that is small enough for phones (size settings, wasm-opt; measured).
+  - Not Rustryx's: start at sign-in, a single instance, WebSockets, Stripe (server-side and
+    links out), which LAM ASM's Rust code does with ordinary crates.
+  - Everything else left in M19 to M24 (the Storybook comparison, the scrolling bundle's
+    remaining parts, letter-spacing uses beyond LogStream and Sankey, partial redraw,
+    paragraph bidi, M22's media and dictation features, M23's profiling, M24's renames and
+    1.0 release) stays planned and documented; it follows M25.
 - **M21 Component fidelity.**
   - Stage 1, every Components entry in KNOWN_ISSUES fixed to upstream's behaviour or proven a
     platform limit: Table, selectors, lists, dates and pickers, AppShell, Markdown, Chat, the
@@ -1598,8 +1628,39 @@ The remaining primitives:
     counterpart: a layer's content inherits its trigger's text. Plan: `rustryx_primitives`
     takes a reset from the components crate (`set_layer_text_reset`, theme tokens) and
     prepaints each layer's deferred content inside `Window::with_text_style` (a deferred
-    draw keeps the text style stack it was prepainted with). Left: TreeList rows labelled by their label span, a
-    HoverCard trigger that is plain text (no node to carry the relation).
+    draw keeps the text style stack it was prepainted with). Left: a HoverCard trigger
+    that is plain text (no node to carry the relation); TreeList rows are now labelled by
+    their label element (below).
+  - Done (2026-11-30), fork patch R41 (text content) put to use. Decoration upstream marks
+    `aria-hidden` is `.aria_hidden(true)` where the port renders it (group and section
+    headings in menus, selectors, Typeahead, CommandPalette and the trigger menu; Kbd's
+    keys; breadcrumb separators; Field's dot; pagination's ellipsis and noun; slider marks
+    and track; Stepper's indicators and summary; the sort rank; TabList's scroll arrows and
+    menu chevron; wheel copies; the date sheets' weekday rows; Banner, Citation, EmptyState
+    and status-dot icons; a nameless Avatar; Skeleton; Button's loading content; decorative
+    spinners; the chat composer's placeholder, drawer summary and dictation bars;
+    collapsed TopNav groups, LayoutPanel and swipe panels; Lightbox's neighbour pages;
+    OverflowList's measuring copy; the reorder copy; CodeEditor's gutter; Comments' rails
+    and dots; DiffViewer's markers and counts; ListInput's column labels; NavigationStack's
+    covered bar title, dims and bar background; the large play control; Schedule's header,
+    hour labels, time zone label and chips; TabBar's lens, badges and icons;
+    TabBarMoreList's label and badge; CommentPin's rail and count). The inline flow
+    (`text/inline.rs`) and the rich-text paragraph report the text they paint with
+    `Window::record_text_content` (a link's words from inside its stand-in; a paragraph's
+    hidden from assistive technology where its runs' stand-ins expose it). Upstream's
+    `useAnnounceRenderedText` is `rustryx_primitives::AnnounceRenderedText`:
+    TableSelectionToolbar's `render_selection_label` and Selector's and MultiSelector's
+    `empty_text` and `empty_search_text` take content and announce the text it renders.
+    List's and TreeList's headers name them through `aria-labelledby` alone (List's
+    `label` became `aria_label`, for a list without a header; TreeList gained
+    `aria_labelled_by`); a TreeList row is labelled by its label element and typeahead
+    matches the text it renders; a ChatMessage is read by its name row and its text, the
+    sender fallback only when the name paints no text; LogStream's rows are text nodes of
+    its live log (its `announce` workaround is gone); LineClamp's tooltip is its text
+    content; DialogHeroHeader's element title names the dialog
+    (`FocusScope::title_labelled_by`) and its text title is a level-2 heading node;
+    TabBar takes `aria_labelled_by`; a Heading is named by its contents. Each has a test
+    that reads `text_content`, an announcement or the accessibility tree.
   - Progress (2026-11-30): every Gregorian date style is written in `Intl`'s form:
     `spec/cldr.json` holds Node's `formatToParts` forms of 28 option bags in 108 locales,
     and each field takes the ICU4X symbol whose text is the sample's; 2,991 of 3,024 forms

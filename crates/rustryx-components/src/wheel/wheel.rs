@@ -1259,6 +1259,11 @@ impl RenderOnce for Wheel {
                     row = row.opacity(1. - 0.7 * distance);
                 }
             }
+            if !own {
+                // Upstream's `aria-hidden` copies: assistive technology meets each value
+                // once, on the wheel's own row.
+                row = row.aria_hidden(true);
+            }
             if own {
                 let selector = format!("{id}-option-{}", option.value);
                 row = row
@@ -1290,7 +1295,9 @@ impl RenderOnce for Wheel {
             strip = strip.child(row);
         }
 
+        // Upstream's `aria-hidden` selection band.
         let band = div()
+            .aria_hidden(true)
             .absolute()
             .left_0()
             .right_0()

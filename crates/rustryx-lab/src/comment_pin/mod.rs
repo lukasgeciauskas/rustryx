@@ -563,8 +563,8 @@ impl RenderOnce for CommentPin {
         );
         el.style().refine(&self.style);
 
-        // The participants: decorative (inert keeps them out of the accessibility tree and
-        // lets presses reach the button).
+        // The participants: decorative (upstream's `aria-hidden`; inert also lets presses
+        // reach the button).
         let avatar = |p: &CommentPinParticipant, i: usize| {
             let mut a = Avatar::new(ElementId::Name(format!("{key}-avatar-{i}").into()))
                 .name(p.name.clone())
@@ -598,6 +598,7 @@ impl RenderOnce for CommentPin {
         let rail = div()
             .id(ElementId::Name(format!("{key}-rail").into()))
             .inert(true)
+            .aria_hidden(true)
             .flex()
             .flex_none()
             .items_center()
@@ -610,6 +611,7 @@ impl RenderOnce for CommentPin {
             div()
                 .id(ElementId::Name(format!("{key}-trailing").into()))
                 .inert(true)
+                .aria_hidden(true)
                 .flex()
                 .flex_row_logical(dir)
                 .items_center()

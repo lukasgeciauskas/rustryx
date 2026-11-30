@@ -13,9 +13,9 @@ use rustryx_i18n::{Arg, LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::editing::TextEditState;
 use rustryx_primitives::typeahead::is_shortcut_chord;
 use rustryx_primitives::{
-    ElementSize, EscapeBehavior, FocusNext, FocusPrevious, LayerAlign, LayerOptions, OutOfTabOrder,
-    Placement, Politeness, Typeahead, anchored_layer, announce, control_focus, is_focus_visible,
-    prefers_reduced_motion, provide, resolve_size,
+    AnnounceRenderedText, ElementSize, EscapeBehavior, FocusNext, FocusPrevious, LayerAlign,
+    LayerOptions, OutOfTabOrder, Placement, Politeness, Typeahead, anchored_layer, announce,
+    control_focus, is_focus_visible, prefers_reduced_motion, provide, resolve_size,
 };
 use rustryx_theme::{ThemeStyled, current, scope};
 use web_time::Instant;
@@ -214,7 +214,6 @@ pub(crate) struct MultiState {
     at_open: Vec<SharedString>,
     typeahead: Typeahead,
     pending_focus: bool,
-    announced_empty: Option<String>,
     default_opened: bool,
     listbox_focus: FocusHandle,
     /// A controller's open (true) or close (false).
@@ -247,7 +246,6 @@ fn multi_state(id: &ElementId, window: &mut Window, cx: &mut App) -> Entity<Mult
             at_open: Vec::new(),
             typeahead: Typeahead::new(),
             pending_focus: false,
-            announced_empty: None,
             default_opened: false,
             listbox_focus: cx.focus_handle().tab_stop(false),
             request: None,
@@ -377,8 +375,8 @@ pub struct MultiSelector {
     select_all_label: Option<SharedString>,
     search: bool,
     search_placeholder: Option<SharedString>,
-    empty_text: Option<SharedString>,
-    empty_search_text: Option<SharedString>,
+    empty_text: Option<AnyElement>,
+    empty_search_text: Option<AnyElement>,
     create: bool,
     disabled: bool,
     read_only: bool,
@@ -482,10 +480,6 @@ impl MultiSelector {
         !search,
         /// Upstream `searchPlaceholder`.
         ?search_placeholder: SharedString,
-        /// Upstream `emptyText`.
-        ?empty_text: SharedString,
-        /// Upstream `emptySearchText`.
-        ?empty_search_text: SharedString,
         /// Upstream `labelTooltip`: an info icon at the end of the label with this
         /// tooltip. No effect inside an InputGroup (set the group's `label_tooltip`) or
         /// with `render_trigger`, where MultiSelector renders no label of its own.
@@ -523,6 +517,21 @@ impl MultiSelector {
         !clear,
         /// Upstream `isDefaultOpen`.
         !default_open,
+    }
+
+    /// Upstream `emptyText` ("No options"): any content, shown when there are no options
+    /// to show and announced by the text it renders (FR13; fork patch R41). Not while
+    /// loading.
+    pub fn empty_text(mut self, content: impl IntoElement) -> Self {
+        self.empty_text = Some(content.into_any_element());
+        self
+    }
+
+    /// Upstream `emptySearchText` ("No results found"): any content, shown and announced
+    /// as [`Self::empty_text`] is when a search matches no options.
+    pub fn empty_search_text(mut self, content: impl IntoElement) -> Self {
+        self.empty_search_text = Some(content.into_any_element());
+        self
     }
 
     /// Upstream `maxBadges`: 3 by default.
@@ -678,7 +687,6 @@ impl Shared {
             s.pending_focus = focus_inside;
             s.reveal = highlight.is_some();
             s.shown_at = Some(now);
-            s.announced_empty = None;
             s.ring_suppressed = false;
             s.on_open_change.clone()
         });
@@ -700,7 +708,6 @@ impl Shared {
             s.cell = Cell::Option;
             s.query.clear();
             s.typeahead.reset();
-            s.announced_empty = None;
             s.pending_focus = false;
             s.reveal = false;
             s.shown_at = None;
@@ -843,7 +850,6 @@ impl Shared {
             s.query = text.clone();
             s.highlight = None;
             s.cell = Cell::Option;
-            s.announced_empty = None;
         });
         let t18 = i18n(cx);
         if text.is_empty() || self.loading {
@@ -1386,6 +1392,8 @@ impl RenderOnce for MultiSelector {
             None if list_owns_keys => listbox_focus.clone(),
             None => trigger.clone(),
         };
+        let (empty_text, empty_search_text) =
+            (self.empty_text.take(), self.empty_search_text.take());
         let panel = (open && !read_only).then(|| {
             self.panel(
                 PanelArgs {
@@ -1401,11 +1409,17 @@ impl RenderOnce for MultiSelector {
                     select_all_label: &select_all_label,
                     list_owns_keys,
                     has_create: create_query.is_some(),
+                    empty_text,
+                    empty_search_text,
                 },
                 window,
                 cx,
             )
         });
+        if panel.is_none() {
+            // Closed: the empty panel's announcement re-arms.
+            empty_announcement(&self.id, false, "", window, cx);
+        }
 
         // The trigger: the caller's control (FR8), or the field's own.
         let status = self.status.as_ref().map(|s| s.status);
@@ -1612,6 +1626,9 @@ struct PanelArgs<'a> {
     select_all_label: &'a SharedString,
     list_owns_keys: bool,
     has_create: bool,
+    /// Upstream `emptyText` and `emptySearchText`, for the empty panel.
+    empty_text: Option<AnyElement>,
+    empty_search_text: Option<AnyElement>,
 }
 
 impl MultiSelector {
@@ -2289,24 +2306,23 @@ impl MultiSelector {
         let mut children: Vec<AnyElement> = (0..a.leading).map(|i| row_el(i, window, cx)).collect();
         let real = rows.len() - a.leading;
         let empty = real == 0 && !shared.loading && !a.has_create;
+        // The empty panel is how the search ended: what it renders is said once per query
+        // (FR13; upstream `useAnnounceRenderedText(emptyStateRef, isPanelEmpty, searchQuery)`).
+        let announcement = empty_announcement(&self.id, empty, a.query, window, cx);
         if empty {
-            let text = if a.query.is_empty() {
-                self.empty_text
-                    .clone()
-                    .unwrap_or_else(|| t18.t("@astryx.multiSelector.empty"))
+            let content = if a.query.is_empty() {
+                a.empty_text
+                    .unwrap_or_else(|| t18.t("@astryx.multiSelector.empty").into_any_element())
             } else {
-                self.empty_search_text
-                    .clone()
-                    .unwrap_or_else(|| t18.t("@astryx.multiSelector.emptySearchResults"))
+                a.empty_search_text.unwrap_or_else(|| {
+                    t18.t("@astryx.multiSelector.emptySearchResults")
+                        .into_any_element()
+                })
             };
-            // The empty panel is how the search ended: say it once.
-            if state.read(cx).announced_empty.as_deref() != Some(a.query) {
-                let query = a.query.to_string();
-                state.update(cx, |s, _| s.announced_empty = Some(query));
-                announce(text.clone(), Politeness::Polite, window, cx);
-            }
             let selector = format!("{}-empty", self.id);
             let mut e = div()
+                .id(ElementId::Name(empty_name(&self.id)))
+                .aria_id(empty_name(&self.id))
                 .debug_selector(move || selector)
                 .p(t.spacing.s3)
                 .text_center()
@@ -2314,7 +2330,8 @@ impl MultiSelector {
                 .font_stack(&t.font.family.body)
                 .text_size(t.text.label.size)
                 .line_height(relative(t.text.label.leading))
-                .child(text);
+                .child(content)
+                .child(announcement);
             theme.refine(e.style(), "multi-selector-empty-state", &[], None);
             children.push(e.into_any_element());
         } else {
@@ -2345,6 +2362,8 @@ impl MultiSelector {
                                 .text_size(t.text.supporting.size)
                                 .line_height(relative(t.text.supporting.leading))
                                 .text_color(t.color.text_secondary)
+                                // Upstream's `aria-hidden` heading inside the group it names.
+                                .aria_hidden(true)
                                 .child(title.clone());
                             theme.refine(
                                 heading.style(),
@@ -2472,6 +2491,29 @@ impl MultiSelector {
 
 /// Moves focus to `target` right after the frame that first draws it, when
 /// the list asked for focus (the search field, or a list that owns keys).
+/// The `aria_id` of a MultiSelector's empty panel, whose text FR13 announces.
+fn empty_name(id: &ElementId) -> SharedString {
+    format!("{id}-empty-state").into()
+}
+
+/// The empty panel's announcement: what it renders, said once per query while it shows
+/// (upstream `useAnnounceRenderedText`).
+fn empty_announcement(
+    id: &ElementId,
+    shown: bool,
+    query: &str,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    AnnounceRenderedText::new(
+        ElementId::Name(format!("{id}-empty-announcement").into()),
+        empty_name(id),
+        shown,
+    )
+    .occasion(SharedString::from(query.to_string()))
+    .probe(window, cx)
+}
+
 fn focus_probe(state: &Entity<MultiState>, target: FocusHandle) -> AnyElement {
     let state = state.clone();
     gpui::canvas(

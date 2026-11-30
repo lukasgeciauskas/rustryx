@@ -284,6 +284,78 @@ fn a_flow_reports_whether_its_clamp_cut_content_and_its_text(cx: &mut gpui::Test
     }
 }
 
+struct Paragraph;
+
+impl gpui::Render for Paragraph {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        use gpui::{
+            InteractiveElement as _, IntoElement, ParentElement, StatefulInteractiveElement as _,
+            px,
+        };
+        gpui::div().id("para").aria_id("para").w(px(480.)).child(
+            Text::new("Read ")
+                .child(crate::link::Link::new("docs", "the docs").href("https://example.com"))
+                .child(" or ")
+                .child(gpui::div().child("boxed"))
+                .child(" now.")
+                .into_any_element(),
+        )
+    }
+}
+
+// Fork patch R41: the inline flow reports the text it paints itself, so `text_content`
+// reads a paragraph as `innerText` does, a link's words are text inside the link's node,
+// and the rest are text nodes around it in reading order.
+#[gpui::test]
+fn a_flow_reports_its_text_to_text_content_and_the_accessibility_tree(
+    cx: &mut gpui::TestAppContext,
+) {
+    use gpui::accesskit::Role;
+    cx.update(rustryx_theme::init);
+    let (_, cx) = cx.add_window_view(|_, _| Paragraph);
+    let tree = crate::a11y_support::a11y_tree(cx);
+    let text = cx
+        .update(|window, _| window.text_content_by_aria_id("para"))
+        .expect("the paragraph painted");
+    assert_eq!(
+        text.split_whitespace().collect::<Vec<_>>().join(" "),
+        "Read the docs or boxed now."
+    );
+    let (link_id, link) = tree.find(Role::Link, "the docs");
+    let inside: Vec<_> = link
+        .children()
+        .iter()
+        .filter_map(|id| tree.node(*id).value())
+        .collect();
+    assert_eq!(inside, ["the docs"], "the link's words are inside it");
+    // The window's children in reading order: text, the link, text, the box's text, text.
+    let root = tree
+        .0
+        .nodes
+        .iter()
+        .find(|(_, node)| node.children().contains(&link_id))
+        .map(|(_, node)| node)
+        .expect("the link's parent");
+    let order: Vec<String> = root
+        .children()
+        .iter()
+        .map(|id| {
+            let node = tree.node(*id);
+            node.value()
+                .or(node.label())
+                .unwrap_or_default()
+                .trim()
+                .to_string()
+        })
+        .filter(|text| !text.is_empty())
+        .collect();
+    assert_eq!(order, ["Read", "the docs", "or", "boxed", "now."]);
+}
+
 // Text ORD2, AV1 (upstream #13955): a theme's own size rule wins over Core's size token
 // and over its type rule, whatever order it writes them in; a size it does not style
 // keeps Core's token.

@@ -33,7 +33,6 @@ pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
                 .child(
                     List::new("settings")
                         .header(Heading::new(HeadingLevel::H4, "Settings"))
-                        .label("Settings")
                         .dividers(true)
                         .w(px(280.))
                         .child(
@@ -145,7 +144,7 @@ fn animated(window: &mut Window, cx: &mut App) -> AnyElement {
     let (add, remove, shuffle) = (rows.clone(), rows.clone(), rows.clone());
     let current = rows.read(cx).1.clone();
     let list = List::new("animated")
-        .label("Tasks")
+        .aria_label("Tasks")
         .dividers(true)
         .animated_layout(layout.clone())
         .children(current.iter().map(|n| {
@@ -267,7 +266,7 @@ fn reorderable(window: &mut Window, cx: &mut App) -> AnyElement {
                 .child(
                     Card::new().w(px(320.)).child(
                         List::new("groceries")
-                            .label("Groceries")
+                            .aria_label("Groceries")
                             .dividers(true)
                             .reorderable(object)
                             .children(
@@ -281,7 +280,7 @@ fn reorderable(window: &mut Window, cx: &mut App) -> AnyElement {
                 .child(
                     Card::new().w(px(320.)).child(
                         List::new("chores")
-                            .label("Chores")
+                            .aria_label("Chores")
                             .dividers(true)
                             .reorderable(adaptive)
                             .children(chores.read(cx).iter().map(|name| {
@@ -317,7 +316,7 @@ fn windowed(window: &mut Window, cx: &mut App) -> AnyElement {
         .overflow_y_scroll()
         .track_scroll(&scroll)
         .child(
-            List::new("windowed").label("Ten thousand rows").child(
+            List::new("windowed").aria_label("Ten thousand rows").child(
                 WindowedList::new(
                     "windowed-rows",
                     keys,

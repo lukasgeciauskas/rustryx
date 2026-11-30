@@ -31,9 +31,7 @@ use rustryx_components::doc::{ComponentDoc, PropMapping, RustApi};
 use rustryx_components::focus::{focus_ring, focus_ring_inset};
 use rustryx_components::overlay::Tooltip;
 use rustryx_i18n::{LogicalStyled, use_direction};
-use rustryx_primitives::{
-    Politeness, announce, control_focus, is_focus_visible, prefers_reduced_motion,
-};
+use rustryx_primitives::{control_focus, is_focus_visible, prefers_reduced_motion};
 use rustryx_theme::{ThemeStyled, Tokens};
 
 /// Severity of one log entry (upstream `LogStreamLevel`).
@@ -398,7 +396,7 @@ impl RenderOnce for LogStream {
             s.scroll.clone()
         });
 
-        // Rows: when each first appeared (they fade in), and what to announce.
+        // Rows: when each first appeared (they fade in).
         let reduced = prefers_reduced_motion(cx);
         let fade = if reduced {
             Duration::ZERO
@@ -406,44 +404,16 @@ impl RenderOnce for LogStream {
             t.duration.fast_min
         };
         let has_source = self.entries.iter().any(|e| e.source.is_some());
-        let (appeared, fresh) = state.update(cx, |s, _| {
-            let first_frame = s.seen.is_none();
+        let appeared = state.update(cx, |s, _| {
             let seen = s.seen.get_or_insert_with(HashMap::new);
-            let mut fresh = Vec::new();
             let mut appeared = HashMap::new();
             for entry in &self.entries {
-                let at = *seen.entry(entry.id.clone()).or_insert_with(|| {
-                    if !first_frame {
-                        fresh.push(entry.id.clone());
-                    }
-                    now
-                });
+                let at = *seen.entry(entry.id.clone()).or_insert(now);
                 appeared.insert(entry.id.clone(), at);
             }
             seen.retain(|id, _| appeared.contains_key(id));
-            (appeared, fresh)
+            appeared
         });
-        // The log region is polite only while following; unfollowed it is silent.
-        if following && !fresh.is_empty() {
-            let text: Vec<String> = self
-                .entries
-                .iter()
-                .filter(|e| fresh.contains(&e.id))
-                .map(|e| {
-                    let mut parts: Vec<&str> = Vec::new();
-                    if self.timestamps {
-                        parts.push(&e.timestamp);
-                    }
-                    parts.push(e.level.as_str());
-                    if let Some(source) = &e.source {
-                        parts.push(source);
-                    }
-                    parts.push(&e.message);
-                    parts.join(" ")
-                })
-                .collect();
-            announce(text.join("\n"), Politeness::Polite, window, cx);
-        }
         let mut fading = false;
         let opacity = |id: &SharedString, fading: &mut bool| -> f32 {
             let Some(at) = appeared.get(id) else {
@@ -668,9 +638,10 @@ impl RenderOnce for LogStream {
             .track_scroll(&scroll)
             .role(Role::Log)
             .aria_label(label)
-            // Upstream `aria-live={following ? 'polite' : 'off'}` (fork patch R31). AccessKit
-            // announces the named nodes added inside a live region; a row's text is no node,
-            // so the appended rows are still read out through `announce` above.
+            // Upstream `aria-live={following ? 'polite' : 'off'}` (fork patch R31): AccessKit
+            // announces the nodes added inside a live region, and each row's text is a text
+            // node there (fork patch R41), so appended rows are read while following and
+            // never once unpinned.
             .aria_live(if following {
                 gpui::accesskit::Live::Polite
             } else {

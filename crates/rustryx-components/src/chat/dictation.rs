@@ -291,7 +291,9 @@ impl RenderOnce for ChatDictationButton {
         };
         let bars = listening.then(|| {
             let bands = self.dictation.bands(cx);
+            // Upstream's `aria-hidden` level bars.
             div()
+                .aria_hidden(true)
                 .absolute()
                 .flex()
                 .items_center()

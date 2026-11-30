@@ -39,7 +39,7 @@ pub const LIST_DOC: ComponentDoc = ComponentDoc {
             "edgeCompensation",
             RustApi::Method("edge_compensation (deprecated)"),
         ),
-        p("header", RustApi::Method("header (and label, its name)")),
+        p("header", RustApi::Method("header")),
         p("listStyle", RustApi::Method("list_style")),
         p("start", RustApi::Method("start")),
         p("xstyle", RustApi::Trait("Styled")),

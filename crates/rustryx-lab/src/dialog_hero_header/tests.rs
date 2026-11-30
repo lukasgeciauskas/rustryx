@@ -302,6 +302,52 @@ fn a_custom_heading_takes_the_focus_too(cx: &mut TestAppContext) {
     assert_eq!(*log.borrow(), ["continue"], "Tab moves on from the heading");
 }
 
+// Upstream names the dialog with `aria-labelledby` to its title, a string or an element:
+// an element title names it by the text it renders (fork patches R31 and R41), and a
+// string title is a level-2 heading.
+#[gpui::test]
+fn the_title_names_the_dialog_by_its_text(cx: &mut TestAppContext) {
+    use gpui::accesskit::Role;
+    let name_of_dialog = |cx: &mut VisualTestContext| {
+        cx.activate_accessibility();
+        settle(cx);
+        let tree = cx.accessibility_tree().expect("a tree");
+        let dialog = tree
+            .nodes
+            .iter()
+            .find(|(_, node)| node.role() == Role::Dialog)
+            .map(|(_, node)| node.label().map(str::to_string))
+            .expect("the dialog");
+        let heading = tree
+            .nodes
+            .iter()
+            .find(|(_, node)| node.role() == Role::Heading)
+            .map(|(_, node)| (node.label().map(str::to_string), node.level()));
+        (dialog, heading)
+    };
+    let (cx, _) = modal(
+        cx,
+        || {
+            DialogHeroHeader::new("", media("hero"))
+                .title_element(div().flex().child("Welcome").child(div().child("aboard")))
+        },
+        false,
+        false,
+    );
+    assert_eq!(name_of_dialog(cx).0.as_deref(), Some("Welcome aboard"));
+
+    let mut app = TestAppContext::single();
+    let (cx, _) = modal(
+        &mut app,
+        || DialogHeroHeader::new("Welcome", media("hero")),
+        false,
+        false,
+    );
+    let (dialog, heading) = name_of_dialog(cx);
+    assert_eq!(dialog.as_deref(), Some("Welcome"));
+    assert_eq!(heading, Some((Some("Welcome".to_string()), Some(2))));
+}
+
 #[gpui::test]
 fn honors_an_explicit_descendant_focus_request(cx: &mut TestAppContext) {
     let (cx, log) = modal(

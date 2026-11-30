@@ -20,6 +20,7 @@ use gpui::{
 };
 use rustryx_components::button::{Button, ButtonVariant};
 use rustryx_components::icon::{Icon, IconColor, IconSize};
+use rustryx_components::layout::VisuallyHidden;
 use rustryx_components::syntax_theme::{SyntaxColors, syntax_colors, syntax_theme};
 use rustryx_components::token::{Token, TokenColor};
 use rustryx_i18n::Arg;
@@ -1129,7 +1130,8 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
                     );
                 }
                 DiffViewerChangeIndicator::Classic => {
-                    el = el.child(div().relative().child(
+                    // Upstream's `aria-hidden` marker: the line's kind is in its name.
+                    el = el.child(div().relative().aria_hidden(true).child(
                         if kind == Some(DiffViewerLineKind::Added) {
                             "+"
                         } else {
@@ -1613,29 +1615,39 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
             );
         }
         if added_count > 0 || removed_count > 0 {
-            header = header.child(
-                div()
-                    .id(ElementId::Name(format!("{id}-stats").into()))
-                    .flex_row_logical(dir)
-                    .flex_none()
-                    .gap(s1)
-                    .font_stack(&t.font.family.code)
-                    .aria_label(i18n.format(
-                        "@astryx.diffViewer.stats",
-                        &[
-                            ("added", Arg::Num(f64::from(added_count))),
-                            ("removed", Arg::Num(f64::from(removed_count))),
-                        ],
-                    ))
-                    .child(div().text_color(t.color.text_green).child(i18n.format(
-                        "@astryx.diffViewer.addedCount",
-                        &[("count", Arg::Num(f64::from(added_count)))],
-                    )))
-                    .child(div().text_color(t.color.text_red).child(i18n.format(
-                        "@astryx.diffViewer.removedCount",
-                        &[("count", Arg::Num(f64::from(removed_count)))],
-                    ))),
-            );
+            header =
+                header.child(
+                    div()
+                        .id(ElementId::Name(format!("{id}-stats").into()))
+                        .flex_row_logical(dir)
+                        .flex_none()
+                        .gap(s1)
+                        .font_stack(&t.font.family.code)
+                        // Upstream: the counts are `aria-hidden`, and a visually hidden
+                        // sentence says them.
+                        .child(
+                            div()
+                                .text_color(t.color.text_green)
+                                .aria_hidden(true)
+                                .child(i18n.format(
+                                    "@astryx.diffViewer.addedCount",
+                                    &[("count", Arg::Num(f64::from(added_count)))],
+                                )),
+                        )
+                        .child(div().text_color(t.color.text_red).aria_hidden(true).child(
+                            i18n.format(
+                                "@astryx.diffViewer.removedCount",
+                                &[("count", Arg::Num(f64::from(removed_count)))],
+                            ),
+                        ))
+                        .child(VisuallyHidden::new().child(i18n.format(
+                            "@astryx.diffViewer.stats",
+                            &[
+                                ("added", Arg::Num(f64::from(added_count))),
+                                ("removed", Arg::Num(f64::from(removed_count))),
+                            ],
+                        ))),
+                );
         }
         if let Some(end) = props.header_end {
             header = header.child(

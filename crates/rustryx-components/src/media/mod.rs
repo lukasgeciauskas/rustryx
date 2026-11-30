@@ -192,9 +192,11 @@ impl RenderOnce for Thumbnail {
                     .rounded(radius)
                     .bg(t.color.overlay)
                     .child(
+                        // Upstream `aria-hidden`: the upload's state is announced.
                         Spinner::new("upload")
                             .size(SpinnerSize::Md)
-                            .shade(SpinnerShade::OnMedia),
+                            .shade(SpinnerShade::OnMedia)
+                            .decorative(),
                     ),
             );
         }

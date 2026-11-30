@@ -463,6 +463,7 @@ pub(crate) fn schedule_frame(
         .flex()
         // Upstream hides the spinner from assistive technology always (`aria-hidden`).
         .inert(true)
+        .aria_hidden(true)
         .when(!is_loading, |d| d.opacity(0.))
         .child(
             Spinner::new(ElementId::Name(format!("{}-loading", context.id).into()))

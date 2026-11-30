@@ -317,6 +317,7 @@ impl RenderOnce for OverflowList {
             .overflow_hidden()
             .invisible()
             .inert(true)
+            .aria_hidden(true)
             .flex_row_logical(dir)
             .items_center()
             .gap(gap)

@@ -695,6 +695,7 @@ impl RenderOnce for EmojiPicker {
             .pb(t.spacing.s2)
             .min_h(t.spacing.s8)
             .inert(true)
+            .aria_hidden(true)
             .children(preview.as_ref().map(|p| {
                 div()
                     .text_size(t.text.large.size)

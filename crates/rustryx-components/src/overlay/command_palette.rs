@@ -382,6 +382,8 @@ impl RenderOnce for CommandPaletteGroup {
             .text_size(t.text.supporting.size)
             .line_height(relative(t.text.supporting.leading))
             .text_color(t.color.text_secondary)
+            // Upstream's `aria-hidden` heading: the group's label names it.
+            .aria_hidden(true)
             .child(self.heading.clone());
         theme.refine(heading.style(), "command-palette-group-heading", &[], None);
         let mut el = div()

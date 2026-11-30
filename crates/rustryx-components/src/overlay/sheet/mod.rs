@@ -1483,7 +1483,14 @@ fn render_sheet(sheet: BottomSheet, window: &mut Window, cx: &mut App) -> AnyEle
                     .bg(t.color.border),
             ),
     );
-    let mut handle = div().absolute().top_0().left_0().right_0().child(handle);
+    // Upstream's `aria-hidden` handle bar.
+    let mut handle = div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .aria_hidden(true)
+        .child(handle);
     theme.refine(handle.style(), "bottom-sheet-handle", &[], None);
 
     // The scrolling body and its content box (FR3, FR4).
@@ -1783,8 +1790,9 @@ fn render_sheet(sheet: BottomSheet, window: &mut Window, cx: &mut App) -> AnyEle
         .flex()
         .justify_center()
         .items_end();
+    // Upstream `aria-hidden` and `inert` on a blocked or leaving sheet.
     if inert {
-        positioner = positioner.inert(true);
+        positioner = positioner.inert(true).aria_hidden(true);
     }
     if recede > 0. && !reduced {
         positioner = positioner
@@ -1957,7 +1965,9 @@ fn hide(
 /// page is one canvas, which Safari samples as a whole, so the strip only keeps the
 /// anatomy; natively there is no toolbar.
 fn edge_tint(t: &rustryx_theme::Tokens, viewport: gpui::Size<Pixels>) -> impl IntoElement {
+    // Upstream's `aria-hidden` edge tint.
     div()
+        .aria_hidden(true)
         .absolute()
         .left_0()
         .top(viewport.height - px(12.))

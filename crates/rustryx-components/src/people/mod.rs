@@ -305,6 +305,7 @@ impl RenderOnce for Avatar {
         theme.refine(el.style(), "avatar", &[("shape", shape.as_str())], None);
         el.style().refine(&self.style);
 
+        let has_status = self.status.is_some();
         let status = self.status.map(|status| {
             let inset = if shape == AvatarShape::Circle {
                 px(size * (1. - 1. / SQRT_2) / 2.)
@@ -367,8 +368,12 @@ impl RenderOnce for Avatar {
                 .cursor_pointer()
                 .on_click(on_click)
                 .into_any_element()
-        } else {
+        } else if name.is_some() || has_status {
             el.role(Role::Image).into_any_element()
+        } else {
+            // Upstream `role="presentation" aria-hidden="true"`: a face with no name is
+            // decoration (its initials or icon read nowhere).
+            el.aria_hidden(true).into_any_element()
         };
         crate::overlay::with_tooltip(&tooltip_id, tooltip, acts, el)
     }
@@ -490,7 +495,8 @@ impl RenderOnce for AvatarStatusDot {
             .children(
                 self.icon
                     .filter(|_| icon_size > 0.)
-                    .map(|icon| div().size(px(icon_size)).child(icon)),
+                    // Upstream's `aria-hidden` icon span: the dot's label speaks for it.
+                    .map(|icon| div().size(px(icon_size)).aria_hidden(true).child(icon)),
             );
         match self.label {
             Some(label) => el.role(Role::Status).aria_label(label).into_any_element(),

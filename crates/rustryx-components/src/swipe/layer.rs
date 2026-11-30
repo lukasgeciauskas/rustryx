@@ -305,6 +305,8 @@ pub(crate) fn decorate(
             .right_0()
             .overflow_hidden()
             .inert(!live)
+            // Upstream `aria-hidden={isCommit}`: a commit panel is never read.
+            .aria_hidden(commit)
             .child(track.children(children));
         panel.style().corner_radii = radii.clone();
         if travel != 0. {

@@ -297,8 +297,9 @@ impl RenderOnce for Spinner {
         );
         el.style().refine(&self.style);
         let el = el.id(self.id);
+        // Upstream `aria-hidden`: no node, and its label's text reads nowhere either.
         let el = if self.decorative {
-            el
+            el.aria_hidden(true)
         } else {
             el.role(Role::ProgressIndicator).aria_label(name)
         };
@@ -473,7 +474,9 @@ impl RenderOnce for Skeleton {
                 skeleton_opacity(Some(since), t.duration.medium_max)
             })
         };
+        // Upstream's `aria-hidden` placeholder: the region conveys the busy state.
         let mut el = div()
+            .aria_hidden(true)
             .w(self.width)
             .h(self.height)
             .bg(skeleton_fill(t, prefers_contrast(cx)))

@@ -33,6 +33,9 @@ pub(crate) struct ModalState {
     pub focus: FocusScope,
     /// The header's title, the surface's name, as of last frame.
     pub title: Option<SharedString>,
+    /// The `aria_id` of a header's title element that names the surface instead, as
+    /// of last frame.
+    pub title_ref: Option<SharedString>,
     /// A drag in progress (BottomSheet): where it started and how far it is.
     pub drag: Option<(Pixels, Pixels)>,
     /// The height a dragged sheet settled at.
@@ -53,6 +56,7 @@ pub(crate) fn modal_state(id: &ElementId, window: &mut Window, cx: &mut App) -> 
             pending_focus: false,
             focus: FocusScope::default(),
             title: None,
+            title_ref: None,
             drag: None,
             rest: None,
         },
@@ -210,8 +214,14 @@ pub(crate) fn probes(state: &Entity<ModalState>, cx: &App) -> Vec<AnyElement> {
     out.push(
         gpui::canvas(
             move |_, _, cx| {
-                let title = state.read(cx).focus.title_text();
-                state.update(cx, |s, _| s.title = title);
+                let (title, title_ref) = {
+                    let focus = &state.read(cx).focus;
+                    (focus.title_text(), focus.title_ref())
+                };
+                state.update(cx, |s, _| {
+                    s.title = title;
+                    s.title_ref = title_ref;
+                });
             },
             |_, _, _, _| {},
         )

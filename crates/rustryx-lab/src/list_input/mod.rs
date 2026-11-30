@@ -718,7 +718,9 @@ impl<T: Clone + 'static> ListInput<T> {
                 let show_label = !repeated || narrow;
                 // The first column's label, and every stacked label, line up with the
                 // field controls, past the handle's track where it has one.
+                // Upstream's `aria-hidden` column label.
                 let label = div()
+                    .aria_hidden(true)
                     .when(!show_label, |d| d.hidden())
                     .when(handle_cell_here, |d| d.padding_start(dir, past_handle))
                     .mb(if narrow { t.spacing.s1 } else { t.spacing.s0_5 })

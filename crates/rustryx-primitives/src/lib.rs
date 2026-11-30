@@ -36,8 +36,8 @@ pub mod typeahead;
 
 pub use anchored::{LayerAlign, LayerOptions, LayerPosition, Placement, position_layer};
 pub use announce::{
-    LiveContainer, Politeness, announce, announce_replacing, announcer, in_live_container,
-    page_loaded, provide_live_container,
+    AnnounceRenderedText, LiveContainer, Politeness, announce, announce_replacing, announcer,
+    in_live_container, page_loaded, provide_live_container,
 };
 pub use context::{
     LayerScoped, Provider, provide, provide_in_layer, use_context, use_layer_context, with_context,

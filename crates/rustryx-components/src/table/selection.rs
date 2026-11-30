@@ -8,7 +8,8 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, Refineable,
-    RenderOnce, SharedString, StyleRefinement, Styled, Window, div,
+    RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
+    div,
 };
 use rustryx_i18n::current as i18n;
 use rustryx_primitives::ElementSize;
@@ -34,7 +35,7 @@ type Query = Rc<dyn Fn() -> bool>;
 type RowLabelFn<T> = Rc<dyn Fn(&T) -> SharedString>;
 type KeysFn = Rc<dyn Fn(HashSet<SharedString>, &mut Window, &mut App)>;
 type ClearFn = Rc<dyn Fn(&mut Window, &mut App)>;
-type SelectionLabelFn = Rc<dyn Fn(usize) -> SharedString>;
+type SelectionLabelFn = Rc<dyn Fn(usize) -> AnyElement>;
 
 /// The selection plugin (upstream `useTableSelection`): a 36 px checkbox
 /// column first, select-all in its header, and each selected row's
@@ -519,10 +520,14 @@ impl TableSelectionToolbar {
         self
     }
 
-    /// Upstream `renderSelectionLabel`: the visible count ("3 selected"). Its text is
-    /// also what the toolbar announces as the count changes (FR4).
-    pub fn render_selection_label(mut self, f: impl Fn(usize) -> SharedString + 'static) -> Self {
-        self.render_selection_label = Some(Rc::new(f));
+    /// Upstream `renderSelectionLabel`: the visible count ("3 selected"), any content.
+    /// The text it renders is what the toolbar announces as the count changes (FR4),
+    /// read from the frame that painted it (fork patch R41).
+    pub fn render_selection_label<E: IntoElement>(
+        mut self,
+        f: impl Fn(usize) -> E + 'static,
+    ) -> Self {
+        self.render_selection_label = Some(Rc::new(move |count| f(count).into_any_element()));
         self
     }
 
@@ -549,42 +554,18 @@ impl Styled for TableSelectionToolbar {
 impl RenderOnce for TableSelectionToolbar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let dir = rustryx_i18n::use_direction(cx);
-        // FR4: the count's text is announced politely as it appears or changes after the
-        // first render, through a replacing announcer, so changes made together speak only
-        // the latest count; an empty count announces nothing.
-        let shown: SharedString = if self.selection.has_selection {
-            let count = self.selection.selected_count;
-            match &self.render_selection_label {
-                Some(f) => f(count),
-                None => i18n(cx).format(
-                    "@astryx.table.selection.selectedCount",
-                    &[("count", count.into())],
-                ),
-            }
-        } else {
-            SharedString::default()
-        };
-        let last = window.use_keyed_state(
+        // FR4: the text the count renders is announced politely as it appears or changes
+        // after the page loaded, through a replacing announcer, so changes made together
+        // speak only the latest count; an empty count announces nothing.
+        let count_name: SharedString = format!("{}-selection-count", self.id).into();
+        let announce_count = rustryx_primitives::AnnounceRenderedText::new(
             ElementId::Name(format!("{:?}-announced-count", self.id).into()),
-            cx,
-            |_, _| None::<SharedString>,
-        );
-        let previous = last.read(cx).clone();
-        if previous.as_ref() != Some(&shown) {
-            last.update(cx, |l, _| *l = Some(shown.clone()));
-            if previous.is_some() && !shown.trim().is_empty() {
-                let key: SharedString = format!("{:?}-selection-count", self.id).into();
-                window.defer(cx, move |window, cx| {
-                    rustryx_primitives::announce_replacing(
-                        key,
-                        shown,
-                        rustryx_primitives::Politeness::Polite,
-                        window,
-                        cx,
-                    );
-                });
-            }
-        }
+            count_name.clone(),
+            self.selection.has_selection,
+        )
+        .skip_first_render(true)
+        .replacing(format!("{:?}-selection-count", self.id))
+        .probe(window, cx);
         if !self.selection.has_selection {
             return gpui::Empty.into_any_element();
         }
@@ -600,10 +581,12 @@ impl RenderOnce for TableSelectionToolbar {
         let count = self.selection.selected_count;
         let count_label = match &self.render_selection_label {
             Some(f) => f(count),
-            None => tr.format(
-                "@astryx.table.selection.selectedCount",
-                &[("count", count.into())],
-            ),
+            None => tr
+                .format(
+                    "@astryx.table.selection.selectedCount",
+                    &[("count", count.into())],
+                )
+                .into_any_element(),
         };
         let selection = self.selection.clone();
         let (count_selector, clear_selector) = (
@@ -620,8 +603,11 @@ impl RenderOnce for TableSelectionToolbar {
                     .gap(t.spacing.s1.to_pixels(window.rem_size()))
                     .child(
                         div()
+                            .id(ElementId::Name(count_name.clone()))
+                            .aria_id(count_name)
                             .debug_selector(move || count_selector.clone())
-                            .child(count_label),
+                            .child(count_label)
+                            .child(announce_count),
                     )
                     .child(
                         div().debug_selector(move || clear_selector.clone()).child(
@@ -738,7 +724,8 @@ pub const TABLE_SELECTION_TOOLBAR_DOC: ComponentDoc = ComponentDoc {
 #[cfg(test)]
 mod count_announce_tests {
     use gpui::{
-        Context, IntoElement, ParentElement, Render, SharedString, TestAppContext, Window, div,
+        Context, IntoElement, ParentElement, Render, SharedString, Styled, TestAppContext, Window,
+        div,
     };
     use rustryx_primitives::{Politeness, announce::announcement, announcer};
 
@@ -772,6 +759,43 @@ mod count_announce_tests {
         cx.run_until_parked();
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
+    }
+
+    struct Custom(Vec<&'static str>);
+
+    impl Render for Custom {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let state =
+                TableSelectionState::new(self.0.iter().map(|k| SharedString::from(*k)), |_, _| {});
+            div().child(announcer()).child(
+                TableSelectionToolbar::new("bulk", state).render_selection_label(|count| {
+                    div()
+                        .flex()
+                        .child("Picked")
+                        .child(div().child(SharedString::from(format!("{count} rows"))))
+                }),
+            )
+        }
+    }
+
+    // FR4 with content: the toolbar shows what `render_selection_label` returns and
+    // announces the text it renders, a child component's included (fork patch R41).
+    #[gpui::test]
+    fn a_rendered_label_is_announced_by_its_text(cx: &mut TestAppContext) {
+        cx.update(rustryx_theme::init);
+        let (host, cx) = cx.add_window_view(|_, _| Custom(vec![]));
+        cx.run_until_parked();
+        assert_eq!(polite(cx), "");
+        host.update(cx, |h, cx| {
+            h.0 = vec!["a", "b"];
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        assert_eq!(polite(cx), "Picked 2 rows");
+        let shown = cx.update(|window, _| window.text_content_by_aria_id("bulk-selection-count"));
+        assert_eq!(shown.as_deref(), Some("Picked\n2 rows"));
     }
 
     // FR4: a count present at the first render says nothing; one that appears or changes

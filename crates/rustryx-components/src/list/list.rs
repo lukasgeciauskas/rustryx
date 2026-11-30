@@ -347,15 +347,16 @@ impl List {
     }
 
     /// Upstream `header`: content above the rows, which names the list through
-    /// `aria-labelledby`. GPUI cannot read the header's text, so give that text as
-    /// [`label`](Self::label) too.
+    /// `aria-labelledby`: the list's name is the text the header renders (fork patches
+    /// R31 and R41).
     pub fn header(mut self, header: impl IntoElement) -> Self {
         self.header = Some(header.into_any_element());
         self
     }
 
-    /// The list's accessible name: the header's text.
-    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+    /// Upstream `aria-label` (an HTML attribute the list passes through): the list's
+    /// name when it has no header, whose `aria-labelledby` wins, as accname reads it.
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
@@ -654,12 +655,12 @@ impl RenderOnce for List {
             .gap(gap)
             .overflow_x_hidden()
             .role(Role::List);
-        if let Some(label) = self.label.clone() {
-            list = list.aria_label(label);
-        }
-        // Upstream `aria-labelledby={headerId}` while the list renders a header.
+        // Upstream `aria-labelledby={headerId}` while the list renders a header; it names
+        // the list before an `aria-label` does.
         if has_header {
             list = list.aria_labelled_by([list_header_name(&self.id)]);
+        } else if let Some(label) = self.label.clone() {
+            list = list.aria_label(label);
         }
         // Outset and bleed rows reach into the host's padding, so the list
         // (and its clip) reaches its padding edge first.

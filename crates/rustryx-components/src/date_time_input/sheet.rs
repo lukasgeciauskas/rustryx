@@ -865,7 +865,12 @@ fn sheet_body(
         .h(t.size.element_lg)
         .child(title)
         .child(actions);
-    let mut weekdays = div().flex().h(t.size.element_sm).items_center();
+    // Upstream's `aria-hidden` weekday row: each day carries its weekday in its name.
+    let mut weekdays = div()
+        .flex()
+        .h(t.size.element_sm)
+        .items_center()
+        .aria_hidden(true);
     if rtl {
         weekdays = weekdays.flex_row_reverse();
     }

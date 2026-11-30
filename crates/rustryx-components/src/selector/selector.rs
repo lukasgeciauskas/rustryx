@@ -20,6 +20,7 @@
 //! - The bottom-sheet presentations hold the list in a modal BottomSheet
 //!   (FR4).
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::{
@@ -31,9 +32,9 @@ use rustryx_i18n::{Arg, LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::editing::TextEditState;
 use rustryx_primitives::typeahead::is_shortcut_chord;
 use rustryx_primitives::{
-    ElementSize, EscapeBehavior, FocusNext, FocusPrevious, LayerAlign, LayerOptions, LayerPosition,
-    Placement, Politeness, Typeahead, anchored_layer, announce, control_focus, is_focus_visible,
-    position_layer, prefers_reduced_motion, provide, resolve_size,
+    AnnounceRenderedText, ElementSize, EscapeBehavior, FocusNext, FocusPrevious, LayerAlign,
+    LayerOptions, LayerPosition, Placement, Politeness, Typeahead, anchored_layer, announce,
+    control_focus, is_focus_visible, position_layer, prefers_reduced_motion, provide, resolve_size,
 };
 use rustryx_theme::{ThemeStyled, current, scope};
 use web_time::Instant;
@@ -130,8 +131,6 @@ pub(crate) struct SelectorState {
     pending_focus: bool,
     /// Scroll the highlight into view on the next frame (a key moved it).
     reveal: bool,
-    /// The query whose empty list was announced.
-    announced_empty: Option<String>,
     /// The trigger's ring is hidden: a pointer close returned focus to it.
     ring_suppressed: bool,
     default_opened: bool,
@@ -161,7 +160,6 @@ impl SelectorState {
             scroll: ScrollHandle::new(),
             pending_focus: false,
             reveal: false,
-            announced_empty: None,
             ring_suppressed: false,
             default_opened: false,
             listbox_focus: cx.focus_handle().tab_stop(true),
@@ -247,7 +245,6 @@ impl Shared {
             s.shown_at = None;
             s.pending_focus = false;
             s.reveal = false;
-            s.announced_empty = None;
         });
         if let Some(editor) = &self.editor {
             editor.update(cx, |e, cx| e.set_text("", cx));
@@ -482,8 +479,8 @@ pub struct Selector {
     clear: bool,
     search: bool,
     search_placeholder: Option<SharedString>,
-    empty_text: Option<SharedString>,
-    empty_search_text: Option<SharedString>,
+    empty_text: Option<AnyElement>,
+    empty_search_text: Option<AnyElement>,
     placeholder: Option<SharedString>,
     size: Option<ElementSize>,
     variant: SelectorVariant,
@@ -571,11 +568,6 @@ impl Selector {
         !search,
         /// Upstream `searchPlaceholder` ("Search...").
         ?search_placeholder: SharedString,
-        /// Upstream `emptyText` ("No options"): shown, and announced, when
-        /// there are no options. Not while loading.
-        ?empty_text: SharedString,
-        /// Upstream `emptySearchText` ("No results found").
-        ?empty_search_text: SharedString,
         /// Upstream `placeholder` ("Select...").
         ?placeholder: SharedString,
         /// Upstream `size`: explicit, else the nearest size provider, else md.
@@ -617,6 +609,21 @@ impl Selector {
         ?width: Length,
         /// Upstream `isLoading`: a spinner, the trigger busy, no empty text.
         !loading,
+    }
+
+    /// Upstream `emptyText` ("No options"): any content, shown when there are no options
+    /// to show and announced by the text it renders (FR5; fork patch R41). Not while
+    /// loading.
+    pub fn empty_text(mut self, content: impl IntoElement) -> Self {
+        self.empty_text = Some(content.into_any_element());
+        self
+    }
+
+    /// Upstream `emptySearchText` ("No results found"): any content, shown and announced
+    /// as [`Self::empty_text`] is when a search matches no options.
+    pub fn empty_search_text(mut self, content: impl IntoElement) -> Self {
+        self.empty_search_text = Some(content.into_any_element());
+        self
     }
 
     /// Upstream `value`: the selected value, or `None` for the placeholder.
@@ -829,12 +836,12 @@ impl RenderOnce for Selector {
             .unwrap_or_else(|| t18.t("@astryx.selector.searchPlaceholder"));
         let empty_text = self
             .empty_text
-            .clone()
-            .unwrap_or_else(|| t18.t("@astryx.selector.empty"));
-        let empty_search_text = self
-            .empty_search_text
-            .clone()
-            .unwrap_or_else(|| t18.t("@astryx.selector.emptySearchResults"));
+            .take()
+            .unwrap_or_else(|| t18.t("@astryx.selector.empty").into_any_element());
+        let empty_search_text = self.empty_search_text.take().unwrap_or_else(|| {
+            t18.t("@astryx.selector.emptySearchResults")
+                .into_any_element()
+        });
         let required = crate::field::resolve(self.required, self.optional, cx);
 
         // The change pipeline: on_change, then the action with the new value
@@ -1375,6 +1382,16 @@ impl RenderOnce for Selector {
             None => control.into_any_element(),
         };
 
+        // FR5: the empty state is announced by the text it renders, once per query
+        // (upstream `useAnnounceRenderedText(emptyStateRef, isPanelEmpty, searchQuery)`).
+        let announce_empty = AnnounceRenderedText::new(
+            ElementId::Name(format!("{}-empty-announcement", self.id).into()),
+            empty_name(&self.id),
+            open && !read_only && shown.is_empty() && !self.loading,
+        )
+        .occasion(query.clone())
+        .probe(window, cx);
+
         // ---- The list ----------------------------------------------------
         let surface = (open && !read_only).then(|| {
             let owner = if self.search {
@@ -1393,30 +1410,17 @@ impl RenderOnce for Selector {
                 query: query.clone(),
                 size,
                 sheet,
-                empty: if searching {
-                    empty_search_text.clone()
+                empty: RefCell::new(Some(if searching {
+                    empty_search_text
                 } else {
-                    empty_text.clone()
-                },
+                    empty_text
+                })),
+                empty_announcement: RefCell::new(Some(announce_empty)),
                 empty_popup: shown.is_empty() && !self.loading,
                 search_placeholder: search_placeholder.clone(),
                 required: required.required,
             };
             let rows = self.rows(&shared, &ctx, window, cx);
-            // FR5: the empty state is announced from what it says, once.
-            if shown.is_empty() && !self.loading {
-                let text = if searching {
-                    empty_search_text.clone()
-                } else {
-                    empty_text.clone()
-                };
-                if state.read(cx).announced_empty.as_deref() != Some(query.as_str()) {
-                    state.update(cx, |s, _| s.announced_empty = Some(query.clone()));
-                    announce(text, Politeness::Polite, window, cx);
-                }
-            } else if state.read(cx).announced_empty.is_some() {
-                state.update(cx, |s, _| s.announced_empty = None);
-            }
             self.panel(&shared, &ctx, rows, window, cx)
         });
 
@@ -1558,6 +1562,11 @@ impl RenderOnce for Selector {
     }
 }
 
+/// The `aria_id` of a Selector's empty state, whose text FR5 announces.
+fn empty_name(id: &ElementId) -> SharedString {
+    format!("{id}-empty-state").into()
+}
+
 /// What the list's rows and panel read in one frame.
 struct ListCtx {
     /// The element whose active descendant the highlighted option is.
@@ -1569,7 +1578,11 @@ struct ListCtx {
     query: String,
     size: ElementSize,
     sheet: bool,
-    empty: SharedString,
+    /// The empty state's content (upstream `emptyText` or `emptySearchText`), taken
+    /// by the row that shows it.
+    empty: RefCell<Option<AnyElement>>,
+    /// FR5's announcement of what the empty state renders, painted inside it.
+    empty_announcement: RefCell<Option<AnyElement>>,
     /// No option shows and nothing loads: the popup is a group named as its listbox
     /// is, holding the empty message, not a listbox (AR6).
     empty_popup: bool,
@@ -1602,7 +1615,10 @@ impl Selector {
                 .text_color(t.color.text_secondary)
                 .text_size(t.text.label.size)
                 .line_height(relative(t.text.label.leading))
-                .child(ctx.empty.clone());
+                .id(ElementId::Name(empty_name(&self.id)))
+                .aria_id(empty_name(&self.id))
+                .children(ctx.empty.borrow_mut().take())
+                .children(ctx.empty_announcement.borrow_mut().take());
             theme.refine(empty.style(), "selector-empty-state", &[], None);
             return vec![empty.into_any_element()];
         }
@@ -1639,6 +1655,8 @@ impl Selector {
                             .text_size(t.text.supporting.size)
                             .line_height(relative(t.text.supporting.leading))
                             .text_color(t.color.text_secondary)
+                            // Upstream's `aria-hidden` heading inside the group it names.
+                            .aria_hidden(true)
                             .child(title);
                         theme.refine(heading.style(), "selector-section-heading", &[], None);
                         heading

@@ -256,11 +256,12 @@ impl RenderOnce for Heading {
                         level as u8,
                     ));
                 }
+                // A heading is named by the text it paints, its children's included (fork
+                // patch R41), as a browser names an `<h2>` from its contents.
                 el.id(id)
                     .relative()
                     .role(Role::Heading)
                     .aria_level(level)
-                    .aria_label(label.clone())
                     .child(rustryx_primitives::anchor::anchor_probe(anchor, cx))
                     .into_any_element()
             }

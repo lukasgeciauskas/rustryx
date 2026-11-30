@@ -1184,7 +1184,9 @@ impl<T: Clone + 'static> RenderOnce for NavigationStack<T> {
                             linear_color_stop(body.opacity(0.), 1.),
                         )),
                 );
+            // Upstream's `aria-hidden` dim.
             let dim_el = div()
+                .aria_hidden(true)
                 .absolute()
                 .inset_0()
                 .bg(Hsla::black().opacity((DIMMING_ALPHA * dim) as f32));
@@ -1230,8 +1232,10 @@ impl<T: Clone + 'static> RenderOnce for NavigationStack<T> {
                             .when(!large || title_shown_now(title_opacity), |d| {
                                 d.track_focus(&title_focus)
                             })
-                            // Hidden from assistive technology while the large title shows.
+                            // Hidden from assistive technology while the large title shows
+                            // (upstream `aria-hidden={isLargeTitleShown}`).
                             .inert(large && !title_shown_now(title_opacity))
+                            .aria_hidden(large && !title_shown_now(title_opacity))
                             .role(Role::Heading)
                             .min_w_0()
                             .overflow_hidden()
@@ -1400,7 +1404,8 @@ impl<T: Clone + 'static> RenderOnce for NavigationStack<T> {
         )
         .absolute()
         .inset_0();
-        let mut bar_background = div().absolute().inset_0();
+        // Upstream's `aria-hidden` bar background.
+        let mut bar_background = div().absolute().inset_0().aria_hidden(true);
         if !touch {
             bar_background = bar_background
                 .bg(t.color.background_surface)

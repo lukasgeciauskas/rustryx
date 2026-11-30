@@ -214,9 +214,11 @@ fn status_icon(
     };
     let mark = match status {
         ChatToolCallStatus::Pending | ChatToolCallStatus::Running => {
+            // Upstream `aria-hidden`: the call's status is in its text.
             Spinner::new(ElementId::Name(format!("{id}-spinner").into()))
                 .size(SpinnerSize::Sm)
                 .shade(SpinnerShade::Subtle)
+                .decorative()
                 .into_any_element()
         }
         ChatToolCallStatus::Complete => Icon::new(IconSource::Named("success".into()))

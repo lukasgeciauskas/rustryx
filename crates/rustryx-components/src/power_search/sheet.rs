@@ -515,7 +515,7 @@ pub(crate) fn flow(p: SheetProps, window: &mut Window, cx: &mut App) -> AnyEleme
                 .dividers(true)
                 .density(ItemDensity::Spacious)
                 .edge(ListEdge::Bleed)
-                .label(t18.t("@astryx.powersearch.sheet.filtersTitle"));
+                .aria_label(t18.t("@astryx.powersearch.sheet.filtersTitle"));
             for (index, filter) in rows.iter().enumerate() {
                 let (label, value) = row_parts(&config, filter, p.timezone_id.as_deref(), cx);
                 let editable = interactive && !filter.read_only;
@@ -752,7 +752,6 @@ pub(crate) fn flow(p: SheetProps, window: &mut Window, cx: &mut App) -> AnyEleme
             ))
             .density(ItemDensity::Spacious)
             .edge(ListEdge::Bleed)
-            .label(name.clone())
             .header(Heading::new(HeadingLevel::H3, name.clone()));
             for f in members {
                 let only_empty =
@@ -873,7 +872,7 @@ pub(crate) fn flow(p: SheetProps, window: &mut Window, cx: &mut App) -> AnyEleme
                 .dividers(true)
                 .density(ItemDensity::Spacious)
                 .edge(ListEdge::Bleed)
-                .label(t18.t("@astryx.powersearch.sheet.searchResults"));
+                .aria_label(t18.t("@astryx.powersearch.sheet.searchResults"));
             for item in suggestions.iter() {
                 let choose = choose_suggestion.clone();
                 let it = item.clone();

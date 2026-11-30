@@ -443,8 +443,10 @@ pub(crate) fn time_grid_view(
         .h(px(56.))
         .sticky_top(px(0.))
         .child(
+            // Upstream's `aria-hidden` corner.
             div()
                 .debug_selector(move || corner_selector)
+                .aria_hidden(true)
                 .w(px(60.))
                 .flex_none()
                 .sticky_start(dir)
@@ -477,8 +479,10 @@ pub(crate) fn time_grid_view(
         }
         let selector = format!("{id}-time-header-{index}");
         header = header.child(
+            // Upstream's `aria-hidden` header cell.
             div()
                 .debug_selector(move || selector)
+                .aria_hidden(true)
                 .flex_1()
                 .flex_basis(px(0.))
                 .min_w(px(140.))
@@ -520,8 +524,11 @@ pub(crate) fn time_grid_view(
         .bg(t.color.background_card)
         .border_b_1()
         .border_color(t.color.border);
+    // Upstream: a named group with a popover, else `aria-hidden`.
     if has_popover {
         all_day = all_day.role(Role::Group).aria_label("All-day events");
+    } else {
+        all_day = all_day.aria_hidden(true);
     }
     for index in 0..days.len() {
         all_day = all_day.child(
@@ -642,6 +649,8 @@ pub(crate) fn time_grid_view(
                 .line_height(supporting_leading(&t, rem))
                 .font_weight(t.font.weight.bold)
                 .text_color(t.color.text_secondary)
+                // Upstream's `aria-hidden` time zone label.
+                .aria_hidden(true)
                 .child(timezone_label.clone()),
         )
         .child(all_day);
@@ -650,8 +659,10 @@ pub(crate) fn time_grid_view(
     let grid_height = px((hours.len() as f64 * hour_height) as f32);
     let leading = supporting_leading(&t, rem);
     let gutter_selector = format!("{id}-time-gutter");
+    // Upstream's `aria-hidden` hour labels.
     let mut gutter = div()
         .debug_selector(move || gutter_selector)
+        .aria_hidden(true)
         .w(px(60.))
         .flex_none()
         .h(grid_height)
@@ -698,10 +709,13 @@ pub(crate) fn time_grid_view(
             .flex_col()
             .when(index + 1 < days.len(), |d| d.border_end(dir, border))
             .border_color(t.color.border);
+        // Upstream: a group named by its date with a popover, else `aria-hidden`.
         if has_popover {
             column = column
                 .role(Role::Group)
                 .aria_label(SharedString::from(format.full_date(*day)));
+        } else {
+            column = column.aria_hidden(true);
         }
         if index == 0 {
             let probe = state.downgrade();

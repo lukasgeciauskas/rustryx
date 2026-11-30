@@ -765,8 +765,13 @@ fn sheet_body(
         )
         .child(reset);
 
-    // The weekday row (FR19): Calendar's header names, in the panes' order.
-    let mut weekdays = div().flex().h(t.size.element_sm).items_center();
+    // The weekday row (FR19): Calendar's header names, in the panes' order. Upstream's
+    // `aria-hidden`: each day carries its weekday in its own name.
+    let mut weekdays = div()
+        .flex()
+        .h(t.size.element_sm)
+        .items_center()
+        .aria_hidden(true);
     if rtl {
         weekdays = weekdays.flex_row_reverse();
     }

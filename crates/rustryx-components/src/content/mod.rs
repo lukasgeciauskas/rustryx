@@ -250,6 +250,9 @@ impl RenderOnce for Kbd {
                 .font_stack(&t.font.family.body)
                 .text_style(&t.text.supporting)
                 .font_weight(t.font.weight.medium)
+                // Upstream's `aria-hidden` keys: the glyphs read meaninglessly; the root's
+                // name speaks them.
+                .aria_hidden(true)
                 .child(key_display(key, apple, &i18n))
         });
         // The keys run in the reading direction (upstream's inline-flex wrapper).
@@ -464,7 +467,9 @@ impl RenderOnce for Citation {
                     .text_color(t.color.text_secondary)
                     .when(icon.is_some(), |el| el.padding_start(dir, t.spacing.s0_5))
                     .children(icon.map(|icon| {
+                        // Upstream's `aria-hidden` icon wrap.
                         div()
+                            .aria_hidden(true)
                             .flex()
                             .flex_none()
                             .items_center()

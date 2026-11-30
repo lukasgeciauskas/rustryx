@@ -328,21 +328,52 @@ fn supports_uncontrolled_follow_state(cx: &mut TestAppContext) {
     assert!(tail_gap(cx, "log-stream-row-f") < 1.);
 }
 
+/// The live setting of the log region and the text of every node inside it.
+fn log_text(cx: &mut VisualTestContext) -> (Option<gpui::accesskit::Live>, Vec<String>) {
+    use gpui::accesskit::{NodeId, Role};
+    cx.activate_accessibility();
+    settle(cx);
+    let tree = cx.accessibility_tree().expect("a tree");
+    let node = |id: NodeId| {
+        tree.nodes
+            .iter()
+            .find(|(n, _)| *n == id)
+            .map(|(_, node)| node)
+    };
+    let (_, log) = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.role() == Role::Log)
+        .expect("the log region");
+    let mut text = Vec::new();
+    let mut stack: Vec<NodeId> = log.children().iter().rev().copied().collect();
+    while let Some(id) = stack.pop() {
+        let Some(n) = node(id) else { continue };
+        text.extend(n.value().or(n.label()).map(str::to_string));
+        stack.extend(n.children().iter().rev().copied());
+    }
+    (log.live(), text)
+}
+
 #[gpui::test]
-fn announces_appends_only_while_following(cx: &mut TestAppContext) {
-    // Upstream's `aria-live` is `off` while unfollowed and `polite` while following.
+fn appended_rows_are_read_from_the_log_only_while_following(cx: &mut TestAppContext) {
+    // Upstream's `aria-live` is `off` while unfollowed and `polite` while following. Each
+    // row's text is a text node of the live region (fork patch R41), which AccessKit
+    // announces as it is added; nothing goes through the announcer as well.
+    use gpui::accesskit::Live;
     let props = Props::default();
     props.following.set(Some(false));
     let cx = page(cx, props.clone());
     props.extra.borrow_mut().push(extra("e", "quiet line"));
-    settle(cx);
-    assert!(polite(cx).is_empty(), "an unfollowed stream is silent");
+    let (live, text) = log_text(cx);
+    assert_eq!(live, Some(Live::Off), "an unfollowed stream is silent");
+    assert!(text.iter().any(|t| t.contains("quiet line")), "{text:?}");
     props.following.set(Some(true));
     props.extra.borrow_mut().push(extra("f", "loud line"));
-    settle(cx);
-    let said = polite(cx);
-    assert!(said.contains("loud line"), "{said}");
-    assert!(!said.contains("quiet line"), "{said}");
+    let (live, text) = log_text(cx);
+    assert_eq!(live, Some(Live::Polite));
+    assert!(text.iter().any(|t| t.contains("loud line")), "{text:?}");
+    assert!(polite(cx).is_empty(), "no announcement repeats the rows");
 }
 
 #[gpui::test]

@@ -57,7 +57,7 @@ impl Render for Host {
             options = options.is_reorderable(move |k| *k != super::ItemKey::from(pinned));
         }
         let r = create_reorderable(options);
-        let mut list = List::new("groceries").label("Groceries").w(px(300.));
+        let mut list = List::new("groceries").aria_label("Groceries").w(px(300.));
         if self.reorderable {
             list = list.reorderable(r);
         }
