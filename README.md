@@ -48,8 +48,8 @@ revision**, or Cargo builds two copies of GPUI whose types do not mix.
 ```toml
 [dependencies]
 rustryx = { git = "<this repository>", branch = "main" } # or path = "../rustryx/crates/rustryx"
-gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "9cae299828fc5c254faf334d50de96de1414a27b" }
-gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "9cae299828fc5c254faf334d50de96de1414a27b", default-features = false }
+gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "66deab32d254e69aa9e15c905832cb8391645ecd" }
+gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "66deab32d254e69aa9e15c905832cb8391645ecd", default-features = false }
 
 # Zed patches these crates for GPUI. Patches apply only at a workspace root,
 # so your app must repeat them.

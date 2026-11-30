@@ -24,7 +24,7 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
   ubuntu, windows, macos and wasm for each push; check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `9cae299828fc5c254faf334d50de96de1414a27b` (patches R1 to R3 and R5 to R43 on Zed `06e8349`,
+  `66deab32d254e69aa9e15c905832cb8391645ecd` (patches R1 to R3 and R5 to R46 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -366,6 +366,11 @@ time:
   than the text; writing that back destroyed `tools/export/export-cldr.mjs` once (restored
   from git). Read in slices (`sed -n a,bp`) and edit through a Node script that reads and
   writes the file itself.
+- **Two builds at once run out of memory.** With a helper building the fork beside a
+  `cargo test --workspace` here, rustc failed with "The paging file is too small" (os error
+  1455) and with `0xc0000409` fast-fails: 37 of 48 GB of commit space was in use. Give each
+  side `CARGO_BUILD_JOBS=4` when two builds run together; a crash like these is memory, not
+  code, so rerun before debugging.
 - **Commit in the fork as blobs while helpers edit it.** `git add <file>` took a helper's
   half-done edits along in a shared file; build each file's committed version from
   `git show HEAD:<file>` plus your own edits, `git hash-object -w` it and stage it with
