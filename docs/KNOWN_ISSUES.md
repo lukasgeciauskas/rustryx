@@ -578,10 +578,6 @@
     Node accepts it.
 
 - **RichTextEditor in GPUI (M14).**
-  - The editor is named and described by text (`aria_label`, `aria_description`). Fork
-    patch R31 can now link it to its label, description, status, placeholder, counter and
-    Tab hint as upstream's `aria-labelledby` and `aria-describedby` do; that port is
-    next in M21 (the text names stay, as AccessKit reads a node's own name first).
   - The clipboard carries plain text plus the engine's Lexical JSON and HTML as GPUI
     clipboard metadata, so copy and paste between editors keep their structure; HTML that
     another app put on the clipboard cannot be read, so a paste from a browser or a word
@@ -666,7 +662,12 @@
     `cargo xtask dev` (hot restart, about 4 s, plus live theme reload) handles those.
   - The `rust-lld` linker setting breaks dx's link interception, so the repo keeps the
     default linker.
-  - Not yet tried on Linux.
+  - Linux: the patched dx builds and installs there (WSL's Ubuntu, 2026-11-30; the five
+    fixes compile on Linux, the jump-stub one is Windows-only in effect). Running
+    `cargo xtask dev --hot-patch` opens the gallery in a window, which this machine's
+    WSL 1 cannot do: it has no display, and its Mesa lavapipe crashes as a device is
+    created (see Mesa's entry below). A Linux desktop, or WSL 2 with WSLg, has to try
+    the loop.
 
 - **Chrome screenshots of a background tab hang.** Chrome pauses
   `requestAnimationFrame` in a tab whose window is not in the foreground. GPUI's web

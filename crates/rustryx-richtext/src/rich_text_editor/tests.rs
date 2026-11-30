@@ -1357,3 +1357,58 @@ fn fr11_an_item_reading_against_its_list_has_a_counter_column_of_its_own(cx: &mu
         "the items that read with the list measure their column from their own counters: {narrow:?} vs {wide:?}"
     );
 }
+
+// Upstream's aria-labelledby (the field's label) and aria-describedby (its description,
+// status message and counter, in order), as node relations (fork patches R15, R29, R31).
+#[gpui::test]
+fn the_editor_is_labelled_and_described_by_its_field(cx: &mut TestAppContext) {
+    use gpui::accesskit::Role as A11yRole;
+    let (cx, _) = host(cx, |_| {
+        RichTextEditor::new("e", "Notes")
+            .description("Shown under the label")
+            .status(rustryx_components::field::InputStatus::error("Too long"))
+            .placeholder("Write something")
+            .max_length(200)
+            .tab_escape_hint("Press Escape, then Tab, to leave")
+    });
+    cx.activate_accessibility();
+    for _ in 0..2 {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    }
+    let tree = cx
+        .accessibility_tree()
+        .expect("a screen reader is attached");
+    let label_of = |id: gpui::accesskit::NodeId| {
+        tree.nodes
+            .iter()
+            .find(|(n, _)| *n == id)
+            .and_then(|(_, node)| node.label().map(str::to_string))
+    };
+    let (_, editor) = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.role() == A11yRole::MultilineTextInput)
+        .expect("the editor's node");
+    let labelled: Vec<_> = editor
+        .labelled_by()
+        .iter()
+        .map(|id| label_of(*id))
+        .collect();
+    assert_eq!(labelled, vec![Some("Notes".to_string())]);
+    let described: Vec<_> = editor
+        .described_by()
+        .iter()
+        .map(|id| label_of(*id))
+        .collect();
+    assert_eq!(
+        described,
+        vec![
+            Some("Shown under the label".to_string()),
+            Some("Too long".to_string()),
+            Some("Write something".to_string()),
+            Some("0/200".to_string()),
+            Some("Press Escape, then Tab, to leave".to_string()),
+        ]
+    );
+}

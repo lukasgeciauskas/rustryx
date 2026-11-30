@@ -669,6 +669,9 @@ impl RenderOnce for RichTextEditor {
         let has_tab_hint = editable && !tab_hint.is_empty();
         let count = host.read(cx).count.get();
         let counter = self.max_length.map(|limit| format!("{count}/{limit}"));
+        // The field label's and the counter's node names (fork patch R15).
+        let label_name: SharedString = format!("{}-label", self.id).into();
+        let counter_name: SharedString = format!("{}-counter", self.id).into();
         let mut described: Vec<SharedString> = Vec::new();
         described.extend(self.description.clone());
         if let Some(message) = &status_message {
@@ -745,6 +748,62 @@ impl RenderOnce for RichTextEditor {
         if !described.is_empty() {
             surface = surface.aria_description(SharedString::from(described.join(" ")));
         }
+        // Upstream's `aria-labelledby` (the field's label, unless hidden) and
+        // `aria-describedby` (its description, status message and counter, in that
+        // order) as node relations (fork patches R15 and R31). The text name and
+        // description above stay: AccessKit reads a node's own first.
+        if !self.label_hidden {
+            surface = surface.aria_labelled_by([label_name.clone()]);
+        }
+        let mut describers: Vec<SharedString> = Vec::new();
+        if self.description.is_some() && !self.label_hidden {
+            describers.push(Field::description_name(&label_name));
+        }
+        if status_message.is_some() && self.status_placement != StatusPlacement::Tooltip {
+            describers.push(Field::status_name(&label_name));
+        }
+        // Upstream's placeholder element, while the editor is empty.
+        let placeholder_node = self
+            .placeholder
+            .clone()
+            .filter(|_| count == 0)
+            .map(|text| (SharedString::from(format!("{}-placeholder", self.id)), text));
+        if let Some((name, _)) = &placeholder_node {
+            describers.push(name.clone());
+        }
+        if counter.is_some() {
+            describers.push(counter_name.clone());
+        }
+        // Upstream's visually hidden Tab hint.
+        let tab_hint_node = has_tab_hint.then(|| {
+            (
+                SharedString::from(format!("{}-tab-hint", self.id)),
+                tab_hint.clone(),
+            )
+        });
+        if let Some((name, _)) = &tab_hint_node {
+            describers.push(name.clone());
+        }
+        if !describers.is_empty() {
+            surface = surface.aria_described_by(describers);
+        }
+        // The placeholder and the Tab hint as nodes of their own, which take no room and
+        // draw nothing (the surface draws the placeholder), for the relation to read.
+        let hidden_describers: Vec<AnyElement> = placeholder_node
+            .into_iter()
+            .chain(tab_hint_node)
+            .map(|(name, text)| {
+                div()
+                    .id(ElementId::Name(name.clone()))
+                    .absolute()
+                    .size_0()
+                    .overflow_hidden()
+                    .role(Role::Paragraph)
+                    .aria_label(text)
+                    .aria_id(name)
+                    .into_any_element()
+            })
+            .collect();
         let surface = context_menu::with_editor_menu(
             surface,
             &self.id,
@@ -848,6 +907,10 @@ impl RenderOnce for RichTextEditor {
         let counter_el = counter.map(|text| {
             let over = self.max_length.is_some_and(|limit| count > limit);
             div()
+                .id(ElementId::Name(counter_name.clone()))
+                .role(Role::Paragraph)
+                .aria_label(SharedString::from(text.clone()))
+                .aria_id(counter_name.clone())
                 .flex()
                 .justify_end()
                 .mt(t.spacing.s1)
@@ -862,6 +925,7 @@ impl RenderOnce for RichTextEditor {
         });
 
         let mut field = Field::new(self.id, self.label)
+            .label_id(label_name)
             .label_hidden(self.label_hidden)
             .disabled(self.disabled)
             .optional(self.optional)
@@ -880,6 +944,9 @@ impl RenderOnce for RichTextEditor {
             field = field.width(width);
         }
         field.style().refine(&self.style);
-        field.child(wrapper).children(counter_el)
+        field
+            .child(wrapper)
+            .children(counter_el)
+            .children(hidden_describers)
     }
 }

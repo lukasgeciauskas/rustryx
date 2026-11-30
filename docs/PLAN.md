@@ -1503,6 +1503,9 @@ The remaining primitives:
     rebase (a headless test proves it). Gradient-clipped text needs no patch: R3's linear
     mask over a second copy of the text in the highlight color draws ChatReasoning's
     shimmer (M21).
+  - M19 stage 3 (2026-11-30): the patched dx is installed in WSL (built from
+    dioxus-cli 0.7.10's source, fetched without building the stock CLI). The hot-patch
+    loop itself needs a display that WSL 1 lacks (KNOWN_ISSUES, Tooling).
   - Progress (2026-11-30): R35 (backdrop brightness, contrast and saturate; Chromium's
     mirrored edge; Skia's halved copies above 4 px) and R36 (hover that a key press keeps,
     as browsers keep `:hover`) are in the fork, pinned at `a6792c9` with R16's GTK
@@ -1561,8 +1564,11 @@ The remaining primitives:
     (R29). OverflowList's measuring copy is inert, as upstream's is (its duplicate node ids
     panicked once a screen reader attached). MultiSelector's action cell clicks its first
     focusable element, as upstream's `querySelector` does (R30's `focus_handles_within`
-    and R32). Left: RichTextEditor's relations, TreeList rows labelled by their label span,
-    a HoverCard trigger that is plain text (no node to carry the relation).
+    and R32). RichTextEditor is labelled by its field's label and described by its
+    description, status message, placeholder (while empty), counter and Tab hint, in
+    upstream's order; Field's label, description and status message are named nodes
+    when the field has a `label_id`. Left: TreeList rows labelled by their label span, a
+    HoverCard trigger that is plain text (no node to carry the relation).
   - Progress (2026-11-30): every Gregorian date style is written in `Intl`'s form:
     `spec/cldr.json` holds Node's `formatToParts` forms of 28 option bags in 108 locales,
     and each field takes the ICU4X symbol whose text is the sample's; 2,991 of 3,024 forms

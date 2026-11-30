@@ -248,6 +248,7 @@ impl RenderOnce for FieldLabel {
         } else {
             t.color.text_primary
         };
+        let label_text = self.label.clone();
         let mut label = div()
             .flex_row_logical(rustryx_i18n::use_direction(cx))
             .items_center()
@@ -296,22 +297,34 @@ impl RenderOnce for FieldLabel {
         let root = root.id(node_id);
         // A `<label>` names one control; a group's label is plain text the group is
         // labelled by.
+        // A `<label>`'s name is its text, for the control its `labelID` labels.
         let root = if self.group_label {
             root
         } else {
-            root.role(gpui::Role::Label)
+            root.role(gpui::Role::Label).aria_label(label_text)
         };
         let root = match self.label_id.clone() {
             Some(name) => root.aria_id(name),
             None => root,
         };
+        let label_id = self.label_id.clone();
         root.child(label)
             .children(self.description.map(|description| {
-                div()
+                let el = div()
                     .text_style(&t.text.supporting)
                     .font_weight(t.font.weight.normal)
                     .text_color(t.color.text_secondary)
-                    .child(description)
+                    .child(description.clone());
+                // Upstream `descriptionID`, for the control's `aria-describedby`.
+                match label_id {
+                    Some(name) => el
+                        .id(ElementId::Name(format!("{name}-description").into()))
+                        .role(gpui::Role::Paragraph)
+                        .aria_label(description)
+                        .aria_id(Field::description_name(&name))
+                        .into_any_element(),
+                    None => el.into_any_element(),
+                }
             }))
             .into_any_element()
     }
@@ -354,6 +367,9 @@ pub struct FieldStatus {
     variant: FieldStatusVariant,
     /// Announces without drawing a box (`tooltip` placement).
     announce_only: bool,
+    /// Upstream `statusMessageID`: the message's node name (fork patch R15), for a
+    /// control's `aria-describedby`.
+    message_id: Option<SharedString>,
     style: StyleRefinement,
 }
 
@@ -370,12 +386,20 @@ impl FieldStatus {
             message: message.into(),
             variant: FieldStatusVariant::Attached,
             announce_only: false,
+            message_id: None,
             style: StyleRefinement::default(),
         }
     }
 
     pub(crate) fn announce_only(mut self) -> Self {
         self.announce_only = true;
+        self
+    }
+
+    /// Names the message's node (fork patch R15), upstream `statusMessageID`, so a
+    /// control can be described by it.
+    pub fn message_id(mut self, name: impl Into<SharedString>) -> Self {
+        self.message_id = Some(name.into());
         self
     }
 
@@ -437,7 +461,7 @@ impl RenderOnce for FieldStatus {
                     .pt(overlap + t.spacing.s2.to_pixels(rem))
                     .pb(t.spacing.s2)
                     .rounded_b(t.radius.element)
-                    .child(self.message)
+                    .child(self.message.clone())
                     .children(edge.map(|e| e.rounded_b(t.radius.element)))
             }
             FieldStatusVariant::Detached => {
@@ -458,7 +482,7 @@ impl RenderOnce for FieldStatus {
                             .items_start()
                             .gap(t.spacing.s1)
                             .child(div().flex().flex_none().items_center().h(line).child(icon))
-                            .child(div().min_w_0().child(self.message)),
+                            .child(div().min_w_0().child(self.message.clone())),
                     )
                     .children(edge.map(|e| e.rounded(t.radius.element)))
             }
@@ -473,7 +497,15 @@ impl RenderOnce for FieldStatus {
             None,
         );
         el.style().refine(&self.style);
-        el.id(self.id).into_any_element()
+        let el = el.id(self.id);
+        match self.message_id {
+            Some(name) => el
+                .role(gpui::Role::Paragraph)
+                .aria_label(self.message)
+                .aria_id(name)
+                .into_any_element(),
+            None => el.into_any_element(),
+        }
     }
 }
 
@@ -517,6 +549,18 @@ pub struct Field {
 }
 
 impl Field {
+    /// The node name of the description of a field whose `label_id` is `label_id`
+    /// (upstream `descriptionID`), for its control's `aria-describedby`.
+    pub fn description_name(label_id: &str) -> SharedString {
+        format!("{label_id}-description").into()
+    }
+
+    /// The node name of the status message of a field whose `label_id` is `label_id`
+    /// (upstream `statusMessageID`), for its control's `aria-describedby`.
+    pub fn status_name(label_id: &str) -> SharedString {
+        format!("{label_id}-status").into()
+    }
+
     /// Upstream `label`.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Field {
@@ -629,6 +673,10 @@ impl RenderOnce for Field {
                     }
                 }),
             )
+            .map(|status| match self.label_id.as_ref() {
+                Some(name) => status.message_id(Field::status_name(name)),
+                None => status,
+            })
             .map(|status| {
                 if self.status_placement == StatusPlacement::Tooltip {
                     status.announce_only()
