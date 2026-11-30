@@ -292,7 +292,12 @@ pub const SPEC_ONLY: &[ComponentDoc] = &[
 /// that use Rustryx (LAM ASM's color fields). Their props are named as Astryx would name
 /// them; `rustryx component <Name>` shows them, and `rustryx parity` fails if upstream
 /// ever ships a component of the same name.
-pub const EXTENSIONS: &[ComponentDoc] = &[crate::color_picker::COLOR_PICKER_DOC];
+pub const EXTENSIONS: &[ComponentDoc] = &[
+    crate::color_picker::COLOR_PICKER_DOC,
+    crate::dom_host::DOM_HOST_DOC,
+    crate::dom_host::TURNSTILE_DOC,
+    crate::hold_button::HOLD_BUTTON_DOC,
+];
 
 /// The registered doc for an upstream component name, or a Rustryx extension's.
 pub fn find(name: &str) -> Option<&'static ComponentDoc> {

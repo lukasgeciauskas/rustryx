@@ -6,8 +6,10 @@
 //! - `gpui-local on|off`: build against the local GPUI fork checkout.
 //! - `bump-gpui <rev>`: pin a new GPUI fork revision.
 //! - `install-dx`: install Dioxus CLI 0.7.10 with our Windows hot-patch fix.
-//! - `web [--release] [--no-serve] [--port N]`: build the gallery for the
-//!   browser into `apps/gallery/dist` and serve it on localhost.
+//! - `web [--release] [--no-serve] [--port N] [--app <example>]`: build the gallery (or an
+//!   example with a `web/app.json`, into `target/web/<example>` with the web template's
+//!   page) for the browser and serve it on localhost; `--release` builds the size-tuned
+//!   `wasm-release` profile and runs `wasm-opt` when it is installed.
 //! - `deploy --scope <team> [--preview]`: publish the browser gallery to Vercel.
 
 mod codegen;
@@ -18,6 +20,7 @@ mod gpui_src;
 mod install_dx;
 mod licenses;
 mod web;
+mod web_template;
 
 use std::path::{Path, PathBuf};
 

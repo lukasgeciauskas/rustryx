@@ -24,6 +24,7 @@ pub mod list_window;
 pub mod media;
 pub mod modality;
 pub mod motion;
+pub mod notify;
 pub mod platform;
 pub mod props;
 pub mod route;
@@ -35,6 +36,7 @@ pub mod storage;
 pub mod system;
 pub mod tree_focus;
 pub mod typeahead;
+pub mod web_push;
 
 pub use anchored::{LayerAlign, LayerOptions, LayerPosition, Placement, position_layer};
 pub use announce::{
@@ -65,7 +67,10 @@ pub use modality::{
     InteractionModality, coarse_primary_pointer, interaction_modality, is_focus_visible,
     is_focus_within_visible, prefers_reduced_motion, set_reduced_motion,
 };
-pub use platform::{is_apple_platform, is_context_click, is_primary_click};
+pub use platform::{
+    dom_overlays_supported, is_apple_platform, is_context_click, is_primary_click,
+    set_dom_overlays_supported,
+};
 pub use size::{ElementSize, resolve_size};
 pub use system::{ContrastPreference, SystemColor, SystemColors, forced_colors, prefers_contrast};
 pub use typeahead::Typeahead;

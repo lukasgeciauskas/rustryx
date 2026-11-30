@@ -154,7 +154,15 @@ impl Page {
             Page::Feedback => rustryx::components::feedback::examples::examples(window, cx),
             Page::Media => rustryx::components::media::examples::examples(window, cx),
             Page::Time => rustryx::components::time::examples::examples(window, cx),
-            Page::Buttons => rustryx::components::button::examples::examples(window, cx),
+            Page::Buttons => gpui::div()
+                .flex()
+                .flex_col()
+                .gap(gpui::px(48.))
+                .child(rustryx::components::button::examples::examples(window, cx))
+                .child(rustryx::components::hold_button::examples::examples(
+                    window, cx,
+                ))
+                .into_any_element(),
             Page::Links => rustryx::components::link::examples::examples(window, cx),
             Page::Choices => rustryx::components::choice::examples::examples(window, cx),
             Page::Inputs => gpui::div()
@@ -163,6 +171,9 @@ impl Page {
                 .gap(gpui::px(48.))
                 .child(rustryx::components::input::examples::examples(window, cx))
                 .child(rustryx::components::color_picker::examples::examples(
+                    window, cx,
+                ))
+                .child(rustryx::components::dom_host::examples::examples(
                     window, cx,
                 ))
                 .into_any_element(),

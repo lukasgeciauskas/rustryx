@@ -142,3 +142,17 @@ serde_json = { opt-level = 3 }
 debug = "limited"
 lto = "thin"
 codegen-units = 1
+
+# The browser build for phones (`cargo xtask web --release`, `cargo xtask deploy`): sized
+# rather than fastest. Each setting measured on the LAM ASM example (docs/LAM_ASM.md):
+# `opt-level = "z"`, whole-program LTO and one codegen unit let LLVM drop and merge the
+# most; no debug info. Symbols stay for wasm-bindgen to read the module's `target_features`
+# (`strip` would drop them): `xtask web --release` has wasm-bindgen remove the function
+# names instead. Panics abort, already the wasm32-unknown-unknown target's only strategy.
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+debug = false
+panic = "abort"

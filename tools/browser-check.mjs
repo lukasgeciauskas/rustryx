@@ -27,6 +27,9 @@
 //   --out PNG            the screenshot (one page); --out-dir DIR for one per page
 //   --json FILE          write the report as JSON
 //   --max-p95 MS         fail a page whose 95th-percentile frame interval is above MS
+//   --expect SELECTOR    fail a page where no element matches the CSS selector (repeatable;
+//                        each match count is reported): DOM overlays such as a credential
+//                        field's input[autocomplete=username] or a DOM host's [data-gpui-host]
 //   --quiet              print only the summary lines
 
 import { spawn } from 'node:child_process';
@@ -62,6 +65,7 @@ for (let i = 0; i < argv.length; i++) {
     case '--out-dir': opts.outDir = next(); break;
     case '--json': opts.json = next(); break;
     case '--max-p95': opts.maxP95 = Number(next()); break;
+    case '--expect': (opts.expect ??= []).push(next()); break;
     case '--quiet': opts.quiet = true; break;
     case '-h': case '--help':
       console.log(readFileSync(new URL(import.meta.url)).toString().split('\n').filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n'));
@@ -101,7 +105,8 @@ function findChrome() {
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm',
-  '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.json': 'application/json', '.png': 'image/png' };
+  '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.json': 'application/json', '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json' };
 function serve(dir) {
   const root = resolve(dir);
   const server = createServer((req, res) => {
@@ -235,6 +240,14 @@ async function checkPage(port, url, shot) {
     returnByValue: true,
   }).catch(() => null);
   if (info?.result?.value) Object.assign(report, JSON.parse(info.result.value));
+  report.expected = [];
+  for (const selector of opts.expect ?? []) {
+    const found = await cdp.send('Runtime.evaluate', {
+      expression: 'document.querySelectorAll(' + JSON.stringify(selector) + ').length',
+      returnByValue: true,
+    }).catch(() => null);
+    report.expected.push({ selector, count: found?.result?.value ?? 0 });
+  }
   if (shot) {
     const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(shot, Buffer.from(data, 'base64'));
@@ -274,12 +287,14 @@ try {
     const report = await checkPage(port, url, shot);
     const t = report.frameTiming;
     const slow = opts.maxP95 !== undefined && t.frames && t.p95 > opts.maxP95;
-    report.ok = !report.panics.length && !report.exceptions.length && !slow;
+    const missing = report.expected.filter((e) => !e.count);
+    report.ok = !report.panics.length && !report.exceptions.length && !slow && !missing.length;
     failed ||= !report.ok;
     reports.push(report);
     console.log((report.ok ? 'ok   ' : 'FAIL ') + url + '  frames ' + (t.frames ?? 0) + ', mean ' + t.mean + ' ms, p95 ' + t.p95 +
       ' ms, max ' + t.max + ' ms' + (report.panics.length ? ', PANIC' : '') + (report.exceptions.length ? ', ' + report.exceptions.length + ' exceptions' : '') +
       (slow ? ', slow' : ''));
+    for (const e of report.expected) log('  ' + (e.count ? 'found ' : 'MISSING ') + e.count + ' x ' + e.selector);
     for (const p of report.panics) log('  panic: ' + p.split('\n')[0]);
     for (const e of report.exceptions.slice(0, 5)) log('  exception: ' + e.split('\n')[0]);
     for (const c of report.console.filter((c) => c.type === 'error' || c.type === 'log-error').slice(0, 5)) log('  ' + c.type + ': ' + c.text.split('\n')[0]);

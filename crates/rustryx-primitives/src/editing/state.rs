@@ -896,6 +896,32 @@ impl TextEditState {
         self.touched(Self::now(cx), window, cx);
     }
 
+    /// Applies what a credential field's real input changed to on its own (fork patch R45:
+    /// the browser's or a password manager's autofill, a paste, a soft keyboard): new text
+    /// as the user's edit (one undo step, reported through `on_change`), then the input's
+    /// selection. A disabled or read-only field takes nothing.
+    pub fn apply_credential_input(
+        &mut self,
+        input: &gpui::CredentialInput,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.editable() {
+            return;
+        }
+        if self.buffer.text() != input.value {
+            let all = 0..self.buffer.text().len();
+            if self.buffer.replace_rich(all, &input.value, &[]) {
+                self.edited(Self::now(cx), window, cx);
+            }
+        }
+        let selection = self.buffer.range_from_utf16(&input.selection);
+        if selection != self.buffer.selection() {
+            self.select_range(selection, false, window, cx);
+        }
+        cx.notify();
+    }
+
     // ------------------------------------------------------------------
     // The context menu
 

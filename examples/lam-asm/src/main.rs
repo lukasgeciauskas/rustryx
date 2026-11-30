@@ -10,6 +10,10 @@ use rustryx_lam_asm_example::{LamAsm, assets, init};
 fn run() {
     application().with_assets(assets()).run(|cx: &mut App| {
         init(cx);
+        // Natively, before the window opens: the app's identity, the tray and the alerts
+        // (closing the window hides the app in the tray).
+        #[cfg(not(target_family = "wasm"))]
+        rustryx_lam_asm_example::desktop::start(cx);
         let bounds = Bounds::centered(None, size(px(1400.), px(900.)), cx);
         cx.open_window(
             WindowOptions {
@@ -81,6 +85,9 @@ mod headless {
     impl HeadlessApp for Scenes {
         fn setup(&mut self, cx: &mut App, _args: &Args) -> Result<()> {
             init(cx);
+            // Headless runs picture the desktop app: no DOM elements over the window (GPUI's
+            // test platform would record them as the web shows them).
+            rustryx::primitives::set_dom_overlays_supported(Some(false), cx);
             Ok(())
         }
 

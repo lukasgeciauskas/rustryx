@@ -1,0 +1,13 @@
+{
+  "name": "LAM ASM",
+  "short_name": "LAM ASM",
+  "description": "Your trading control center: MT5 accounts, schedules, safety and alerts, built with Rustryx.",
+  "lang": "en",
+  "module": "lam-asm-example",
+  "package": "rustryx-lam-asm-example",
+  "bin": "lam-asm-example",
+  "theme_color": "#1b1b1b",
+  "background_color": "#1b1b1b",
+  "accent": "#22d3ee",
+  "color_scheme": "dark"
+}

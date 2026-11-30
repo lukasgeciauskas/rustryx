@@ -30,8 +30,9 @@ gpui_web.workspace = true
 # The browser's speech recognition and Web Audio, for dictation on the web.
 wasm-bindgen.workspace = true
 js-sys = "0.3"
-# The browser's `(pointer: coarse)`, for the press controller's touch-first device.
-web-sys = { version = "0.3", features = ["Window", "MediaQueryList"] }
+# The browser's `(pointer: coarse)`, for the press controller's touch-first device; the
+# document, elements and script tag a DOM host's Turnstile widget needs.
+web-sys = { version = "0.3", features = ["Window", "MediaQueryList", "Document", "Element", "HtmlElement", "HtmlHeadElement", "HtmlScriptElement", "Node", "EventTarget", "CssStyleDeclaration"] }
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

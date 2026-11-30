@@ -12,6 +12,8 @@ pub(crate) mod text_area;
 mod text_input;
 
 #[cfg(test)]
+mod credential_tests;
+#[cfg(test)]
 mod keyboard_tests;
 #[cfg(test)]
 mod tests;
@@ -19,6 +21,7 @@ mod tests;
 pub use file_input::{FileInput, FileInputMode, PickedFile, mime_for_extension};
 pub use group::{InputGroup, InputGroupText};
 pub use number_input::{EntryErrorKind, NumberInput, NumberInputEntryError};
+pub use rustryx_primitives::editing::CredentialPurpose;
 pub use text_area::TextArea;
 pub(crate) use text_input::selection_color;
 pub use text_input::{InputType, TextInput};
@@ -30,6 +33,9 @@ const fn p(prop: &'static str, rust: RustApi) -> PropMapping {
 }
 
 const NO_FORMS: &str = "GPUI apps have no HTML forms; read the value from your state";
+
+/// Why only TextInput takes `autoComplete`.
+const ONLY_CREDENTIALS: &str = "a browser fills only credential fields here, real inputs over GPUI's (fork patch R45); TextInput's `auto_complete` takes those";
 
 /// The docs entry of `TextInput`: its upstream props mapped to the Rust API, and its example.
 pub const TEXT_INPUT_DOC: ComponentDoc = ComponentDoc {
@@ -61,10 +67,7 @@ pub const TEXT_INPUT_DOC: ComponentDoc = ComponentDoc {
         p("hasAutoFocus", RustApi::Method("auto_focus")),
         p("htmlName", RustApi::Waived(NO_FORMS)),
         p("width", RustApi::Method("width")),
-        p(
-            "autoComplete",
-            RustApi::Waived("browser autofill has no GPUI counterpart"),
-        ),
+        p("autoComplete", RustApi::Method("auto_complete")),
         p("enterKeyHint", RustApi::Method("enter_key_hint")),
         p("inputMode", RustApi::Method("input_mode")),
         p("autoCapitalize", RustApi::Method("auto_capitalize")),
@@ -117,10 +120,7 @@ pub const TEXT_AREA_DOC: ComponentDoc = ComponentDoc {
         p("width", RustApi::Method("width")),
         p("onFocus", RustApi::Method("on_focus")),
         p("onBlur", RustApi::Method("on_blur")),
-        p(
-            "autoComplete",
-            RustApi::Waived("browser autofill has no GPUI counterpart"),
-        ),
+        p("autoComplete", RustApi::Waived(ONLY_CREDENTIALS)),
         p("enterKeyHint", RustApi::Method("enter_key_hint")),
         p("inputMode", RustApi::Method("input_mode")),
         p("autoCapitalize", RustApi::Method("auto_capitalize")),
@@ -179,10 +179,7 @@ pub const NUMBER_INPUT_DOC: ComponentDoc = ComponentDoc {
         p("isIntegerOnly", RustApi::Method("integer_only")),
         p("hasClear", RustApi::Method("clear")),
         p("htmlName", RustApi::Waived(NO_FORMS)),
-        p(
-            "autoComplete",
-            RustApi::Waived("browser autofill has no GPUI counterpart"),
-        ),
+        p("autoComplete", RustApi::Waived(ONLY_CREDENTIALS)),
         p("width", RustApi::Method("width")),
         p("hasAutoFocus", RustApi::Method("auto_focus")),
         p("onFocus", RustApi::Method("on_focus")),

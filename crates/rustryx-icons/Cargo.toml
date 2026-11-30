@@ -10,3 +10,6 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 gpui.workspace = true
+# Tray icon pictures (`tray`): GPUI's own SVG rasterizer, at the version GPUI uses (the
+# features follow GPUI's).
+resvg = { version = "0.49", default-features = false }

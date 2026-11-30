@@ -254,6 +254,11 @@ fn palette_items(app: &LamAsm) -> Vec<SearchItem> {
                 .group("Settings"),
         );
     }
+    items.push(
+        SearchItem::new("/sign-in", "Sign out")
+            .group("Account")
+            .keywords(["log out", "sign in"]),
+    );
     items
 }
 

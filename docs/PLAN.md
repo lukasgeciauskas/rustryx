@@ -1579,6 +1579,17 @@ The remaining primitives:
     synced); a host for a real DOM element at an element's bounds (Turnstile's widget);
     the PWA's host page (manifest, service worker) and Web Push subscription from Rust; a
     release wasm build that is small enough for phones (size settings, wasm-opt; measured).
+  - Stage 3 in Rustryx (2026-11-30), on R44 to R46: TextInput's credential fields
+    (`credential`, `credential_form`, upstream's `autoComplete` as `auto_complete`;
+    `rustryx_primitives::editing::credential` reports them and applies autofill as the user's
+    edit); DomHost and Turnstile (extensions; natively nothing); HoldButton (an extension, the
+    T3 hold, from the example); a press on a Field's label or description focuses and clicks
+    its control (KNOWN_ISSUES' entry closed); `rustryx_primitives::web_push` (permission and a
+    PushManager subscription with a VAPID key; web-sys features only); the web template
+    (`tools/web-template`: page, manifest, icons, service worker) and `cargo xtask web --app
+    lam-asm`; the `wasm-release` profile with `--release` running `wasm-opt` when it is
+    installed (sizes in [LAM_ASM.md](LAM_ASM.md)). The example has a sign-in screen (credential
+    fields and Turnstile on the web, the device flow natively) and uses HoldButton.
   - Not Rustryx's: start at sign-in, a single instance, WebSockets, Stripe (server-side and
     links out), which LAM ASM's Rust code does with ordinary crates.
   - Everything else left in M19 to M24 (the Storybook comparison, the scrolling bundle's

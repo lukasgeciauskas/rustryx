@@ -12,7 +12,8 @@ use gpui::{
 };
 use rustryx_i18n::{current as i18n, use_direction};
 use rustryx_primitives::editing::{
-    EditorStyle, FieldSettings, KeyDownFn, KeyboardHints, TextEditState,
+    Credential, CredentialPurpose, EditorStyle, FieldSettings, KeyDownFn, KeyboardHints,
+    TextEditState, credential_probe, purpose_for_autocomplete,
 };
 use rustryx_primitives::{
     ElementSize, is_focus_visible, prefers_reduced_motion, provide, resolve_size,
@@ -107,6 +108,9 @@ pub struct TextInput {
     keyboard: KeyboardHints,
     width: Option<Length>,
     aria_controls: Vec<SharedString>,
+    auto_complete: Option<SharedString>,
+    credential: Option<CredentialPurpose>,
+    credential_form: Option<SharedString>,
     control_style: StyleRefinement,
     style: StyleRefinement,
 }
@@ -170,6 +174,9 @@ impl TextInput {
             keyboard: KeyboardHints::default(),
             width: None,
             aria_controls: Vec::new(),
+            auto_complete: None,
+            credential: None,
+            credential_form: None,
             control_style: StyleRefinement::default(),
             style: StyleRefinement::default(),
         }
@@ -221,6 +228,37 @@ impl TextInput {
         names: impl IntoIterator<Item = impl Into<SharedString>>,
     ) -> Self {
         self.aria_controls = names.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Upstream `autoComplete`: the native `autocomplete` value. A credential's
+    /// (`username`, `email`, `current-password`, `new-password`, `one-time-code`) makes
+    /// the field a credential field on the web, as [`Self::credential`] does, with
+    /// `username` in an email field read as an email user name; any other value (`off`,
+    /// `name`) changes nothing, since a browser fills only credential fields here.
+    pub fn auto_complete(mut self, value: impl Into<SharedString>) -> Self {
+        self.auto_complete = Some(value.into());
+        self
+    }
+
+    /// What the field holds, for browsers and password managers (fork patch R45): on the
+    /// web a real `<input>` with the purpose's `type` and `autocomplete` lies over the
+    /// field, in a `<form>` with the other credential fields of its form
+    /// ([`Self::credential_form`]), so the browser fills it, offers to save it and
+    /// generates new passwords; the field stays the editor, and what the browser fills
+    /// arrives through `on_change`. Natively nothing changes. Takes precedence over
+    /// [`Self::auto_complete`].
+    pub fn credential(mut self, purpose: CredentialPurpose) -> Self {
+        self.credential = Some(purpose);
+        self
+    }
+
+    /// The form a credential field belongs to (`"default"` unless set): a sign-in's user
+    /// name and password must share one for a password manager to fill and save them
+    /// together. A form leaves the page with its last field, which tells password managers
+    /// a single-page app's sign-in was sent.
+    pub fn credential_form(mut self, form: impl Into<SharedString>) -> Self {
+        self.credential_form = Some(form.into());
         self
     }
 
@@ -481,6 +519,24 @@ impl RenderOnce for TextInput {
             reduced_motion: prefers_reduced_motion(cx),
             spelling_color: t.color.error,
         };
+        // FR autoComplete (fork patch R45): a credential field reports itself each frame, on
+        // the web a real input the browser fills.
+        let credential = self
+            .credential
+            .or_else(|| {
+                self.auto_complete.as_deref().and_then(|value| {
+                    purpose_for_autocomplete(value, self.input_type == InputType::Email)
+                })
+            })
+            .filter(|_| rustryx_primitives::dom_overlays_supported(window, cx))
+            .map(|purpose| {
+                let credential = Credential::new(purpose);
+                match self.credential_form.clone() {
+                    Some(form) => credential.form(form),
+                    None => credential,
+                }
+            });
+        let credential_name = name.clone();
         let mut editor = crate::input::control::forced_text_editor("editor", &state, style, cx)
             .flex_1()
             .min_w_0()
@@ -504,6 +560,14 @@ impl RenderOnce for TextInput {
         }
         if !self.aria_controls.is_empty() {
             editor = editor.aria_controls(self.aria_controls.clone());
+        }
+        if let Some(credential) = credential {
+            editor = editor.child(credential_probe(
+                &state,
+                credential,
+                credential_name,
+                self.disabled,
+            ));
         }
         control = control.child(editor);
 

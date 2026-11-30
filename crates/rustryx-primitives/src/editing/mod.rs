@@ -24,6 +24,7 @@
 //! ```
 
 pub mod buffer;
+pub mod credential;
 mod element;
 mod state;
 
@@ -31,6 +32,10 @@ mod state;
 mod tests;
 
 pub use buffer::{Direction, EditBuffer, Granularity, OBJECT, ObjectId};
+pub use credential::{
+    Credential, CredentialInput, CredentialPurpose, DEFAULT_CREDENTIAL_FORM, credential_probe,
+    purpose_for_autocomplete,
+};
 pub use element::EditorStyle;
 pub use state::{
     Backspace, Copy, Cut, Delete, DeleteWordBackward, DeleteWordForward, DocumentEnd,

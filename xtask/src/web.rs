@@ -1,7 +1,14 @@
-//! Builds the gallery for `wasm32-unknown-unknown` and serves it.
+//! Builds an app for `wasm32-unknown-unknown` and serves it: the gallery (the default), or
+//! an example with a `web/app.json` (`--app lam-asm`), whose page is the web template's
+//! (`tools/web-template`: a web app manifest and icons, a service worker for an offline start
+//! and Web Push, a splash with the download's progress).
 //!
-//! The build is single-threaded (`gpui_platform` without `multithreaded`),
-//! so it runs on stable Rust and needs no cross-origin isolation headers.
+//! `--release` builds with the `wasm-release` profile (sized for phones: see the workspace's
+//! `Cargo.toml`), then runs `wasm-opt -Oz` over the module when Binaryen's `wasm-opt` is
+//! installed (on `PATH`, or named by `WASM_OPT`); it isn't required.
+//!
+//! The build is single-threaded (`gpui_platform` without `multithreaded`), so it runs on
+//! stable Rust and needs no cross-origin isolation headers.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
@@ -14,59 +21,200 @@ use anyhow::{Context, Result, bail};
 use crate::workspace_root;
 
 const TARGET: &str = "wasm32-unknown-unknown";
-const BIN: &str = "rustryx-gallery";
+/// The size-tuned release profile.
+pub const RELEASE_PROFILE: &str = "wasm-release";
+
+/// What to build and where its page comes from.
+struct App {
+    package: String,
+    bin: String,
+    dist: PathBuf,
+    /// The app's web template settings (`web/app.json`); the gallery has its own page.
+    pwa: Option<(PathBuf, serde_json::Value)>,
+}
+
+impl App {
+    fn gallery(root: &Path) -> App {
+        App {
+            package: "rustryx-gallery".into(),
+            bin: "rustryx-gallery".into(),
+            dist: root.join("apps/gallery/dist"),
+            pwa: None,
+        }
+    }
+
+    /// An example with a `web/app.json`: `examples/<name>`.
+    fn example(root: &Path, name: &str) -> Result<App> {
+        let web = root.join("examples").join(name).join("web");
+        let config_path = web.join("app.json");
+        let text = fs::read_to_string(&config_path).with_context(|| {
+            format!(
+                "no {} (--app takes an example with one)",
+                config_path.display()
+            )
+        })?;
+        let config: serde_json::Value = serde_json::from_str(&text)
+            .with_context(|| format!("{} isn't JSON", config_path.display()))?;
+        let field = |key: &str| {
+            config[key]
+                .as_str()
+                .map(str::to_string)
+                .with_context(|| format!("{} has no \"{key}\"", config_path.display()))
+        };
+        Ok(App {
+            package: field("package")?,
+            bin: field("bin")?,
+            dist: root.join("target/web").join(name),
+            pwa: Some((web, config)),
+        })
+    }
+}
 
 pub fn run(args: &[String]) -> Result<()> {
     let release = args.iter().any(|a| a == "--release");
     let serve = !args.iter().any(|a| a == "--no-serve");
-    let port = args
-        .iter()
-        .position(|a| a == "--port")
-        .and_then(|i| args.get(i + 1))
+    let port = value(args, "--port")
         .map(|p| p.parse::<u16>())
         .transpose()
         .context("--port takes a number")?
         .unwrap_or(8080);
-
     let root = workspace_root();
+    let app = match value(args, "--app") {
+        None | Some("gallery") => App::gallery(&root),
+        Some(name) => App::example(&root, name)?,
+    };
+
     let mut build = Command::new(env_or("CARGO", "cargo"));
-    build
-        .current_dir(&root)
-        .args(["build", "-p", BIN, "--target", TARGET]);
+    build.current_dir(&root).args([
+        "build",
+        "-p",
+        &app.package,
+        "--bin",
+        &app.bin,
+        "--target",
+        TARGET,
+    ]);
     if release {
-        build.arg("--release");
+        build.args(["--profile", RELEASE_PROFILE]);
     }
     status(&mut build, "cargo build")?;
 
-    let profile = if release { "release" } else { "debug" };
-    let wasm = root
-        .join("target")
+    let profile = if release { RELEASE_PROFILE } else { "debug" };
+    let target_dir = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .map(|dir| {
+            if dir.is_absolute() {
+                dir
+            } else {
+                root.join(dir)
+            }
+        })
+        .unwrap_or_else(|| root.join("target"));
+    let wasm = target_dir
         .join(TARGET)
         .join(profile)
-        .join(format!("{BIN}.wasm"));
-    let dist = root.join("apps/gallery/dist");
-    fs::create_dir_all(&dist)?;
+        .join(format!("{}.wasm", app.bin));
+    fs::create_dir_all(&app.dist)?;
     let mut bindgen = Command::new("wasm-bindgen");
     bindgen
         .arg("--target")
         .arg("web")
         .arg("--no-typescript")
         .arg("--out-dir")
-        .arg(&dist)
-        .arg(&wasm);
+        .arg(&app.dist);
+    if release {
+        // The function names and the producers: what `strip` would take, once wasm-bindgen
+        // has read the module's features.
+        bindgen.args(["--remove-name-section", "--remove-producers-section"]);
+    }
+    bindgen.arg(&wasm);
     status(
         &mut bindgen,
         "wasm-bindgen (install: cargo install wasm-bindgen-cli --version <Cargo.lock version>)",
     )?;
-    fs::copy(
-        root.join("apps/gallery/web/index.html"),
-        dist.join("index.html"),
-    )?;
-    println!("built {}", dist.display());
+    let module = app.dist.join(format!("{}_bg.wasm", app.bin));
+    if release {
+        optimize(&module)?;
+    }
+    match &app.pwa {
+        Some((web, config)) => {
+            crate::web_template::assemble(&root, web, config, &app.bin, &app.dist)?
+        }
+        None => {
+            fs::copy(
+                root.join("apps/gallery/web/index.html"),
+                app.dist.join("index.html"),
+            )?;
+        }
+    }
+    let bytes = fs::metadata(&module)?.len();
+    println!(
+        "built {} ({:.2} MB of wasm, uncompressed)",
+        app.dist.display(),
+        bytes as f64 / 1_048_576.
+    );
 
     if serve {
-        serve_dir(&dist, port)?;
+        serve_dir(&app.dist, port)?;
     }
+    Ok(())
+}
+
+fn value<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
+}
+
+/// Binaryen's `wasm-opt`, if installed: `WASM_OPT`, else on `PATH`.
+fn wasm_opt() -> Option<PathBuf> {
+    if let Some(path) = std::env::var_os("WASM_OPT").map(PathBuf::from) {
+        return path.is_file().then_some(path);
+    }
+    let name = if cfg!(windows) {
+        "wasm-opt.exe"
+    } else {
+        "wasm-opt"
+    };
+    std::env::split_paths(&std::env::var_os("PATH")?)
+        .map(|dir| dir.join(name))
+        .find(|path| path.is_file())
+}
+
+/// Shrinks the module in place with `wasm-opt -Oz` when it is installed, with the
+/// WebAssembly features Rust's `wasm32-unknown-unknown` target emits.
+fn optimize(module: &Path) -> Result<()> {
+    let Some(wasm_opt) = wasm_opt() else {
+        println!(
+            "wasm-opt isn't installed (Binaryen; or set WASM_OPT): the module is left as rustc made it"
+        );
+        return Ok(());
+    };
+    let before = fs::metadata(module)?.len();
+    let optimized = module.with_extension("opt.wasm");
+    let mut command = Command::new(&wasm_opt);
+    command
+        .arg("-Oz")
+        .args([
+            "--enable-bulk-memory",
+            "--enable-nontrapping-float-to-int",
+            "--enable-sign-ext",
+            "--enable-mutable-globals",
+            "--enable-reference-types",
+            "--enable-multivalue",
+        ])
+        .arg(module)
+        .arg("-o")
+        .arg(&optimized);
+    status(&mut command, "wasm-opt")?;
+    fs::rename(&optimized, module)?;
+    let after = fs::metadata(module)?.len();
+    println!(
+        "wasm-opt -Oz: {:.2} MB to {:.2} MB",
+        before as f64 / 1_048_576.,
+        after as f64 / 1_048_576.
+    );
     Ok(())
 }
 
@@ -126,6 +274,9 @@ fn mime(file: &Path) -> &'static str {
         Some("wasm") => "application/wasm",
         Some("css") => "text/css; charset=utf-8",
         Some("svg") => "image/svg+xml",
+        Some("png") => "image/png",
+        Some("json") => "application/json",
+        Some("webmanifest") => "application/manifest+json",
         Some("ttf") => "font/ttf",
         _ => "application/octet-stream",
     }

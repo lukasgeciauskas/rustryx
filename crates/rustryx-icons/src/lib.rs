@@ -17,6 +17,7 @@ use gpui::{AssetSource, SharedString};
 
 #[rustfmt::skip]
 mod generated;
+pub mod tray;
 
 pub use generated::{CORE_ICONS, FILES};
 

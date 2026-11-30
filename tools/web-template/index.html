@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="{{LANG}}">
+  <head>
+    <!-- The host page of an app built with Rustryx, from tools/web-template (cargo xtask web
+         --app <name> fills the {{...}} fields from the app's web/app.json): the web app
+         manifest and icons, so browsers offer to install it, the service worker (sw.js) for
+         an offline start and Web Push, and a splash that shows the download's progress. -->
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=0, viewport-fit=cover" />
+    <title>{{NAME}}</title>
+    <meta name="description" content="{{DESCRIPTION}}" />
+    <meta name="theme-color" content="{{THEME_COLOR}}" />
+    <meta name="color-scheme" content="{{COLOR_SCHEME}}" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="{{SHORT_NAME}}" />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: {{BACKGROUND_COLOR}}; }
+      #splash {
+        position: fixed; inset: 0; display: flex; flex-direction: column; gap: 12px;
+        align-items: center; justify-content: center; color: {{SPLASH_TEXT}};
+        font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; padding: 24px;
+      }
+      #splash img { width: 64px; height: 64px; }
+      #splash h1 { margin: 0; font-size: 20px; font-weight: 600; }
+      #bar { width: 220px; height: 4px; border-radius: 2px; background: rgba(127, 127, 127, 0.3); overflow: hidden; }
+      #fill { width: 0; height: 100%; background: {{THEME_ACCENT}}; transition: width 0.2s; }
+      #status { margin: 0; opacity: 0.7; }
+      @media (prefers-reduced-motion: reduce) { #fill { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="splash" role="status" aria-live="polite">
+      <img src="./icons/icon.svg" alt="" />
+      <h1>{{NAME}}</h1>
+      <div id="bar"><div id="fill"></div></div>
+      <p id="status">Loading…</p>
+    </div>
+    <script type="module">
+      import init from './{{MODULE}}.js';
+
+      // The service worker: the app starts offline from its cache, takes a new version on the
+      // next load, and shows Web Push messages (rustryx_primitives::web_push subscribes).
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js', {scope: './'}).catch((error) => {
+          console.warn('The service worker did not register:', error);
+        });
+      }
+
+      // The module's size, written in when the page was assembled.
+      const EXPECTED = {{WASM_BYTES}};
+      const fill = document.getElementById('fill');
+      const status = document.getElementById('status');
+      // Streams the module so the bar shows real progress (a cached one arrives at once).
+      async function fetchWithProgress(url) {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(response.status + ' ' + response.statusText);
+        if (!response.body) return response;
+        const reader = response.body.getReader();
+        const chunks = [];
+        let received = 0;
+        for (;;) {
+          const {done, value} = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.length;
+          // A compressed response is smaller than the module: show the share, capped.
+          fill.style.width = Math.min(100, Math.round((received / EXPECTED) * 100)) + '%';
+          status.textContent = 'Loading… ' + (received / 1048576).toFixed(1) + ' MB';
+        }
+        return new Response(new Blob(chunks), {headers: {'content-type': 'application/wasm'}});
+      }
+      try {
+        const module = await fetchWithProgress('./{{MODULE}}_bg.wasm');
+        status.textContent = 'Starting…';
+        await init({module_or_path: module});
+        document.getElementById('splash').remove();
+      } catch (error) {
+        status.textContent = '{{NAME}} could not start: ' + error;
+        console.error(error);
+      }
+    </script>
+  </body>
+</html>

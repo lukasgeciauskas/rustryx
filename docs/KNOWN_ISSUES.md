@@ -85,13 +85,30 @@
 
 ## Components
 
-- **A press on a field's label doesn't focus its control (found in M25).** In a browser a
-  press on a `<label>` focuses (or toggles) the control it labels; a FieldLabel here
-  presses nothing, so a TextInput, NumberInput or the like is focused by a press on its
-  box or by Tab only. Headless runs feel it too: `click("Field name")` finds the label
-  first (it carries the field's name, ahead of the control in the tree) and leaves focus
-  where it was; tests click the node whose role is the input's
-  (`examples/lam-asm/tests/headless.rs`, `input_at`).
+- **A press on a field's label reaches the first tab stop in its control (M25 stage 3).**
+  A browser's `<label for>` names one element by id; GPUI has no ids, so a Field's label (and
+  its description, as upstream forwards its clicks) focuses the first tab stop painted inside
+  the field's control box last frame, then clicks it as a label's simulated click does (a
+  Selector or a FileInput opens, a text field only takes the focus). A custom Field wrapping
+  several controls activates the first; a RichTextEditor's label focuses the editor, where a
+  browser's label for a `contenteditable` does nothing. A disabled field's label presses
+  nothing, also with a `disabledMessage` (upstream's `aria-disabled` input would take the
+  focus).
+
+- **Credential fields, DOM hosts and Turnstile (M25 stage 3, fork patches R45 and R46).** Only
+  TextInput takes `autoComplete` (as `credential` and `auto_complete`): NumberInput and
+  TextArea waive it, since a browser fills only credential fields here. A read-only credential
+  field takes no autofill; a disabled one is a disabled input. Turnstile's widget is rendered
+  for the app's light or dark appearance, so a mode change renders a new widget and its token
+  is lost (`on_token(None)`). Tab gives the host the focus, which its container hands to the
+  widget's frame; keys pressed inside that cross-origin frame are the frame's own, so GPUI's
+  Tab order resumes only once the focus leaves it. The browser check
+  (`tools/browser-check.mjs`) sees the hosted element and the credential inputs; whether the
+  widget passes depends on the network (Cloudflare's test key always passes).
+
+- **HoldButton under forced colors (M25 stage 3).** The sweep that shows a hold's progress is a
+  background, which forced colors drop as a browser does; the label ("Keep holding…") still
+  says the button is held, and screen readers hear when the hold is cancelled or done.
 
 - **A `Layout` of `LayoutHeight::Fill` in a fill-height AppShell grows with its content
   (found in M25).** AppShell's main is the page's scroller, and its children sit in a

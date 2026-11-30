@@ -2,6 +2,7 @@
 //! family as it lands.
 
 mod alert_dialog;
+mod alert_toast;
 mod command_palette;
 mod context_menu;
 mod dialog;
@@ -40,6 +41,7 @@ mod tests;
 mod touch_tests;
 
 pub use alert_dialog::{AlertDialog, AlertDialogController, AlertOptions};
+pub use alert_toast::{init_alert_toasts, present_alert};
 pub use command_palette::{
     CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
     CommandPaletteInput, CommandPaletteItem, CommandPaletteList,

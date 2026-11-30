@@ -1,0 +1,98 @@
+// The service worker of an app built with Rustryx (tools/web-template; cargo xtask web
+// --app <name> fills the {{...}} fields). It keeps the app's files for an offline start, moves
+// to a new version when the page loads one, and shows the server's Web Push messages, which
+// rustryx_primitives::web_push subscribed this browser to.
+
+const VERSION = '{{VERSION}}';
+const PREFIX = '{{CACHE_PREFIX}}-';
+const CACHE = PREFIX + VERSION;
+// The app shell: what the app needs to start.
+const SHELL = [
+  './',
+  './index.html',
+  './{{MODULE}}.js',
+  './{{MODULE}}_bg.wasm',
+  './manifest.webmanifest',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/maskable-512.png',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(SHELL))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  // Older versions' files go; this worker takes the open pages.
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith(PREFIX) && key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  // Other sites (a bot check, the app's server) are the network's.
+  if (url.origin !== self.location.origin) return;
+  if (request.mode === 'navigate') {
+    // The page: the network first, for a new version; the cached one offline.
+    event.respondWith(fetch(request).catch(() => caches.match('./index.html')));
+    return;
+  }
+  // The app's files: this version's from the cache, anything else from the network.
+  event.respondWith(caches.match(request).then((hit) => hit || fetch(request)));
+});
+
+// A push from the app's server: JSON with a title, a body, a tag (a newer push with the same
+// tag replaces the older), the URL to open (a route such as ./#/mt-stats) and whether it is
+// urgent (it stays until dismissed). Plain text is shown as the body.
+self.addEventListener('push', (event) => {
+  let data = {};
+  if (event.data) {
+    try {
+      data = event.data.json();
+    } catch {
+      data = {body: event.data.text()};
+    }
+  }
+  const options = {
+    body: data.body || '',
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-192.png',
+    data: {url: data.url || './'},
+    requireInteraction: Boolean(data.urgent),
+  };
+  if (data.tag) {
+    options.tag = data.tag;
+    options.renotify = true;
+  }
+  event.waitUntil(self.registration.showNotification(data.title || '{{NAME}}', options));
+});
+
+// A click on a notification: the app's open window goes to its URL and comes forward, or a
+// new one opens there.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope).href;
+  event.waitUntil(
+    self.clients.matchAll({type: 'window', includeUncontrolled: true}).then((windows) => {
+      for (const client of windows) {
+        if (client.url.startsWith(self.registration.scope) && 'focus' in client) {
+          if (client.url !== target && 'navigate' in client) client.navigate(target);
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(target);
+    }),
+  );
+});

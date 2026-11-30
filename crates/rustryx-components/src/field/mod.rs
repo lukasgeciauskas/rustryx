@@ -4,15 +4,20 @@
 
 pub(crate) mod entry_report;
 mod form_layout;
+#[cfg(test)]
+mod label_tests;
 
 #[cfg(test)]
 pub(crate) use form_layout::resolved;
 pub use form_layout::{EntryErrorBehavior, FormDirection, FormLayout, Optionality};
 pub(crate) use form_layout::{entry_error_behavior, form_context, resolve};
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gpui::{
-    AnyElement, App, ElementId, Hsla, IntoElement, ParentElement, RenderOnce, SharedString,
-    StyleRefinement, Styled, Window, div, prelude::*, relative,
+    AnyElement, App, Bounds, ElementId, Hsla, IntoElement, ParentElement, Pixels, RenderOnce,
+    SharedString, StyleRefinement, Styled, Window, canvas, div, prelude::*, relative,
 };
 use rustryx_i18n::{LogicalStyled, current as i18n};
 use rustryx_primitives::{Politeness, announce};
@@ -103,6 +108,51 @@ impl InputStatus {
 }
 
 // ----------------------------------------------------------------------------
+// The label's control
+
+/// The control a field's label names, upstream's `inputID` and the label's `htmlFor`: where
+/// the field's control was painted last frame, so a press on the label (or its description)
+/// reaches the control as a browser's `<label for>` does.
+#[derive(Clone, Default)]
+pub struct LabelTarget(Rc<Cell<Option<Bounds<Pixels>>>>);
+
+impl LabelTarget {
+    /// A probe filling its parent (absolutely placed) that records where the control is.
+    fn probe(&self) -> impl IntoElement {
+        let cell = self.0.clone();
+        canvas(move |bounds, _, _| cell.set(Some(bounds)), |_, _, _, _| {})
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+    }
+
+    /// The browser's label activation: focuses the control the label names (the first tab
+    /// stop painted in the field's control, in document order: a text field's input, a
+    /// select's trigger, a slider's thumb), then clicks it, as a `<label>`'s simulated click
+    /// does, which opens a popup trigger (a Selector, a DateInput's calendar, a FileInput's
+    /// picker) and does nothing more to a text field. False when the field has no focusable
+    /// control.
+    pub fn activate(&self, window: &mut Window, cx: &mut App) -> bool {
+        let Some(bounds) = self.0.get() else {
+            return false;
+        };
+        let handles = window.focus_handles_within(bounds, cx);
+        let Some(control) = handles
+            .iter()
+            .find(|handle| handle.tab_stop)
+            .or(handles.first())
+            .cloned()
+        else {
+            return false;
+        };
+        window.focus(&control, cx);
+        window.click(&control, cx);
+        true
+    }
+}
+
+// ----------------------------------------------------------------------------
 // FieldLabel
 
 /// A field's label, optional/required marker and description, upstream
@@ -122,6 +172,7 @@ pub struct FieldLabel {
     required: bool,
     label_icon: Option<AnyElement>,
     label_tooltip: Option<SharedString>,
+    target: Option<LabelTarget>,
     style: StyleRefinement,
 }
 
@@ -139,8 +190,17 @@ impl FieldLabel {
             required: false,
             label_icon: None,
             label_tooltip: None,
+            target: None,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// Upstream `inputID` (the label's `htmlFor`): the control a press on the label (or its
+    /// description) focuses and clicks, as a browser's `<label for>` does. A group label
+    /// names no single control and takes none.
+    pub fn target(mut self, target: LabelTarget) -> Self {
+        self.target = Some(target);
+        self
     }
 
     rustryx_primitives::setters! {
@@ -278,6 +338,29 @@ impl RenderOnce for FieldLabel {
             }));
         theme.refine(label.style(), "field-label", &[], None);
         label.style().refine(&self.style);
+        // A `<label for>`: a press on it focuses and clicks the control it names; a group's
+        // label names no one control, and a disabled control takes nothing.
+        let activation = self
+            .target
+            .clone()
+            .filter(|_| !self.group_label && !self.disabled);
+        let label = match activation.clone() {
+            Some(target) => label
+                .id(ElementId::Name(
+                    format!(
+                        "field-label-text-{}",
+                        self.label_id.clone().unwrap_or_else(|| label_text.clone())
+                    )
+                    .into(),
+                ))
+                .cursor_pointer()
+                .on_click(move |_, window, cx| {
+                    cx.stop_propagation();
+                    target.activate(window, cx);
+                })
+                .into_any_element(),
+            None => label.into_any_element(),
+        };
         let label = match info {
             Some(info) => div()
                 .flex_row_logical(rustryx_i18n::use_direction(cx))
@@ -307,7 +390,7 @@ impl RenderOnce for FieldLabel {
         let root = if self.group_label {
             root
         } else {
-            root.role(gpui::Role::Label).aria_label(label_text)
+            root.role(gpui::Role::Label).aria_label(label_text.clone())
         };
         let root = match self.label_id.clone() {
             Some(name) => root.aria_id(name),
@@ -321,16 +404,30 @@ impl RenderOnce for FieldLabel {
                     .font_weight(t.font.weight.normal)
                     .text_color(t.color.text_secondary)
                     .child(description.clone());
+                if activation.is_none() && label_id.is_none() {
+                    return el.into_any_element();
+                }
+                let id = match &label_id {
+                    Some(name) => format!("{name}-description"),
+                    None => format!("field-description-{label_text}"),
+                };
+                let mut el = el.id(ElementId::Name(id.into()));
+                // A press on the description reaches the control too, so the label and its
+                // description are one target (upstream forwards the description's clicks).
+                if let Some(target) = activation {
+                    el = el.cursor_pointer().on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        target.activate(window, cx);
+                    });
+                }
                 // Upstream `descriptionID`, for the control's `aria-describedby`.
-                match label_id {
-                    Some(name) => el
-                        .id(ElementId::Name(format!("{name}-description").into()))
+                if let Some(name) = label_id {
+                    el = el
                         .role(gpui::Role::Paragraph)
                         .aria_label(description)
-                        .aria_id(Field::description_name(&name))
-                        .into_any_element(),
-                    None => el.into_any_element(),
+                        .aria_id(Field::description_name(&name));
                 }
+                el.into_any_element()
             }))
             .into_any_element()
     }
@@ -666,6 +763,35 @@ impl RenderOnce for Field {
         if let Some(name) = self.label_id.clone() {
             label = label.label_id(name);
         }
+        // Upstream `inputID`: the label (and its description) press the field's control,
+        // found where it painted last frame.
+        let target = (!self.group_label).then(|| {
+            window
+                .use_keyed_state(
+                    ElementId::Name(format!("{:?}-label-target", self.id).into()),
+                    cx,
+                    |_, _| LabelTarget::default(),
+                )
+                .read(cx)
+                .clone()
+        });
+        if let Some(target) = target.clone() {
+            label = label.target(target);
+        }
+        let controls = |children: smallvec::SmallVec<[AnyElement; 1]>| match &target {
+            Some(target) => div()
+                .flex()
+                .flex_col()
+                .relative()
+                .children(children)
+                .child(target.probe())
+                .into_any_element(),
+            None => div()
+                .flex()
+                .flex_col()
+                .children(children)
+                .into_any_element(),
+        };
         let status = self.status.and_then(|status| {
             let message = status.message?;
             Some(
@@ -700,12 +826,12 @@ impl RenderOnce for Field {
                 .flex()
                 .flex_col_reverse()
                 .children(status)
-                .child(div().flex().flex_col().children(self.children))
+                .child(controls(self.children))
                 .into_any_element(),
             StatusPlacement::Detached | StatusPlacement::Tooltip => div()
                 .flex()
                 .flex_col()
-                .children(self.children)
+                .child(controls(self.children))
                 .children(status)
                 .into_any_element(),
         };

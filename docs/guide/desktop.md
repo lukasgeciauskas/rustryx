@@ -1,0 +1,192 @@
+# The desktop: the tray, notifications and hiding to the tray
+
+A desktop app built on Rustryx can do more than open windows. It can show an icon in the system tray with a menu. It can tell the person about something through a desktop notification. It can also keep running in the tray once its window closes. GPUI's fork adds the platform parts: the tray is R47 and notifications are R48 (`docs/gpui-fork.md`). Rustryx adds two helpers on top:
+
+- `rustryx::icons::tray` draws the tray's picture: an icon or the app's logo, with a status dot or a tint in a token colour, at the tray's sizes.
+- `rustryx::primitives::notify` shows an app alert in one call. It is a desktop notification where the app may show one, and a Toast in the window where it may not.
+
+LAM ASM's Windows app is the worked example. `examples/lam-asm/src/desktop.rs` rebuilds its Go tray and alerts (`connector/cmd/lamasm-desktop`: `tray.go`, `alerts.go`), and `examples/lam-asm/tests/desktop.rs` tests them.
+
+## The tray icon
+
+```rust
+use gpui::{TrayEvent, TrayIcon, TrayMenuItem};
+
+cx.set_tray_icon(
+    TrayIcon::new(image)                          // a TrayIconImage: straight RGBA, or a PNG/ICO
+        .tooltip("LAM ASM: 2 of 2 accounts connected")
+        .menu([
+            TrayMenuItem::action("open", "Open LAM ASM"),
+            TrayMenuItem::action("dashboard", "Open dashboard"),
+            TrayMenuItem::separator(),
+            TrayMenuItem::action("notifications", "Notifications").checked(true),
+            TrayMenuItem::action("quit", "Quit"),
+        ]),
+)?;                                               // Err where there is no tray
+cx.on_tray_event(|event, cx| match event {
+    TrayEvent::Click | TrayEvent::DoubleClick => show_window(cx),
+    TrayEvent::MenuItem(id) => { /* match id.as_ref() */ }
+});
+```
+
+- **Changing it.** Call `set_tray_icon` again, or `update_tray_icon(|icon| ..)`. An icon equal to the one shown reaches no platform, and a changed one passes on only what changed. Use this for a new status colour, a new tooltip or a ticked item.
+- **Removing it.** Call `remove_tray_icon`. `tray_icon()` returns the icon now shown, and `tray_icon_supported()` says whether the platform has a tray.
+- **Menus.** `TrayMenuItem::action(id, label)` makes an item; it can be `.enabled(false)`, or `.checked(bool)` for a check item. There are also `separator()` and `submenu(label, items)`. A choice reports `TrayEvent::MenuItem(id)` on the main thread.
+- **Windows.** The icon sits in the taskbar's notification area. Right click or the menu key opens the menu. The icon comes back after Explorer restarts, and an app started at sign-in retries until the taskbar is up.
+- **macOS.** The icon is an `NSStatusItem` in the menu bar, 18 points high. A right click or Control-click opens its menu. An app that lives only in the menu bar can drop its Dock icon with `cx.set_activation_policy(ActivationPolicy::Accessory)`.
+- **Linux.** The icon is a StatusNotifierItem, with its menu over `com.canonical.dbusmenu`. It shows only where a StatusNotifierItem host runs: KDE Plasma and most panels have one, and GNOME needs the AppIndicator extension. Old XEmbed trays aren't supported, and there are no double clicks.
+- **The web.** There is no tray, and `tray_icon_supported()` is false. Put the desktop code behind `#[cfg(not(target_family = "wasm"))]`, as the example's `desktop` module is.
+
+## The tray's picture
+
+```rust
+use rustryx::icons::tray::{StatusBadge, TrayPicture, TRAY_SIZES};
+use rustryx::theme::Appearance;
+
+let (theme, _) = rustryx::theme::active(cx);
+let t = theme.tokens(Appearance::Dark);           // LAM ASM is dark, as is Windows' taskbar
+let image = TrayPicture::svg(LOGO_SVG.as_bytes()) // the app's logo, in its own colours
+    .status_badge(StatusBadge::new(t.color.success).diameter(0.36))
+    .tray_image(2.0)?;                            // this platform's tray size at 2x
+```
+
+- **Sources.**
+  - `TrayPicture::svg(bytes)` takes any SVG. It is fitted to the square and centred.
+  - `TrayPicture::icon(name)` takes an embedded icon: an asset path (what a theme's icon map gives), a core icon's name (`warning`) or a Lucide name (`triangle-alert`). These icons draw in `currentColor`, so give them `.tint(color)`; white or black suits a taskbar.
+- **The status colour.** `.badge(color)` puts a dot in the bottom-right corner. It is cut out of the picture, so it reads on a light or a dark taskbar.
+  - `StatusBadge` can paint the gap instead of cutting it out (`.ring(color)`), move the dot (`.corner(..)`) or resize it (`.diameter(share)`; the default is 0.44, LAM ASM's is 0.36).
+  - `.tint(color)` paints the whole shape in one colour instead.
+  - Use the theme's tokens: `t.color.success` (green, running), `t.color.warning` (amber, attention) and `t.color.error` (red, a problem).
+  - Colour isn't enough on its own (WCAG 1.4.1). The tooltip names the state in words.
+- **Sizes.** `TRAY_SIZES` is 16, 20, 24 and 32 pixels, Windows' small icon at 100, 125, 150 and 200 percent. `render(size, scale)` draws one, and `render_all()` draws all eight (the four sizes at 1x and 2x) for an installer's `.ico`.
+  - GPUI scales whatever picture it is given to the tray's real size: on Windows that is the small icon at the system's DPI, and on macOS it is 18 points.
+  - `tray_image(scale)` renders at `platform_tray_size()` (16 on Windows, 18 on macOS, 22 on Linux) times the scale. Pass 2.0 when the display's scale isn't known.
+
+## Hiding to the tray
+
+While a tray icon shows, GPUI's `QuitMode::Default` keeps the app running after its last window closes. (Without a tray icon, the app quits with its last window on Windows and Linux.) So the window's close button hides the app in the tray:
+
+- **Keep the view.** Keep the window's root view (its `Entity`) so the app's state survives the window. A click on the icon then opens a window on the same view: `cx.open_window(options, move |_, _| view.clone())`. If a window is already open, bring it forward with `window.activate_window()` and `cx.activate(true)`.
+  - The example keeps the first view of the app's type (`desktop::install_with`, through `cx.observe_new`), however its window opened.
+- **Quit.** Quit from the menu with `cx.quit()`; quitting removes the icon.
+- **Keeping the window instead.** To hide without closing (for example, minimizing), return `false` from `window.on_window_should_close`. Closing the window frees its GPU resources, so a tray app usually closes it.
+
+## Notifications
+
+GPUI's own call shows a desktop notification:
+
+```rust
+let tag = cx.show_notification("FTMO-01 stopped reporting", "Check its MetaTrader terminal.",
+    [SystemNotificationAction { id: "open".into(), label: "Open LAM ASM".into() }],
+    |action, cx| { /* None: the body was clicked; Some(id): a button */ });
+cx.dismiss_system_notification(&tag).detach();   // takes it back
+```
+
+- **Clicks.** Each notification calls its own callback once. A click that has no callback goes to `cx.on_system_notification_response`: one from an earlier run, or one older than the last 100 notifications. Register that handler at start-up.
+- **Permission.** `cx.request_notification_permission()` resolves to `Granted`, `Denied` or `Unsupported`.
+
+Rustryx's alert wraps all of this in one call:
+
+```rust
+use rustryx::primitives::notify::{Alert, Delivery, notify};
+
+let handle = notify(
+    Alert::new("LAM ASM is not running", "Open LAM ASM and press Restart connector.")
+        .action("open", "Open LAM ASM")
+        .urgent(true),                            // as a Toast: an error toast that stays
+    cx,
+    |_response, cx| show_window(cx),              // at most once: None (the body) or Some(id)
+);
+handle.delivered();                               // Pending, System(tag), InApp(window), Nowhere
+handle.dismiss(cx);
+```
+
+- **`Delivery::Auto`**, the default, shows a desktop notification when the platform answers `Granted`. Otherwise it shows a Toast in the active window, or in the app's first window. With no window, the alert goes `Nowhere`.
+- **`Delivery::InApp`** always shows a Toast. **`Delivery::System`** shows only the desktop notification, or nothing.
+- **The Toast.** It shows the title over the body, with a button per action at its end. The window must render a `ToastViewport`. `rustryx::init` installs it as the in-app presenter (`rustryx_components::overlay::init_alert_toasts`); an app can install its own with `notify::set_in_app_presenter`.
+- **Permission.** `notify::request_permission(cx)` asks the platform and keeps the answer, which `notify::permission(cx)` returns (a Settings page can show it).
+
+| Platform | Desktop notifications |
+|---|---|
+| Windows | Toasts, with the actions as buttons. The app needs an identity (below). Focus Assist (Do not disturb) holds toasts by its automatic rules, which are on by default while a game plays: they wait in the notification center. Permission is the app's switch in Settings > Notifications. |
+| macOS | `UNUserNotificationCenter`, inside an app bundle only: outside one, permission is `Unsupported` and the alert becomes a Toast. The first request asks the person. |
+| Linux | `org.freedesktop.Notifications`. Permission means a notification server answered. The identity's name labels the notification. |
+| Web | The Notification API, for page notifications. They have no action buttons; only a click on the body reports. Auto never asks, because browsers allow the question only inside a click's handler. Call `notify::request_permission` from a click (a Settings switch); until the person grants it, alerts are Toasts. |
+
+## Windows: the app's identity and the notification activator
+
+- **The identity.** Call `cx.set_app_identity("Company.Product", "Product")` once, early, before the window opens.
+  - It sets the process's AppUserModelID, which groups the taskbar button and names the toasts.
+  - An unpackaged app without one shows no toasts at all.
+  - Windows keeps notification settings per AppUserModelID. An app that replaces an older one (LAM ASM's Rust app replacing its Go app, whose ID is `LAM ASM`) should keep the old ID, so the person's settings carry over.
+- **The activator.** Without one, a toast's click reaches the app only while the toast's popup is up and the app runs. With one, a click in the notification center, or after the app quit, also reaches it. The installer registers it (or the app does at each start, which is cheap), before `set_app_identity`:
+
+```rust
+#[cfg(target_os = "windows")]
+gpui_platform::register_notification_activation(&gpui_platform::NotificationActivation {
+    app_identifier: "LAM ASM".into(),      // the identity's identifier
+    display_name: "LAM ASM".into(),
+    icon: Some(icon_png_path),             // an absolute .png or .ico path for its toasts
+    executable: None,                      // the running program
+})?;
+```
+
+- **What it writes.** It writes this user's registry (`HKCU`, so no administrator is needed, which matches LAM ASM's per-user install):
+  - `Software\Classes\AppUserModelId\<identifier>`, with `DisplayName`, `IconUri` and `CustomActivator`;
+  - `Software\Classes\CLSID\{clsid}\LocalServer32`, set to `"<exe>" --gpui-notification-activated`.
+  - The CLSID is the version-5 UUID of the identifier (`notification_activator_clsid`). The uninstaller calls `unregister_notification_activation(identifier)`.
+- **Starting from a click.** When the app isn't running, Windows starts it with `--gpui-notification-activated -Embedding`.
+  - Start as usual: set the identity, register `on_system_notification_response` early, and handle the click it reports. LAM ASM opens its window.
+  - Treat the two arguments as an ordinary start. Rustryx's headless argument parser ignores them.
+- **Packaged apps.** An MSIX app declares its activator in its manifest and registers nothing.
+
+## macOS and Linux
+
+- **macOS:**
+  - Ship an app bundle with a bundle identifier, signed for distribution; notifications work only inside one.
+  - The status item needs nothing more.
+  - Apps already keep running without windows (`QuitMode::Default` is explicit there).
+  - A menu-bar-only app sets `ActivationPolicy::Accessory`.
+- **Linux:**
+  - The tray needs a StatusNotifierItem host on the session bus, and notifications need a notification server.
+  - Install a `.desktop` file and an icon so the desktop names and shows the app.
+  - Without a session bus there is neither.
+
+## The web
+
+- **No tray.** Keep the tray code out of the wasm build.
+- **Alerts are Toasts in the page** until the person grants page notifications from a click. Page notifications show only while the page is open.
+- **Web Push** reaches a person whose tab is closed. It goes through the PWA's service worker (`rustryx_primitives::web_push`, with the host page template in `tools/web-template`; `cargo xtask web --app <example>` serves it):
+  - `web_push::subscribe(VAPID_PUBLIC_KEY)` asks for permission (call it from a click) and subscribes through the service worker's `PushManager`.
+  - The app sends the subscription's JSON to its server, which pushes to the endpoint.
+  - The service worker shows each push as a notification, and a click focuses the app.
+  - LAM ASM's server would push the same alerts its Windows app raises.
+## What Rustryx leaves to the app
+
+- **Starting at sign-in.** On Windows, LAM ASM's installer adds a `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value (or a Startup shortcut). macOS uses a login item (`SMAppService`), and Linux uses `~/.config/autostart/<app>.desktop`. Start into the tray with no window through an argument of the app's own (LAM ASM's `--tray`).
+- **A single instance.** A second start should hand over to the first, for example to show its window, and then exit. Use a named mutex or a local socket or pipe, through an ordinary crate. A notification click doesn't need this: a running app's activator receives it in place.
+- **The alert policy.** The app decides which events alert and when. `alerts.go` waits for three failed checks, for 90 seconds of an account not reporting, and for 2 minutes offline. It says when things recover, and it keeps the Notifications setting.
+- **The rest of the installer.** That covers shortcuts, the activator's registration and the uninstaller.
+
+## Testing without showing anything
+
+GPUI's test platform records instead of showing. Test tray and notification code only there: the real platform would put an icon or a toast on the screen. Never call `register_notification_activation` from a test, because it writes the registry.
+
+- **The tray.** `cx.tray_icon()` is the icon shown, `tray_icon_history()` lists every change, and `simulate_tray_event(TrayEvent::MenuItem(id))` makes a choice. `set_tray_supported(false)` takes the tray away.
+- **Notifications.** `shown_system_notifications()`, `delivered_system_notifications()` and `dismissed_system_notifications()` list them. `simulate_system_notification_response(..)` clicks one. `set_notification_permission(..)` sets the answer, and `notification_permission_requests()` counts the questions. Like Windows, the test platform records notifications only after `set_app_identity`.
+- **The rest.** `quit_requests()`, `opened_url()` and `app_identity()`.
+
+`cargo test -p rustryx-lam-asm-example --test desktop` runs the example's tests, `cargo test -p rustryx-primitives notify` the alert's, `cargo test -p rustryx-components alert_toast` its Toast's, and `cargo test -p rustryx-icons tray` the picture's pixel checks.
+
+## LAM ASM, from Go to Rust
+
+| `lamasm-desktop` (Go) | Rust (`examples/lam-asm/src/desktop.rs`) |
+|---|---|
+| `trayIcon(state)`: a 32-pixel ring, an L and a status dot, as an `.ico` | `TrayPicture::svg(LOGO_SVG).status_badge(..)` in the theme's success, warning or error colour |
+| `setTray(state, tip)`, only when changed | `desktop::report(TrayState::..)`; `set_tray_icon` passes on only changes |
+| `systray`'s Open LAM ASM, Open dashboard, Close the window | `TrayMenuItem`s: Open LAM ASM, Open dashboard, Notifications, Quit (plus the example's Simulate) |
+| `SetOnClick`: show the window | `TrayEvent::Click`: `desktop::show_window` |
+| the window closing to the tray | `QuitMode::Default` with a tray icon; the view is kept |
+| `toast.SetAppData` (AppID, GUID, activation exe, icon) | `register_notification_activation` and `set_app_identity` (`desktop::start`) |
+| `toast.SetActivationCallback`: show the window | `notify`'s response callback (and `on_system_notification_response` after a restart) |
+| `alerter.notify` with `AppSettings().Alerts` | `notify(Alert::new(..))`, gated by the Notifications check item |

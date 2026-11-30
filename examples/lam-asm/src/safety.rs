@@ -6,7 +6,7 @@
 //!   account with its LIVE or Demo tag, says what happens, and confirms with "Yes, " and the
 //!   verb (turn Algo off). Escape and Cancel close it; a press outside does nothing.
 //! - **T3**, can't be undone: the T2 dialog with its Yes button held for 1.5 s (close all
-//!   trades).
+//!   trades), Rustryx's `HoldButton`.
 //! - **A typed confirmation**: the hosted server's step-up, the account password typed again
 //!   before a T3 action runs (delete the account).
 
@@ -15,13 +15,14 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, Context, ElementId, IntoElement, MouseButton, ParentElement, RenderOnce, Role,
-    SharedString, Styled, Window, div, prelude::*, px, relative,
+    AnyElement, App, Context, ElementId, IntoElement, ParentElement, SharedString, Styled, Window,
+    div, px,
 };
 use rustryx::components::button::{Button, ButtonVariant};
 use rustryx::components::choice::Switch;
 use rustryx::components::containers::Card;
 use rustryx::components::field::InputStatus;
+use rustryx::components::hold_button::HoldButton;
 use rustryx::components::input::{InputType, TextInput};
 use rustryx::components::layout::{
     Divider, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, SpacingStep, Stack,
@@ -32,9 +33,6 @@ use rustryx::components::overlay::{
 };
 use rustryx::components::status::{Badge, BadgeVariant};
 use rustryx::components::text::{Heading, HeadingLevel, Text, TextType};
-use rustryx::primitives::{control_focus, is_focus_visible};
-use rustryx::theme::current;
-use web_time::Instant;
 
 use crate::{Handle, LamAsm, page_header};
 
@@ -181,8 +179,13 @@ pub(crate) fn dialogs(
                 .on_click(move |_, window, cx| run(window, cx))
                 .into_any_element()
         }
-        Tier::Hold => HoldButton::new("confirm-hold", format!("Hold to {verb}"), run.clone())
-            .into_any_element(),
+        Tier::Hold => {
+            let run = run.clone();
+            HoldButton::new("confirm-hold", format!("Hold to {verb}"))
+                .confirmed_message(format!("Confirmed: {verb}."))
+                .on_confirm(move |window, cx| run(window, cx))
+                .into_any_element()
+        }
     };
     let header_close = close.clone();
     Dialog::new("confirm", true)
@@ -216,146 +219,6 @@ pub(crate) fn dialogs(
                 ),
         )
         .into_any_element()
-}
-
-/// The hold state of a [`HoldButton`].
-#[derive(Default)]
-struct HoldState {
-    started: Option<Instant>,
-}
-
-/// A destructive button that acts only after it is held for 1.5 s (T3): pressed by the
-/// pointer, or with Space or Enter held. Its fill shows how long is left; letting go early
-/// does nothing.
-#[derive(IntoElement)]
-pub(crate) struct HoldButton {
-    id: ElementId,
-    label: SharedString,
-    hold: Duration,
-    on_confirm: Action,
-}
-
-impl HoldButton {
-    pub fn new(
-        id: impl Into<ElementId>,
-        label: impl Into<SharedString>,
-        on_confirm: Action,
-    ) -> Self {
-        HoldButton {
-            id: id.into(),
-            label: label.into(),
-            hold: Duration::from_millis(1500),
-            on_confirm,
-        }
-    }
-}
-
-impl RenderOnce for HoldButton {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = current(window, cx);
-        let t = theme.tokens();
-        let rem = window.rem_size();
-        let state = window.use_keyed_state(
-            ElementId::Name(format!("{}-hold", self.id).into()),
-            cx,
-            |_, _| HoldState::default(),
-        );
-        let now = cx.background_executor().now();
-        let started = state.read(cx).started;
-        let progress = started
-            .map(|s| now.saturating_duration_since(s).as_secs_f32() / self.hold.as_secs_f32())
-            .unwrap_or(0.)
-            .min(1.);
-        if started.is_some() {
-            if progress >= 1. {
-                state.update(cx, |s, _| s.started = None);
-                let fire = self.on_confirm.clone();
-                window.defer(cx, move |window, cx| fire(window, cx));
-            } else {
-                window.request_animation_frame();
-            }
-        }
-        let focus = control_focus(&self.id, window, cx);
-        let start = {
-            let state = state.clone();
-            move |window: &mut Window, cx: &mut App| {
-                let now = cx.background_executor().now();
-                state.update(cx, |s, _| {
-                    s.started.get_or_insert(now);
-                });
-                window.refresh();
-            }
-        };
-        let stop = {
-            let state = state.clone();
-            move |window: &mut Window, cx: &mut App| {
-                state.update(cx, |s, _| s.started = None);
-                window.refresh();
-            }
-        };
-        let (press, release, release_out) = (start.clone(), stop.clone(), stop.clone());
-        let (key_start, key_stop) = (start, stop);
-        let label = if started.is_some() {
-            SharedString::from("Keep holding…")
-        } else {
-            self.label.clone()
-        };
-        let mut el = div()
-            .id(self.id.clone())
-            .track_focus(&focus)
-            .relative()
-            .overflow_hidden()
-            .h(px(36.))
-            .px(t.spacing.s4)
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(t.radius.element)
-            .bg(t.color.error)
-            .text_color(t.color.on_error)
-            .text_size(t.text.label.size)
-            .font_weight(gpui::FontWeight::SEMIBOLD)
-            .cursor_pointer()
-            .role(Role::Button)
-            .aria_label(self.label.clone())
-            .aria_description("Press and hold for a second and a half")
-            .on_mouse_down(MouseButton::Left, move |_, window, cx| press(window, cx))
-            .on_mouse_up(MouseButton::Left, move |_, window, cx| release(window, cx))
-            .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
-                release_out(window, cx)
-            })
-            .on_key_down(move |event, window, cx| {
-                if matches!(event.keystroke.key.as_str(), "space" | "enter") {
-                    cx.stop_propagation();
-                    if !event.is_held {
-                        key_start(window, cx);
-                    }
-                }
-            })
-            .on_key_up(move |event, window, cx| {
-                if matches!(event.keystroke.key.as_str(), "space" | "enter") {
-                    key_stop(window, cx);
-                }
-            })
-            .child(
-                div()
-                    .absolute()
-                    .left_0()
-                    .top_0()
-                    .bottom_0()
-                    .w(relative(progress))
-                    .bg(gpui::black().opacity(0.28)),
-            )
-            .child(div().relative().child(label));
-        if is_focus_visible(&focus, window) {
-            el = el.child(rustryx::components::focus::focus_ring(
-                t,
-                t.radius.element.to_pixels(rem),
-                rem,
-            ));
-        }
-        el
-    }
 }
 
 /// A T1 action's toast: what was done, and Undo for 6 s.

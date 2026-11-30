@@ -17,10 +17,15 @@
 //! - **Accounts** (`safety`): LAM ASM's safety tiers (DESIGN.md section 7): an Undo toast,
 //!   a confirm, a typed (password) confirmation and a press-and-hold.
 //! - **AI Review** (`review`): a Markdown review with its export through `save_file`.
+//! - **Sign in** (`sign_in`): email and password as credential fields a browser fills on
+//!   the web, with Cloudflare Turnstile there; the device flow in the desktop app.
 //!
 //! The data is fake (`data`), generated from fixed seeds.
 
 pub mod data;
+/// The tray and the alerts, natively (`rustryx docs desktop`).
+#[cfg(not(target_family = "wasm"))]
+pub mod desktop;
 pub mod icons;
 
 mod console;
@@ -29,6 +34,7 @@ mod safety;
 mod scheduler;
 mod settings;
 mod shell;
+mod sign_in;
 mod stats;
 
 use gpui::{
@@ -297,6 +303,7 @@ pub const SCENES: &[(&str, &str)] = &[
     ("display", "/settings/display"),
     ("customize", "/settings/customize"),
     ("not-built", "/news"),
+    ("sign-in", "/sign-in"),
 ];
 
 /// The route a scene names: one of [`SCENES`], or a route itself (`/mt-stats/IC-Live`).
@@ -363,6 +370,7 @@ pub struct LamAsm {
     pub(crate) settings: settings::State,
     pub(crate) safety: safety::State,
     pub(crate) review: review::State,
+    pub(crate) sign_in: sign_in::State,
     _route: Subscription,
 }
 
@@ -380,6 +388,7 @@ impl LamAsm {
             settings: settings::State::new(),
             safety: safety::State::default(),
             review: review::State::default(),
+            sign_in: sign_in::State::default(),
             accounts,
             _route: cx.observe_global::<Router>(|this: &mut Self, cx| {
                 this.follow_route(cx);
@@ -419,7 +428,10 @@ impl Render for LamAsm {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let route = route::route(cx);
         let handle = LamAsm::handle(cx);
+        // Signed out: the sign-in pages, without the app's frame or its shortcuts.
+        let signed_out = route.segment(0) == Some("sign-in");
         let content = match app_of(&route).id {
+            _ if signed_out => sign_in::page(self, window, cx),
             "" => stats::home(self, window, cx),
             "mt-stats" => stats::page(self, &route, window, cx),
             "accounts" => safety::page(self, window, cx),
@@ -436,7 +448,11 @@ impl Render for LamAsm {
             "settings" => settings::page_save_bar(self, cx),
             _ => None,
         };
-        let shell = shell::shell(self, &route, content, window, cx);
+        let shell = if signed_out {
+            content
+        } else {
+            shell::shell(self, &route, content, window, cx)
+        };
         // The saved accent colors the whole app: the counterpart of LAM ASM's --accent.
         let accent = self.settings.saved.accent;
         let on_accent = if accent.prefers_dark_text() {
@@ -457,8 +473,13 @@ impl Render for LamAsm {
         let t = theme.tokens();
         // The page's own text: the body style in the primary color and the theme's font,
         // what a browser's `body` gives LAM ASM's React app.
+        let shortcuts = if signed_out {
+            Vec::new()
+        } else {
+            shell::shortcuts(&handle, self)
+        };
         rustryx::primitives::hotkeys(
-            shell::shortcuts(&handle, self),
+            shortcuts,
             div()
                 .size_full()
                 .bg(t.color.background_body)

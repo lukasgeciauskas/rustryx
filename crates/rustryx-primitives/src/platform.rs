@@ -6,7 +6,30 @@
 //! one the app was built for, and on the web the platform the browser runs on, so the
 //! same rules hold in both.
 
-use gpui::{App, Modifiers, MouseButton, OperatingSystem};
+use gpui::{App, Global, Modifiers, MouseButton, OperatingSystem, Window};
+
+/// An override of what [`dom_overlays_supported`] reports.
+struct DomOverlaySupport(Option<bool>);
+
+impl Global for DomOverlaySupport {}
+
+/// Whether the platform shows platform elements over the window (fork patches R45 and
+/// R46): credential fields as real DOM inputs a browser can fill, and DOM elements hosted
+/// at an element's box (Turnstile). True on the web, false natively, where an app takes
+/// another path; GPUI's test platform records them as the web shows them, so it says true
+/// there unless [`set_dom_overlays_supported`] says otherwise.
+pub fn dom_overlays_supported(window: &Window, cx: &App) -> bool {
+    cx.try_global::<DomOverlaySupport>()
+        .and_then(|support| support.0)
+        .unwrap_or_else(|| window.supports_dom_overlays())
+}
+
+/// Overrides what [`dom_overlays_supported`] reports: `Some(false)` makes a test or a
+/// headless run on GPUI's test platform take the native path (as a desktop app's pictures
+/// should), `Some(true)` the web's; `None` asks the platform again.
+pub fn set_dom_overlays_supported(supported: Option<bool>, cx: &mut App) {
+    cx.set_global(DomOverlaySupport(supported));
+}
 
 /// Upstream `isApplePlatform`: macOS or iOS (natively, or a browser on one). There
 /// `mod` in a shortcut is Cmd, shortcuts show Apple's modifier symbols, and a

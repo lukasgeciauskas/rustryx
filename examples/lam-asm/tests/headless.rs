@@ -19,12 +19,20 @@ fn turn() -> MutexGuard<'static, ()> {
     TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// The app at `scene`, 1400 by 900, settled.
+/// The app at `scene`, 1400 by 900, settled: the desktop app, with no DOM elements over the
+/// window.
 fn open(scene: &str) -> Headless {
+    open_on(scene, false)
+}
+
+/// The app at `scene`, as the web shows it (`web`: credential fields as real inputs and the
+/// bot check hosted over the canvas) or as the desktop app does.
+fn open_on(scene: &str, web: bool) -> Headless {
     let route = scene_route(scene).unwrap_or_else(|| panic!("no scene {scene}"));
     let mut h = Headless::new(assets());
     h.update(|cx| {
         init(cx);
+        rustryx::primitives::set_dom_overlays_supported(Some(web), cx);
         route::navigate(route, cx);
     });
     h.open(size(px(1400.), px(900.)), 1.0, |_, cx| LamAsm::view(cx))
@@ -373,4 +381,109 @@ fn ai_review_renders_markdown_and_offers_its_export() {
     h.settle(5);
     let route = route_of(&mut h);
     assert_eq!(route, Route::new("ai-review").href());
+}
+
+#[test]
+fn the_desktop_sign_in_offers_the_device_flow() {
+    let _turn = turn();
+    let mut h = open("sign-in");
+    assert!(shows(&mut h, "Your trading control center."));
+    assert!(
+        h.tree().find("Bot check").is_none(),
+        "no bot check on the desktop"
+    );
+    assert!(
+        h.tree().find("Sign in with the browser instead").is_some(),
+        "the device flow's way in"
+    );
+    h.click("Sign in with the browser instead").unwrap();
+    h.settle(5);
+    assert!(shows(&mut h, "KX7P-M2QD"), "the code to approve");
+    snapshot(&mut h, "flow-device-sign-in");
+    h.click("Use email and password instead").unwrap();
+    h.settle(5);
+    assert!(h.tree().find("Password").is_some());
+}
+
+#[test]
+fn signing_in_takes_the_accounts_password() {
+    let _turn = turn();
+    let mut h = open("sign-in");
+    // The label focuses its field, as a browser's label does.
+    h.click("Email").unwrap();
+    h.type_text("ada@example.com");
+    h.click("Password").unwrap();
+    h.type_text("wrong");
+    h.keys("enter");
+    h.settle(5);
+    assert!(shows(
+        &mut h,
+        "That email and password don't match. Try again."
+    ));
+    assert_eq!(route_of(&mut h), "/sign-in");
+    h.click("Password").unwrap();
+    h.keys("secondary-a");
+    h.type_text("lam-asm");
+    h.click("sign-in-submit").unwrap();
+    h.advance(0.5, 30.);
+    h.settle(5);
+    assert_eq!(route_of(&mut h), "/", "signed in: the app's home");
+    assert!(shows(&mut h, "Signed in as ada@example.com."));
+    // The palette signs out.
+    h.keys("/");
+    h.advance(0.5, 30.);
+    h.settle(5);
+    h.type_text("sign out");
+    h.advance(0.5, 30.);
+    h.settle(5);
+    h.keys("down");
+    h.keys("enter");
+    h.advance(0.5, 30.);
+    h.settle(5);
+    assert_eq!(route_of(&mut h), "/sign-in");
+}
+
+#[test]
+fn the_web_sign_in_has_a_bot_check_and_needs_its_token() {
+    let _turn = turn();
+    let mut h = open_on("sign-in", true);
+    assert!(h.tree().find("Bot check").is_some(), "Turnstile's host");
+    assert!(
+        h.tree().find("Sign in with the browser instead").is_none(),
+        "no device flow on the web"
+    );
+    h.click("Email").unwrap();
+    h.type_text("ada@example.com");
+    h.click("Password").unwrap();
+    h.type_text("lam-asm");
+    h.click("sign-in-submit").unwrap();
+    h.settle(5);
+    assert_eq!(
+        route_of(&mut h),
+        "/sign-in",
+        "no token from the bot check (nothing loads here): the button stays disabled"
+    );
+    snapshot(&mut h, "flow-web-sign-in");
+}
+
+#[test]
+fn the_hold_button_tells_screen_readers_what_to_do() {
+    let _turn = turn();
+    let mut h = open("accounts");
+    h.click("Close all trades").unwrap();
+    h.advance(0.5, 30.);
+    h.settle(5);
+    let tree = h.tree();
+    let hold = tree
+        .nodes
+        .iter()
+        .find(|n| n.name.as_deref() == Some("Hold to close all trades"))
+        .expect("the hold button");
+    assert!(
+        hold.description
+            .as_deref()
+            .is_some_and(|d| d.starts_with("Press and hold for 1.5 seconds")),
+        "{:?}",
+        hold.description
+    );
 }

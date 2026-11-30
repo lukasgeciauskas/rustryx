@@ -55,13 +55,15 @@ pub type Assets<A = ()> = rustryx_icons::IconAssets<A>;
 /// Sets up Rustryx: core's default theme in system mode, the system's accessibility
 /// settings (Reduce Motion, the contrast preference, forced colors and reduced
 /// transparency, read now and followed as they change:
-/// [`rustryx_primitives::system`]), Tab/Shift+Tab focus traversal, and the editing keys
-/// of text fields. Call once, before opening windows.
+/// [`rustryx_primitives::system`]), Tab/Shift+Tab focus traversal, the editing keys
+/// of text fields, and the Toast that shows an app alert in a window when it gets no desktop
+/// notification ([`rustryx_primitives::notify`]). Call once, before opening windows.
 pub fn init(cx: &mut gpui::App) {
     rustryx_primitives::system::init(cx);
     rustryx_theme::init(cx);
     rustryx_primitives::focus::init(cx);
     rustryx_primitives::editing::init(cx);
+    rustryx_components::overlay::init_alert_toasts(cx);
     #[cfg(feature = "richtext")]
     rustryx_richtext::init(cx);
 }
