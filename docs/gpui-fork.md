@@ -86,6 +86,8 @@ Each patch lands before the components that need it.
 | R44 | Screen readers on the web (**landed**, `66deab3`, one commit with R44-R46) | gpui_web mirrors GPUI's AccessKit tree into a hidden DOM subtree laid over the canvas (`#gpui-a11y`): an element per node with its ARIA role, name, description, states (expanded, selected, checked or pressed, disabled, current, invalid, required, read-only, busy, modal, popup, sort, level, set and table places), value (`aria-valuenow` and its range, a field's text, never a password's), relations (`aria-controls`, `-labelledby`, `-describedby`, `-activedescendant`, `-owns`, `-errormessage`), live region (`aria-live`, `aria-atomic`) and text, at the node's bounds, rewritten only where a node changed. The browser's focus follows GPUI's: the mirrored element of the focused node (the container of an active descendant keeps it, pointing with `aria-activedescendant`), or, in a text field, the IME textarea described as that field and placed over it. A screen reader's focus and clicks come back as AccessKit's `Focus` and `Click`; keys pressed on a mirrored element reach GPUI as from the textarea. GPUI now builds its tree on the web, and the focused node names its active descendant | LAM ASM's hosted web app (its DESIGN.md requires WCAG 2.2 AA; M25 stage 3) |
 | R45 | Password autofill on the web (**landed**, `66deab3`, one commit with R44-R46) | `CredentialField` (`CredentialPurpose`: `Username`, `EmailUsername`, `Email`, `CurrentPassword`, `NewPassword`, `OneTimeCode`), reported each frame with `Window::paint_credential_field`: on the web a real `<input>` with `type`, `autocomplete` and `name` in a `<form>` per form name, transparent over the GPUI field, so browsers and password managers fill it, offer to save it and generate passwords. The GPUI field stays the editor: keys typed in the input reach its text input, its text and selection are written to the input, and what the input changes on its own (autofill, a paste, a soft keyboard, an IME) comes back through `on_input`; focus goes both ways; a form leaves the page with its last field. Natively it does nothing | LAM ASM's sign-in, sign-up and password change (M25 stage 3) |
 | R46 | A DOM element at an element's bounds (**landed**, `66deab3`, one commit with R44-R46) | `dom_host(name)`, a styled box without children: on the web the DOM element registered with `gpui_web::dom_host::register(name, element)` shows at its bounds, moved and clipped with it, cut away (`clip-path`) wherever the frame paints over it after it (a popover, a dialog's backdrop), hidden but kept in the page while the box isn't painted; focus both ways (`track_focus`), Tab and Shift-Tab in it to GPUI, the wheel over it to GPUI's scrollers, and in the accessibility tree under the box's node (`aria-owns`). `Window::supports_dom_overlays` says where it works; elsewhere the box draws only its style | Cloudflare Turnstile on LAM ASM's sign-in, the browser's colour picker (M25 stage 3) |
+| R47 | A system tray icon (**landed**, `b2f0ad8`, one commit with R48) | `App::set_tray_icon(TrayIcon)`: a picture (`TrayIconImage`, straight RGBA or a decoded PNG, ICO or other image file), a tooltip and a menu of `TrayMenuItem`s (actions with an id, enabled or greyed, with or without a check mark; separators; submenus); setting it again changes only what changed (the status colour, say), as does `update_tray_icon`; `remove_tray_icon`, `tray_icon_supported`. `App::on_tray_event` hears `TrayEvent::Click`, `DoubleClick` and `MenuItem(id)` on the main thread. Windows: `Shell_NotifyIconW` (version 4) from a hidden window of its own, the menu a `TrackPopupMenuEx` on right click or the menu key, re-added after Explorer restarts and retried while the taskbar isn't up yet at sign-in. macOS: an `NSStatusItem` (right click or Control-click opens its menu). Linux: a StatusNotifierItem with a `com.canonical.dbusmenu` menu over zbus, registered with the desktop's watcher (nothing without a session bus; it waits for a watcher). The web has none. While an icon shows, `QuitMode::Default` keeps the app running with no window (hide to tray); quitting removes the icon | LAM ASM's Windows app: its green, amber or red tray icon and tooltip, the menu (Open LAM ASM, Open dashboard, Close the window), a click that opens the window, the window closing to the tray (M25) |
+| R48 | Desktop notifications (**landed**, `b2f0ad8`, one commit with R47) | On Zed's system notifications (Windows toasts, macOS `UNUserNotificationCenter`, Linux's `org.freedesktop.Notifications` through notify-rust's zbus): `App::show_notification(title, body, actions, on_response)` gives each notification a tag of its own and calls its callback once with the click (`None` for the body, else the action's id); other responses reach `on_system_notification_response`. `App::request_notification_permission()` resolves to `NotificationPermission` (`Granted`, `Denied`, `Unsupported`): macOS asks once; the browser asks with `Notification.requestPermission`; Windows reads the app's toast setting; Linux looks for a notification server. Windows: a toast carries its tag in its launch and action arguments, and `gpui_windows::register_notification_activation` (re-exported by `gpui_platform`) registers an unpackaged app's COM activator as the Windows App SDK does, so a toast clicked in the notification center or after the app quit reaches it (Windows starts the app with `--gpui-notification-activated`). Linux replaces and dismisses a tag's notification by its server id. The web: the Notification API (no action buttons on a page's notifications) | LAM ASM's alerts: an account that stopped reporting, the connector down or offline, a licence running out, an update; a click opens the window (M25) |
 
 ### How each patch works
 
@@ -972,3 +974,120 @@ Each patch lands before the components that need it.
     credential inputs in the form over the fields, named once; typing, autofill and focus;
     the form leaving and coming back; the colour picker at its box, scrolled, clipped,
     covered and uncovered, focused both ways, hidden and kept, under its node.
+- **R47 (the system tray) and R48 (desktop notifications), as built (M25; `b2f0ad8`):**
+  - GPUI (`crates/gpui`):
+    - `tray.rs` (new): `TrayIcon`, `TrayIconImage` (`from_rgba`, `from_bytes` through the
+      `image` crate, `resized` with premultiplied alpha so edges keep no dark fringe, `to_png`),
+      `TrayMenuItem` (`action`, `separator`, `submenu`, `enabled`, `checked`) and `TrayEvent`.
+    - `Platform` gains `tray_icon_supported`, `set_tray_icon(Option<&TrayIcon>)`,
+      `on_tray_event` and `request_notification_permission`, with defaults for platforms without
+      them (no tray: showing an icon fails; permission `Unsupported`).
+    - `App`: `set_tray_icon` (an unchanged icon reaches no platform), `update_tray_icon`,
+      `remove_tray_icon`, `tray_icon`, `tray_icon_supported`, `on_tray_event` (called inside
+      `App::update`, so effects flush). `QuitMode::Default` no longer quits on the last window's
+      close while a tray icon shows; `shutdown` removes the icon. For R48 a
+      `SystemNotificationRouter` owns the platform's response callback (installed once): a
+      response goes to its notification's `show_notification` callback (the last 100 are kept,
+      a dismissal drops one) or else to `on_system_notification_response`'s handler, which
+      replaces the previous one as before. Tags are `gpui-notification-<uuid>`, so a toast left
+      from an earlier run is never replaced by a new one.
+    - The test platform records the tray (`TestAppContext::tray_icon`, `tray_icon_history`,
+      `simulate_tray_event`, `set_tray_supported`), quit requests (`quit_requests`) and
+      permission requests (`set_notification_permission`, `notification_permission_requests`).
+    - Example: `astryx_tray` (LAM ASM's icon drawn in code, its three states from the menu,
+      Notifications as a check item, a notification whose click opens the window, close to the
+      tray, Quit).
+  - Windows (`gpui_windows`; the `windows` crate's `Win32_UI_Notifications` feature):
+    - `tray.rs` (new): a hidden top-level window (`WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`, never
+      shown; top-level, as only those hear Explorer's `TaskbarCreated` broadcast, let through for
+      an elevated app with `ChangeWindowMessageFilterEx`) owns the icon: `NIM_ADD` then
+      `NIM_SETVERSION` 4, `NIM_MODIFY` for changes, `NIM_DELETE` when removed and after the
+      message loop ends. While the taskbar takes no icon (an app started at sign-in) it retries
+      every 2 s for a minute, then on `TaskbarCreated`. The picture becomes an `HICON`
+      (`CreateIcon`, 32-bit BGRA with a 1-bit transparency mask) at the taskbar's small icon
+      size for the system DPI (`GetSystemMetricsForDpi(SM_CXSMICON)`). Version 4's messages:
+      `NIN_SELECT` and `NIN_KEYSELECT` are clicks, `WM_LBUTTONDBLCLK` a double click (the
+      `NIN_SELECT` its second press ends with is dropped), `WM_CONTEXTMENU` opens the menu
+      (`CreatePopupMenu` from the description, ampersands doubled, `SetForegroundWindow`, then
+      `TrackPopupMenuEx` with `TPM_RETURNCMD` at the icon's anchor, then `WM_NULL` as KB135788
+      asks). The window procedure only queues events; a foreground task calls the app.
+    - `system_notifications.rs`: each toast's `launch` and each action's `arguments` hold
+      `gpui-tag=<tag>&gpui-action=<id>` (percent-encoded). `register_notification_activation`
+      (with `unregister_notification_activation`, `notification_activator_clsid` and
+      `NOTIFICATION_ACTIVATED_ARGUMENT`, exported and re-exported by `gpui_platform`) writes,
+      for the current user, `Software\Classes\AppUserModelId\<identifier>` (`DisplayName`,
+      `IconUri`, `CustomActivator`) and `Software\Classes\CLSID\{clsid}\LocalServer32`
+      (`"<exe>" --gpui-notification-activated`), as the Windows App SDK registers unpackaged apps;
+      the CLSID is the UUID (version 5) of the identifier. When the app's identity names that
+      activator, `App::set_app_identity` registers its class object
+      (`CoRegisterClassObject`, `INotificationActivationCallback`), and clicks come only through
+      it (the toast's `Activated` event would report popup clicks twice); otherwise through
+      `Activated`, as before. Permission: the notifier's `Setting()`; an unpackaged app has no
+      setting before its first toast (`Setting()` fails with `0x80070490`, found here), and then
+      Settings' switches decide (`PushNotifications\ToastEnabled` and
+      `Notifications\Settings\<identifier>\Enabled`, off when 0).
+    - What an unpackaged Windows app must do: call `App::set_app_identity` early (it registers the
+      name and the process's AppUserModelID; without it Windows shows no toast); for clicks in the
+      notification center or after it quit, call `register_notification_activation` (an
+      installer can, or the app at each start) and register its response handler at start-up, and
+      expect to be started with `--gpui-notification-activated` (COM adds `-Embedding`). A
+      packaged (MSIX) app declares its activator in its manifest instead.
+  - macOS (`gpui_macos`; `objc2-app-kit`'s `NSStatusBar`, `NSStatusBarButton` and
+    `NSStatusItem` features): `tray.rs` (new) keeps an `NSStatusItem` with a `TrayTarget`
+    (`define_class!`, main thread only) as its button's target, acting on left and right mouse up:
+    a click, its second click a double click (`clickCount`), a right click or Control-click
+    attaches the menu, `performClick:`s the button and detaches it, so later clicks reach the
+    button. The picture goes in as a PNG (`NSImage initWithData:`) 18 points high; the menu has
+    `autoenablesItems` off and tags its actions. `request_permission` asks
+    `requestAuthorizationWithOptions:` off the main thread and returns `Unsupported` outside a
+    bundle (where UserNotifications aborts).
+  - Linux (`gpui_linux`, which now depends on `zbus` 5 directly, `async-io`, already in the tree
+    through notify-rust, ashpd and accesskit_unix; the lockfile gains no package): `linux/tray.rs`
+    (new) serves `org.kde.StatusNotifierItem` at `/StatusNotifierItem` (`IconPixmap` as ARGB32
+    in network order, `ToolTip` with the app's name and the tooltip, `Menu` at `/MenuBar`,
+    `Activate` a click) and `com.canonical.dbusmenu` version 3 at `/MenuBar` (ids in a
+    depth-first order, `label` with underscores doubled, `enabled`, `toggle-type` and
+    `toggle-state`, `type` `separator`, `children-display`; `clicked` events on enabled items
+    are choices) under `org.kde.StatusNotifierItem-<pid>-<n>`, registers it with
+    `org.kde.StatusNotifierWatcher` and again whenever a watcher takes that name, and announces
+    changes (`NewIcon`, `NewToolTip`, `NewTitle`, `LayoutUpdated`). Removing it drops the
+    connection and its name. Notifications keep each tag's server id: a notification with the
+    same tag replaces it (`replaces_id`), and dismissing calls `CloseNotification`;
+    permission is whether `GetServerInformation` answers. StatusNotifierItem has no double
+    click.
+  - The web (`gpui_web`; `web-sys`'s `Notification`, `NotificationOptions` and
+    `NotificationPermission` features; separate functions in `platform.rs`): `notifications.rs`
+    shows a page notification with the tag as its `tag` (the browser replaces it), asking
+    permission first when it was never given, and a click focuses the page, closes it and reports
+    a body click; a page's notifications carry no action buttons. `notification_map.rs` (tested
+    natively) maps the permission answers and keeps one notification a tag, by key, so a replaced
+    one's late `close` leaves its successor. No tray.
+  - Limits:
+    - No test added an icon to the real notification area or menu bar, showed a toast or used a
+      session bus's watcher: they would show on the owner's screen. The pieces were tested apart
+      (below); the example is for a desktop session.
+    - Linux shows the icon only where a StatusNotifierItem host runs (GNOME needs its
+      AppIndicator extension); XEmbed trays are not supported.
+    - macOS: an app that lives in the menu bar may want `ActivationPolicy::Accessory` (no Dock
+      icon); `QuitMode::Default` is already explicit there.
+    - The browser's `multithreaded` build was not checked (it needs nightly for `wasm_thread`);
+      the single-threaded one was, and the code is the same in both. Not run in a browser.
+  - Tests: `tray::tests` (pixel checks, PNG round trip, scaling without fringes, menu builders);
+    `tray_tests` (`a_tray_icon_is_shown_changed_and_removed`,
+    `clicks_and_menu_choices_reach_the_handler`, `an_app_in_the_tray_keeps_running_without_windows`,
+    `quitting_removes_the_tray_icon`, `without_a_tray_no_icon_is_kept`); `notification_tests`
+    (`a_notification_reports_its_click_to_its_own_callback`,
+    `dismissed_and_old_notifications_lose_their_callbacks`,
+    `permission_is_asked_of_the_platform`), with Zed's notification tests still passing;
+    `gpui_windows`: `tray::tests` (the icon's size, 32-bit colour and mask; the menu's labels,
+    commands, states and submenu; the shell's messages to clicks and the menu; the tooltip cut at a
+    character in 128 units; the hidden window hearing the shell's messages) and
+    `system_notifications::tests` (arguments round trip, the toast's XML, the activator COM
+    creates reporting a click and refusing aggregation, the registration's keys and values in a
+    scratch registry key, the settings' switches, an unpackaged app's permission);
+    `gpui_macos`: `tray::tests` (clicks, the menu on the main thread; type-checked on Windows,
+    not run here: they run on a Mac); `gpui_linux`: `tray::tests` (ARGB order, the layout and properties, clicks,
+    and both objects over a peer-to-peer D-Bus connection on loopback TCP: `GetLayout`'s
+    `u(ia{sv}av)`, `IconPixmap`'s `a(iiay)`, `Event` and `Activate`), and
+    `system_notifications::tests::notification_ids_follow_their_tags`; `gpui_web`:
+    `notification_map::tests`.
