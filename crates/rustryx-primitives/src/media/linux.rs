@@ -8,6 +8,7 @@
 //! stream buffers, and `pause` then `ended` at the end (a looping source starts over
 //! instead).
 
+use std::cell::Cell;
 use std::ops::Range;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -69,6 +70,10 @@ pub struct GstreamerBackend {
     seeking: bool,
     /// The position a seek asked for, reported until it lands.
     seek_target: Option<f64>,
+    /// HTML's official playback position: what `current_time` reports while paused (a
+    /// finished seek's target, or where `pause` stopped), refreshed from the pipeline while
+    /// playing. A position query racing a paused seek's preroll can answer 0 or nothing.
+    official: Cell<f64>,
     /// Buffering below 100% while playing.
     buffering: bool,
     rate: f64,
@@ -98,6 +103,7 @@ impl GstreamerBackend {
             looping: false,
             seeking: false,
             seek_target: None,
+            official: Cell::new(0.),
             buffering: false,
             rate: 1.,
             volume: 1.,
@@ -293,7 +299,9 @@ impl GstreamerBackend {
                         }
                     } else if self.seeking {
                         self.seeking = false;
-                        self.seek_target = None;
+                        if let Some(target) = self.seek_target.take() {
+                            self.official.set(target);
+                        }
                         self.pending
                             .extend([MediaEventKind::TimeUpdate, MediaEventKind::Seeked]);
                         if !self.paused {
@@ -414,6 +422,7 @@ impl MediaBackend for GstreamerBackend {
         self.ended = false;
         self.seeking = false;
         self.seek_target = None;
+        self.official.set(0.);
         self.buffering = false;
         self.rate = 1.;
         self.duration = f64::NAN;
@@ -492,6 +501,9 @@ impl MediaBackend for GstreamerBackend {
             return;
         }
         if !self.paused {
+            if let Some(position) = self.position() {
+                self.official.set(position);
+            }
             self.paused = true;
             let _ = pipeline.set_state(gst::State::Paused);
             self.pending
@@ -514,7 +526,16 @@ impl MediaBackend for GstreamerBackend {
         if self.ended && self.duration.is_finite() {
             return self.duration;
         }
-        self.position().unwrap_or(0.)
+        if self.paused {
+            return self.official.get();
+        }
+        match self.position() {
+            Some(position) => {
+                self.official.set(position);
+                position
+            }
+            None => self.official.get(),
+        }
     }
 
     fn set_current_time(&mut self, time: f64) {
