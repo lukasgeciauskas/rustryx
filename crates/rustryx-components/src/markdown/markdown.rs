@@ -1363,16 +1363,22 @@ impl RenderOnce for HeadingLinksRow {
         let t = theme.tokens();
         let rem = window.rem_size();
         let i18n = rustryx_i18n::current(app);
+        // When the last copy succeeded and when the last write failed (upstream
+        // useClipboardCopy's `isCopied` and `isFailed`).
         let copied_at = window.use_keyed_state(
             ElementId::Name(format!("{}-copied", self.id).into()),
             app,
-            |_, _| None::<web_time::Instant>,
+            |_, _| (None::<web_time::Instant>, None::<web_time::Instant>),
         );
         let now = app.background_executor().now();
-        let copied = copied_at
-            .read(app)
-            .is_some_and(|at| now.duration_since(at) < COPY_FEEDBACK);
-        if copied {
+        let recent = |at: Option<web_time::Instant>| {
+            at.is_some_and(|at| now.duration_since(at) < COPY_FEEDBACK)
+        };
+        let (copied, failed) = {
+            let (copied, failed) = *copied_at.read(app);
+            (recent(copied), recent(failed))
+        };
+        if copied || failed {
             // Back to the copy label once the feedback ends.
             let entity = window.current_view();
             app.spawn(async move |cx| {
@@ -1381,8 +1387,12 @@ impl RenderOnce for HeadingLinksRow {
             })
             .detach();
         }
-        let name = if copied {
-            i18n.t("@astryx.markdownHeadingLinks.copied")
+        let copied_label = i18n.t("@astryx.markdownHeadingLinks.copied");
+        let failed_label = i18n.t("@astryx.markdownHeadingLinks.copyFailed");
+        let name = if failed {
+            failed_label.clone()
+        } else if copied {
+            copied_label.clone()
         } else {
             let heading = if self.label.is_empty() {
                 &self.heading_id
@@ -1394,7 +1404,11 @@ impl RenderOnce for HeadingLinksRow {
                 &[("heading", heading.to_string().into())],
             )
         };
-        let glyph = if copied {
+        let glyph = if failed {
+            Icon::new(IconSource::Named("close".into()))
+                .size(IconSize::Sm)
+                .into_any_element()
+        } else if copied {
             Icon::new(IconSource::Named("check".into()))
                 .size(IconSize::Sm)
                 .into_any_element()
@@ -1420,14 +1434,48 @@ impl RenderOnce for HeadingLinksRow {
             .icon_only(true)
             .icon(glyph)
             .when(coarse, |b| b.w(px(COARSE_TARGET)).h(px(COARSE_TARGET)))
-            .on_click(move |event, _, cx| {
+            .on_click(move |event, window, cx| {
                 // An unmodified primary activation only.
                 if event.modifiers().modified() {
                     return;
                 }
-                cx.write_to_clipboard(gpui::ClipboardItem::new_string(permalink.to_string()));
-                let now = cx.background_executor().now();
-                copied_at.update(cx, |at, _| *at = Some(now));
+                // The write reports its outcome (fork patch R40): a success is announced
+                // politely, a failure assertively, and shows the cross for as long.
+                let write = cx.write_to_clipboard_async(gpui::ClipboardItem::new_string(
+                    permalink.to_string(),
+                ));
+                let (copied_at, copied_label, failed_label) = (
+                    copied_at.clone(),
+                    copied_label.clone(),
+                    failed_label.clone(),
+                );
+                window
+                    .spawn(cx, async move |cx| {
+                        let ok = write.await.is_ok();
+                        cx.update(|window, cx| {
+                            let now = cx.background_executor().now();
+                            if ok {
+                                copied_at.update(cx, |at, _| *at = (Some(now), None));
+                                rustryx_primitives::announce(
+                                    copied_label,
+                                    rustryx_primitives::Politeness::Polite,
+                                    window,
+                                    cx,
+                                );
+                            } else {
+                                copied_at.update(cx, |at, _| at.1 = Some(now));
+                                rustryx_primitives::announce(
+                                    failed_label,
+                                    rustryx_primitives::Politeness::Assertive,
+                                    window,
+                                    cx,
+                                );
+                            }
+                            window.refresh();
+                        })
+                        .ok();
+                    })
+                    .detach();
             });
         reveal
             .container(Default::default())

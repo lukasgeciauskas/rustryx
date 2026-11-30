@@ -227,16 +227,25 @@ fn copy_button(
 ) -> AnyElement {
     let i18n = rustryx_i18n::current(cx);
     let button_id = ElementId::NamedInteger(format!("{id}-copy").into(), index as u64);
+    // When the last copy succeeded and when the last write failed (upstream
+    // useClipboardCopy's `isCopied` and `isFailed`).
     let copied_at = window.use_keyed_state(
         ElementId::NamedInteger(format!("{id}-copied").into(), index as u64),
         cx,
-        |_, _| None::<Instant>,
+        |_, _| (None::<Instant>, None::<Instant>),
     );
     let now = cx.background_executor().now();
-    let copied = copied_at
-        .read(cx)
-        .is_some_and(|at| now.saturating_duration_since(at) < COPY_FEEDBACK);
-    let (icon, tooltip, label) = if copied {
+    let recent = |at: Option<Instant>| {
+        at.is_some_and(|at| now.saturating_duration_since(at) < COPY_FEEDBACK)
+    };
+    let (copied, failed) = {
+        let (copied, failed) = *copied_at.read(cx);
+        (recent(copied), recent(failed))
+    };
+    let (icon, tooltip, label) = if failed {
+        let failed = i18n.t("@astryx.timestamp.copyFailed");
+        ("close", failed.clone(), failed)
+    } else if copied {
         let copied = i18n.t("@astryx.timestamp.copied");
         ("check", copied.clone(), copied)
     } else {
@@ -250,11 +259,12 @@ fn copy_button(
         )
     };
     let announcement = i18n.t("@astryx.timestamp.copied");
+    let failure = i18n.t("@astryx.timestamp.copyFailed");
     // The theme's `timestamp-copy` slot over the row's own icon; a hidden glyph keeps the
     // button, its size and its name.
     let glyph: gpui::AnyElement = match crate::icon::component_slot_icon(
         crate::icon::TIMESTAMP_COPY,
-        if copied { "copied" } else { "idle" },
+        if copied && !failed { "copied" } else { "idle" },
         crate::icon::ResolvedComponentIcon::new(icon).size(IconSize::Sm),
         cx,
     ) {
@@ -267,19 +277,110 @@ fn copy_button(
         .tooltip(tooltip)
         .tooltip_in_name()
         .on_click(move |_, window, cx| {
-            cx.write_to_clipboard(ClipboardItem::new_string(value.to_string()));
-            let now = cx.background_executor().now();
-            copied_at.update(cx, |at, _| *at = Some(now));
-            announce(announcement.clone(), Politeness::Polite, window, cx);
-            // Back to the copy icon once the feedback ends.
-            let timer = cx.background_executor().timer(COPY_FEEDBACK);
+            // The write reports its outcome (fork patch R40): a failure leaves the copied
+            // state as it was and shows the cross for as long, announced assertively.
+            let write = cx.write_to_clipboard_async(ClipboardItem::new_string(value.to_string()));
+            let (copied_at, announcement, failure) =
+                (copied_at.clone(), announcement.clone(), failure.clone());
             window
                 .spawn(cx, async move |cx| {
-                    timer.await;
-                    cx.update(|window, _| window.refresh()).ok();
+                    let ok = write.await.is_ok();
+                    let timer = cx.update(|window, cx| {
+                        let now = cx.background_executor().now();
+                        if ok {
+                            copied_at.update(cx, |at, _| *at = (Some(now), None));
+                            announce(announcement, Politeness::Polite, window, cx);
+                        } else {
+                            copied_at.update(cx, |at, _| at.1 = Some(now));
+                            announce(failure, Politeness::Assertive, window, cx);
+                        }
+                        window.refresh();
+                        // Back to the copy icon once the feedback ends.
+                        cx.background_executor().timer(COPY_FEEDBACK)
+                    });
+                    if let Ok(timer) = timer {
+                        timer.await;
+                        cx.update(|window, _| window.refresh()).ok();
+                    }
                 })
                 .detach();
-            window.refresh();
         })
         .into_any_element()
+}
+
+#[cfg(test)]
+mod copy_tests {
+    use gpui::{
+        Context, InteractiveElement as _, IntoElement, Modifiers, Render, TestAppContext,
+        VisualTestContext, Window, div,
+    };
+
+    use super::*;
+
+    struct Host;
+
+    impl Render for Host {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .child(
+                    div()
+                        .absolute()
+                        .debug_selector(|| "wrap".into())
+                        .child(copy_button(
+                            &ElementId::Name("ts".into()),
+                            0,
+                            "2026-11-30".into(),
+                            window,
+                            cx,
+                        )),
+                )
+        }
+    }
+
+    /// The copy button's accessible name.
+    fn name(cx: &mut VisualTestContext) -> Option<String> {
+        cx.activate_accessibility();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        let tree = cx
+            .accessibility_tree()
+            .expect("a screen reader is attached");
+        tree.nodes
+            .iter()
+            .find(|(_, node)| node.role() == gpui::accesskit::Role::Button)
+            .and_then(|(_, node)| node.label().map(str::to_string))
+    }
+
+    fn click(cx: &mut VisualTestContext) {
+        let at = cx.debug_bounds("wrap").expect("the button").center();
+        cx.simulate_click(at, Modifiers::none());
+        cx.run_until_parked();
+    }
+
+    // Upstream's CopyButton (useClipboardCopy): a write the platform refuses (fork patch
+    // R40) names the button with the failure, as long as a copy would show its check;
+    // the next write that succeeds is a copy.
+    #[gpui::test]
+    fn a_refused_write_names_the_failure_and_a_later_one_copies(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            rustryx_theme::init(cx);
+            rustryx_primitives::focus::init(cx);
+        });
+        let (_, cx) = cx.add_window_view(|_, _| Host);
+        cx.run_until_parked();
+        let t = |key: &str, cx: &mut VisualTestContext| {
+            cx.update(|_, cx| rustryx_i18n::current(cx).t(key).to_string())
+        };
+        cx.set_clipboard_write_error(Some(gpui::ClipboardWriteError::Failed("busy".into())));
+        click(cx);
+        assert_eq!(name(cx), Some(t("@astryx.timestamp.copyFailed", cx)));
+        cx.set_clipboard_write_error(None);
+        cx.executor().advance_clock(COPY_FEEDBACK);
+        cx.run_until_parked();
+        click(cx);
+        assert_eq!(name(cx), Some(t("@astryx.timestamp.copied", cx)));
+        let held = cx.update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()));
+        assert_eq!(held.as_deref(), Some("2026-11-30"));
+    }
 }

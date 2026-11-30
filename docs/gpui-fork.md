@@ -57,7 +57,7 @@ Each patch lands before the components that need it.
 | R15 | Named nodes and `aria-controls` (**landed**, `52f7859`) | `aria_id(name)` names an element's node as an HTML `id` does; `aria_controls(names)` points at named nodes. Both are collected per frame and resolved when the tree is finished, so a relation may name a node that comes later; unknown names are skipped | A tree table's expanders and row expansion's toggles (M7) |
 | R16 | Native pickers (**landed**, `b39b0e1`; macOS `769561f`; Linux `a6792c9`) | `Window::show_native_picker(NativePickerRequest)` opens the platform's date, time or date-and-time picker below an anchor (Windows, macOS, the web; Linux with GTK 4 behind the `gtk-pickers` feature, below the anchor on X11 and a dialog the compositor places on Wayland) and answers `Picked` (an ISO value), `Cleared` or `Dismissed` through a channel; `native_picker_supported(kind)` says whether one exists | The native surfaces of DateInput, TimeInput and DateTimeInput (M8) |
 | R17 | Scroll chaining, overscroll containment and scrollbars (**landed**, `1aea36f`) | A scroll moves the innermost element that can take it and chains to its ancestor at an edge; `overscroll_contain` keeps it there; every scrolling `div` draws scrollbars (drag the thumb, press the track to page), auto-hiding where the platform does; `scrollbar_thin`, `scrollbar_none` and `scrollbar_color` follow CSS | ScrollableArea and the scrolling parts of Layout, the navs and AppShell (M9, AST-025 FR14 and FR15); every scroll region already ported |
-| R18 | Sticky positioning (**landed**, `5bf80b6`) | `sticky_top`, `sticky_bottom`, `sticky_left` and `sticky_right` follow CSS `position: sticky`: an element stays at its offset from its scrollport's edge while scrolling would carry it past, never leaving its parent; a sticky element draws and takes the pointer above its siblings | AppShell's `auto` header and side region (M9, AppShell FR6); later sticky table headers and columns |
+| R18 | Sticky positioning (**landed**, `5bf80b6`; containment `769fb8b`; a scroller's own box as the scrollport `06fdada`, `1e46b5a`) | `sticky_top`, `sticky_bottom`, `sticky_left` and `sticky_right` follow CSS `position: sticky`: an element stays at its offset from its scrollport's edge while scrolling would carry it past, never leaving its parent; a sticky element draws and takes the pointer above its siblings. `sticky_containment(StickyContainment::WhenScrollable)` makes a clip its sticky descendants' scrollport only while its content overflows: while it fits it still clips, as `overflow: clip`, and they stick to the scroller outside it | AppShell's `auto` header and side region (M9, AppShell FR6); later sticky table headers and columns; ScrollableArea's `stickyContainment` (`whenScrollable` by default, FR6) |
 | R19 | Layout glides (**landed**, `3112acc`) | `layout_glide(LayoutGlide)` makes a `div` an area: when a change is reported through its `armed` flag, every `div` inside it whose place relative to its parent changed (and that is visible before or after) glides from where it was drawn to its new place on the area's duration and curve; a child that keeps its place rides its parent, a change mid-glide adds to the glide, absolute and stuck sticky elements jump, hit testing follows; an optional cross-fade replaces the travel | `useAnimatedLayout` and every adopter (M11, AST-105 FR3) |
 | R20 | Inert subtrees (**landed**, `c82ed93`) | `inert(bool)` on any interactive element, as HTML's `inert`: the subtree leaves the tab order, is never the pointer's target (the pointer reaches what is beneath) and leaves the accessibility tree | Content an animated layout holds while it conceals; a collapsing or collapsed LayoutPanel (AR2); MobileNav's slide-out (M11) |
 | R21 | Touchscreens on Windows (**landed**, `8239090`) | A finger on a Windows touchscreen arrives as a `TouchEvent` (as on the web) instead of made-up mouse messages, so GPUI's touch recognizer makes taps clicks and pans scrolls, and touch drags and long presses can be claimed; pens, touchpads and mice keep the default handling | The gesture layer (M11 stage 3) on native Windows |
@@ -77,6 +77,9 @@ Each patch lands before the components that need it.
 | R35 | Backdrop filters as Chromium draws them (**landed**, `3922124`) | A backdrop blur mirrors the region's pixels beyond its edges, as Chromium's `SkTileMode::kMirror` does; a blur above 4 device pixels halves its copy until its standard deviation is at most 4, blurs that and draws it back with linear filtering, as Skia does; `backdrop_brightness`, `backdrop_contrast` and `backdrop_saturate` (CSS `brightness()`, `contrast()`, `saturate()`) recolor the blurred backdrop, with or without a blur; DirectX, Metal and wgpu | The lab TabBar's `blur(16px) saturate(180%)` and theme-edit's `blur(14px) saturate(1.4)`; large frosted surfaces on software renderers (M16) |
 | R36 | Hover a key press keeps (**landed**, `0a4a06e`) | `App::set_keyboard_hides_hover(false)`: an element stays hovered while the pointer stays on it after a key press, as browsers keep `:hover` while someone types (GPUI hides it by default for keyboard navigation) | Every hover style and tooltip under a resting pointer while typing; the chart tooltip card (M21) |
 | R37 | Scroll latching (**landed**, `b4cd7ec`) | A scroll gesture stays with the scroller that took its first movement (`Window`'s `scroll_gesture`): under the pointer or not, it chains no further at that scroller's edge, and no other scroller takes it while it lasts. A trackpad's gesture runs from `Started` to `Ended` and on through momentum while events keep coming within 100 ms; a wheel without phases keeps one gesture while its turns come within 500 ms (Chromium's `kDefaultMouseWheelLatchingTransaction`) | Nested scrollers everywhere: a fling that reaches a list's end no longer scrolls the page |
+| R38 | Letter spacing (**landed**, `c0bf675`) | `letter_spacing(length)` and `letter_spacing_em(em)` on any element, CSS `letter-spacing`: an `em` resolves against the font size where it is declared, and children keep the pixels. After shaping, as Chromium's `ShapeResult::ApplySpacing`, each grapheme cluster's advance grows by the spacing, the last one's too, except a default-ignorable character's or a cursive script's letter; a spaced run shapes without `liga`, `clig` and `calt`. Measurement, wrapping, truncation, hit testing and decorations follow the spaced glyphs | Layer's text reset (`normal`), LogStream's level labels (`0.08em`), Sankey's grid and labels |
+| R39 | A hidden pointer (**landed**, `5945275`, one commit with R40) | `CursorStyle::None` and `cursor_none()`, CSS `cursor: none`: the pointer hides while it is over the element and shows again when it leaves or another style applies, a redraw with the pointer at rest included. Windows sets no cursor (`SetCursor(NULL)`), macOS a transparent cursor in the view's cursor rect (as WebKit does), X11 the invisible cursor that hiding while typing uses, Wayland a null cursor surface and the web the page's `cursor: none`; the test platform records it (`TestAppContext::cursor_style`) | VideoPlayer's idle surface: upstream's MediaPlayer sets `cursor: none` after two idle seconds of play (M22) |
+| R40 | A clipboard write that reports (**landed**, `5945275`, one commit with R39) | `App::write_to_clipboard_async(item)`, a `Task<Result<(), ClipboardWriteError>>` beside Zed's `read_from_clipboard_async`: `Unavailable`, `Denied`, `UnsupportedContent` or `Failed`, from each platform's own outcome (Windows' `OpenClipboard`, `EmptyClipboard` and `SetClipboardData`; macOS's `setData:forType:`; X11's selection owner read back; Wayland's data device, focus and serial; the browser's `writeText` promise). `write_to_clipboard` is unchanged; `TestAppContext::set_clipboard_write_error` makes writes fail | CodeBlock's failed copy state and `onCopyError`; the failed states of Markdown's copy-link and Timestamp's copy buttons (M22) |
 
 ### How each patch works
 
@@ -528,3 +531,86 @@ Each patch lands before the components that need it.
     handles of the elements painted inside a box last frame, in document order, for a
     grid cell that presses its first focusable control as upstream's `querySelector`
     does. Test: `focus_handles_within_tests`.
+  - R38 (`style.rs`, `styled.rs`, `window.rs`, `text_system.rs`, `text_system/line_layout.rs`,
+    `text_system/line_wrapper.rs`, `elements/text.rs`; every `TextRun` literal in Zed's
+    `editor`, `terminal_view`, `vim` and `call_hierarchy`, `gpui_platform`'s bench and two
+    examples takes the field): `TextStyle::letter_spacing` is a `DefiniteLength`, a fraction
+    being an `em`; `Window::text_style` resolves it to pixels at the refinement that declares
+    it, as CSS computes the property, and `TextRun::letter_spacing` carries the pixels.
+    `WindowTextSystem` turns the runs into `LetterSpacingRun`s, part of the line layout
+    cache key (none when every run is zero, so unspaced text keeps its key and its path), and
+    `apply_letter_spacing` moves each glyph right by the spacing of the clusters visually
+    before it and widens the line by all of it; a cluster with no glyph of its own (inside a
+    ligature) spaces after the glyph before it. A spaced run resolves its font through
+    `Font::without_optional_ligatures` (Chromium's `font_features.cc`), and
+    `LineWrapper::set_letter_spacing` adds the spacing to each character's width, so
+    `text_ellipsis` truncates by the spaced width. Test: `letter_spacing_tests` (positions
+    and widths, clusters, invisible and cursive characters, right to left, ligatures,
+    wrapping, hit testing, the cache, the ligature features, `em` resolution and measurement
+    in a window, underlines, truncation).
+  - R18 addition (`style.rs`, `styled.rs`, `window.rs`, `elements/div.rs`):
+    `Style::sticky_containment` is `StickyContainment::Always`, the default, or
+    `WhenScrollable`. A `WhenScrollable` element that clips, and whose content fits this
+    frame (`Interactivity::overflows`, from the layout's content size and padding, read
+    before its mask is pushed), still pushes its mask, as ScrollableArea's FR6 asks
+    (`overflow: clip` while fitting), but records the scrollport outside it in
+    `Window::sticky_ports` with the content mask stack's depth. `Window::sticky_scrollport`,
+    which `sticky_delta` now reads, returns that port until another clip is pushed. The first
+    frame whose content overflows bounds its sticky descendants again, and no frame draws
+    unclipped. Test: `sticky_containment_tests`.
+
+- **R39 and R40, as built (M22; one commit, `5945275`, as their hunks share the test platform and the Linux clients):**
+  - R39 (`platform.rs`, `platform/test/platform.rs`, `app/test_context.rs`,
+    `gpui_macros/src/styles.rs`; `gpui_windows/src/util.rs`, `gpui_macos/src/window.rs`,
+    `gpui_linux`'s `platform.rs`, `wayland.rs`, `wayland/client.rs` and `x11/client.rs`,
+    `gpui_web/src/platform.rs`): `CursorStyle::None`, the last style, goes through GPUI's
+    usual cursor requests, so the window resolves it by hitbox on each mouse event and each
+    frame (`reset_cursor_style`): a descendant's own cursor wins over it, the pointer shows
+    again off it, and a frame drawn while the pointer rests applies it. Windows'
+    `load_cursor` returns no handle, which the window's `current_cursor` already sets as
+    `SetCursor(NULL)`. macOS's `native_cursor` gives the view's cursor rect a transparent
+    1 by 1 `NSCursor`, made once on the main thread (`[NSCursor hide]` would hide the
+    pointer over other apps too). X11's `get_cursor_icon` returns the invisible cursor that
+    `hide_cursor_until_mouse_moves` makes. Wayland sends `wl_pointer.set_cursor` with no
+    surface from `set_cursor_style` and on pointer enter, and the restore after typing's hide
+    leaves it hidden. The web maps it to `none`. `is_cursor_visible` still reports only
+    typing's hide. Tests: `hidden_pointer_tests` (over the element, over a child with its
+    own cursor, off it, and redraws with the pointer at rest), `gpui_windows`'s
+    `a_hidden_pointer_loads_no_cursor`, `gpui_linux`'s
+    `only_a_hidden_pointer_has_no_cursor_icon`.
+  - R40 (`platform.rs`, `app.rs`, `platform/test/platform.rs`, `app/test_context.rs`;
+    `gpui_windows`'s `clipboard.rs` and `platform.rs`, `gpui_macos`'s `pasteboard.rs` and
+    `platform.rs`, `gpui_linux`'s `platform.rs`, `display_connection.rs`, `x11/client.rs`
+    and `wayland/client.rs`, `gpui_web/src/platform.rs`): `Platform::write_to_clipboard_async`
+    is named after Zed's `read_from_clipboard_async`, async because the browser's write is a
+    promise; native platforms return a ready task, and the default writes and reports
+    success. `ClipboardWriteError` is `Unavailable`, `Denied(String)`, `UnsupportedContent`
+    or `Failed(String)`. Windows' `try_write_to_clipboard` returns `OpenClipboard`'s,
+    `EmptyClipboard`'s, `GlobalAlloc`'s and `SetClipboardData`'s errors, which
+    `write_to_clipboard` logs as before. macOS's `Pasteboard::try_write` reports a `NO` from
+    `setData:forType:` (this pasteboard writes through it, not `writeObjects:`), file paths
+    as `UnsupportedContent` and a missing pasteboard as `Unavailable`. X11 reports the
+    write's error, then reads the CLIPBOARD owner back with `GetSelectionOwner`, since
+    `SetSelectionOwner` has no reply (ICCCM 2.1); the plain write skips that round trip.
+    Wayland: no data device is `Unavailable`, no focused window or no input serial is
+    `Denied`, and a selection request sent is a write, since the compositor does not answer;
+    headless Linux is `Unavailable`. The web: no text is `UnsupportedContent`, no
+    `navigator.clipboard` is `Unavailable`, and `writeText`'s rejection is `Denied` for
+    `NotAllowedError` and `SecurityError`, otherwise `Failed`.
+    `TestAppContext::set_clipboard_write_error` makes every write fail until it is cleared,
+    leaving the clipboard as it was. Tests: `clipboard_write_tests` (a write, a refusal that
+    changes nothing, recovery), `gpui_windows`'s `a_reported_clipboard_write_succeeds` and
+    `a_reported_clipboard_write_fails_while_another_thread_holds_the_clipboard` (a
+    message-only window holds it open), `gpui_macos`'s
+    `a_reported_write_says_what_the_pasteboard_took` (type-checked on Windows; it runs on a
+    Mac), `gpui_linux`'s `a_headless_clipboard_write_reports_that_there_is_no_clipboard`.
+  - R18 addition (`elements/div.rs`, `06fdada`, narrowed in `1e46b5a`): a scroller (overflow
+    scroll on an axis) pushes its own box, in window coordinates and not cut down by the
+    clips around it, as its sticky descendants' scrollport, as a CSS scroll container's
+    padding box is; a sticky element in a scroller scrolled partly out of the page stays in
+    that scroller. A clip that does not scroll (`overflow_hidden`, which stands for CSS's
+    `clip` as often as `hidden`) passes the clip around it on, as before. Test:
+    `a_scroller_contains_its_sticky_header_by_default`.
+  - R39 addition (`platform/test/window.rs`, `db64d21`): a simulated pointer move hovers a
+    test window and a simulated exit unhovers it, through the window's hover callback as
+    the platforms report it, so a test reads the cursor a real window would show.

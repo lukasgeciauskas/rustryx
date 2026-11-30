@@ -364,6 +364,8 @@ impl RenderOnce for SankeyGrid {
             .text_size(px(10.))
             .line_height(relative(1.))
             .font_weight(gpui::FontWeight(500.))
+            // Upstream's `letterSpacing: '0.04em'` (fork patch R38).
+            .letter_spacing_em(0.04)
             .text_color(t.color.text_secondary)
             .children(
                 headers
@@ -767,6 +769,8 @@ impl RenderOnce for SankeyLabel {
                                 .whitespace_nowrap()
                                 .font_weight(gpui::FontWeight(600.))
                                 .text_size(px(10.))
+                                // Upstream's `letterSpacing: '-0.01em'` (fork patch R38).
+                                .letter_spacing_em(-0.01)
                                 .text_color(if dark {
                                     t.color.on_dark
                                 } else {
@@ -788,6 +792,7 @@ impl RenderOnce for SankeyLabel {
                             crate::radial::marks::text_at(label_x, cy, anchor, l.text.clone())
                                 .font_weight(gpui::FontWeight(600.))
                                 .text_size(px(10.))
+                                .letter_spacing_em(-0.01)
                                 .text_color(t.color.text_primary)
                                 .into_any_element(),
                         );

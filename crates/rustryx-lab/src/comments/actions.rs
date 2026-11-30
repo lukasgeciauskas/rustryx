@@ -228,17 +228,26 @@ pub(crate) fn comment_actions(
             link_failed_label.clone(),
         );
         Rc::new(move |window, cx| {
-            cx.write_to_clipboard(ClipboardItem::new_string(href.clone()));
-            let ok = cx
-                .read_from_clipboard()
-                .and_then(|c| c.text())
-                .is_some_and(|t| t == href);
-            if !ok {
-                announce(failed.clone(), Politeness::Assertive, window, cx);
-            }
-            let timer = cx.background_executor().timer(COPY_RESET);
+            // The write reports its outcome (fork patch R40); a failure is announced at
+            // once (upstream useClipboardCopy's `announceFailure`).
+            let write = cx.write_to_clipboard_async(ClipboardItem::new_string(href.clone()));
+            let (state, failed) = (state.clone(), failed.clone());
             let weak = state.downgrade();
-            let reset = window.spawn(cx, async move |cx| {
+            let task = window.spawn(cx, async move |cx| {
+                let ok = write.await.is_ok();
+                let timer = cx.update(|window, cx| {
+                    if !ok {
+                        announce(failed, Politeness::Assertive, window, cx);
+                    }
+                    if let Some(state) = weak.upgrade() {
+                        state.update(cx, |s, cx| {
+                            s.copied = Some(ok);
+                            cx.notify();
+                        });
+                    }
+                    cx.background_executor().timer(COPY_RESET)
+                });
+                let Ok(timer) = timer else { return };
                 timer.await;
                 let _ = cx.update(|_, cx| {
                     if let Some(state) = weak.upgrade() {
@@ -249,11 +258,7 @@ pub(crate) fn comment_actions(
                     }
                 });
             });
-            state.update(cx, |s, cx| {
-                s.copied = Some(ok);
-                s.reset = Some(reset);
-                cx.notify();
-            });
+            state.update(cx, |s, _| s.reset = Some(task));
         })
     };
     let change_picker: FlagFn = {

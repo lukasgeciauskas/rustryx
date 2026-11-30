@@ -1042,6 +1042,33 @@ fn copies_a_link_to_the_comment(cx: &mut TestAppContext) {
     );
 }
 
+// A write the platform refuses (fork patch R40) is announced at once, as upstream's
+// useClipboardCopy's `announceFailure`, and copies nothing.
+#[gpui::test]
+fn a_refused_link_copy_is_announced(cx: &mut TestAppContext) {
+    let cx = host(cx, |_, _| {
+        Comments::new("c", no_replies())
+            .current_user(other())
+            .into_any_element()
+    });
+    cx.set_clipboard_write_error(Some(gpui::ClipboardWriteError::Denied("no focus".into())));
+    hover(cx, "root-1");
+    click(cx, "comment-action-link-root-1");
+    let text = cx.update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()));
+    assert!(text.is_none(), "{text:?}");
+    let (said, failed) = cx.update(|window, cx| {
+        (
+            rustryx_primitives::announce::announcement(
+                rustryx_primitives::Politeness::Assertive,
+                window,
+                cx,
+            ),
+            rustryx_i18n::current(cx).t("@astryx.comments.linkCopyFailed"),
+        )
+    });
+    assert_eq!(said, failed);
+}
+
 #[gpui::test]
 fn collapses_header_actions_into_the_more_menu_when_space_runs_low(cx: &mut TestAppContext) {
     let cx = host_at(cx, 260., |_, _| {

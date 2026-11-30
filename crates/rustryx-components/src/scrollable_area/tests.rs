@@ -215,3 +215,53 @@ fn fr2_inline_scrolling_keeps_its_content_width(cx: &mut TestAppContext) {
     press(cx, "end");
     assert_eq!(bounds(cx, "cell-0").left(), left - px(400.));
 }
+
+// FR6 (stickyContainment: 'when_scrollable', the default): while the area fits, a sticky
+// header in it sticks to the scroller outside it; with 'always' the area bounds it (fork
+// patch R18's containment).
+#[gpui::test]
+fn fr6_a_fitting_area_lets_sticky_content_reach_the_outer_scroller(cx: &mut TestAppContext) {
+    let contain = Rc::new(Cell::new(false));
+    let flag = contain.clone();
+    let outer = gpui::ScrollHandle::new();
+    let o = outer.clone();
+    let cx = host(cx, move || {
+        let mut area = ScrollableArea::new("inner", "Inner")
+            .height(px(150.))
+            .width(px(200.))
+            .child(
+                div()
+                    .debug_selector(|| "hdr".to_string())
+                    .sticky_top(px(0.))
+                    .h(px(20.))
+                    .w_full(),
+            )
+            .child(div().h(px(80.)));
+        if flag.get() {
+            area = area.sticky_containment(ScrollStickyContainment::Always);
+        }
+        div()
+            .id("page")
+            .debug_selector(|| "page".to_string())
+            .h(px(200.))
+            .w(px(300.))
+            .overflow_y_scroll()
+            .track_scroll(&o)
+            .child(div().h(px(50.)))
+            .child(area)
+            .child(div().h(px(600.)))
+            .into_any_element()
+    });
+    settle(cx);
+    outer.set_offset(point(px(0.), px(-70.)));
+    settle(cx);
+    let page = top_of(cx, "page");
+    assert_eq!(top_of(cx, "hdr"), page, "stuck to the page's top");
+    contain.set(true);
+    settle(cx);
+    assert_eq!(
+        top_of(cx, "hdr"),
+        page - px(20.),
+        "bounded by the area, which starts 20 px above the page's top"
+    );
+}

@@ -727,6 +727,29 @@ fn hides_the_controls_after_two_idle_seconds_of_playback_and_shows_them_on_point
     assert!(bar_visible("tour"));
 }
 
+// Upstream's idle style: the pointer hides over a playing, idle player and shows again
+// when it moves (fork patch R39).
+#[gpui::test]
+fn hides_the_pointer_over_the_player_while_its_controls_idle(cx: &mut TestAppContext) {
+    let (cx, engines) = host(cx, video("tour"));
+    fake_playback(cx, &engines, 120.);
+    let at = bounds(cx, "tour").unwrap().center();
+    cx.simulate_mouse_move(at, None, Modifiers::none());
+    settle(cx);
+    play(cx, "tour");
+    advance(cx, 2000);
+    assert!(!bar_visible("tour"));
+    assert_eq!(cx.cursor_style(), gpui::CursorStyle::None);
+    cx.simulate_mouse_move(
+        at + gpui::point(gpui::px(1.), gpui::px(0.)),
+        None,
+        Modifiers::none(),
+    );
+    settle(cx);
+    assert!(bar_visible("tour"));
+    assert_ne!(cx.cursor_style(), gpui::CursorStyle::None);
+}
+
 #[gpui::test]
 fn lets_a_mouse_that_leaves_the_player_hide_the_controls_after_a_click_gave_the_timeline_focus(
     cx: &mut TestAppContext,

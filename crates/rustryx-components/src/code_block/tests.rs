@@ -97,6 +97,41 @@ fn fr1_fr2_copy_writes_the_exact_code_once(cx: &mut TestAppContext) {
     assert_eq!(*copies.borrow(), 1);
 }
 
+// FR2: a write the platform refuses (fork patch R40) goes to `on_copy_error` with its
+// reason, and is no copy: `on_copy` stays silent and the clipboard keeps what it had.
+#[gpui::test]
+fn fr2_a_failed_write_reports_its_error_and_is_no_copy(cx: &mut TestAppContext) {
+    let copies = Rc::new(RefCell::new(0));
+    let errors: Rc<RefCell<Vec<String>>> = Rc::default();
+    let cx = page(cx, {
+        let (copies, errors) = (copies.clone(), errors.clone());
+        move || {
+            let (copies, errors) = (copies.clone(), errors.clone());
+            CodeBlock::new("cb", "let a = 1;")
+                .language("rust")
+                .on_copy(move |_, _| *copies.borrow_mut() += 1)
+                .on_copy_error(move |error, _, _| errors.borrow_mut().push(error.to_string()))
+        }
+    });
+    cx.set_clipboard_write_error(Some(gpui::ClipboardWriteError::Denied(
+        "the document is not focused".into(),
+    )));
+    click(cx, "cb-copy");
+    assert_eq!(errors.borrow().len(), 1, "once");
+    assert!(
+        errors.borrow()[0].contains("the document is not focused"),
+        "{:?}",
+        errors.borrow()
+    );
+    assert_eq!(*copies.borrow(), 0, "no copy");
+    let held = cx.update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()));
+    assert_ne!(held.as_deref(), Some("let a = 1;"));
+    // The next write succeeds and is a copy.
+    cx.set_clipboard_write_error(None);
+    click(cx, "cb-copy");
+    assert_eq!(*copies.borrow(), 1);
+}
+
 #[gpui::test]
 fn fr3_a_title_or_a_language_label_makes_the_header(cx: &mut TestAppContext) {
     let cx = page(cx, || CodeBlock::new("cb", "x").language("rust"));

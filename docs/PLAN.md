@@ -1516,6 +1516,11 @@ The remaining primitives:
     redraw, per-side forced-colors borders.
   - R37 (scroll latching) is in, pinned at `b4cd7ec`: a gesture stays with the scroller it
     moved first, as Chromium latches it.
+  - Progress (2026-11-30, pinned at `db64d21`): R38 letter spacing (LogStream's level
+    labels, Sankey's labels and grid), R18's sticky containment (ScrollableArea's
+    `when_scrollable`, and a clip's own box as the scrollport), R39's hidden pointer (an
+    idle, playing MediaPlayer), R40's reported clipboard writes (CodeBlock, Timestamp,
+    Markdown's heading links, Comments' copy link, each as upstream's useClipboardCopy).
   - Letter spacing (R38, planned): upstream sets it in Layer's text reset (`normal`),
     LogStream's level labels and Sankey's grid and labels; no theme does. A
     `letter_spacing` on `TextStyle` and `TextRun` (Zed builds `TextRun` by struct
@@ -1575,7 +1580,15 @@ The remaining primitives:
     and R32). RichTextEditor is labelled by its field's label and described by its
     description, status message, placeholder (while empty), counter and Tab hint, in
     upstream's order; Field's label, description and status message are named nodes
-    when the field has a `label_id`. Left: TreeList rows labelled by their label span, a
+    when the field has a `label_id`.
+  - Found (2026-11-30): upstream's `layerTextReset` (font family, size, weight and
+    leading from the body tokens; normal style, start alignment, no transform, normal
+    letter and word spacing, normal white space) at every layer's content boundary
+    (`useLayer`, Dialog, Drawer, BottomSheet, Lightbox, MobileNav, ToastViewport) has no
+    counterpart: a layer's content inherits its trigger's text. Plan: `rustryx_primitives`
+    takes a reset from the components crate (`set_layer_text_reset`, theme tokens) and
+    prepaints each layer's deferred content inside `Window::with_text_style` (a deferred
+    draw keeps the text style stack it was prepainted with). Left: TreeList rows labelled by their label span, a
     HoverCard trigger that is plain text (no node to carry the relation).
   - Progress (2026-11-30): every Gregorian date style is written in `Intl`'s form:
     `spec/cldr.json` holds Node's `formatToParts` forms of 28 option bags in 108 locales,

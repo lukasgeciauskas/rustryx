@@ -317,13 +317,6 @@
   were captured from the gallery and the fork's `astryx_native_picker` example, the
   macOS popovers from that example in the macOS CI job.
 
-- **Sticky containment has no effect (M9).** Fork patch R18 brings `position: sticky`, but
-  a ScrollableArea's viewport always clips, so it is always its descendants' sticky
-  boundary: `sticky_containment: when_scrollable` (a fitting viewport lets sticky
-  descendants reach an outer scroller) behaves like `always`. A viewport that stopped
-  clipping while it fits would, in GPUI's layout, grow to its content and never scroll
-  again, so this needs a layout-level clip toggle in the fork. Table pins its sticky
-  columns itself.
 - **A named scroll viewport keeps its own tab stop (M9).** Upstream's
   `contentOrViewport` hands forward Tab entry to a lone leading native button or link
   inside; GPUI's focus handles carry no element kind, so the viewport stays a stop.
@@ -331,12 +324,9 @@
   cutouts, so AppShell's `env(safe-area-inset-*)` padding is zero; and the skip link
   moves focus to the main region directly rather than through its id. (The drawer's
   `mobileNavId` is its `aria_id`, which the toggle's `aria-controls` names.)
-- **CodeBlock's copy cannot fail, and a right-to-left line keeps its runs left to right
-  (M10).** GPUI's clipboard write (`App::write_to_clipboard`) returns nothing and its
-  platforms drop a failure (Windows logs it, the web drops `writeText`'s promise), so the
-  failed-copy state (FR2) and `on_copy_error` never arise; the fork would need a write
-  that reports one, such as a `write_to_clipboard_async` returning
-  `Task<Result<(), ClipboardWriteError>>` as reading does. Each line takes its direction
+- **A right-to-left CodeBlock line keeps its runs left to right (M10).** Copying reports
+  a refused write (fork patch R40): CodeBlock's cross and `on_copy_error` (FR2) and
+  Timestamp's failure, as upstream's `useClipboardCopy` shows them. Each line takes its direction
   from its first strong character (FR16's `dir="auto"`): a right-to-left line aligns right
   and every other line left, whatever the page's direction, but GPUI has no paragraph base
   direction, so the runs of a right-to-left line still sit left to right. The highlight
@@ -480,7 +470,8 @@
     text inside another element child is not measured.
   - DialogHeroHeader, CommentPin, TabBar and others name things from text props: GPUI
     cannot read an element's text, so a title given as an element still needs its text.
-  - LogStream's level labels have no letter spacing and its scrollbar is GPUI's. The log
+  - LogStream's scrollbar is GPUI's (its level labels take upstream's 0.08em letter
+    spacing, fork patch R38; Sankey's labels and grid take theirs too). The log
     is `aria-live` polite while following and off otherwise (fork patch R31), but a row's
     text is no accessibility node, so AccessKit has nothing to announce: appended rows
     are announced through `announce`.
@@ -545,11 +536,10 @@
   GStreamer 1.14 or later with its base, good and libav plugins, linked dynamically under
   the LGPL), and the web through the browser's media element. The macOS (AVFoundation) and
   web backends have only run in CI's build and tests, not with real media on screen. The
-  pointer stays visible over a playing, idle video (upstream's `cursor: none`): GPUI's
-  `CursorStyle` has no hidden style, and its platforms' `hide_cursor_until_mouse_moves` is
-  reachable only through `CursorHideMode`'s keyboard input, so the fork would need a
-  `CursorStyle::None` (or a public `App::hide_cursor_until_mouse_moves`). No system media
-  controls for AudioPlayer. A caption track from an http(s) URL loads through the app's
+  pointer hides over a playing, idle player (upstream's `cursor: none`, fork patch R39);
+  GPUI's cursors belong to hitboxes rather than inheriting, so the VideoPlayer's click
+  surface, which covers the player, takes it too. No system media controls for
+  AudioPlayer (M22). A caption track from an http(s) URL loads through the app's
   HTTP client (`App::set_http_client`); until the app installs one, GPUI's own fails every
   request, as for remote images. Container queries apply a frame after a resize.
 - **ThreeD (M13).** A finger turns the camera as upstream's touch handlers do, but a

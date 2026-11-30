@@ -508,6 +508,8 @@ impl RenderOnce for LogStream {
                     .w(px(level_width))
                     .text_size(t.font.size.xs)
                     .font_weight(t.font.weight.semibold)
+                    // Upstream's `letterSpacing: '0.08em'` (fork patch R38).
+                    .letter_spacing_em(0.08)
                     .text_color(level_color(entry.level, self.variant, t))
                     .debug_selector({
                         let name =

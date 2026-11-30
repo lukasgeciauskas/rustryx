@@ -134,15 +134,22 @@ fn status_layer(
     let key = element_key(&context.id);
     let state = context.store.read(cx).state().clone();
     let (store, player) = (context.store.clone(), context.player.clone());
+    let idle = !player.read(cx).is_controls_visible();
     let surface_selector = format!("{key}-surface");
-    let surface = div()
+    let mut surface = div()
         .id(ElementId::Name(format!("{key}-surface").into()))
         .debug_selector(move || surface_selector)
         .absolute()
         .top_0()
         .left_0()
         .size_full()
-        .occlude()
+        .occlude();
+    // The player's idle `cursor: none` (fork patch R39): CSS's cursor is inherited, GPUI's
+    // belongs to a hitbox, and this surface covers the player's.
+    if idle {
+        surface = surface.cursor(gpui::CursorStyle::None);
+    }
+    let surface = surface
         .on_click(move |event: &ClickEvent, window, cx| {
             // A tap shows or hides the controls, as native players do; a mouse click
             // plays or pauses, and a double click goes fullscreen.

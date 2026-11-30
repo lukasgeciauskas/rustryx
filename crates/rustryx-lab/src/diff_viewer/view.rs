@@ -941,6 +941,7 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
                 background_color: None,
                 underline: None,
                 strikethrough: None,
+                letter_spacing: gpui::Pixels::ZERO,
             }],
             None,
         )

@@ -87,7 +87,8 @@ pub enum HighlightMode {
 struct BlockState {
     collapsed: bool,
     copied_at: Option<Instant>,
-    failed: bool,
+    /// When the last write failed (FR2's cross shows as long as a copy's check would).
+    failed_at: Option<Instant>,
     /// The tokens of the last source, by its key, once tokenized.
     tokens: Option<(u64, Rc<Vec<TokenLine>>)>,
     pending: Option<u64>,
@@ -345,7 +346,7 @@ impl RenderOnce for CodeBlock {
             |_, _| BlockState {
                 collapsed: false,
                 copied_at: None,
-                failed: false,
+                failed_at: None,
                 tokens: None,
                 pending: None,
                 available: None,
@@ -508,7 +509,10 @@ impl RenderOnce for CodeBlock {
             .read(cx)
             .copied_at
             .is_some_and(|at| now.saturating_duration_since(at) < COPY_FEEDBACK);
-        let failed = copied && state.read(cx).failed;
+        let failed = state
+            .read(cx)
+            .failed_at
+            .is_some_and(|at| now.saturating_duration_since(at) < COPY_FEEDBACK);
         let has_end = self.end_content.is_some();
         let has_controls = self.copy_button || has_end;
         let mut copy_button = self.copy_button.then(|| {
@@ -543,7 +547,9 @@ impl RenderOnce for CodeBlock {
                 (c.clone(), c)
             };
             let (code, on_copy, state) = (self.code.clone(), self.on_copy.clone(), state.clone());
+            let on_copy_error = self.on_copy_error.clone();
             let announcement = i18n.t("@astryx.codeBlock.copied");
+            let failure = i18n.t("@astryx.codeBlock.copyFailed");
             let mut button = IconButton::new(
                 ElementId::Name(format!("{}-copy", self.id).into()),
                 label,
@@ -554,25 +560,48 @@ impl RenderOnce for CodeBlock {
             .tooltip(tooltip)
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
-                // The platform write reports no failure, so a copy here succeeds.
-                cx.write_to_clipboard(ClipboardItem::new_string(code.to_string()));
-                let now = cx.background_executor().now();
-                state.update(cx, |s, _| {
-                    s.copied_at = Some(now);
-                    s.failed = false;
-                });
-                announce(announcement.clone(), Politeness::Polite, window, cx);
-                if let Some(f) = &on_copy {
-                    f(window, cx);
-                }
-                let timer = cx.background_executor().timer(COPY_FEEDBACK);
+                // upstream useClipboardCopy: the write reports its outcome (fork patch R40).
+                // A success shows the check and is announced politely; a failure leaves
+                // the copied state as it was, shows the cross as long, is announced
+                // assertively and goes to `on_copy_error`.
+                let write =
+                    cx.write_to_clipboard_async(ClipboardItem::new_string(code.to_string()));
+                let (state, on_copy, on_copy_error) =
+                    (state.clone(), on_copy.clone(), on_copy_error.clone());
+                let (announcement, failure) = (announcement.clone(), failure.clone());
                 window
                     .spawn(cx, async move |cx| {
-                        timer.await;
-                        cx.update(|window, _| window.refresh()).ok();
+                        let result = write.await;
+                        let timer = cx.update(|window, cx| {
+                            let now = cx.background_executor().now();
+                            match &result {
+                                Ok(()) => {
+                                    state.update(cx, |s, _| {
+                                        s.copied_at = Some(now);
+                                        s.failed_at = None;
+                                    });
+                                    announce(announcement, Politeness::Polite, window, cx);
+                                    if let Some(f) = &on_copy {
+                                        f(window, cx);
+                                    }
+                                }
+                                Err(error) => {
+                                    state.update(cx, |s, _| s.failed_at = Some(now));
+                                    announce(failure, Politeness::Assertive, window, cx);
+                                    if let Some(f) = &on_copy_error {
+                                        f(SharedString::from(error.to_string()), window, cx);
+                                    }
+                                }
+                            }
+                            window.refresh();
+                            cx.background_executor().timer(COPY_FEEDBACK)
+                        });
+                        if let Ok(timer) = timer {
+                            timer.await;
+                            cx.update(|window, _| window.refresh()).ok();
+                        }
                     })
                     .detach();
-                window.refresh();
             });
             button.style().text.color = Some(colors.comment);
             let mut wrap = div()
@@ -586,7 +615,6 @@ impl RenderOnce for CodeBlock {
             theme.refine(wrap.style(), "code-block-copy-button", &[], None);
             wrap
         });
-        let _ = &self.on_copy_error;
 
         // FR3: the header, with the disclosure control when it collapses (FR5).
         let header = show_header.then(|| {

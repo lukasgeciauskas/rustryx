@@ -55,8 +55,8 @@ pub enum ScrollOverscroll {
 }
 
 /// Upstream `ScrollStickyContainment`: whether a fitting viewport stays a sticky
-/// boundary. GPUI has no sticky positioning, so both values behave alike
-/// (KNOWN_ISSUES).
+/// boundary (fork patch R18's `sticky_containment`). A fitting viewport still clips, as
+/// upstream's `clip` does; only its sticky descendants pass out to the outer scroller.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ScrollStickyContainment {
     #[default]
@@ -318,6 +318,10 @@ impl ScrollableArea {
             ScrollAxis::Block => el.overflow_y_scroll(),
             ScrollAxis::Both => el.overflow_scroll(),
         };
+        el = el.sticky_containment(match self.options.sticky_containment {
+            ScrollStickyContainment::WhenScrollable => gpui::StickyContainment::WhenScrollable,
+            ScrollStickyContainment::Always => gpui::StickyContainment::Always,
+        });
         if self.options.overscroll == ScrollOverscroll::Contain {
             if state.inline.is_scrollable {
                 el = el.overscroll_x_contain();

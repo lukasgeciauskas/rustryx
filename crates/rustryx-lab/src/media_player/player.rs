@@ -634,6 +634,12 @@ impl RenderOnce for MediaPlayer {
             None,
         );
         root.style().refine(&self.style);
+        // Upstream's `idle` style: while the controls are hidden (playing, two seconds
+        // idle) the pointer hides over the player (fork patch R39); a part's own cursor
+        // still wins.
+        if !visible {
+            root = root.cursor(gpui::CursorStyle::None);
+        }
         if fullscreen {
             root = root.size_full();
         }
