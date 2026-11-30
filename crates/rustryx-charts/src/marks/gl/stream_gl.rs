@@ -235,24 +235,28 @@ impl StreamGlOptions {
     }
 
     /// Sets how many points the line keeps (upstream `bufferSize`).
+    #[must_use]
     pub fn buffer_size(mut self, size: usize) -> Self {
         self.buffer_size = Some(size);
         self
     }
 
     /// Sets the line's width (upstream `lineWidth`).
+    #[must_use]
     pub fn line_width(mut self, width: f64) -> Self {
         self.line_width = Some(width);
         self
     }
 
     /// Sets the line's opacity (upstream `opacity`).
+    #[must_use]
     pub fn opacity(mut self, opacity: f64) -> Self {
         self.opacity = Some(opacity);
         self
     }
 
     /// Sets the push and clear handle (upstream `handleRef`).
+    #[must_use]
     pub fn handle(mut self, handle: StreamGlHandle) -> Self {
         self.handle = Some(handle);
         self

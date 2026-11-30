@@ -61,6 +61,7 @@ fn archive(window: &mut Window, cx: &mut App) -> AnyElement {
 }
 
 /// Every Table Infinity example.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     Stack::vertical()
         .gap(SpacingStep::S4)

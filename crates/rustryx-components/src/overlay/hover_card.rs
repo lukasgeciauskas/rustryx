@@ -29,12 +29,17 @@ use super::tooltip::{
 
 /// Content on hover and focus of a trigger, upstream `HoverCard`.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_components::overlay::HoverCard;
+/// # use rustryx_components::text::Text;
+/// # fn example() -> impl gpui::IntoElement {
 /// HoverCard::new("author")
 ///     .label("Ada Lovelace")
 ///     .content(Text::new("Wrote the first program."))
 ///     .text("Ada Lovelace")
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct HoverCard {
     tooltip: Tooltip,
@@ -224,11 +229,19 @@ impl Default for HoverCardOptions {
 /// over the element, so it can carry one where a wrapper cannot go (a table row, through
 /// `BodyRowProps::hooks`).
 ///
-/// ```ignore
+/// ```
+/// # use std::rc::Rc;
+/// # use gpui::{App, FocusHandle, IntoElement, Window};
+/// # use rustryx_components::overlay::{HoverCardContentFn, HoverCardOptions, use_hover_card};
+/// # use rustryx_components::table::BodyRowProps;
+/// # use rustryx_components::text::Text;
+/// # fn profile() -> Text { Text::new("Ada Lovelace") }
+/// # fn example(props: &mut BodyRowProps, row_focus: FocusHandle, window: &mut Window, cx: &mut App) {
 /// let card = use_hover_card("row-7-card", HoverCardOptions::default(), window, cx);
 /// let content: HoverCardContentFn = Rc::new(|_, _| profile().into_any_element());
 /// let attach = card.attachment(Some(&row_focus), content, window, cx);
 /// props.hooks.push(Box::new(move |row| attach.apply(row)));
+/// # }
 /// ```
 #[derive(Clone)]
 pub struct UseHoverCard {
@@ -370,6 +383,7 @@ pub struct HoverCardAttachment {
 impl HoverCardAttachment {
     /// Attaches the card to `el`: its press and tap listeners, and the layer over it (the
     /// element becomes the layer's containing box: `relative`).
+    #[must_use]
     pub fn apply(self, el: Stateful<Div>) -> Stateful<Div> {
         el.relative()
             .on_mouse_down(MouseButton::Left, trigger_press(&self.state, self.timing))

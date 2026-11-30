@@ -53,6 +53,7 @@ const LABEL_SIZE: f64 = 12.;
 
 /// An axis (upstream lab `ChartAxis`): an axis line, tick marks and labels for x (top,
 /// bottom) or y (left, right).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartAxis {
     position: AxisPosition,

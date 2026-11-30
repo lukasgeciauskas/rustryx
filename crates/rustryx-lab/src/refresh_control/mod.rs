@@ -87,6 +87,7 @@ impl RefreshControlOptions {
     }
 
     /// Upstream `onRefresh`.
+    #[must_use]
     pub fn on_refresh(
         mut self,
         handler: impl Fn(&mut Window, &mut App) -> Option<Task<()>> + 'static,
@@ -98,12 +99,14 @@ impl RefreshControlOptions {
     /// Upstream `isRefreshing`: controlled refreshing state. `true` puts the control in
     /// the refreshing state (as `beginRefreshing()`), `false` ends it (as
     /// `endRefreshing()`). Leave it unset to let the task `on_refresh` returns decide.
+    #[must_use]
     pub fn is_refreshing(mut self, refreshing: bool) -> Self {
         self.is_refreshing = Some(refreshing);
         self
     }
 
     /// Upstream `isDisabled`: turns the pull off. A refresh in progress keeps running.
+    #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.is_disabled = disabled;
         self
@@ -111,6 +114,7 @@ impl RefreshControlOptions {
 
     /// Upstream `announce`: announced politely when a refresh starts, for example
     /// "Refreshing", in the app's own language.
+    #[must_use]
     pub fn announce(mut self, text: impl Into<SharedString>) -> Self {
         self.announce = Some(text.into());
         self
@@ -119,6 +123,7 @@ impl RefreshControlOptions {
     /// The scroll container the content scrolls in (upstream finds the nearest ancestor
     /// that scrolls and overflows). Without one, or while it fits, nothing pulls and a
     /// refresh moves no scroll.
+    #[must_use]
     pub fn scroll_handle(mut self, handle: ScrollHandle) -> Self {
         self.scroll = Some(handle);
         self
@@ -911,6 +916,7 @@ pub struct RefreshControl {
 impl RefreshControl {
     /// Upstream `contentRef`: wraps the scrolled content, which the pull moves. Put the
     /// indicator's box inside it, riding on its top edge.
+    #[must_use]
     pub fn content(&self, child: impl IntoElement) -> AnyElement {
         let mut el = div().relative().w_full().child(child);
         // At rest the content carries no translate, so nothing it holds moves.
@@ -1003,6 +1009,7 @@ impl RefreshControl {
     /// content's top edge; the control moves the band against the content, so it stays
     /// pinned at the top of the scroll view, and fades it as a settle takes the content
     /// back. The content's edge covers it.
+    #[must_use]
     pub fn indicator(&self, child: impl IntoElement) -> AnyElement {
         let mut el = div()
             .absolute()

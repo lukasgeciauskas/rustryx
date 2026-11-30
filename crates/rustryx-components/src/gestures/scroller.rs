@@ -63,6 +63,7 @@ fn key_of(id: &ElementId) -> u64 {
 /// The start of a scroller's content: a child of the scrolling element placed before its
 /// content (absolute, so it takes no room). `axes` are (x, y); a box that does not scroll
 /// now passes none, so a [`scroll_end`] after its content still balances.
+#[must_use]
 pub fn scroll_begin(
     id: impl Into<ElementId>,
     handle: Option<&ScrollHandle>,
@@ -98,6 +99,7 @@ pub fn scroll_begin(
 }
 
 /// The end of a scroller's content: a child after it.
+#[must_use]
 pub fn scroll_end() -> impl IntoElement {
     gpui::canvas(
         |_, _, _| {
@@ -114,6 +116,7 @@ pub fn scroll_end() -> impl IntoElement {
 
 /// A scrolling container: wrap the element that scrolls. With its `ScrollHandle`, it counts
 /// as scrolling only while its content overflows; without one, always.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct ScrollerScope {
     id: ElementId,
     handle: Option<ScrollHandle>,

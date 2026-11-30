@@ -39,12 +39,14 @@ impl<'a, T> Line<'a, T> {
     }
 
     /// Sets the x accessor (d3-shape `line.x(x)`).
+    #[must_use]
     pub fn x(mut self, x: impl Fn(&T, usize) -> f64 + 'a) -> Self {
         self.x = Box::new(x);
         self
     }
 
     /// Sets the y accessor (d3-shape `line.y(y)`).
+    #[must_use]
     pub fn y(mut self, y: impl Fn(&T, usize) -> f64 + 'a) -> Self {
         self.y = Box::new(y);
         self
@@ -52,12 +54,14 @@ impl<'a, T> Line<'a, T> {
 
     /// Sets which data have a point; the line breaks around the others (d3-shape
     /// `line.defined(defined)`).
+    #[must_use]
     pub fn defined(mut self, defined: impl Fn(&T, usize) -> bool + 'a) -> Self {
         self.defined = Box::new(defined);
         self
     }
 
     /// Sets the curve (d3-shape `line.curve(curve)`).
+    #[must_use]
     pub fn curve(mut self, curve: Curve) -> Self {
         self.curve = curve;
         self

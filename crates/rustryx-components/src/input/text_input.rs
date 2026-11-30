@@ -74,6 +74,7 @@ type EnterFn = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// A single-line text field with its label, description and validation
 /// status, upstream `TextInput`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TextInput {
     id: ElementId,

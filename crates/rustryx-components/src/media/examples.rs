@@ -7,6 +7,7 @@ use crate::media::{ShowRemoveOn, Thumbnail};
 use crate::text::{Text, TextType};
 
 /// Builds the gallery's Media page, which is also Thumbnail's doc example.
+#[must_use]
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     Stack::vertical()

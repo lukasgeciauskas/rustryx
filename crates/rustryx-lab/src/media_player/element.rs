@@ -40,9 +40,14 @@ pub struct MediaTrack {
 /// background) and its showing captions; audio draws nothing. The browser's own
 /// controls never show: the player's parts are the controls.
 ///
-/// ```ignore
-/// MediaPlayerElement::new(MediaKind::Video).src("media/clip.mp4").poster("media/clip.jpg")
 /// ```
+/// # use rustryx_lab::media_player::MediaPlayerElement;
+/// # use rustryx_primitives::media::MediaKind;
+/// # fn example() -> impl gpui::IntoElement {
+/// MediaPlayerElement::new(MediaKind::Video).src("media/clip.mp4").poster("media/clip.jpg")
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MediaPlayerElement {
     kind: MediaKind,

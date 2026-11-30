@@ -84,13 +84,19 @@ struct OverlayState {
 
 /// Content on a scrim over a base surface, upstream `Overlay`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{ParentElement, img};
+/// # use rustryx_components::overlay::{Overlay, OverlayPosition, OverlayShowOn};
+/// # use rustryx_components::text::Text;
+/// # fn example() -> impl gpui::IntoElement {
 /// Overlay::new("cover")
 ///     .show_on(OverlayShowOn::Hover)
 ///     .position(OverlayPosition::Bottom)
 ///     .content(Text::new("Sunset over the bay"))
-///     .child(Image::new(...))
+///     .child(img("photos/sunset.jpg"))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Overlay {
     id: ElementId,

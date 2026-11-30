@@ -67,12 +67,18 @@ fn items_fade_value(
 /// pointer's targets and the accessibility tree (FR4); once the collapse ends it is not
 /// drawn at all.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::chat::ChatComposerDrawer;
+/// # use rustryx_components::status::Badge;
+/// # fn example() -> impl gpui::IntoElement {
 /// ChatComposerDrawer::new("attachments")
-///     .count(2)
+///     .count(2_usize)
 ///     .child(Badge::new("report.pdf"))
 ///     .child(Badge::new("notes.md"))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatComposerDrawer {
     id: ElementId,

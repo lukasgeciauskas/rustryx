@@ -93,18 +93,21 @@ impl NavigationScreen {
 
     /// Upstream `backTitle`: what Back reads on the screen pushed on top of this one.
     /// Defaults to the title.
+    #[must_use]
     pub fn back_title(mut self, title: impl Into<SharedString>) -> Self {
         self.back_title = Some(title.into());
         self
     }
 
     /// Upstream `titleDisplayMode` (`Inline` by default).
+    #[must_use]
     pub fn title_display_mode(mut self, mode: TitleDisplayMode) -> Self {
         self.title_display_mode = mode;
         self
     }
 
     /// Upstream `endContent`: content at the end of the bar while the screen is on top.
+    #[must_use]
     pub fn end_content(mut self, content: impl IntoElement) -> Self {
         self.end_content = Some(content.into_any_element());
         self
@@ -203,11 +206,18 @@ pub fn use_navigation_stack<T: 'static>(cx: &App) -> NavigationStackApi<T> {
 
 /// The navigator (upstream lab `NavigationStack`).
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{AnyElement, ParentElement, SharedString};
+/// # use rustryx_lab::navigation_stack::{NavigationScreen, NavigationStack};
+/// # #[derive(Clone)]
+/// # struct Entry { title: SharedString }
+/// # fn example(rows: AnyElement, path: Vec<Entry>) -> impl gpui::IntoElement {
 /// NavigationStack::new("settings", NavigationScreen::new("Settings").child(rows), path)
 ///     .render_screen(|entry, _, _, _| NavigationScreen::new(entry.title.clone()))
 ///     .on_path_change(|path, _, cx| { /* store it */ })
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct NavigationStack<T: Clone + 'static> {
     id: ElementId,

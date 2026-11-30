@@ -264,6 +264,7 @@ enum Source {
 }
 
 /// The rich paragraph element. See the module docs.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct RichParagraph {
     element_id: ElementId,
     node: NodeId,

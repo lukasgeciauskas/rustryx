@@ -86,6 +86,7 @@ pub struct ComplexTrigger {
 impl ComplexTrigger {
     /// Gives `el` the combobox role, name, popup states, focus, press and
     /// keys (FR10).
+    #[must_use]
     pub fn attach(self, el: Stateful<Div>) -> Stateful<Div> {
         let (toggle, key, disabled) = (self.toggle.clone(), self.key.clone(), self.disabled);
         let (on_click, on_key) = (self.on_click.clone(), self.on_key_down.clone());
@@ -186,7 +187,11 @@ fn popup_name(id: &ElementId) -> SharedString {
 /// A trigger and a dialog popover around rich content, upstream
 /// `ComplexSelector`. The content owns its semantics.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{IntoElement, SharedString};
+/// # use rustryx_components::choice::RadioList;
+/// # use rustryx_components::complex_selector::ComplexSelector;
+/// # fn example(priority: SharedString) -> impl IntoElement {
 /// ComplexSelector::new("priority", "Priority", priority.clone())
 ///     .trigger_label(priority.clone())
 ///     .content(|value, commit, close, _, _, _| {
@@ -194,7 +199,9 @@ fn popup_name(id: &ElementId) -> SharedString {
 ///             .on_change(move |next, window, cx| { commit(next, window, cx); close(window, cx) })
 ///             .into_any_element()
 ///     })
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ComplexSelector<V: Clone + 'static> {
     id: ElementId,

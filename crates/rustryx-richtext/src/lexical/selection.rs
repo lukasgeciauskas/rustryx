@@ -172,6 +172,7 @@ impl RangeSelection {
     }
 
     /// clone(): a new selection object with the same points, not dirty.
+    #[must_use]
     pub fn clone_clean(&self) -> Self {
         Self {
             anchor: self.anchor,
@@ -390,6 +391,7 @@ impl Selection {
     }
 
     /// clone(): a copy that is not dirty.
+    #[must_use]
     pub fn clone_clean(&self) -> Selection {
         match self {
             Selection::Range(r) => Selection::Range(r.clone_clean()),

@@ -83,12 +83,14 @@ impl CommentUser {
     }
 
     /// Upstream `href`.
+    #[must_use]
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         self.href = Some(href.into());
         self
     }
 
     /// Upstream `avatarUrl`.
+    #[must_use]
     pub fn avatar_url(mut self, url: impl Into<SharedString>) -> Self {
         self.avatar_url = Some(url.into());
         self
@@ -118,6 +120,7 @@ impl CommentReactionOption {
     }
 
     /// Upstream `description`.
+    #[must_use]
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
@@ -149,12 +152,14 @@ impl CommentReaction {
     }
 
     /// Upstream `reactedByViewer`.
+    #[must_use]
     pub fn reacted_by_viewer(mut self, reacted: bool) -> Self {
         self.reacted_by_viewer = reacted;
         self
     }
 
     /// Upstream `actors`.
+    #[must_use]
     pub fn actors(
         mut self,
         actors: impl IntoIterator<Item = (impl Into<SharedString>, impl Into<SharedString>)>,
@@ -167,6 +172,7 @@ impl CommentReaction {
     }
 
     /// Upstream `description`.
+    #[must_use]
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.option.description = Some(description.into());
         self
@@ -204,6 +210,7 @@ impl CommentAnchor {
     }
 
     /// A passage edits removed.
+    #[must_use]
     pub fn orphaned(mut self) -> Self {
         self.status = CommentAnchorStatus::Orphaned;
         self
@@ -330,12 +337,14 @@ impl CommentVersion {
     }
 
     /// Upstream `author`.
+    #[must_use]
     pub fn author(mut self, author: CommentUser) -> Self {
         self.author = Some(author);
         self
     }
 
     /// Upstream `isCurrent`.
+    #[must_use]
     pub fn current(mut self, current: bool) -> Self {
         self.is_current = current;
         self
@@ -426,16 +435,19 @@ impl CommentData {
 macro_rules! comment_setters {
     () => {
         /// Upstream `isEdited`.
+        #[must_use]
         pub fn edited(mut self, edited: bool) -> Self {
             self.fields().is_edited = edited;
             self
         }
         /// Upstream `isUnread`.
+        #[must_use]
         pub fn unread(mut self, unread: bool) -> Self {
             self.fields().is_unread = unread;
             self
         }
         /// Upstream `previousVersions`.
+        #[must_use]
         pub fn previous_versions(
             mut self,
             versions: impl IntoIterator<Item = CommentVersion>,
@@ -444,26 +456,31 @@ macro_rules! comment_setters {
             self
         }
         /// Upstream `seenBy`.
+        #[must_use]
         pub fn seen_by(mut self, users: impl IntoIterator<Item = CommentUser>) -> Self {
             self.fields().seen_by = users.into_iter().collect();
             self
         }
         /// Upstream `reactions`.
+        #[must_use]
         pub fn reactions(mut self, reactions: impl IntoIterator<Item = CommentReaction>) -> Self {
             self.fields().reactions = reactions.into_iter().collect();
             self
         }
         /// Upstream `status`.
+        #[must_use]
         pub fn status(mut self, status: CommentStatus) -> Self {
             self.fields().status = status;
             self
         }
         /// Upstream `errorMessage`.
+        #[must_use]
         pub fn error_message(mut self, message: impl Into<SharedString>) -> Self {
             self.fields().error_message = Some(message.into());
             self
         }
         /// Upstream `progress`.
+        #[must_use]
         pub fn progress(
             mut self,
             label: impl Into<SharedString>,
@@ -476,21 +493,25 @@ macro_rules! comment_setters {
             self
         }
         /// Upstream `canReply`.
+        #[must_use]
         pub fn can_reply(mut self, can: bool) -> Self {
             self.fields().can_reply = Some(can);
             self
         }
         /// Upstream `canReact`.
+        #[must_use]
         pub fn can_react(mut self, can: bool) -> Self {
             self.fields().can_react = Some(can);
             self
         }
         /// Upstream `canEdit`.
+        #[must_use]
         pub fn can_edit(mut self, can: bool) -> Self {
             self.fields().can_edit = Some(can);
             self
         }
         /// Upstream `canDelete`.
+        #[must_use]
         pub fn can_delete(mut self, can: bool) -> Self {
             self.fields().can_delete = Some(can);
             self
@@ -563,42 +584,49 @@ impl CommentThreadData {
     comment_setters!();
 
     /// Upstream `typingUsers`.
+    #[must_use]
     pub fn typing_users(mut self, users: impl IntoIterator<Item = CommentUser>) -> Self {
         self.typing_users = users.into_iter().collect();
         self
     }
 
     /// Upstream `replies`.
+    #[must_use]
     pub fn replies(mut self, replies: impl IntoIterator<Item = CommentData>) -> Self {
         self.replies = replies.into_iter().collect();
         self
     }
 
     /// Upstream `anchor`.
+    #[must_use]
     pub fn anchor(mut self, anchor: CommentAnchor) -> Self {
         self.anchor = Some(anchor);
         self
     }
 
     /// Upstream `isResolved`.
+    #[must_use]
     pub fn resolved(mut self, resolved: bool) -> Self {
         self.is_resolved = resolved;
         self
     }
 
     /// Upstream `resolvedBy`.
+    #[must_use]
     pub fn resolved_by(mut self, user: CommentUser) -> Self {
         self.resolved_by = Some(user);
         self
     }
 
     /// Upstream `isHighlighted`.
+    #[must_use]
     pub fn highlighted(mut self, highlighted: bool) -> Self {
         self.is_highlighted = highlighted;
         self
     }
 
     /// Upstream `canResolve`.
+    #[must_use]
     pub fn can_resolve(mut self, can: bool) -> Self {
         self.can_resolve = Some(can);
         self
@@ -656,18 +684,21 @@ impl CommentActivityEvent {
     }
 
     /// Upstream `description`.
+    #[must_use]
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
     }
 
     /// Upstream `actor`.
+    #[must_use]
     pub fn actor(mut self, actor: CommentUser) -> Self {
         self.actor = Some(actor);
         self
     }
 
     /// Upstream `href`.
+    #[must_use]
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         self.href = Some(href.into());
         self
@@ -760,6 +791,7 @@ impl CommentAgentCommand {
     }
 
     /// Upstream `logoUrl`.
+    #[must_use]
     pub fn logo_url(mut self, url: impl Into<SharedString>) -> Self {
         self.logo_url = Some(url.into());
         self

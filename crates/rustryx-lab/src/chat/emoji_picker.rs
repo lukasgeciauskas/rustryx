@@ -94,9 +94,14 @@ type SelectFn = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
 
 /// The reaction emoji popover (upstream lab `ChatEmojiPicker`).
 ///
-/// ```ignore
-/// ChatEmojiPicker::new("react").on_select(|emoji, _, _| { /* add it */ }).child(trigger)
 /// ```
+/// # use gpui::{AnyElement, ParentElement};
+/// # use rustryx_lab::chat::ChatEmojiPicker;
+/// # fn example(trigger: AnyElement) -> impl gpui::IntoElement {
+/// ChatEmojiPicker::new("react").on_select(|emoji, _, _| { /* add it */ }).child(trigger)
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatEmojiPicker {
     id: ElementId,

@@ -46,9 +46,13 @@ impl ChatMessageStatus {
 
 /// Upstream `ChatMessageMetadata`. It renders nothing when every slot is empty (FR1).
 ///
-/// ```ignore
-/// ChatMessageMetadata::new().timestamp("2:14 PM").status(ChatMessageStatus::Read)
 /// ```
+/// # use rustryx_components::chat::{ChatMessageMetadata, ChatMessageStatus};
+/// # fn example() -> impl gpui::IntoElement {
+/// ChatMessageMetadata::new().timestamp("2:14 PM").status(ChatMessageStatus::Read)
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement, Default)]
 pub struct ChatMessageMetadata {
     id: Option<ElementId>,

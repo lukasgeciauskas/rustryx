@@ -31,6 +31,7 @@ type ChangeDate = Rc<dyn Fn(Instant, &mut Window, &mut App)>;
 
 /// A read-only calendar surface that renders a view's range of events (upstream lab
 /// `Schedule`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Schedule {
     id: ElementId,

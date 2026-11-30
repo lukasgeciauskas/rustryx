@@ -33,6 +33,7 @@ type DomainChange = Rc<dyn Fn([f64; 2], &mut Window, &mut App)>;
 /// Zoom and pan (upstream lab `ChartZoom`): the wheel zooms around the pointer, a drag pans,
 /// and the toolbar zooms around the center or resets to the first render's domains.
 /// The chart's `x_domain` and `y_domain` should come from what the callbacks report.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartZoom {
     on_x_domain_change: Option<DomainChange>,

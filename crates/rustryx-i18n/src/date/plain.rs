@@ -130,6 +130,7 @@ impl PlainDate {
     }
 
     /// The date `n` days later, or earlier when negative (`plainDateAddDays`).
+    #[must_use]
     pub fn add_days(self, n: i64) -> Self {
         Self::from_epoch_days(self.to_epoch_days() + n)
     }
@@ -137,6 +138,7 @@ impl PlainDate {
     /// The date `n` months later with its day clamped to the month's length
     /// (`plainDateAddMonths`, Temporal's `add`): January 31 plus a month is
     /// February 28 or 29.
+    #[must_use]
     pub fn add_months(self, n: i32) -> Self {
         let total = self.year as i64 * 12 + (self.month as i64 - 1) + n as i64;
         let year = total.div_euclid(12).clamp(MIN_YEAR as i64, MAX_YEAR as i64) as i32;
@@ -155,17 +157,20 @@ impl PlainDate {
     }
 
     /// The first day of the month (`plainDateSetFirstOfMonth`).
+    #[must_use]
     pub fn first_of_month(self) -> Self {
         Self { day: 1, ..self }
     }
 
     /// The first day of the week holding this date (`plainDateSetStartOfWeek`).
+    #[must_use]
     pub fn start_of_week(self, week_starts_on: Weekday) -> Self {
         let delta = (self.weekday().index() as i64 - week_starts_on.index() as i64).rem_euclid(7);
         self.add_days(-delta)
     }
 
     /// The day after the last day of the week (`plainDateSetEndOfWeekExclusive`).
+    #[must_use]
     pub fn end_of_week_exclusive(self, week_starts_on: Weekday) -> Self {
         self.start_of_week(week_starts_on).add_days(7)
     }

@@ -67,6 +67,7 @@ fn touch_presentations(window: &mut Window, cx: &mut App) -> AnyElement {
 }
 
 /// Builds the gallery's Overlays page, which is also the doc example of the overlays and menus.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let archived = window.use_keyed_state("popover-archived", cx, |_, _| false);
     let shown_archived = *archived.read(cx);

@@ -33,9 +33,13 @@ impl ChatSystemMessageVariant {
 
 /// Upstream `ChatSystemMessage`.
 ///
-/// ```ignore
-/// ChatSystemMessage::new("Today").variant(ChatSystemMessageVariant::Divider)
 /// ```
+/// # use rustryx_components::chat::{ChatSystemMessage, ChatSystemMessageVariant};
+/// # fn example() -> impl gpui::IntoElement {
+/// ChatSystemMessage::new("Today").variant(ChatSystemMessageVariant::Divider)
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatSystemMessage {
     content: SharedString,

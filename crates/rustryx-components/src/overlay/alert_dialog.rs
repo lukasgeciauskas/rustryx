@@ -195,11 +195,18 @@ impl AlertMotion {
 
 /// Confirms a destructive action, upstream `AlertDialog`.
 ///
-/// ```ignore
-/// AlertDialog::new("delete", open, "Delete project?", "This cannot be undone.", "Delete project")
-///     .on_action(|window, cx| ...)
-///     .on_open_change(|open, window, cx| ...)
 /// ```
+/// # use gpui::{App, Window};
+/// # use rustryx_components::overlay::AlertDialog;
+/// # fn delete_project(window: &mut Window, cx: &mut App) {}
+/// # fn set_open(open: bool, window: &mut Window, cx: &mut App) {}
+/// # fn example(open: bool) -> impl gpui::IntoElement {
+/// AlertDialog::new("delete", open, "Delete project?", "This cannot be undone.", "Delete project")
+///     .on_action(|window, cx| delete_project(window, cx))
+///     .on_open_change(|open, window, cx| set_open(open, window, cx))
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct AlertDialog {
     id: ElementId,
@@ -553,6 +560,7 @@ impl AlertDialogController {
     }
 
     /// The alert dialog itself: render it in your tree.
+    #[must_use]
     pub fn element(&self, cx: &App) -> gpui::AnyElement {
         let options = self.state.read(cx).clone();
         let state = self.state.clone();

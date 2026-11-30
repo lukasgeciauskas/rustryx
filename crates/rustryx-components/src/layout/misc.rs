@@ -51,6 +51,7 @@ impl CenterAxis {
 }
 
 /// Centers its content on one or both axes, upstream `Center`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Center {
     axis: CenterAxis,
@@ -151,6 +152,7 @@ pub enum DividerVariant {
 }
 
 /// A separator line with an optional label, upstream `Divider`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Divider {
     orientation: Orientation,
@@ -307,6 +309,7 @@ pub enum AspectFit {
 
 /// A box with a fixed width-to-height ratio, upstream `AspectRatio`. Its
 /// width comes from the container; children fill it.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct AspectRatio {
     ratio: f32,
@@ -372,6 +375,7 @@ impl RenderOnce for AspectRatio {
 
 /// Content for screen readers only, upstream `VisuallyHidden`: it keeps its
 /// accessibility nodes but paints nothing and takes no space.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct VisuallyHidden {
     style: StyleRefinement,

@@ -213,6 +213,7 @@ macro_rules! indicator_common {
 }
 
 /// The checkbox box, upstream `CheckboxIndicator`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CheckboxIndicator {
     state: IndicatorState,
@@ -309,6 +310,7 @@ impl RenderOnce for CheckboxIndicator {
 }
 
 /// The radio circle, upstream `RadioIndicator`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct RadioIndicator {
     state: IndicatorState,
@@ -393,6 +395,7 @@ impl RenderOnce for RadioIndicator {
 
 /// The check mark of a chosen option, upstream `CheckIndicator` (menu and
 /// selector rows). Nothing shows while unchecked.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CheckIndicator {
     state: IndicatorState,

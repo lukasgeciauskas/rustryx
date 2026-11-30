@@ -9,6 +9,7 @@ use crate::side_nav::{SideNavItem, SideNavSection};
 use crate::text::{Text, TextType};
 
 /// Builds the MobileNav examples, which the gallery shows on its Shell page.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let open = window.use_keyed_state("mobile-nav-example-open", cx, |_, _| false);
     let is_open = *open.read(cx);

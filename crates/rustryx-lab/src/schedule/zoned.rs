@@ -34,6 +34,7 @@ impl ZonedDateTime {
     }
 
     /// The midnight `days` days from its day (upstream `addDays`).
+    #[must_use]
     pub fn add_days(&self, days: i64) -> Self {
         let date = self.to_plain_date().add_days(days);
         Self::from_instant(
@@ -43,6 +44,7 @@ impl ZonedDateTime {
     }
 
     /// The midnight of its day (upstream `startOfDay`).
+    #[must_use]
     pub fn start_of_day(&self) -> Self {
         self.add_days(0)
     }

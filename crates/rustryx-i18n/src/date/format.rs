@@ -147,12 +147,14 @@ impl DateStyle {
     }
 
     /// The same fields with a weekday.
+    #[must_use]
     pub const fn with_weekday(mut self, width: Width) -> Self {
         self.weekday = Some(width);
         self
     }
 
     /// The same fields with the era written.
+    #[must_use]
     pub const fn with_era(mut self, width: Width) -> Self {
         self.era = Some(width);
         self

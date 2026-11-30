@@ -103,6 +103,7 @@ impl CommentPinParticipant {
     }
 
     /// Upstream `avatarSrc`.
+    #[must_use]
     pub fn avatar_src(mut self, src: impl Into<SharedString>) -> Self {
         self.avatar_src = Some(src.into());
         self
@@ -281,10 +282,17 @@ pub fn js_count_text(n: f64) -> String {
 /// An avatar-first annotation anchor for one thread or a caller-defined group (upstream
 /// lab `CommentPin`).
 ///
-/// ```ignore
+/// ```
+/// # use gpui::App;
+/// # use rustryx_lab::comment_pin::{CommentPin, CommentPinParticipant};
+/// # fn open_thread(id: &str, cx: &mut App) {}
+/// # fn example() -> impl gpui::IntoElement {
+/// let ada = CommentPinParticipant::new("ada", "Ada Lovelace");
 /// CommentPin::new("pin-1", "Open annotation from Ada", [ada])
 ///     .on_click(|_, _, cx| open_thread("thread-1", cx))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CommentPin {
     id: ElementId,

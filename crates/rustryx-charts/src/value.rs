@@ -236,6 +236,7 @@ impl Datum {
     }
 
     /// Sets `key` to `value`, replacing an earlier value.
+    #[must_use]
     pub fn with(mut self, key: impl Into<SharedString>, value: impl Into<ChartValue>) -> Self {
         let key = key.into();
         let value = value.into();

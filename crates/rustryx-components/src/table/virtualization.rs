@@ -34,6 +34,7 @@ pub struct TableVirtualization {
 
 impl TableVirtualization {
     /// Both capabilities: rows and columns.
+    #[must_use]
     pub fn with(self, other: TableVirtualization) -> Self {
         Self {
             rows: self.rows.or(other.rows),

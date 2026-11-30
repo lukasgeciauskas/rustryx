@@ -38,12 +38,14 @@ impl BandOptions {
     }
 
     /// Sets `color`.
+    #[must_use]
     pub fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
     }
 
     /// Sets `opacity`, 0 to 1.
+    #[must_use]
     pub fn opacity(mut self, opacity: f64) -> Self {
         self.opacity = Some(opacity);
         self

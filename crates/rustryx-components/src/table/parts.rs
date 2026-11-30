@@ -74,6 +74,7 @@ struct CellOrdinal {
 macro_rules! section {
     ($name:ident, $section:expr, $target:literal, $doc:literal) => {
         #[doc = $doc]
+        #[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
         #[derive(IntoElement, Default)]
         pub struct $name {
             children: SmallVec<[AnyElement; 8]>,
@@ -152,6 +153,7 @@ section!(
 );
 
 /// A row of a composed table (upstream `TableRow`): its cells, in order.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement, Default)]
 pub struct TableRow {
     children: SmallVec<[AnyElement; 8]>,
@@ -239,6 +241,7 @@ impl RenderOnce for TableRow {
 macro_rules! table_cell {
     ($name:ident, $header:expr, $doc:literal) => {
         #[doc = $doc]
+        #[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
         #[derive(IntoElement, Default)]
         pub struct $name {
             children: SmallVec<[AnyElement; 2]>,

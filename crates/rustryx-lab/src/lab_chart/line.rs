@@ -10,6 +10,7 @@ use super::paint::{fill_circle, paint_path};
 use super::utils::{number_or_zero, x_pixel};
 
 /// A line mark (upstream lab `ChartLine`), for band and linear x scales alike.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartLine {
     data_key: SharedString,

@@ -174,6 +174,7 @@ impl ChartStreamGlHandle {
 
 /// A streaming line (upstream lab `ChartStreamGL`): the newest `buffer_size` points pushed to its
 /// handle, joined in push order on the chart's scales.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartStreamGl {
     handle: Option<ChartStreamGlHandle>,

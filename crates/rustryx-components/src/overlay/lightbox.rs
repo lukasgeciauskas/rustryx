@@ -145,6 +145,7 @@ impl LightboxMedia {
     }
 
     /// Upstream `caption`.
+    #[must_use]
     pub fn caption(mut self, caption: impl Into<SharedString>) -> Self {
         self.caption = Some(caption.into());
         self
@@ -509,11 +510,15 @@ fn natural_size(source: &ImageSource, window: &mut Window, cx: &mut App) -> Opti
 
 /// A full-window viewer for photos and videos, upstream `Lightbox`.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_components::overlay::{Lightbox, LightboxMedia};
+/// # fn example(open: bool) -> impl gpui::IntoElement {
 /// Lightbox::new("photos", open, [LightboxMedia::image("a.jpg", "A lake")])
 ///     .on_open_change(|open, _, _| { /* store it */ })
 ///     .has_zoom(true)
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Lightbox {
     id: ElementId,
@@ -1925,12 +1930,16 @@ fn caption_band(
 /// an item, render its pre-wired [`Lightbox`] once, and wrap each photo in
 /// an accessible trigger.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{AnyElement, App, IntoElement, ParentElement, Window, div};
+/// # use rustryx_components::overlay::{LightboxMedia, use_lightbox};
+/// # fn example(media: Vec<LightboxMedia>, thumbnail_a: AnyElement, thumbnail_b: AnyElement, window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let lightbox = use_lightbox("photos", media.clone(), window, cx);
 /// div()
 ///     .child(lightbox.trigger(0, thumbnail_a))
 ///     .child(lightbox.trigger(1, thumbnail_b))
-///     .child(lightbox.element().has_zoom(true))
+///     .child(lightbox.element(cx).has_zoom(true))
+/// # }
 /// ```
 #[derive(Clone)]
 pub struct LightboxHandle {
@@ -2014,6 +2023,7 @@ impl LightboxHandle {
 }
 
 /// A photo that opens a Lightbox, from [`LightboxHandle::trigger`].
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct LightboxTrigger {
     id: ElementId,

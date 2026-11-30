@@ -32,6 +32,7 @@ impl Global for Anchors {}
 
 /// A probe recording the box of the element it fills as anchor `id`: add it as an
 /// absolutely positioned, full-size child.
+#[must_use]
 pub fn anchor_probe(id: SharedString, cx: &App) -> impl IntoElement {
     let root = use_context::<ScrollRoot>(cx).map(|r| r.0);
     canvas(

@@ -6,6 +6,7 @@ use gpui::{AnyElement, IntoElement, ParentElement, Styled, div, px};
 use crate::text::*;
 
 /// Builds the Text and Heading examples, which the gallery renders.
+#[must_use]
 pub fn examples() -> AnyElement {
     div()
         .flex()

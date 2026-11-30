@@ -8,6 +8,7 @@ use super::paint::fill_circle;
 use super::utils::{number_or_zero, x_pixel};
 
 /// Scatter dots (upstream lab `ChartDot`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartDot {
     data_key: SharedString,

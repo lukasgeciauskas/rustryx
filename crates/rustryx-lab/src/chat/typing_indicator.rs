@@ -92,9 +92,13 @@ pub const DOT_DELAYS_MS: [f64; 3] = [0., 160., 320.];
 
 /// The animated typing hint (upstream lab `ChatTypingIndicator`).
 ///
-/// ```ignore
-/// ChatTypingIndicator::new("typing").names(["Ana", "Ben"])
 /// ```
+/// # use rustryx_lab::chat::ChatTypingIndicator;
+/// # fn example() -> impl gpui::IntoElement {
+/// ChatTypingIndicator::new("typing").names(["Ana", "Ben"])
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatTypingIndicator {
     id: ElementId,

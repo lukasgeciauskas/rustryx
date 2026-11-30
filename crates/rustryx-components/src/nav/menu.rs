@@ -110,6 +110,7 @@ impl MenuScope {
 }
 
 /// Upstream `NavHeadingMenu`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct NavHeadingMenu {
     id: ElementId,
@@ -299,6 +300,7 @@ impl RenderOnce for NavHeadingMenu {
 }
 
 /// Upstream `NavHeadingMenuItem`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct NavHeadingMenuItem {
     id: ElementId,

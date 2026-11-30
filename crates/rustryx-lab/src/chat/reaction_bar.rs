@@ -43,12 +43,14 @@ impl ChatReaction {
     }
 
     /// Upstream `isSelected`.
+    #[must_use]
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
         self
     }
 
     /// Upstream `label`.
+    #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
@@ -73,11 +75,15 @@ type EmojiFn = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
 
 /// The reaction pills (upstream lab `ChatReactionBar`).
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_lab::chat::{ChatReaction, ChatReactionBar};
+/// # fn example() -> impl gpui::IntoElement {
 /// ChatReactionBar::new("reactions", [ChatReaction::new("🎉", 4).selected(true)])
 ///     .on_toggle(|emoji, _, _| { /* toggle it */ })
 ///     .on_add(|emoji, _, _| { /* add it */ })
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatReactionBar {
     id: ElementId,

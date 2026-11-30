@@ -566,13 +566,20 @@ pub struct PressFeedback {
 
 /// Upstream `usePressFeedback`: the press of the surface `id` names.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, Hsla, InteractiveElement, IntoElement, Styled, Window, div};
+/// # use rustryx_components::gestures::use_press_feedback;
+/// # use rustryx_theme::color::composite;
+/// # fn example(rest: Hsla, window: &mut Window, cx: &mut App) -> impl IntoElement {
+/// # let theme = rustryx_theme::current(window, cx);
+/// # let t = theme.tokens();
 /// let press = use_press_feedback("save", window, cx);
 /// let mut el = div().id("save").bg(rest);
 /// if let Some(overlay) = press.overlay(t.color.overlay_pressed, window, cx) {
 ///     el = el.bg(composite(rest, overlay));
 /// }
 /// press.surface(el)
+/// # }
 /// ```
 pub fn use_press_feedback(
     id: impl Into<ElementId>,
@@ -598,6 +605,7 @@ pub fn use_press_feedback(
 
 impl PressFeedback {
     /// A disabled surface takes a press and paints nothing.
+    #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         if disabled {
@@ -616,6 +624,7 @@ impl PressFeedback {
 
     /// A button the Space key activates: on a touch-first device its Space press paints
     /// here, as GPUI's active state would.
+    #[must_use]
     pub fn space_activates(mut self, focus: &FocusHandle) -> Self {
         self.space = Some(focus.clone());
         self
@@ -670,6 +679,7 @@ impl PressFeedback {
     /// Upstream `pressBox`: the surface owns a control's box (a checkbox's or a radio's
     /// row), so a mouse's press paints at once on any primary pointer and fades on release
     /// (at once under Reduce Motion with a fine pointer); the active style yields.
+    #[must_use]
     pub fn owns_box(mut self, owns: bool) -> Self {
         self.owns_box = owns;
         self
@@ -677,6 +687,7 @@ impl PressFeedback {
 
     /// A group's press tracker paints a finger's press here (upstream's press-group item):
     /// the controller takes no finger on this surface.
+    #[must_use]
     pub fn skip_fingers(mut self, skip: bool) -> Self {
         self.skip_fingers = skip;
         self
@@ -767,6 +778,7 @@ impl PressFeedback {
 
 /// The element [`PressFeedback::surface`] returns: it lays out as its child and tells the
 /// window's controller where the surface is.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct PressSurface {
     feedback: PressFeedback,
     child: AnyElement,

@@ -10,10 +10,12 @@ use crate::types::ChartScale;
 
 /// Grid lines (upstream `ChartGrid`).
 ///
-/// ```ignore
-/// ChartGrid::new()                          // horizontal lines (the default)
-/// ChartGrid::new().vertical(true)           // both
 /// ```
+/// # use rustryx_charts::ChartGrid;
+/// let horizontal = ChartGrid::new(); // horizontal lines (the default)
+/// let both = ChartGrid::new().vertical(true); // both
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement, Clone, Copy, Debug)]
 pub struct ChartGrid {
     horizontal: bool,

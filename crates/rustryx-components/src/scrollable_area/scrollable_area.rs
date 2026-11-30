@@ -20,6 +20,7 @@ use crate::layout::{
 };
 
 /// Upstream `ScrollableArea`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ScrollableArea {
     id: ElementId,

@@ -115,6 +115,7 @@ impl<T: 'static> TableTreeData<T> {
 
     /// Upstream `getRowLabel`: the expander is named "Expand" or "Collapse"
     /// and this (trimmed); blank keeps the generic name.
+    #[must_use]
     pub fn row_label(mut self, f: impl Fn(&T) -> SharedString + 'static) -> Self {
         self.row_label = Some(Rc::new(f));
         self
@@ -122,30 +123,35 @@ impl<T: 'static> TableTreeData<T> {
 
     /// Upstream `hasExpandAllControl`: a toggle in the tree column's header,
     /// with `all_expanded` and both handlers.
+    #[must_use]
     pub fn expand_all_control(mut self, on: bool) -> Self {
         self.expand_all_control = on;
         self
     }
 
     /// Upstream `isAllExpanded`.
+    #[must_use]
     pub fn all_expanded(mut self, state: AllExpanded) -> Self {
         self.all_expanded = Some(state);
         self
     }
 
     /// Upstream `onExpandAll`.
+    #[must_use]
     pub fn on_expand_all(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_expand_all = Some(Rc::new(f));
         self
     }
 
     /// Upstream `onCollapseAll`.
+    #[must_use]
     pub fn on_collapse_all(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_collapse_all = Some(Rc::new(f));
         self
     }
 
     /// Upstream `indent` (`Md` by default).
+    #[must_use]
     pub fn indent(mut self, indent: TreeIndent) -> Self {
         self.indent = indent;
         self
@@ -153,6 +159,7 @@ impl<T: 'static> TableTreeData<T> {
 
     /// Upstream `treeColumnKey`: the column with the indent and expander;
     /// the first column by default.
+    #[must_use]
     pub fn tree_column_key(mut self, key: impl Into<SharedString>) -> Self {
         self.tree_column_key = Some(key.into());
         self
@@ -160,6 +167,7 @@ impl<T: 'static> TableTreeData<T> {
 
     /// Upstream `hasRowClickExpansion`: a pointer click anywhere on an
     /// expandable row toggles it too.
+    #[must_use]
     pub fn row_click_expansion(mut self, on: bool) -> Self {
         self.row_click_expansion = on;
         self
@@ -526,6 +534,7 @@ impl<T> TreeStateConfig<T> {
     }
 
     /// Upstream `defaultExpandedIds`: the hook's own state to start.
+    #[must_use]
     pub fn default_expanded_ids(
         mut self,
         ids: impl IntoIterator<Item = impl Into<SharedString>>,
@@ -536,6 +545,7 @@ impl<T> TreeStateConfig<T> {
 
     /// Upstream `expandedIds`: a set the caller owns (with
     /// `on_expanded_ids_change`).
+    #[must_use]
     pub fn expanded_ids(mut self, ids: impl IntoIterator<Item = SharedString>) -> Self {
         self.controlled = Some(Rc::new(ids.into_iter().collect()));
         self
@@ -543,6 +553,7 @@ impl<T> TreeStateConfig<T> {
 
     /// Upstream `onExpandedIdsChange`: the next set, in both modes (fetch
     /// lazy children here).
+    #[must_use]
     pub fn on_expanded_ids_change(
         mut self,
         f: impl Fn(HashSet<SharedString>, &mut Window, &mut App) + 'static,
@@ -552,6 +563,7 @@ impl<T> TreeStateConfig<T> {
     }
 
     /// Upstream `isItemExpandable`: instead of "has children" (lazy loading).
+    #[must_use]
     pub fn is_item_expandable(mut self, f: impl Fn(&T) -> bool + 'static) -> Self {
         self.is_expandable = Some(Rc::new(f));
         self
@@ -559,18 +571,21 @@ impl<T> TreeStateConfig<T> {
 
     /// Upstream `sortSiblings`: sorts each sibling group as it flattens
     /// (`SortableState::apply_sort`).
+    #[must_use]
     pub fn sort_siblings(mut self, f: impl Fn(Vec<T>) -> Vec<T> + 'static) -> Self {
         self.sort_siblings = Some(Rc::new(f));
         self
     }
 
     /// Upstream `indent`.
+    #[must_use]
     pub fn indent(mut self, indent: TreeIndent) -> Self {
         self.indent = indent;
         self
     }
 
     /// Upstream `treeColumnKey`.
+    #[must_use]
     pub fn tree_column_key(mut self, key: impl Into<SharedString>) -> Self {
         self.tree_column_key = Some(key.into());
         self

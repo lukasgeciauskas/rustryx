@@ -145,9 +145,17 @@ enum Scroller {
 
 /// The windowed message list (upstream lab `ChatVirtualizer`).
 ///
-/// ```ignore
-/// ChatVirtualizer::new("thread", messages, |m, _| m.id.clone(), |m, _, _, _| row(m))
 /// ```
+/// # use gpui::{AnyElement, IntoElement, SharedString};
+/// # use rustryx_components::text::Text;
+/// # use rustryx_lab::chat::ChatVirtualizer;
+/// # struct Message { id: SharedString, text: SharedString }
+/// # fn row(m: &Message) -> AnyElement { Text::new(m.text.clone()).into_any_element() }
+/// # fn example(messages: Vec<Message>) -> impl IntoElement {
+/// ChatVirtualizer::new("thread", messages, |m, _| m.id.clone(), |m, _, _, _| row(m))
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatVirtualizer<T: 'static> {
     id: ElementId,

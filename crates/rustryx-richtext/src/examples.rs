@@ -39,6 +39,7 @@ fn section(title: &'static str, child: impl IntoElement) -> AnyElement {
 }
 
 /// Every example.
+#[must_use]
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let json = sample_json();
     div()

@@ -213,9 +213,17 @@ macro_rules! card_setters {
 
 /// A card that navigates or acts, upstream `ClickableCard`.
 ///
-/// ```ignore
-/// ClickableCard::new("project", "Open Apollo").href("/projects/apollo").child(..)
 /// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::containers::ClickableCard;
+/// # use rustryx_components::text::Text;
+/// # fn example() -> impl gpui::IntoElement {
+/// ClickableCard::new("project", "Open Apollo")
+///     .href("/projects/apollo")
+///     .child(Text::new("Apollo"))
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ClickableCard {
     id: ElementId,
@@ -413,11 +421,17 @@ pub fn provide_selectable_card_input(
 
 /// A card that toggles selected, upstream `SelectableCard`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::containers::SelectableCard;
+/// # use rustryx_components::text::Text;
+/// # fn example(selected: bool) -> impl gpui::IntoElement {
 /// SelectableCard::new("plan-pro", "Pro plan", selected)
 ///     .on_change(|selected, _, _| { /* store it */ })
-///     .child(..)
+///     .child(Text::new("Pro plan"))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct SelectableCard {
     id: ElementId,

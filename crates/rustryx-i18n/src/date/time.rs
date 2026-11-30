@@ -133,6 +133,7 @@ impl PlainTime {
 
     /// The time without its seconds when `include_seconds` is false, as a
     /// round trip through `formatISOTime` leaves it.
+    #[must_use]
     pub fn truncated(self, include_seconds: bool) -> Self {
         if include_seconds {
             self

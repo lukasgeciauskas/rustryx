@@ -50,6 +50,7 @@ fn content() -> impl IntoElement {
 }
 
 /// Builds the AppShell examples: the gallery's Shell page.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let theme = rustryx_theme::current(window, cx);
     let t = theme.tokens().clone();

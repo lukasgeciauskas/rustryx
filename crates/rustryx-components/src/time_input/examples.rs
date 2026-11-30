@@ -13,6 +13,7 @@ fn time(h: u8, m: u8) -> PlainTime {
 
 /// Builds the TimeInput examples: part of the gallery's Dates page, and TimeInput's doc
 /// example.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let start = window.use_keyed_state("time-input-start", cx, |_, _| Some(time(9, 30)));
     let alarm = window.use_keyed_state("time-input-alarm", cx, |_, _| None::<PlainTime>);

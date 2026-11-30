@@ -23,6 +23,7 @@ fn card(i: usize, window: &mut Window, cx: &mut App) -> impl IntoElement {
 }
 
 /// Builds the Carousel examples, which the gallery shows on its Shell page.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let cards = |window: &mut Window, cx: &mut App| {
         (0..12)

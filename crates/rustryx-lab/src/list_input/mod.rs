@@ -167,6 +167,7 @@ impl<T> ListInputColumn<T> {
     }
 
     /// Upstream `width`.
+    #[must_use]
     pub fn width(mut self, width: ColumnWidth) -> Self {
         self.width = Some(width);
         self
@@ -246,6 +247,7 @@ fn item_key(key: &str) -> SharedString {
 
 /// A compact editor for short collections of consistent, simple records (upstream lab
 /// `ListInput`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ListInput<T: Clone + 'static> {
     id: ElementId,

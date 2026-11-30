@@ -31,6 +31,7 @@ impl Placement {
     }
 
     /// The placement on the other side.
+    #[must_use]
     pub fn opposite(self) -> Self {
         match self {
             Placement::Above => Placement::Below,

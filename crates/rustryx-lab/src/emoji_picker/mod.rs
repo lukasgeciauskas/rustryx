@@ -67,6 +67,7 @@ impl EmojiOption {
     }
 
     /// Other words search should match (upstream `keywords`).
+    #[must_use]
     pub fn keywords(mut self, keywords: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.keywords = keywords.into_iter().map(Into::into).collect();
         self
@@ -272,9 +273,13 @@ type SelectFn = Rc<dyn Fn(SharedString, &EmojiOption, &mut Window, &mut App)>;
 
 /// A standalone emoji panel (upstream lab `EmojiPicker`).
 ///
-/// ```ignore
-/// EmojiPicker::new("emoji").on_select(|emoji, _option, _, _| { /* insert it */ })
 /// ```
+/// # use rustryx_lab::emoji_picker::EmojiPicker;
+/// # fn example() -> impl gpui::IntoElement {
+/// EmojiPicker::new("emoji").on_select(|emoji, _option, _, _| { /* insert it */ })
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct EmojiPicker {
     id: ElementId,

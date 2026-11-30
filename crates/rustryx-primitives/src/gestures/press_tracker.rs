@@ -172,6 +172,7 @@ impl PressTrackerOptions {
     }
 
     /// Takes a profile's tracking.
+    #[must_use]
     pub fn with_profile(mut self, profile: PressProfile) -> Self {
         self.highlight_delay = profile.highlight_delay;
         self.cancel_travel = profile.cancel_travel;

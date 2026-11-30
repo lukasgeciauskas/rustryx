@@ -62,6 +62,7 @@ fn detail(entry: &SharedString, index: usize) -> NavigationScreen {
 }
 
 /// The NavigationStack examples.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let path = window.use_keyed_state("ns-path", cx, |_, _| Vec::<SharedString>::new());
     let theme = current(window, cx);

@@ -15,6 +15,7 @@ use crate::lab_chart::paint::fill_circle;
 use crate::lab_chart::{canvas_dpr, hex_to_gl};
 
 /// A WebGL 3D scatter (upstream lab `ThreeDScatterGL`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ThreeDScatterGl {
     color: Hsla,

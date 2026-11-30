@@ -176,6 +176,7 @@ fn covers(scope: HoldScope, point: Point<Pixels>) -> bool {
 
 /// The layer's half of the hold: a probe that claims held fingers from GPUI's
 /// recognizer. Paint it inside every layer that holds input.
+#[must_use]
 pub fn hold_probe() -> impl IntoElement {
     canvas(
         |_, _, _| {},

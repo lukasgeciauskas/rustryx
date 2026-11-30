@@ -36,6 +36,7 @@ pub type LegendTickFormat = Rc<dyn Fn(f64) -> SharedString>;
 
 /// A legend (upstream lab `ChartLegend`): `items` make swatches; `gradient` with `domain`
 /// makes a color bar with `ticks` labels.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartLegend {
     items: Vec<ChartLegendItem>,

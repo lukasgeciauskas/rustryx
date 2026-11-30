@@ -263,6 +263,7 @@ impl Step {
     }
 
     /// Upstream `endContent`: at the end of the label row.
+    #[must_use]
     pub fn end_content(mut self, content: impl IntoElement) -> Self {
         self.end_content = Some(content.into_any_element());
         self
@@ -294,12 +295,16 @@ type ClickFn = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 /// A numbered sequence of steps, upstream `Stepper`.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_components::stepper::{Step, Stepper};
+/// # fn example() -> impl gpui::IntoElement {
 /// Stepper::new("checkout", 1)
 ///     .step(Step::new("Cart"))
 ///     .step(Step::new("Shipping"))
 ///     .step(Step::new("Payment"))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Stepper {
     id: ElementId,

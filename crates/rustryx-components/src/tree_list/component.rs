@@ -126,6 +126,7 @@ impl TreeListItemData {
 
     /// Upstream `label` as a node: shown in the label's place; `label` stays
     /// the row's name.
+    #[must_use]
     pub fn label_content(
         mut self,
         f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -135,12 +136,14 @@ impl TreeListItemData {
     }
 
     /// Upstream `description`.
+    #[must_use]
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
     }
 
     /// Upstream `startContent`.
+    #[must_use]
     pub fn start_content(
         mut self,
         f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -150,6 +153,7 @@ impl TreeListItemData {
     }
 
     /// Upstream `endContent`.
+    #[must_use]
     pub fn end_content(
         mut self,
         f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -159,48 +163,56 @@ impl TreeListItemData {
     }
 
     /// Upstream `children`.
+    #[must_use]
     pub fn children(mut self, children: impl IntoIterator<Item = TreeListItemData>) -> Self {
         self.children = children.into_iter().collect();
         self
     }
 
     /// Upstream `onClick`.
+    #[must_use]
     pub fn on_click(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(Rc::new(f));
         self
     }
 
     /// Upstream `href`.
+    #[must_use]
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         self.href = Some(href.into());
         self
     }
 
     /// Upstream `target`.
+    #[must_use]
     pub fn target(mut self, target: impl Into<SharedString>) -> Self {
         self.target = Some(target.into());
         self
     }
 
     /// Upstream `isDisabled`.
+    #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
     /// Upstream `isSelected`.
+    #[must_use]
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
         self
     }
 
     /// Upstream `isExpanded`.
+    #[must_use]
     pub fn expanded(mut self, expanded: bool) -> Self {
         self.expanded = expanded;
         self
     }
 
     /// Upstream `xstyle`: refines the row box.
+    #[must_use]
     pub fn style(mut self, style: StyleRefinement) -> Self {
         self.style = style;
         self
@@ -319,11 +331,15 @@ fn initial_tab_stop(items: &[TreeListItemData]) -> Option<SharedString> {
 
 /// A tree of nested items, upstream `TreeList`.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_components::tree_list::{TreeList, TreeListItemData};
+/// # fn example() -> impl gpui::IntoElement {
 /// TreeList::new("files", [
 ///     TreeListItemData::new("src", "src").expanded(true).children([TreeListItemData::new("main", "main.rs")]),
 /// ])
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TreeList {
     id: ElementId,

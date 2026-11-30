@@ -101,6 +101,7 @@ impl gpui::RenderOnce for Inverted {
 
 /// Builds the gallery's Theme page: a theme defined at run time from one accent seed, and
 /// content on an inverted surface.
+#[must_use]
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let violet = seeded_theme("violet", "#5B3CC4");

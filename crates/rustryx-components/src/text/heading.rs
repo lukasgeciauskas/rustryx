@@ -51,9 +51,13 @@ pub enum DisplayType {
 
 /// A heading. Its level sets the type style and the accessibility level.
 ///
-/// ```ignore
-/// Heading::new(HeadingLevel::H2, "Billing").id("billing-heading")
 /// ```
+/// # use rustryx_components::text::{Heading, HeadingLevel};
+/// # fn example() -> impl gpui::IntoElement {
+/// Heading::new(HeadingLevel::H2, "Billing").id("billing-heading")
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Heading {
     common: Common,
@@ -184,11 +188,13 @@ impl ParentElement for Heading {
 
 impl Heading {
     /// The styled root, before content; see `Text::root`.
+    #[must_use]
     pub fn root(&self, theme: &ResolvedTheme) -> Div {
         self.root_in(theme, rustryx_i18n::Direction::Ltr)
     }
 
     /// [`Self::root`] in `dir`: `justify`'s start and end follow it.
+    #[must_use]
     pub fn root_in(&self, theme: &ResolvedTheme, dir: rustryx_i18n::Direction) -> Div {
         let t = theme.tokens();
         let style = match self.display_type {

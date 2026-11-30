@@ -49,9 +49,15 @@ impl ChatSendButtonSize {
 /// Upstream `ChatSendButton`. Inside a ChatComposer it reads the composer's state;
 /// every value it reads can be set explicitly for standalone use (FR5).
 ///
-/// ```ignore
-/// ChatSendButton::new("send").disabled(draft.is_empty()).on_send(|window, cx| submit(window, cx))
 /// ```
+/// # use gpui::{App, Window};
+/// # use rustryx_components::chat::ChatSendButton;
+/// # fn submit(window: &mut Window, cx: &mut App) {}
+/// # fn example(draft: String) -> impl gpui::IntoElement {
+/// ChatSendButton::new("send").disabled(draft.is_empty()).on_send(|window, cx| submit(window, cx))
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatSendButton {
     id: ElementId,

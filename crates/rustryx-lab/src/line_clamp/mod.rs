@@ -46,9 +46,14 @@ pub enum LineClampElement {
 
 /// Arbitrary content clamped to `max_lines` lines (upstream lab `LineClamp`).
 ///
-/// ```ignore
-/// LineClamp::new("summary", 2).child("Some mixed inline content that may run long.")
 /// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_lab::line_clamp::LineClamp;
+/// # fn example() -> impl gpui::IntoElement {
+/// LineClamp::new("summary", 2).child("Some mixed inline content that may run long.")
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct LineClamp {
     id: ElementId,

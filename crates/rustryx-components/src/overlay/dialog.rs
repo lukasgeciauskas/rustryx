@@ -146,16 +146,28 @@ pub fn focus_scope(cx: &App) -> Option<FocusScope> {
 /// A modal surface that blocks the page until the user responds, upstream
 /// `Dialog`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, ParentElement, SharedString, Window};
+/// # use rustryx_components::input::TextInput;
+/// # use rustryx_components::layout::{Layout, LayoutContent};
+/// # use rustryx_components::overlay::{Dialog, DialogHeader};
+/// # use rustryx_components::text::Text;
+/// # fn set_open(open: bool, window: &mut Window, cx: &mut App) {}
+/// # fn example(open: bool, value: SharedString) -> impl gpui::IntoElement {
 /// Dialog::new("rename", open)
-///     .on_open_change(|open, _, cx| ...)
+///     .on_open_change(|open, window, cx| set_open(open, window, cx))
 ///     .child(
 ///         Layout::new()
-///             .header(DialogHeader::new("Rename file").on_open_change(...))
-///             .content(LayoutContent::new("body").child(...)),
+///             .header(DialogHeader::new("Rename file").on_open_change(set_open))
+///             .content(
+///                 LayoutContent::new("body")
+///                     .child(Text::new("Choose a new name."))
+///                     .child(TextInput::new("name", "Name", value)),
+///             ),
 ///     )
-///     .child(TextInput::new("name", "Name", value))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Dialog {
     id: ElementId,
@@ -520,6 +532,7 @@ fn all(padding: Pixels) -> crate::layout::ContainerPadding {
 /// A dialog's header, upstream `DialogHeader`: a focusable title (where
 /// focus enters by default, and the dialog's name), an optional subtitle,
 /// start and end slots, a close button, and a divider.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct DialogHeader {
     title: SharedString,
@@ -730,6 +743,7 @@ impl DialogController {
     }
 
     /// The dialog itself: render it in your tree.
+    #[must_use]
     pub fn element(&self, window: &mut Window, cx: &mut App) -> AnyElement {
         let content = self.state.read(cx).content.clone();
         let state = self.state.clone();

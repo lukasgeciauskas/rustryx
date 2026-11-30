@@ -23,12 +23,18 @@ use super::types::{
 /// composer. Controlled: the host owns the data and every mutation; the thread owns
 /// presentation, selection and focus.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, SharedString, Task};
+/// # use rustryx_lab::comments::{CommentContainer, CommentTask, CommentThread, CommentThreadData, CommentThreadShared, CommentUser};
+/// # fn post_reply(parent: Option<SharedString>, body: SharedString, cx: &mut App) -> CommentTask { Task::ready(Ok(())) }
+/// # fn example(thread: CommentThreadData, viewer: CommentUser) -> impl gpui::IntoElement {
 /// CommentThread::new("thread", thread)
 ///     .current_user(viewer)
 ///     .container(CommentContainer::Card)
 ///     .on_submit(|body, parent, _, cx| post_reply(parent, body, cx))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct CommentThread {
     id: ElementId,
     comment: CommentThreadData,

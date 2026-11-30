@@ -42,11 +42,16 @@ type TrailingKeyFn = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App)>;
 
 /// Search-as-you-type for one item, upstream `Typeahead`.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_components::search::{SearchItem, static_source};
+/// # use rustryx_components::typeahead::Typeahead;
+/// # fn example(users: Vec<SearchItem>, assignee: Option<SearchItem>) -> impl gpui::IntoElement {
 /// Typeahead::new("assignee", "Assignee", static_source(users))
 ///     .value(assignee.clone())
 ///     .on_change(|user, _, _| { /* store it */ })
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Typeahead<T: Searchable> {
     base: BaseTypeahead<T>,

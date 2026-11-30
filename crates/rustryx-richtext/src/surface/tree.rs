@@ -72,6 +72,7 @@ impl TextFormat {
     }
 
     /// These formats and `other`'s.
+    #[must_use]
     pub const fn with(self, other: TextFormat) -> Self {
         TextFormat(self.0 | other.0)
     }
@@ -116,6 +117,7 @@ impl AtomicBox {
     }
 
     /// Its text for assistive technology.
+    #[must_use]
     pub fn text(mut self, text: impl Into<SharedString>) -> Self {
         self.text = text.into();
         self

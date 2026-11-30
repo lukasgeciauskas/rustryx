@@ -318,6 +318,7 @@ impl MenuHover {
     }
 
     /// A probe for the open surface: its box feeds the safe triangle.
+    #[must_use]
     pub fn surface_probe(&self) -> impl IntoElement {
         let state = self.state.clone();
         canvas(

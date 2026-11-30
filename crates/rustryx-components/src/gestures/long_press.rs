@@ -116,18 +116,21 @@ impl LongPressOptions {
     }
 
     /// Upstream `disabled`.
+    #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
     /// Upstream `delayMs`.
+    #[must_use]
     pub fn delay_ms(mut self, ms: f64) -> Self {
         self.delay_ms = Some(ms);
         self
     }
 
     /// Upstream `moveCancelPx`.
+    #[must_use]
     pub fn move_cancel_px(mut self, px: f64) -> Self {
         self.move_cancel_px = Some(px);
         self
@@ -540,9 +543,15 @@ fn detector_options(
 /// Upstream `useLongPress`: a long press on the element `id` names. The options of the
 /// latest frame are the ones read; the pending press ends with the element.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, InteractiveElement, IntoElement, ParentElement, Window, div};
+/// # use rustryx_components::gestures::{LongPressOptions, use_long_press};
+/// # use rustryx_primitives::gestures::Point;
+/// # fn open_menu(at: Point, window: &mut Window, cx: &mut App) {}
+/// # fn example(window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let hold = use_long_press("row", LongPressOptions::new(|at, window, cx| open_menu(at, window, cx)), window, cx);
 /// hold.area(div().id("row").child("Hold me"))
+/// # }
 /// ```
 pub fn use_long_press(
     id: impl Into<ElementId>,
@@ -601,6 +610,7 @@ pub fn use_long_press(
 
 /// The element [`LongPressHandlers::area`] returns: it lays out as its child and hears
 /// the fingers that land on it.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct LongPressArea {
     handlers: LongPressHandlers,
     child: AnyElement,

@@ -30,6 +30,7 @@ pub enum Mail {
 
 /// Builds the swipe examples: mail rows whose actions a sideways swipe uncovers, each also in
 /// the row's own menu.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let inbox = window.use_keyed_state("swipe-example-inbox", cx, |_, _| {
         vec![

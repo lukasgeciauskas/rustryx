@@ -88,6 +88,7 @@ const WEIGHTS: [u16; 5] = [300, 400, 500, 600, 700];
 /// roles, the size scale, the colors, the mask gaps, stroke widths and structural
 /// diversity; then WeightedSVGIcon following the font weight, inside Astryx text, from a
 /// sprite, and pinned.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let live = window.use_keyed_state("weighted-live-weight", cx, |_, _| 400u16);
     let live_weight = *live.read(cx);

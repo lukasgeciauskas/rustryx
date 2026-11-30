@@ -3,7 +3,10 @@
 //! This facade re-exports every Rustryx crate. Most apps depend on this crate
 //! only:
 //!
-//! ```ignore
+//! ```no_run
+//! # // A stand-in with the real crate's signature: `gpui_platform` is a dependency of
+//! # // your binary, not of this library.
+//! # mod gpui_platform { pub fn application() -> gpui::Application { unreachable!() } }
 //! gpui_platform::application()
 //!     .with_assets(rustryx::Assets::new())
 //!     .run(|cx| {

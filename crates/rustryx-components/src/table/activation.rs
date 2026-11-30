@@ -47,6 +47,7 @@ impl<T: 'static> TableActivation<T> {
 
     /// Upstream `getIsItemActivatable`: rows it rejects neither activate
     /// nor show as active.
+    #[must_use]
     pub fn is_item_activatable(mut self, f: impl Fn(&T) -> bool + 'static) -> Self {
         self.is_activatable = Some(Rc::new(f));
         self

@@ -11,6 +11,7 @@ use super::webgl::{POINT_SIZE_COMPENSATION, canvas_dpr, hex_to_gl, premultiplied
 
 /// A WebGL scatter (upstream lab `ChartDotGL`): one point sprite per datum, anti-aliased,
 /// drawn above the chart's SVG content as upstream's canvas is.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartDotGl {
     data_key: SharedString,

@@ -345,6 +345,7 @@ impl ExtensionRenderer {
     }
 
     /// Sets the UI layer's renderer (see the type's documentation).
+    #[must_use]
     pub fn with_render(mut self, render: Rc<dyn Any>) -> Self {
         self.render = Some(render);
         self

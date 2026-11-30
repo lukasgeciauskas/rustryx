@@ -248,6 +248,7 @@ pub fn layer(
 }
 
 /// The element [`layer`] returns.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct Layer {
     content: Option<AnyElement>,
     dismiss: Dismiss,
@@ -545,6 +546,7 @@ pub type PositionFn =
 
 /// A trigger and, while open, a layer on one side of it. See
 /// [`anchored_layer`].
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct AnchoredLayer {
     id: ElementId,
     trigger: AnyElement,
@@ -921,6 +923,7 @@ pub fn layer_dismissal(
 }
 
 /// The element [`layer_dismissal`] returns.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct LayerDismissal {
     id: ElementId,
     content: Option<AnyElement>,

@@ -11,6 +11,7 @@ use rustryx_theme::current;
 use crate::search::Searchable;
 
 /// A result's content, upstream `TypeaheadItem`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TypeaheadItem {
     label: SharedString,

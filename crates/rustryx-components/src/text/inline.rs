@@ -288,6 +288,7 @@ impl RenderOnce for InlineSpan {
 }
 
 /// A paragraph whose children flow inline. See the module docs.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct InlineFlow {
     children: SmallVec<[AnyElement; 2]>,
     on_report: Option<ReportFn>,

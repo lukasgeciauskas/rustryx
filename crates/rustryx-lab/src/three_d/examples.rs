@@ -632,6 +632,7 @@ pub const SECTIONS: &[Section] = &[
 ];
 
 /// Upstream's stories, top to bottom, all at once.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let mut stack = Stack::vertical().gap(SpacingStep::S8);
     for (_, section) in SECTIONS {

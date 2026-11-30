@@ -66,30 +66,35 @@ impl LineOptions {
     }
 
     /// Sets `color`.
+    #[must_use]
     pub fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
     }
 
     /// Sets `curve`: how points are joined.
+    #[must_use]
     pub fn curve(mut self, curve: CurveType) -> Self {
         self.curve = curve;
         self
     }
 
     /// Sets `strokeWidth`, in pixels.
+    #[must_use]
     pub fn stroke_width(mut self, width: f64) -> Self {
         self.stroke_width = Some(width);
         self
     }
 
     /// Sets `dots`: whether each point draws a dot.
+    #[must_use]
     pub fn dots(mut self, dots: bool) -> Self {
         self.dots = dots;
         self
     }
 
     /// Sets `label`: the series' name in the legend and tooltip.
+    #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
@@ -97,6 +102,7 @@ impl LineOptions {
 
     /// Dashes the line (recharts' `strokeDasharray`): lengths in pixels, alternately
     /// drawn and skipped.
+    #[must_use]
     pub fn stroke_dasharray(mut self, dash: impl Into<Vec<f64>>) -> Self {
         self.stroke_dasharray = dash.into();
         self

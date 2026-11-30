@@ -427,14 +427,20 @@ pub(crate) fn table_element(prefix: &str, table: DataTable) -> AnyElement {
 
 /// The root of a radial chart, spider, pie or donut (upstream lab `RadialChart`).
 ///
-/// ```ignore
-/// RadialChart::new("models", data)
+/// ```
+/// # use gpui::{Hsla, ParentElement};
+/// # use rustryx_charts::Datum;
+/// # use rustryx_lab::radial::{RadialArea, RadialAxis, RadialChart, RadialGrid, RadialSlice};
+/// # fn example(data: Vec<Datum>, color: Hsla, colors: Vec<Hsla>) {
+/// let spider = RadialChart::new("models", data.clone())
 ///     .axes(["speed", "handling", "comfort"])
 ///     .child(RadialGrid::new().rings(5))
 ///     .child(RadialArea::new("Model A", color))
-///     .child(RadialAxis::new())
-/// RadialChart::new("regions", data).value_key("revenue").label_key("region").child(RadialSlice::new(colors))
+///     .child(RadialAxis::new());
+/// let pie = RadialChart::new("regions", data).value_key("revenue").label_key("region").child(RadialSlice::new(colors));
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct RadialChart {
     id: ElementId,

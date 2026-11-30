@@ -89,6 +89,7 @@ struct TimerState {
 }
 
 /// Elapsed time since a start, updating itself, upstream `Timer`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Timer {
     id: ElementId,

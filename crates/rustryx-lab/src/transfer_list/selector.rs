@@ -52,6 +52,7 @@ struct Draft {
 
 /// A transfer-list field that opens in a selector popover (upstream lab
 /// `TransferListSelector`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TransferListSelector {
     id: ElementId,

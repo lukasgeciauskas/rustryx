@@ -46,9 +46,14 @@ pub enum ChatBubbleGroup {
 
 /// Upstream `ChatMessageBubble`.
 ///
-/// ```ignore
-/// ChatMessage::new("m1", ChatMessageSender::User).child(ChatMessageBubble::new().child("Hi!"))
 /// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::chat::{ChatMessage, ChatMessageBubble, ChatMessageSender};
+/// # fn example() -> impl gpui::IntoElement {
+/// ChatMessage::new("m1", ChatMessageSender::User).child(ChatMessageBubble::new().child("Hi!"))
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement, Default)]
 pub struct ChatMessageBubble {
     variant: ChatMessageBubbleVariant,

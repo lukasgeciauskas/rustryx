@@ -15,6 +15,7 @@ use super::types::ProjectedPoint;
 use crate::lab_chart::paint::paint_path;
 
 /// A 3D surface (upstream lab `ThreeDSurface`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ThreeDSurface {
     color_range: Vec<Hsla>,

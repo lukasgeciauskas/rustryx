@@ -13,6 +13,7 @@ use crate::Direction;
 /// Start/end styles that mirror in right-to-left layouts.
 pub trait LogicalStyled: Styled + Sized {
     /// Padding at the start side, CSS `padding-inline-start`.
+    #[must_use]
     fn padding_start(mut self, dir: Direction, length: impl Into<DefiniteLength>) -> Self {
         let edges = &mut self.style().padding;
         let side = if dir.is_rtl() {
@@ -25,6 +26,7 @@ pub trait LogicalStyled: Styled + Sized {
     }
 
     /// Padding at the end side, CSS `padding-inline-end`.
+    #[must_use]
     fn padding_end(mut self, dir: Direction, length: impl Into<DefiniteLength>) -> Self {
         let edges = &mut self.style().padding;
         let side = if dir.is_rtl() {
@@ -37,6 +39,7 @@ pub trait LogicalStyled: Styled + Sized {
     }
 
     /// Margin at the start side, CSS `margin-inline-start`.
+    #[must_use]
     fn margin_start(mut self, dir: Direction, length: impl Into<Length>) -> Self {
         let edges = &mut self.style().margin;
         let side = if dir.is_rtl() {
@@ -49,6 +52,7 @@ pub trait LogicalStyled: Styled + Sized {
     }
 
     /// Margin at the end side, CSS `margin-inline-end`.
+    #[must_use]
     fn margin_end(mut self, dir: Direction, length: impl Into<Length>) -> Self {
         let edges = &mut self.style().margin;
         let side = if dir.is_rtl() {
@@ -61,6 +65,7 @@ pub trait LogicalStyled: Styled + Sized {
     }
 
     /// Offset from the start side, CSS `inset-inline-start`.
+    #[must_use]
     fn inset_start(mut self, dir: Direction, length: impl Into<Length>) -> Self {
         let edges = &mut self.style().inset;
         let side = if dir.is_rtl() {
@@ -73,6 +78,7 @@ pub trait LogicalStyled: Styled + Sized {
     }
 
     /// Offset from the end side, CSS `inset-inline-end`.
+    #[must_use]
     fn inset_end(mut self, dir: Direction, length: impl Into<Length>) -> Self {
         let edges = &mut self.style().inset;
         let side = if dir.is_rtl() {
@@ -85,6 +91,7 @@ pub trait LogicalStyled: Styled + Sized {
     }
 
     /// Border width at the start side, CSS `border-inline-start-width`.
+    #[must_use]
     fn border_start(mut self, dir: Direction, width: impl Into<AbsoluteLength>) -> Self {
         let edges = &mut self.style().border_widths;
         let side = if dir.is_rtl() {
@@ -97,6 +104,7 @@ pub trait LogicalStyled: Styled + Sized {
     }
 
     /// Border width at the end side, CSS `border-inline-end-width`.
+    #[must_use]
     fn border_end(mut self, dir: Direction, width: impl Into<AbsoluteLength>) -> Self {
         let edges = &mut self.style().border_widths;
         let side = if dir.is_rtl() {
@@ -110,6 +118,7 @@ pub trait LogicalStyled: Styled + Sized {
 
     /// Radius of both start corners, CSS `border-start-start-radius` and
     /// `border-end-start-radius`.
+    #[must_use]
     fn rounded_start(mut self, dir: Direction, radius: impl Into<AbsoluteLength>) -> Self {
         let radius = radius.into();
         let corners = &mut self.style().corner_radii;
@@ -124,6 +133,7 @@ pub trait LogicalStyled: Styled + Sized {
     }
 
     /// Radius of both end corners.
+    #[must_use]
     fn rounded_end(mut self, dir: Direction, radius: impl Into<AbsoluteLength>) -> Self {
         let radius = radius.into();
         let corners = &mut self.style().corner_radii;
@@ -138,6 +148,7 @@ pub trait LogicalStyled: Styled + Sized {
     }
 
     /// Text aligned to the start, CSS `text-align: start`.
+    #[must_use]
     fn text_start(self, dir: Direction) -> Self {
         self.text_align(if dir.is_rtl() {
             TextAlign::Right
@@ -147,6 +158,7 @@ pub trait LogicalStyled: Styled + Sized {
     }
 
     /// Text aligned to the end, CSS `text-align: end`.
+    #[must_use]
     fn text_end(self, dir: Direction) -> Self {
         self.text_align(if dir.is_rtl() {
             TextAlign::Left
@@ -157,6 +169,7 @@ pub trait LogicalStyled: Styled + Sized {
 
     /// A row that runs in the reading direction, as CSS `flex-direction: row`
     /// does: start-aligned items sit at the right in RTL.
+    #[must_use]
     fn flex_row_logical(mut self, dir: Direction) -> Self {
         self.style().flex_direction = Some(if dir.is_rtl() {
             FlexDirection::RowReverse
@@ -169,6 +182,7 @@ pub trait LogicalStyled: Styled + Sized {
     /// Packs a row's items at its start, CSS `justify-content: flex-start`: the right edge
     /// of a row that [`Self::flex_row_logical`] reverses right to left. GPUI's
     /// `justify_start` is the physical left, whatever the row's order.
+    #[must_use]
     fn justify_row_start(mut self) -> Self {
         self.style().justify_content = Some(JustifyContent::FlexStart);
         self
@@ -177,6 +191,7 @@ pub trait LogicalStyled: Styled + Sized {
     /// Packs a row's items at its end, CSS `justify-content: flex-end`: the left edge of a
     /// row that [`Self::flex_row_logical`] reverses right to left. GPUI's `justify_end` is
     /// the physical right, whatever the row's order.
+    #[must_use]
     fn justify_row_end(mut self) -> Self {
         self.style().justify_content = Some(JustifyContent::FlexEnd);
         self
@@ -186,6 +201,7 @@ pub trait LogicalStyled: Styled + Sized {
     /// column's children start on the right (GPUI fork patch R27) and a scroller's bar runs
     /// on the left (R25), inherited by everything inside. Left to right it sets nothing, so
     /// an element keeps the direction it inherits.
+    #[must_use]
     fn with_direction(self, dir: Direction) -> Self {
         if dir.is_rtl() {
             self.text_direction(TextDirection::Rtl)
@@ -197,6 +213,7 @@ pub trait LogicalStyled: Styled + Sized {
     /// Aligns the element to the start of its parent column's inline axis, CSS
     /// `align-self: start`, whatever direction the parent lays out in: right to left an
     /// auto margin on its left puts it at the right edge.
+    #[must_use]
     fn self_start_logical(mut self, dir: Direction) -> Self {
         if dir.is_rtl() {
             self.style().margin.left = Some(Length::Auto);
@@ -208,6 +225,7 @@ pub trait LogicalStyled: Styled + Sized {
 
     /// Mirrors horizontally in RTL, for directional icons (arrows, chevrons),
     /// as upstream's `:is([dir="rtl"] *) { transform: scaleX(-1) }`.
+    #[must_use]
     fn mirror_in_rtl(self, dir: Direction) -> Self {
         if dir.is_rtl() {
             self.scale_xy(-1., 1.)

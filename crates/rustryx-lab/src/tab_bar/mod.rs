@@ -106,6 +106,7 @@ impl TabBarItem {
     }
 
     /// Upstream `icon` as any element, drawn in the current text colour.
+    #[must_use]
     pub fn icon_element(
         mut self,
         icon: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -116,12 +117,14 @@ impl TabBarItem {
 
     /// Upstream `selectedIcon`: the icon while the tab is selected (a filled variant).
     /// Defaults to `icon`.
+    #[must_use]
     pub fn selected_icon(mut self, icon: impl Into<IconSource>) -> Self {
         self.selected_icon = Some(tab_icon(icon));
         self
     }
 
     /// Upstream `selectedIcon` as any element.
+    #[must_use]
     pub fn selected_icon_element(
         mut self,
         icon: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -132,6 +135,7 @@ impl TabBarItem {
 
     /// Upstream `badge`: a count or a short string over the icon's top-trailing corner.
     /// An empty string is no badge.
+    #[must_use]
     pub fn badge(mut self, badge: impl ToString) -> Self {
         self.badge = Some(badge.to_string().into());
         self
@@ -139,6 +143,7 @@ impl TabBarItem {
 
     /// Upstream `badgeLabel`: what assistive technology reads for the badge after the
     /// label ("3 unread"). Defaults to the badge itself.
+    #[must_use]
     pub fn badge_label(mut self, label: impl Into<SharedString>) -> Self {
         self.badge_label = Some(label.into());
         self
@@ -147,6 +152,7 @@ impl TabBarItem {
     /// Upstream `panelId`: the panel this tab controls (`aria-controls`; give the panel
     /// the same `aria_id`, as [`TabBarPanel`] does). Choosing the selected tab again
     /// scrolls that panel to its top.
+    #[must_use]
     pub fn panel_id(mut self, panel_id: impl Into<SharedString>) -> Self {
         self.panel_id = Some(panel_id.into());
         self
@@ -154,6 +160,7 @@ impl TabBarItem {
 
     /// Upstream `aria-disabled`: the tab stays focusable, dimmed, and is never chosen; a
     /// tap, a click, a key or a lift over it selects nothing, and the arrow keys skip it.
+    #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
@@ -227,6 +234,7 @@ impl Global for Panels {}
 /// `id`): it carries the id as its `aria_id`, so the tab's `aria-controls` reaches it,
 /// and names its scroll areas, the panel's own first, in order. Choosing the selected
 /// tab again scrolls the first that scrolls vertically to its top.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TabBarPanel {
     id: SharedString,
@@ -315,12 +323,17 @@ type ValueFn = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
 
 /// iOS 26's floating tab bar (upstream lab `TabBar`).
 ///
-/// ```ignore
+/// ```
+/// # use gpui::SharedString;
+/// # use rustryx_lab::tab_bar::{TabBar, TabBarItem};
+/// # fn example(tab: SharedString) -> impl gpui::IntoElement {
 /// TabBar::new("sections", tab)
 ///     .on_change(|value, _, _| { /* show it */ })
 ///     .label("Sections")
 ///     .item(TabBarItem::new("home", "Home", "home"))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TabBar {
     id: ElementId,

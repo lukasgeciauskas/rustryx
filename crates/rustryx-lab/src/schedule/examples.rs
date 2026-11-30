@@ -545,6 +545,7 @@ fn example(title: &'static str, body: impl IntoElement) -> AnyElement {
 }
 
 /// Upstream's stories, top to bottom.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let focus = focus_date();
     let fixed = fixture_date();

@@ -85,6 +85,7 @@ fn body(text: &'static str) -> LayoutContent {
 
 /// The DialogHeroHeader examples: dark and light media, start content with truncation, a
 /// hidden title and a custom heading, a modal, no close button, and right to left.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let open = window.use_keyed_state(
         ElementId::Name("dialog-hero-header-modal-open".into()),

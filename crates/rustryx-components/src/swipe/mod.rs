@@ -145,6 +145,7 @@ impl<Id: SwipeId> SwipeAction<Id> {
     }
 
     /// Upstream `icon`: drawn above the label.
+    #[must_use]
     pub fn icon(mut self, icon: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self {
         self.icon = Some(Rc::new(icon));
         self
@@ -213,18 +214,21 @@ impl<Id: SwipeId> CreateSwipeOptions<Id> {
     }
 
     /// Upstream `leading`, outermost last.
+    #[must_use]
     pub fn leading(mut self, actions: impl IntoIterator<Item = SwipeAction<Id>>) -> Self {
         self.leading = actions.into_iter().collect();
         self
     }
 
     /// Upstream `trailing`, outermost last.
+    #[must_use]
     pub fn trailing(mut self, actions: impl IntoIterator<Item = SwipeAction<Id>>) -> Self {
         self.trailing = actions.into_iter().collect();
         self
     }
 
     /// Upstream `swipeBehavior`.
+    #[must_use]
     pub fn swipe_behavior(mut self, behavior: ItemSwipeBehavior) -> Self {
         self.swipe_behavior = behavior;
         self
@@ -253,7 +257,15 @@ impl<Id> Clone for Swipe<Id> {
 /// [`ListItem::swipe`](crate::list::ListItem::swipe). A committing side with two or
 /// more entries fires none of them and warns in development.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::SharedString;
+/// # use rustryx_components::list::ListItem;
+/// # use rustryx_components::swipe::{CreateSwipeOptions, ItemSwipeActionVariant, SwipeAction, create_swipe};
+/// # use rustryx_components::reorderable::ItemKey;
+/// # fn archive(key: Option<ItemKey>) {}
+/// # fn remove(key: Option<ItemKey>) {}
+/// # struct Message { id: SharedString }
+/// # fn example(message: Message) -> impl gpui::IntoElement {
 /// #[derive(Clone, Copy, Debug, PartialEq)]
 /// enum Mail { Archive, Delete }
 /// let mail = create_swipe(CreateSwipeOptions::new().trailing([
@@ -263,6 +275,7 @@ impl<Id> Clone for Swipe<Id> {
 ///         .has_removal(true),
 /// ]));
 /// ListItem::new("inbox", "Inbox").item_key(message.id).swipe(mail.clone())
+/// # }
 /// ```
 pub fn create_swipe<Id: SwipeId>(options: CreateSwipeOptions<Id>) -> Swipe<Id> {
     let behavior = options.swipe_behavior;

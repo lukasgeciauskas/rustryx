@@ -39,6 +39,7 @@ impl<'a, T> Area<'a, T> {
     }
 
     /// Sets x for both lines (d3-shape `area.x(x)`: x0, with x1 cleared).
+    #[must_use]
     pub fn x(mut self, x: impl Fn(&T, usize) -> f64 + 'a) -> Self {
         self.x0 = Box::new(x);
         self.x1 = None;
@@ -46,18 +47,21 @@ impl<'a, T> Area<'a, T> {
     }
 
     /// Sets the baseline's x (d3-shape `area.x0(x)`).
+    #[must_use]
     pub fn x0(mut self, x: impl Fn(&T, usize) -> f64 + 'a) -> Self {
         self.x0 = Box::new(x);
         self
     }
 
     /// Sets the topline's x (d3-shape `area.x1(x)`); without one the topline uses x0.
+    #[must_use]
     pub fn x1(mut self, x: impl Fn(&T, usize) -> f64 + 'a) -> Self {
         self.x1 = Some(Box::new(x));
         self
     }
 
     /// Sets y for both lines (d3-shape `area.y(y)`: y0, with y1 cleared).
+    #[must_use]
     pub fn y(mut self, y: impl Fn(&T, usize) -> f64 + 'a) -> Self {
         self.y0 = Box::new(y);
         self.y1 = None;
@@ -65,12 +69,14 @@ impl<'a, T> Area<'a, T> {
     }
 
     /// Sets the baseline's y (d3-shape `area.y0(y)`).
+    #[must_use]
     pub fn y0(mut self, y: impl Fn(&T, usize) -> f64 + 'a) -> Self {
         self.y0 = Box::new(y);
         self
     }
 
     /// Sets the topline's y (d3-shape `area.y1(y)`); without one the topline uses y0.
+    #[must_use]
     pub fn y1(mut self, y: impl Fn(&T, usize) -> f64 + 'a) -> Self {
         self.y1 = Some(Box::new(y));
         self
@@ -78,12 +84,14 @@ impl<'a, T> Area<'a, T> {
 
     /// Sets which data have a point; the area breaks around the others (d3-shape
     /// `area.defined(defined)`).
+    #[must_use]
     pub fn defined(mut self, defined: impl Fn(&T, usize) -> bool + 'a) -> Self {
         self.defined = Box::new(defined);
         self
     }
 
     /// Sets the curve (d3-shape `area.curve(curve)`).
+    #[must_use]
     pub fn curve(mut self, curve: Curve) -> Self {
         self.curve = curve;
         self

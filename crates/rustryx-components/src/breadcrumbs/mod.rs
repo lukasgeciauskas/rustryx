@@ -63,12 +63,14 @@ impl BreadcrumbItem {
     }
 
     /// Upstream `onClick`.
+    #[must_use]
     pub fn on_click(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(Rc::new(f));
         self
     }
 
     /// Upstream `startIcon`: before the label.
+    #[must_use]
     pub fn start_icon(mut self, icon: impl IntoElement) -> Self {
         self.start_icon = Some(icon.into_any_element());
         self
@@ -77,6 +79,7 @@ impl BreadcrumbItem {
     /// Upstream `menu`: the item becomes a link-styled menu trigger with a
     /// chevron, opening these entries below it (the DropdownMenu item API).
     /// It takes precedence over `href` and `onClick`.
+    #[must_use]
     pub fn menu(mut self, entries: impl IntoIterator<Item = MenuEntry>) -> Self {
         self.menu = entries.into_iter().collect();
         self
@@ -84,6 +87,7 @@ impl BreadcrumbItem {
 
     /// Upstream `menuSize`: the menu rows' density; small in a supporting
     /// trail, else medium.
+    #[must_use]
     pub fn menu_size(mut self, size: MenuSize) -> Self {
         self.menu_size = Some(size);
         self
@@ -92,12 +96,16 @@ impl BreadcrumbItem {
 
 /// The trail from the root to the current page, upstream `Breadcrumbs`.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_components::breadcrumbs::{BreadcrumbItem, Breadcrumbs};
+/// # fn example() -> impl gpui::IntoElement {
 /// Breadcrumbs::new("trail")
 ///     .item(BreadcrumbItem::new("Home").href("/"))
 ///     .item(BreadcrumbItem::new("Projects").href("/projects"))
 ///     .item(BreadcrumbItem::new("Apollo"))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Breadcrumbs {
     id: ElementId,

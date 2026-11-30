@@ -11,6 +11,7 @@ use super::utils::number_or_zero;
 use super::webgl::{hex_to_gl, rgb_color};
 
 /// A WebGL heatmap (upstream lab `ChartHeatmapGL`), drawn above the chart's SVG content.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartHeatmapGl {
     x_key: SharedString,

@@ -19,6 +19,7 @@ fn row() -> Stack {
 }
 
 /// The CircularProgress examples.
+#[must_use]
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let sizes = [
         (CircularProgressSize::Sm, "Small"),

@@ -60,11 +60,19 @@ impl DateRangePreset {
 
 /// A date range field, upstream `DateRangeInput`.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_components::date_range_input::{DateRange, DateRangeInput, DateRangePreset};
+/// # fn next_week() -> DateRange {
+/// #     let start = rustryx_i18n::date::PlainDate::new(2026, 12, 1).unwrap();
+/// #     DateRange::new(start, start.add_days(6))
+/// # }
+/// # fn example(range: Option<DateRange>) -> impl gpui::IntoElement {
 /// DateRangeInput::new("stay", "Stay", range)
 ///     .presets([DateRangePreset::new("Next 7 days", next_week)])
 ///     .on_change(|range, _, _| println!("{range:?}"))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct DateRangeInput {
     id: ElementId,

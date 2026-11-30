@@ -91,6 +91,7 @@ pub fn use_animated_layout(
 
 /// An element the handle can make a glide area: a `div`, with or without an id.
 pub trait GlideContainer {
+    #[must_use]
     #[doc(hidden)]
     fn with_layout_glide(self, glide: LayoutGlide) -> Self;
 }

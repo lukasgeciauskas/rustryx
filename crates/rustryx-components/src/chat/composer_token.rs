@@ -71,6 +71,7 @@ impl ChatComposerToken {
     }
 
     /// The badge's `variant` (no effect on a custom token).
+    #[must_use]
     pub fn variant(mut self, variant: BadgeVariant) -> Self {
         if let TokenKind::Badge { variant: v, .. } = &mut self.kind {
             *v = variant;
@@ -79,6 +80,7 @@ impl ChatComposerToken {
     }
 
     /// The badge's `icon` (no effect on a custom token).
+    #[must_use]
     pub fn icon(mut self, icon: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self {
         if let TokenKind::Badge { icon: i, .. } = &mut self.kind {
             *i = Some(Rc::new(icon));
@@ -127,6 +129,7 @@ impl ChatComposerToken {
 /// centers its Badge or custom content. Upstream marks it `data-astryx-token` with its
 /// value and `contentEditable={false}`; here the composer's editing engine keeps a token
 /// atomic, and the element carries a `chat-token-<value>` debug selector.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatComposerTokenElement {
     token: ChatComposerToken,
@@ -182,6 +185,7 @@ type ExpandFn = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// Upstream `ChatPastedTextToken`: a pasted-text chip. Hovering or focusing it opens a
 /// card with the text and an Expand button, which dissolves the token into editable text.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatPastedTextToken {
     id: ElementId,

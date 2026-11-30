@@ -29,6 +29,7 @@ const ROTATION_INTERVAL: Duration = Duration::from_millis(50);
 /// The root of a 3D chart (upstream lab `ThreeDChart`): its marks (`ThreeDScatter`, `ThreeDBar`,
 /// `ThreeDSurface`, `ThreeDScatterGl`, `ThreeDGrid`, `ThreeDAxis`) read its context with
 /// [`use_3d`](super::use_3d).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ThreeDChart {
     id: ElementId,

@@ -11,6 +11,7 @@ use super::types::ProjectedPoint;
 use crate::lab_chart::paint::{Anchor, Baseline, paint_text, stroke_segment};
 
 /// The 3D axes (upstream lab `ThreeDAxis`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ThreeDAxis {
     labels: bool,

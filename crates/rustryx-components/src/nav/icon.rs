@@ -87,6 +87,7 @@ impl From<gpui::Img> for NavItemIcon {
 }
 
 /// Upstream `NavIcon`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct NavIcon {
     icon: AnyElement,

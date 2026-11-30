@@ -37,9 +37,14 @@ type FormatFn = dyn Fn(Option<&ChartValue>, &str, CalendarSystem) -> Option<Shar
 /// value included, or `None` to ask for the chart's default text. A format may
 /// ignore the locale and calendar. The built-in formatters are formats:
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_charts::{ChartValue, js_string};
+/// # use rustryx_charts::format::ChartValueFormat;
+/// # use rustryx_i18n::CalendarSystem;
 /// let format = ChartValueFormat::compact_number();
 /// let custom = ChartValueFormat::new(|value, _, _| Some(format!("{} ms", js_string(value)).into()));
+/// let value = ChartValue::from(250);
+/// assert_eq!(custom.format(Some(&value), "en-US", CalendarSystem::Gregory).as_deref(), Some("250 ms"));
 /// ```
 #[derive(Clone)]
 pub struct ChartValueFormat(Rc<FormatFn>);
@@ -149,10 +154,15 @@ pub fn compact_number(value: Option<&ChartValue>, locale: &str) -> Option<Shared
 /// notation. The format uses the chart's locale unless `locale` is given, which
 /// wins over it. A null or missing value returns `None`.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_charts::ChartValue;
+/// # use rustryx_charts::format::currency;
+/// # use rustryx_i18n::CalendarSystem;
 /// let dollars = currency("$", None); // $1.5K
 /// let euros = currency("€", None); // €1.5K
 /// let yen = currency("¥", None); // ¥1.5K
+/// let value = ChartValue::from(1500);
+/// assert_eq!(dollars.format(Some(&value), "en-US", CalendarSystem::Gregory).as_deref(), Some("$1.5K"));
 /// ```
 pub fn currency(symbol: impl Into<SharedString>, locale: Option<&str>) -> ChartValueFormat {
     let symbol: SharedString = symbol.into();

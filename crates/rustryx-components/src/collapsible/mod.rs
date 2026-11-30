@@ -60,9 +60,15 @@ struct Shown(bool);
 
 /// Content behind a trigger that shows and hides it, upstream `Collapsible`.
 ///
-/// ```ignore
-/// Collapsible::new("faq-1", "What is Astryx?").child(Text::new("A design system."))
 /// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::collapsible::Collapsible;
+/// # use rustryx_components::text::Text;
+/// # fn example() -> impl gpui::IntoElement {
+/// Collapsible::new("faq-1", "What is Astryx?").child(Text::new("A design system."))
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Collapsible {
     id: ElementId,
@@ -376,11 +382,18 @@ struct GroupState(Option<Vec<SharedString>>);
 
 /// Collapsibles that open together, upstream `CollapsibleGroup`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::button::SelectionMode;
+/// # use rustryx_components::collapsible::{Collapsible, CollapsibleGroup};
+/// # use rustryx_components::text::Text;
+/// # fn example() -> impl gpui::IntoElement {
 /// CollapsibleGroup::new("faq", SelectionMode::Single)
 ///     .dividers(true)
-///     .item(Collapsible::new("q1", "Question one").value("q1").child(..))
+///     .item(Collapsible::new("q1", "Question one").value("q1").child(Text::new("Answer one.")))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CollapsibleGroup {
     id: ElementId,

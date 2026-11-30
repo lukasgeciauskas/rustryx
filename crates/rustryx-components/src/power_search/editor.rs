@@ -151,6 +151,7 @@ pub(crate) struct EditorState {
 
 /// Edits one filter, upstream `PowerSearchFilterEditor` (and the popover's
 /// content). `key` names the open: a new key starts a fresh draft.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct PowerSearchFilterEditor {
     id: ElementId,

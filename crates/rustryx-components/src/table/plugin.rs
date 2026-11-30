@@ -187,30 +187,35 @@ impl TableContextAction {
     }
 
     /// An icon before the label.
+    #[must_use]
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
         self.icon = Some(icon.into());
         self
     }
 
     /// Whether the action shows but cannot be chosen.
+    #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
     /// The group the action clusters with, divided from the other groups.
+    #[must_use]
     pub fn group(mut self, group: impl Into<SharedString>) -> Self {
         self.group = Some(group.into());
         self
     }
 
     /// Draws the action checked or not (the active sort direction).
+    #[must_use]
     pub fn checked(mut self, checked: bool) -> Self {
         self.checked = Some(checked);
         self
     }
 
     /// Draws the action in the error color (Delete row).
+    #[must_use]
     pub fn destructive(mut self, destructive: bool) -> Self {
         self.destructive = destructive;
         self

@@ -12,6 +12,7 @@ use crate::status::Badge;
 use crate::text::{Heading, HeadingLevel, Text, TextType};
 
 /// Builds the List examples: part of the gallery's Collections page, and the doc example.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let selected = window.use_keyed_state("list-selected", cx, |_, _| 0usize);

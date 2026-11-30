@@ -7,15 +7,20 @@
 //! - [`text_editor`]: the field's editable area, ready to put inside a
 //!   component's chrome.
 //!
-//! ```ignore
+//! ```
+//! # use std::rc::Rc;
+//! # use gpui::{App, ElementId, IntoElement, Window};
+//! # use rustryx_primitives::editing::{EditorStyle, TextEditState, text_editor};
+//! # fn field(id: ElementId, value: String, style: EditorStyle, window: &mut Window, cx: &mut App) -> impl IntoElement {
 //! let state = window.use_keyed_state(id, cx, |window, cx| {
-//!     TextEditState::reporting(value, false, window, cx)
+//!     TextEditState::reporting(value.clone(), false, window, cx)
 //! });
 //! state.update(cx, |s, cx| {
 //!     s.set_text(&value, cx);
 //!     s.on_change = Some(Rc::new(|text, window, cx| { /* store it */ }));
 //! });
 //! text_editor("field", &state, style, cx)
+//! # }
 //! ```
 
 pub mod buffer;
@@ -48,6 +53,7 @@ use element::EditorElement;
 
 /// A field's editable area: the text with its caret and selection, focusable,
 /// with the editing keys and the mouse wired to `state`.
+#[must_use]
 pub fn text_editor(
     id: impl Into<ElementId>,
     state: &Entity<TextEditState>,

@@ -211,6 +211,7 @@ pub(crate) struct TypeaheadParts {
 }
 
 /// A bare search field over a result list, upstream `BaseTypeahead`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct BaseTypeahead<T: Searchable> {
     pub(crate) id: ElementId,

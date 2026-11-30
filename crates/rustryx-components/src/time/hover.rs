@@ -43,24 +43,28 @@ impl TimestampEntry {
     }
 
     /// Upstream `timezoneID`.
+    #[must_use]
     pub fn timezone_id(mut self, id: impl Into<String>) -> Self {
         self.timezone_id = Some(id.into());
         self
     }
 
     /// Upstream `format`.
+    #[must_use]
     pub fn format(mut self, format: InstantFormat) -> Self {
         self.format = Some(format);
         self
     }
 
     /// Upstream `label`.
+    #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
     /// Upstream `isCopyable`.
+    #[must_use]
     pub fn copyable(mut self, copyable: bool) -> Self {
         self.copyable = copyable;
         self

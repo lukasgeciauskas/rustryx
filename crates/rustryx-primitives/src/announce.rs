@@ -165,6 +165,7 @@ pub struct LiveContainer;
 
 /// Marks `child` and its descendants in this layer as inside a [`LiveContainer`]. A
 /// container with a live role renders its content through this.
+#[must_use]
 #[track_caller]
 pub fn provide_live_container(child: impl IntoElement, cx: &App) -> impl IntoElement {
     crate::context::provide_in_layer(LiveContainer, child, cx)
@@ -193,6 +194,7 @@ pub fn announcement(politeness: Politeness, window: &Window, cx: &mut App) -> Sh
 }
 
 /// The two live regions of a window. Render it once, at the root.
+#[must_use]
 #[track_caller]
 pub fn announcer() -> impl IntoElement {
     div()

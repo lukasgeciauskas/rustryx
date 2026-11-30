@@ -41,6 +41,7 @@ fn views() -> Vec<SelectorEntry> {
 
 /// Builds the MultiSelector examples: part of the gallery's Collections page, and the doc
 /// example.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let state = |key: &'static str, initial: &[&'static str], window: &mut Window, cx: &mut App| {

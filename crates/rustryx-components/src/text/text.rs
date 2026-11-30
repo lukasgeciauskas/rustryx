@@ -161,6 +161,7 @@ impl Common {
     }
 
     /// Applies color, weight, wrapping, alignment and truncation to `el`.
+    #[must_use]
     pub fn apply(
         &self,
         mut el: Div,
@@ -274,6 +275,7 @@ impl Common {
     }
 
     /// The tooltip with the full text while it is truncated.
+    #[must_use]
     pub fn truncation_tooltip(
         text: SharedString,
         placement: TruncateTooltip,
@@ -299,6 +301,7 @@ impl Common {
 
     /// Adds the content: the text alone, or a paragraph whose children flow
     /// inline with it; trimmed to `trim` (see [`Self::text_box_trim`]).
+    #[must_use]
     pub fn finish(self, el: Div, trim: Option<(Pixels, Pixels)>) -> Div {
         let content = if self.children.is_empty() {
             self.text.into_any_element()
@@ -318,9 +321,13 @@ impl Common {
 /// Semantic text. Its size, weight and line height come from the theme's
 /// type style; its color from the theme's text colors.
 ///
-/// ```ignore
-/// Text::new("Saved 3 minutes ago").text_type(TextType::Supporting)
 /// ```
+/// # use rustryx_components::text::{Text, TextType};
+/// # fn example() -> impl gpui::IntoElement {
+/// Text::new("Saved 3 minutes ago").text_type(TextType::Supporting)
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Text {
     common: Common,

@@ -141,24 +141,28 @@ pub struct MarginOverride {
 
 impl MarginOverride {
     /// Overrides the top margin.
+    #[must_use]
     pub fn top(mut self, top: f64) -> Self {
         self.top = Some(top);
         self
     }
 
     /// Overrides the right margin.
+    #[must_use]
     pub fn right(mut self, right: f64) -> Self {
         self.right = Some(right);
         self
     }
 
     /// Overrides the bottom margin.
+    #[must_use]
     pub fn bottom(mut self, bottom: f64) -> Self {
         self.bottom = Some(bottom);
         self
     }
 
     /// Overrides the left margin.
+    #[must_use]
     pub fn left(mut self, left: f64) -> Self {
         self.left = Some(left);
         self

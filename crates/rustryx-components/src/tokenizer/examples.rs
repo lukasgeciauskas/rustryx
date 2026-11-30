@@ -23,6 +23,7 @@ fn tags() -> Vec<SearchItem> {
 }
 
 /// Builds the Tokenizer examples: part of the gallery's Collections page, and the doc example.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let chosen = window.use_keyed_state("tokenizer-chosen", cx, |_, _| {

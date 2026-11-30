@@ -74,11 +74,15 @@ pub fn line_parts(
 /// Compact collapsible display for model reasoning or thinking (upstream lab
 /// `ChatReasoning`).
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_lab::chat_reasoning::ChatReasoning;
+/// # fn example() -> impl gpui::IntoElement {
 /// ChatReasoning::new("reasoning")
 ///     .duration("12s")
 ///     .text("Let me work through the constraints on adjacent fields...")
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatReasoning {
     id: ElementId,

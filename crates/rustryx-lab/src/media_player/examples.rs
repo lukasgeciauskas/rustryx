@@ -263,6 +263,7 @@ fn feed(window: &mut Window, cx: &mut App) -> AnyElement {
 
 /// The MediaPlayer examples: the video player in its sizes and options, the audio
 /// player, a custom layout, chapters, comment markers, and controlless players.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let t = current(window, cx).tokens().clone();
     let rtl = provider(

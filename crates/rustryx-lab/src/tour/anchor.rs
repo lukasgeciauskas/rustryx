@@ -209,6 +209,7 @@ impl RenderOnce for CaptureLayer {
 }
 
 /// The element [`TourAnchor::wrap`] returns.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct TourAnchorElement {
     anchor: TourAnchor,
     child: AnyElement,

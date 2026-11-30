@@ -108,6 +108,7 @@ pub fn hit_test_spider(ctx: &RadialContext, x: f64, y: f64) -> Option<RadialTool
 type RenderFn = Rc<dyn Fn(&RadialTooltipDatum, &mut Window, &mut App) -> AnyElement>;
 
 /// The tooltip of a radial chart (upstream lab `RadialTooltip`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct RadialTooltip {
     render: Option<RenderFn>,

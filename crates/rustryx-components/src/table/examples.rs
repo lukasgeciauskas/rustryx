@@ -183,6 +183,7 @@ pub fn people() -> Vec<Person> {
 }
 
 /// Builds the gallery's Tables page, which is also the Table's doc example.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let columns = vec![

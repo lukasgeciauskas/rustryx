@@ -49,6 +49,7 @@ pub(crate) fn layer_document(icon: &WeightedIconDef, layer: &WeightedIconLayer) 
 
 /// Upstream `WeightedIconSprite`: holds each icon's drawings once for the icons that
 /// pass `sprite`. Render it once per page, before or after the icons; it draws nothing.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct WeightedIconSprite {
     icons: Vec<WeightedIconDef>,
@@ -89,9 +90,15 @@ impl RenderOnce for WeightedIconSprite {
 /// Upstream lab `WeightedSVGIcon`: an SVG icon whose drawing follows the surrounding
 /// font weight.
 ///
-/// ```ignore
-/// Text::new("Alerts").weight(TextWeight::Bold).child(WeightedSVGIcon::new(bell_weighted_icon()).color(SVGIconColor::Inherit))
 /// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::text::{Text, TextWeight};
+/// # use rustryx_lab::svg_icon::{SVGIconColor, WeightedSVGIcon, bell_weighted_icon};
+/// # fn example() -> impl gpui::IntoElement {
+/// Text::new("Alerts").weight(TextWeight::Bold).child(WeightedSVGIcon::new(bell_weighted_icon()).color(SVGIconColor::Inherit))
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct WeightedSVGIcon {
     icon: WeightedIconDef,

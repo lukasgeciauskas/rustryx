@@ -210,6 +210,7 @@ impl Stream {
 }
 
 /// Upstream's stories, top to bottom.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let colors = use_chart_colors(window, cx);
     let c = colors.categorical(3);

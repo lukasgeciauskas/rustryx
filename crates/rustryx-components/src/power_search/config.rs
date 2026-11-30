@@ -55,12 +55,14 @@ impl FieldDefinition {
     }
 
     /// The field's label.
+    #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
     /// The choices of an `Enum` or `EnumList` field.
+    #[must_use]
     pub fn enum_values(mut self, values: impl IntoIterator<Item = EnumItem>) -> Self {
         self.enum_values = values.into_iter().collect();
         self

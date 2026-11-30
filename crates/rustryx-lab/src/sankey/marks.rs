@@ -249,6 +249,7 @@ pub(crate) fn dash_pattern(spec: &str) -> Option<Vec<Pixels>> {
 
 /// Dashed vertical lines at each column, with optional column headers (upstream lab
 /// `SankeyGrid`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct SankeyGrid {
     dash_array: SharedString,
@@ -416,6 +417,7 @@ pub fn gradient_offsets(bias: f64) -> [f64; 4] {
 
 /// The flow ribbons (upstream lab `SankeyLink`); place it before [`SankeyNode`] so the
 /// nodes draw on top.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct SankeyLink {
     color: SankeyLinkColor,
@@ -593,6 +595,7 @@ impl RenderOnce for SankeyLink {
 }
 
 /// The node bars, with an optional glow (upstream lab `SankeyNode`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct SankeyNode {
     glow: bool,
@@ -686,6 +689,7 @@ type FormatFn = Rc<dyn Fn(f64) -> String>;
 
 /// The node labels (upstream lab `SankeyLabel`): rotated on a tall bar, beside a short
 /// one on a surface pill (before it in the last column), with the node's share below.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct SankeyLabel {
     show_percent: bool,

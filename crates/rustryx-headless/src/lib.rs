@@ -16,13 +16,24 @@
 //!   (`--a11y`).
 //! - [`Overlay`]: keycaps and press ripples drawn over the frames (`--keys`, `--pointer`).
 //!
-//! ```ignore
-//! let mut h = Headless::new(rustryx::Assets::default());
-//! h.update(|cx| rustryx::init(cx));
+//! ```no_run
+//! # use gpui::{AppContext, AssetSource, Context, IntoElement, Render, Window, div, px, size};
+//! # use rustryx_headless::Headless;
+//! # #[derive(Default)]
+//! # struct MyView;
+//! # impl Render for MyView {
+//! #     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div() }
+//! # }
+//! # fn run(assets: impl AssetSource, init: impl FnOnce(&mut gpui::App)) -> anyhow::Result<()> {
+//! // `assets` and `init` are the app's: `rustryx::Assets::default()` and `rustryx::init`.
+//! let mut h = Headless::new(assets);
+//! h.update(|cx| init(cx));
 //! h.open(size(px(800.), px(600.)), 2.0, |_, cx| cx.new(|_| MyView::default()))?;
 //! h.click("Save")?; // the button whose accessible name is "Save"
 //! h.frame(1.0 / 60.0);
 //! h.snapshot()?.save("after-save.png")?;
+//! # Ok(())
+//! # }
 //! ```
 #![cfg(not(target_family = "wasm"))]
 #![deny(missing_docs)]

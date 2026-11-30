@@ -51,12 +51,14 @@ impl CandlestickOptions {
     }
 
     /// Sets the color of a rising candle.
+    #[must_use]
     pub fn up_color(mut self, color: Hsla) -> Self {
         self.up_color = Some(color);
         self
     }
 
     /// Sets the color of a falling candle.
+    #[must_use]
     pub fn down_color(mut self, color: Hsla) -> Self {
         self.down_color = Some(color);
         self

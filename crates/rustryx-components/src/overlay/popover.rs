@@ -271,11 +271,19 @@ fn popover_state(id: &ElementId, window: &mut Window, cx: &mut App) -> Entity<Po
 
 /// Content anchored to the button that opens it, upstream `Popover`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::button::Button;
+/// # use rustryx_components::choice::Switch;
+/// # use rustryx_components::layout::Stack;
+/// # use rustryx_components::overlay::Popover;
+/// # fn example() -> impl gpui::IntoElement {
 /// Popover::new("filters", "Filters")
 ///     .content(Stack::vertical().child(Switch::new("archived", "Show archived", false)))
 ///     .child(Button::new("filters-button", "Filters"))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Popover {
     id: ElementId,

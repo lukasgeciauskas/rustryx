@@ -195,6 +195,7 @@ impl Elevation {
 }
 
 /// A bordered container for one discrete item, upstream `Card`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Card {
     size: Sizing,
@@ -344,6 +345,7 @@ pub enum SectionSide {
 }
 
 /// A page region for grouping content, upstream `Section`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Section {
     variant: SectionVariant,
@@ -500,6 +502,7 @@ pub(crate) struct SectionPaddingPropagated(pub Option<SpacingStep>);
 // EmptyState
 
 /// A placeholder for an area with no data, upstream `EmptyState`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct EmptyState {
     /// Where it was built: its announcement state is keyed by it.

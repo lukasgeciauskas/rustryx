@@ -86,6 +86,7 @@ impl Disclosure {
 
     /// Names the surface the trigger controls (upstream `aria-controls`), by the
     /// `aria_id` the surface carries.
+    #[must_use]
     pub fn controls(mut self, name: impl Into<SharedString>) -> Self {
         self.controls = Some(name.into());
         self
@@ -117,6 +118,7 @@ impl Disclosure {
     /// gives the button its children hold): `aria-expanded` and `aria-haspopup`, a click
     /// that toggles the popup (Enter and Space too, once `el` tracks a focus handle), and
     /// for a menu its press model, hover and keys. `el` takes its own role and name.
+    #[must_use]
     pub fn trigger(&self, el: Stateful<Div>) -> AnyElement {
         let mut el =
             self.apply_controls(el.aria_expanded(self.expanded).aria_has_popup(self.popup));

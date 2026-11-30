@@ -172,6 +172,7 @@ impl Record {
     }
 
     /// Sets `key` to `value`, replacing an earlier value.
+    #[must_use]
     pub fn with(mut self, key: impl Into<SharedString>, value: impl Into<TableValue>) -> Self {
         let (key, value) = (key.into(), value.into());
         match self.0.iter_mut().find(|(k, _)| *k == key) {
@@ -398,12 +399,14 @@ impl<T> TableColumn<T> {
     }
 
     /// Upstream `header` as text.
+    #[must_use]
     pub fn header(mut self, header: impl Into<SharedString>) -> Self {
         self.header = Some(ColumnHeader::Text(header.into()));
         self
     }
 
     /// Upstream `header` as any element.
+    #[must_use]
     pub fn header_element(
         mut self,
         header: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -413,24 +416,28 @@ impl<T> TableColumn<T> {
     }
 
     /// Upstream `width`.
+    #[must_use]
     pub fn width(mut self, width: ColumnWidth) -> Self {
         self.width = Some(width);
         self
     }
 
     /// Upstream `align`.
+    #[must_use]
     pub fn align(mut self, align: TableColumnAlign) -> Self {
         self.align = Some(align);
         self
     }
 
     /// Upstream `sortable: true`.
+    #[must_use]
     pub fn sortable(mut self, sortable: bool) -> Self {
         self.sortable = sortable.then(SortableColumn::default);
         self
     }
 
     /// Upstream `sortable: {sortKey}`.
+    #[must_use]
     pub fn sort_key(mut self, key: impl Into<SharedString>) -> Self {
         self.sortable = Some(SortableColumn {
             sort_key: Some(key.into()),
@@ -439,18 +446,21 @@ impl<T> TableColumn<T> {
     }
 
     /// Upstream `resizable`.
+    #[must_use]
     pub fn resizable(mut self, resizable: bool) -> Self {
         self.resizable = resizable;
         self
     }
 
     /// Upstream `filter`.
+    #[must_use]
     pub fn filter(mut self, filter: TableFilterRef) -> Self {
         self.filter = Some(filter);
         self
     }
 
     /// Upstream `renderCell`.
+    #[must_use]
     pub fn render_cell(
         mut self,
         render: impl Fn(&T, &mut Window, &mut App) -> AnyElement + 'static,
@@ -463,6 +473,7 @@ impl<T> TableColumn<T> {
 
     /// Upstream `renderCell` with the row as a handle a callback can keep
     /// (a button in the cell that acts on its row).
+    #[must_use]
     pub fn render_cell_item(
         mut self,
         render: impl Fn(&TableItem<T>, &mut Window, &mut App) -> AnyElement + 'static,

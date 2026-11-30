@@ -78,6 +78,7 @@ pub enum LegendAlignment {
 /// A chart's legend (upstream `ChartLegend`), on its own or through `Chart::legend`: a
 /// labelled list of swatches and labels, in a wrapping row above or below the plot, or
 /// a column beside it.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement, Clone, Debug, Default)]
 pub struct ChartLegend {
     pub(crate) items: Option<Vec<LegendItem>>,

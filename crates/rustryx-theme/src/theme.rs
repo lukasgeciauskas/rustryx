@@ -95,6 +95,7 @@ impl Theme {
     /// Adds component override rules after the theme's own, so they win where
     /// both apply. This is how an app restyles a component everywhere, the
     /// way a theme's `components` map does.
+    #[must_use]
     pub fn with_rules(mut self, rules: impl IntoIterator<Item = ComponentRule>) -> Self {
         self.components.to_mut().extend(rules);
         self
@@ -299,6 +300,7 @@ impl ResolvedTheme {
 
     /// The same theme with `overrides` re-defining tokens, as a theme's
     /// token declarations do for a component and what it contains.
+    #[must_use]
     pub fn with_tokens<'a>(
         &self,
         overrides: impl IntoIterator<Item = (&'a str, &'a TokenValue)>,
@@ -319,6 +321,7 @@ impl ResolvedTheme {
     /// surface's appearance plus the theme's `onDark`/`onLight` overrides, at
     /// this theme's text size (the surface's font sizes scale too), for a window
     /// `width` wide with `pointer` and this theme's contrast and motion preferences.
+    #[must_use]
     pub fn on_surface(&self, appearance: Appearance, width: f32, pointer: Pointer) -> Self {
         let surface = self.theme.surface(appearance);
         let environment = AdaptationEnvironment {
@@ -382,6 +385,7 @@ impl ResolvedTheme {
 
     /// The theme a component part's children draw with: this theme plus the
     /// token re-definitions its override rules make, if any.
+    #[must_use]
     pub fn for_part(&self, target: &str, props: &[(&str, &str)]) -> Option<Self> {
         let overrides: Vec<(&str, &TokenValue)> = self
             .declarations(target, props, None)
@@ -769,8 +773,12 @@ pub fn scope(theme: ResolvedTheme, child: impl IntoElement) -> Provider<ThemeSco
 /// Draws `child` with some tokens re-defined, the counterpart of setting CSS
 /// custom properties on a subtree. Unknown tokens are ignored.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, Hsla, IntoElement, Window, div};
+/// # use rustryx_theme::{TokenValue, with_tokens};
+/// # fn example(brand: Hsla, card: gpui::Div, window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// with_tokens([("--color-accent", TokenValue::Color(brand))], card, window, cx)
+/// # }
 /// ```
 pub fn with_tokens<'a>(
     overrides: impl IntoIterator<Item = (&'a str, TokenValue)>,

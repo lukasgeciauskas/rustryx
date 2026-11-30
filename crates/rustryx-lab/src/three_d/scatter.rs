@@ -8,6 +8,7 @@ use super::context::{ThreeDContext, use_3d};
 use crate::lab_chart::paint::fill_circle;
 
 /// A 3D scatter (upstream lab `ThreeDScatter`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ThreeDScatter {
     color: Hsla,

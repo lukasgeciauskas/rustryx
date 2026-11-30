@@ -36,12 +36,14 @@ impl ColumnSettingsOption {
     }
 
     /// Upstream `isAlwaysVisible`.
+    #[must_use]
     pub fn always_visible(mut self, always: bool) -> Self {
         self.always_visible = always;
         self
     }
 
     /// Upstream `group`.
+    #[must_use]
     pub fn group(mut self, group: impl Into<SharedString>) -> Self {
         self.group = Some(group.into());
         self
@@ -80,6 +82,7 @@ impl ColumnSettingsConfig {
 
     /// Upstream `defaultColumnKeys`: what a reset restores (every column
     /// without it).
+    #[must_use]
     pub fn default_column_keys(
         mut self,
         keys: impl IntoIterator<Item = impl Into<SharedString>>,

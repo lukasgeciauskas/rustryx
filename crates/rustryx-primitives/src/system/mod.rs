@@ -46,10 +46,13 @@
 //! `borderColor: {default: null, '@media (forced-colors: active)': 'CanvasText'}`. A
 //! component reads the setting where it picks the value:
 //!
-//! ```ignore
+//! ```
 //! use rustryx_primitives::system::{ContrastPreference, forced_colors, prefers_contrast};
+//! # use gpui::{App, Hsla};
+//! # struct Colors { background_muted: Hsla, text_primary: Hsla }
+//! # struct Tokens { color: Colors }
+//! # fn example(t: &Tokens, selected: bool, base: Hsla, stronger: Hsla, cx: &App) {
 //!
-//! let t = theme.tokens();
 //! // outlineColor: {default: null, '@media (forced-colors: active)': 'CanvasText'}
 //! let outline = forced_colors(cx).map(|colors| colors.canvas_text);
 //! // A selected item: {'@media (forced-colors: active)': {backgroundColor: 'Highlight',
@@ -62,6 +65,7 @@
 //! };
 //! // backgroundColor: {default: base, '@media (prefers-contrast: more)': stronger}
 //! let skeleton = if prefers_contrast(cx) == ContrastPreference::More { stronger } else { base };
+//! # }
 //! ```
 //!
 //! In forced colors mode the browser also forces every color an author writes (text to
@@ -74,16 +78,21 @@
 //! colors with `Styled::forced_bg`, `forced_text_color` and `forced_border_color` (never
 //! forced themselves), and opts out with `Styled::forced_color_adjust_none`:
 //!
-//! ```ignore
+//! ```
 //! use gpui::{ForcedColorRole, SystemColor};
+//! # use gpui::{Hsla, Styled, div};
+//! # struct Colors { background_selected: Hsla, text_primary: Hsla }
+//! # struct Tokens { color: Colors }
+//! # fn example(t: &Tokens) {
 //!
 //! // A selected option: {'@media (forced-colors: active)': {backgroundColor: 'Highlight',
 //! // color: 'HighlightText'}}; outside forced colors these do nothing.
-//! div().bg(t.color.background_selected).text_color(t.color.text_primary)
+//! let option = div().bg(t.color.background_selected).text_color(t.color.text_primary)
 //!     .forced_bg(SystemColor::Highlight)
 //!     .forced_text_color(SystemColor::HighlightText);
 //! // A <button>: ButtonFace, ButtonBorder and ButtonText in forced colors.
-//! div().forced_color_role(ForcedColorRole::Button);
+//! let button = div().forced_color_role(ForcedColorRole::Button);
+//! # }
 //! ```
 //!
 //! A color a component paints from the palette itself (read with [`forced_colors`]) is

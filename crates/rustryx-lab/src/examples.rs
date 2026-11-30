@@ -93,6 +93,7 @@ pub const SECTIONS: &[Section] = &[
 ];
 
 /// Every lab example, top to bottom.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let mut stack = Stack::vertical().gap(SpacingStep::S8);
     for (_, section) in SECTIONS {

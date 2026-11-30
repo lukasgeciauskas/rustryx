@@ -487,6 +487,7 @@ fn bundled_marker() -> IconSource {
 /// A glyph resolved for the active theme (upstream resolveIcon): the theme's
 /// icon for its key, then an app's component-icon slot of that key, then the
 /// bundled glyph. Undo and redo mirror under RTL (upstream DirectionalGlyph).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ToolbarIcon {
     name: ToolbarIconName,
@@ -562,6 +563,7 @@ impl RenderOnce for ToolbarIcon {
 }
 
 /// Upstream REMOVE_LINK_GLYPH, drawn.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct RemoveLinkGlyph;
 

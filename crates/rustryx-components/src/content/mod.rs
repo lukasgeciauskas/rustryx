@@ -30,6 +30,7 @@ pub enum CodeColor {
 }
 
 /// Inline code in prose, upstream `Code`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Code {
     text: SharedString,
@@ -174,9 +175,13 @@ pub fn parse_keys(keys: &str) -> Vec<String> {
 
 /// A keyboard shortcut drawn as key caps, upstream `Kbd`.
 ///
-/// ```ignore
-/// Kbd::new("mod+k")
 /// ```
+/// # use rustryx_components::content::Kbd;
+/// # fn example() -> impl gpui::IntoElement {
+/// Kbd::new("mod+k")
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Kbd {
     keys: SharedString,
@@ -272,6 +277,7 @@ impl RenderOnce for Kbd {
 // Blockquote
 
 /// A quotation with an inline-start rule, upstream `Blockquote`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Blockquote {
     cite: Option<AnyElement>,
@@ -365,6 +371,7 @@ pub enum CitationVariant {
 }
 
 /// An inline reference to a source, upstream `Citation`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Citation {
     id: ElementId,

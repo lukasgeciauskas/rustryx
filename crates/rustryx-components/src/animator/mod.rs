@@ -38,12 +38,17 @@ pub struct AnimatorHandle {
 
 /// Upstream `useAnimator`: the animator of the element `id` names, kept across frames.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, InteractiveElement, IntoElement, StatefulInteractiveElement, Window, div};
+/// # use rustryx_components::animator::use_animator;
+/// # use rustryx_primitives::motion::AnimatorValues;
+/// # fn example(window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let card = use_animator("card", window, cx);
 /// card.apply(div().id("card").on_click({
 ///     let card = card.clone();
 ///     move |_, _, cx| { card.animate(AnimatorValues::new().x(240.), Default::default(), cx); }
 /// }), window, cx)
+/// # }
 /// ```
 pub fn use_animator(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> AnimatorHandle {
     let id = id.into();

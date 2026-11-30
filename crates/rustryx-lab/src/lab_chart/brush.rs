@@ -36,6 +36,7 @@ type OnBrush = Rc<dyn Fn(&BrushRange, &[Datum], &mut Window, &mut App)>;
 type OnClear = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// A drag-to-select brush (upstream lab `ChartBrush`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartBrush {
     mode: BrushMode,

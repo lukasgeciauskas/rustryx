@@ -161,48 +161,56 @@ impl MotionValues {
     }
 
     /// With `x`.
+    #[must_use]
     pub fn x(mut self, value: f64) -> Self {
         self.x = Some(value);
         self
     }
 
     /// With `y`.
+    #[must_use]
     pub fn y(mut self, value: f64) -> Self {
         self.y = Some(value);
         self
     }
 
     /// With `rotate`, degrees.
+    #[must_use]
     pub fn rotate(mut self, value: f64) -> Self {
         self.rotate = Some(value);
         self
     }
 
     /// With `scaleX`.
+    #[must_use]
     pub fn scale_x(mut self, value: f64) -> Self {
         self.scale_x = Some(value);
         self
     }
 
     /// With `scaleY`.
+    #[must_use]
     pub fn scale_y(mut self, value: f64) -> Self {
         self.scale_y = Some(value);
         self
     }
 
     /// With both scale axes.
+    #[must_use]
     pub fn scale(mut self, value: f64) -> Self {
         self.scale = Some(value);
         self
     }
 
     /// With `opacity`.
+    #[must_use]
     pub fn opacity(mut self, value: f64) -> Self {
         self.opacity = Some(value);
         self
     }
 
     /// With `property` set to `value`.
+    #[must_use]
     pub fn with(mut self, property: MotionProperty, value: f64) -> Self {
         *self.slot(property) = Some(value);
         self
@@ -277,6 +285,7 @@ impl MotionCurves {
     }
 
     /// With `key` driven by `curve`.
+    #[must_use]
     pub fn with(mut self, key: impl Into<MotionKey>, curve: SharedCurve) -> Self {
         let slot = match key.into() {
             MotionKey::Scale => &mut self.scale,
@@ -363,6 +372,7 @@ impl SpringTransition {
     }
 
     /// With release velocities.
+    #[must_use]
     pub fn velocity(mut self, velocity: MotionValues) -> Self {
         self.velocity = velocity;
         self

@@ -58,12 +58,14 @@ impl HeatmapGlOptions {
     }
 
     /// Sets the values the ramp spans (upstream `domain`).
+    #[must_use]
     pub fn domain(mut self, min: f64, max: f64) -> Self {
         self.domain = Some([min, max]);
         self
     }
 
     /// Sets the space between cells (upstream `cellGap`).
+    #[must_use]
     pub fn cell_gap(mut self, gap: f64) -> Self {
         self.cell_gap = Some(gap);
         self

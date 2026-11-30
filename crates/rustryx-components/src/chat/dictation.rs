@@ -208,10 +208,15 @@ pub enum ChatDictationButtonSize {
 
 /// Upstream `ChatDictationButton`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// # use rustryx_components::chat::{ChatDictationButton, use_chat_dictation};
+/// # fn example(window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let dictation = use_chat_dictation("dictate", Default::default(), window, cx);
 /// ChatDictationButton::new("mic", dictation)
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatDictationButton {
     id: ElementId,

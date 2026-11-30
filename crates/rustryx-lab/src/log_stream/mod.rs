@@ -103,12 +103,14 @@ impl LogEntry {
     }
 
     /// Upstream `source`.
+    #[must_use]
     pub fn source(mut self, source: impl Into<SharedString>) -> Self {
         self.source = Some(source.into());
         self
     }
 
     /// Upstream `detail`: the panel an expanded row shows.
+    #[must_use]
     pub fn detail(
         mut self,
         detail: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -232,12 +234,18 @@ pub fn row_tint(level: LogStreamLevel, variant: LogStreamVariant, t: &Tokens) ->
 
 /// An experimental streaming log viewer (upstream lab `LogStream`).
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, Window, px};
+/// # use rustryx_lab::log_stream::{LogEntry, LogStream};
+/// # fn set_following(following: bool, cx: &mut App) {}
+/// # fn example(entries: Vec<LogEntry>, following: bool) -> impl gpui::IntoElement {
 /// LogStream::new("build-log", entries)
 ///     .max_height(px(480.))
 ///     .following(following)
-///     .on_follow_change(|following, _, cx| ..)
+///     .on_follow_change(|following, _, cx| set_following(following, cx))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct LogStream {
     id: ElementId,

@@ -263,36 +263,42 @@ impl Default for UseSpeechRecognitionOptions {
 
 impl UseSpeechRecognitionOptions {
     /// Upstream `onTranscript`: interim and final transcripts as they come.
+    #[must_use]
     pub fn on_transcript(mut self, f: impl Fn(&str, bool, &mut App) + 'static) -> Self {
         self.on_transcript = Some(Rc::new(f));
         self
     }
 
     /// Upstream `onResult`: each final transcript.
+    #[must_use]
     pub fn on_result(mut self, f: impl Fn(&str, &mut App) + 'static) -> Self {
         self.on_result = Some(Rc::new(f));
         self
     }
 
     /// Upstream `onError`: the error code and its message.
+    #[must_use]
     pub fn on_error(mut self, f: impl Fn(&str, Option<&str>, &mut App) + 'static) -> Self {
         self.on_error = Some(Rc::new(f));
         self
     }
 
     /// Upstream `onStart`.
+    #[must_use]
     pub fn on_start(mut self, f: impl Fn(&mut App) + 'static) -> Self {
         self.on_start = Some(Rc::new(f));
         self
     }
 
     /// Upstream `onEnd`.
+    #[must_use]
     pub fn on_end(mut self, f: impl Fn(&mut App) + 'static) -> Self {
         self.on_end = Some(Rc::new(f));
         self
     }
 
     /// Upstream `transformTranscript`: rewrites each transcript before it is reported.
+    #[must_use]
     pub fn transform_transcript(mut self, f: impl Fn(&str) -> String + 'static) -> Self {
         self.transform_transcript = Some(Rc::new(f));
         self
@@ -323,10 +329,14 @@ pub struct SpeechRecognition {
 
 /// Upstream `useSpeechRecognition`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// # use rustryx_components::chat::{ChatDictationButton, UseSpeechRecognitionOptions, use_speech_recognition};
+/// # fn example(window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let speech = use_speech_recognition("dictate", UseSpeechRecognitionOptions::default()
 ///     .on_result(|text, _| println!("{text}")), window, cx);
 /// ChatDictationButton::new("mic", speech)
+/// # }
 /// ```
 pub fn use_speech_recognition(
     id: impl Into<ElementId>,

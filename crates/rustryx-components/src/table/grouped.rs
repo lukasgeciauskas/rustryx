@@ -59,6 +59,7 @@ impl<T> GroupedRowsConfig<T> {
     /// Upstream `renderGroupHeader`: the header's content after the chevron
     /// (the key, its count and whether it is collapsed); "key (count)" by
     /// default.
+    #[must_use]
     pub fn render_group_header(
         mut self,
         f: impl Fn(&SharedString, usize, bool) -> AnyElement + 'static,
@@ -69,6 +70,7 @@ impl<T> GroupedRowsConfig<T> {
 
     /// Upstream `getRowKey`: a stable key for a row; rows are keyed by
     /// position without it.
+    #[must_use]
     pub fn row_key(mut self, f: impl Fn(&T) -> SharedString + 'static) -> Self {
         self.row_key = Some(Rc::new(f));
         self
@@ -76,6 +78,7 @@ impl<T> GroupedRowsConfig<T> {
 
     /// Upstream `groupOrder`: these groups first; the rest keep their
     /// first-seen order.
+    #[must_use]
     pub fn group_order(mut self, keys: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.group_order = keys.into_iter().map(Into::into).collect();
         self

@@ -68,24 +68,28 @@ impl TransferListOption {
     }
 
     /// Upstream `description`.
+    #[must_use]
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
     }
 
     /// Upstream `group`.
+    #[must_use]
     pub fn group(mut self, group: impl Into<SharedString>) -> Self {
         self.group = Some(group.into());
         self
     }
 
     /// Upstream `isTransferDisabled`.
+    #[must_use]
     pub fn transfer_disabled(mut self, disabled: bool) -> Self {
         self.is_transfer_disabled = disabled;
         self
     }
 
     /// Upstream `disabledMessage`.
+    #[must_use]
     pub fn disabled_message(mut self, message: impl Into<SharedString>) -> Self {
         self.disabled_message = Some(message.into());
         self
@@ -251,6 +255,7 @@ struct TransferState {
 /// A controlled dual-panel collection input for choosing and ordering values (upstream
 /// lab `TransferList`). Selection, ordering, drafts, persistence and saved views stay
 /// the app's; the list owns only its search and gesture state.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TransferList {
     id: ElementId,

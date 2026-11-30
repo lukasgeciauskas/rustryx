@@ -13,9 +13,13 @@ pub fn unread_divider_name(label: &str) -> SharedString {
 
 /// The rule marking the first unread message (upstream lab `ChatUnreadDivider`).
 ///
-/// ```ignore
-/// ChatUnreadDivider::new("unread").label("Unread")
 /// ```
+/// # use rustryx_lab::chat::ChatUnreadDivider;
+/// # fn example() -> impl gpui::IntoElement {
+/// ChatUnreadDivider::new("unread").label("Unread")
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatUnreadDivider {
     id: ElementId,

@@ -181,6 +181,7 @@ pub(crate) struct ListContext {
 
 /// Rows inside it draw this marker or task box (upstream
 /// `ListMarkerScope`).
+#[must_use]
 #[allow(dead_code)]
 pub fn list_marker_scope(
     marker: ListMarker,
@@ -195,6 +196,7 @@ pub fn list_marker_scope(
 /// numbered row keeps its counter beside its own text instead of in the list's shared
 /// column, so its text never widens the column for the other rows (Markdown's item that
 /// reads against its list).
+#[must_use]
 pub fn list_marker_scope_outside(
     marker: ListMarker,
     task: Option<ListTask>,
@@ -247,12 +249,17 @@ pub fn list_name(id: &ElementId) -> SharedString {
 
 /// A vertical list of ListItem rows, upstream `List`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::list::{List, ListItem};
+/// # fn example() -> impl gpui::IntoElement {
 /// List::new("settings")
 ///     .dividers(true)
 ///     .child(ListItem::new("notifications", "Notifications").description("Manage your alerts"))
 ///     .child(ListItem::new("privacy", "Privacy"))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct List {
     id: ElementId,

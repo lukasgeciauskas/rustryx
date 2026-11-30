@@ -20,6 +20,7 @@ use crate::focus::focus_ring;
 use crate::icon::{Icon, IconSize};
 
 /// An info button that shows short help, upstream `InfoTip`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct InfoTip {
     id: ElementId,

@@ -152,6 +152,7 @@ fn basic_selector(
 
 /// The TransferList examples: the selector, immediate and staged, grouped with locked
 /// rows, unordered, narrow and over a large pool; then the inline list.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let default = value("transfer-default", &["name", "owner", "status"], window, cx);
     let staged = value("transfer-staged", &["name", "owner", "status"], window, cx);

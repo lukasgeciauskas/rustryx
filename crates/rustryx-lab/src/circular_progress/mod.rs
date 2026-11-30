@@ -190,10 +190,12 @@ pub fn fill_turns(p: f64) -> FillTurns {
 
 /// A circular progress indicator (upstream lab `CircularProgress`).
 ///
-/// ```ignore
-/// CircularProgress::new("upload", "Upload progress").value(75.).value_label(true)
-/// CircularProgress::new("loading", "Loading").indeterminate(true)
 /// ```
+/// # use rustryx_lab::circular_progress::CircularProgress;
+/// let upload = CircularProgress::new("upload", "Upload progress").value(75.).value_label(true);
+/// let loading = CircularProgress::new("loading", "Loading").indeterminate(true);
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CircularProgress {
     id: ElementId,

@@ -205,6 +205,7 @@ fn more(window: &mut Window, cx: &mut App) -> AnyElement {
 }
 
 /// The TabBar examples.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     Stack::vertical()
         .gap(SpacingStep::S8)

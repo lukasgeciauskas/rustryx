@@ -102,6 +102,7 @@ impl StatDelta {
     }
 
     /// Sets whether the movement is good or bad.
+    #[must_use]
     pub fn sentiment(mut self, sentiment: StatDeltaSentiment) -> Self {
         self.sentiment = Some(sentiment);
         self
@@ -138,11 +139,15 @@ impl StatSize {
 
 /// A KPI display (upstream lab `Stat`).
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_lab::{Stat, StatDelta, StatDeltaDirection, StatDeltaSentiment};
+/// # fn example() -> impl gpui::IntoElement {
 /// Stat::new("Error rate", "0.42%")
 ///     .delta(StatDelta::new("-0.08%", StatDeltaDirection::Down).sentiment(StatDeltaSentiment::Positive))
 ///     .description("vs. previous 30 days")
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Stat {
     label: SharedString,

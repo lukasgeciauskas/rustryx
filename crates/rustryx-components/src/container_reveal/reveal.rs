@@ -118,13 +118,19 @@ pub struct ContainerReveal {
 
 /// Upstream `useContainerReveal`.
 ///
-/// ```ignore
+/// ```
+/// # use std::time::Duration;
+/// # use gpui::{App, IntoElement, ParentElement, Styled, Window};
+/// # use rustryx_components::button::Button;
+/// # use rustryx_components::container_reveal::{ContainerRevealOptions, use_container_reveal};
+/// # fn example(window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let reveal = use_container_reveal("row", Default::default(), window, cx);
 /// reveal
 ///     .container(ContainerRevealOptions { hover_delay: Duration::from_millis(90), ..Default::default() })
 ///     .flex()
 ///     .child("Row")
 ///     .child(reveal.content(Default::default()).child(Button::new("edit", "Edit")))
+/// # }
 /// ```
 pub fn use_container_reveal(
     id: impl Into<ElementId>,
@@ -206,6 +212,7 @@ fn value(
 impl ContainerReveal {
     /// The container is an element that tracks its own focus (a table row): focus
     /// anywhere in it reveals, through its handle.
+    #[must_use]
     pub fn with_focus(mut self, focus: &FocusHandle, window: &Window, cx: &App) -> Self {
         self.frame.focused.set(focus.contains_focused(window, cx));
         self.focus = focus.clone();
@@ -318,6 +325,7 @@ impl ContainerReveal {
 
     /// Upstream `getContainerProps`: the container, which notices the pointer resting
     /// on it and focus inside it, with `options` (its forced state and hover delay).
+    #[must_use]
     pub fn container(&self, options: ContainerRevealOptions) -> Stateful<Div> {
         let el = div().id(ElementId::Name(
             format!("{}-reveal-container", self.id).into(),
@@ -339,6 +347,7 @@ impl ContainerReveal {
     /// pointer is noticed on a box laid over the element, which leaves the element's own
     /// hover listener free (GPUI takes one per element); an element that tracks its own
     /// focus gives its handle through [`Self::with_focus`] first.
+    #[must_use]
     pub fn apply(&self, el: Stateful<Div>, options: ContainerRevealOptions) -> Stateful<Div> {
         if !self.enabled {
             return el;
@@ -365,6 +374,7 @@ impl ContainerReveal {
     /// Upstream `getContentRevealProps`: content that shows with the container's
     /// reveal. Hidden content leaves the layout unless `layout_preserved`, and never
     /// takes the pointer.
+    #[must_use]
     pub fn content(&self, options: ContentRevealOptions) -> Div {
         let el = div();
         if !self.enabled {

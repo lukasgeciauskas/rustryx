@@ -648,6 +648,7 @@ impl TableFiltering {
     }
 
     /// Upstream `variant` (popover by default).
+    #[must_use]
     pub fn variant(mut self, variant: TableFilterVariant) -> Self {
         self.variant = variant;
         self

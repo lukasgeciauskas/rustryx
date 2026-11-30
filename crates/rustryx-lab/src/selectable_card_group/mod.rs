@@ -121,42 +121,49 @@ impl SelectableCardGroupItem {
     }
 
     /// Upstream `isDisabled`: this card alone; it stays focusable.
+    #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
     /// Upstream `padding`.
+    #[must_use]
     pub fn padding(mut self, step: SpacingStep) -> Self {
         self.padding = Some(step);
         self
     }
 
     /// Upstream `variant`.
+    #[must_use]
     pub fn variant(mut self, variant: CardVariant) -> Self {
         self.variant = Some(variant);
         self
     }
 
     /// Upstream `elevation`.
+    #[must_use]
     pub fn elevation(mut self, elevation: Elevation) -> Self {
         self.elevation = Some(elevation);
         self
     }
 
     /// Upstream `width`.
+    #[must_use]
     pub fn width(mut self, width: impl Into<Length>) -> Self {
         self.width = Some(width.into());
         self
     }
 
     /// Upstream `height`.
+    #[must_use]
     pub fn height(mut self, height: impl Into<Length>) -> Self {
         self.height = Some(height.into());
         self
     }
 
     /// Upstream `maxWidth`.
+    #[must_use]
     pub fn max_width(mut self, max_width: impl Into<Length>) -> Self {
         self.max_width = Some(max_width.into());
         self
@@ -212,12 +219,17 @@ impl ParentElement for SelectableCardGroupItem {
 
 /// A set of selectable cards (upstream lab `SelectableCardGroup`).
 ///
-/// ```ignore
+/// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_lab::selectable_card_group::{SelectableCardGroup, SelectableCardGroupItem};
+/// # fn example() -> impl gpui::IntoElement {
 /// SelectableCardGroup::new("plan", "Plan", Some("basic"))
 ///     .on_change(|plan, _, _| { /* store it */ })
 ///     .item(SelectableCardGroupItem::new("basic", "Basic").child("Basic"))
 ///     .item(SelectableCardGroupItem::new("pro", "Pro").child("Pro"))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct SelectableCardGroup {
     id: ElementId,

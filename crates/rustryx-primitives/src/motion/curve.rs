@@ -146,6 +146,7 @@ impl FnCurve {
     }
 
     /// Marks the curve as a transition (`isTransition`).
+    #[must_use]
     pub fn transition(mut self) -> Self {
         self.is_transition = true;
         self

@@ -136,6 +136,7 @@ impl PanGestureOptions {
     }
 
     /// Upstream `axis`.
+    #[must_use]
     pub fn axis(mut self, axis: impl Into<Option<PanAxis>>) -> Self {
         self.axis = axis.into();
         self
@@ -248,13 +249,21 @@ pub(crate) fn create_pan(host: &GestureHost, config: PanConfig) -> PanGesture {
 /// the element that drags inside [`PanGesture::area`] and call [`PanGesture::destroy`]
 /// when it leaves.
 ///
-/// ```ignore
+/// ```
+/// # use std::cell::Cell;
+/// # use std::rc::Rc;
+/// # use gpui::{App, InteractiveElement, Styled, Window, div, px};
+/// # use rustryx_components::gestures::{PanAxis, PanGestureOptions, PanState, create_pan_gesture};
+/// # use rustryx_primitives::gestures::host::gesture_host;
+/// # fn example(window: &mut Window, cx: &mut App) {
 /// let offset = Rc::new(Cell::new(0.));
 /// let pan = create_pan_gesture(&gesture_host(window, cx), PanGestureOptions::new({
 ///     let offset = offset.clone();
 ///     move |e| offset.set(if e.state == PanState::Changed { e.translation.x } else { 0. })
 /// }).axis(PanAxis::X));
-/// // Each frame: pan.area(div().id("card").left(px(offset.get() as f32)))
+/// // Each frame:
+/// let area = pan.area(div().id("card").left(px(offset.get() as f32)));
+/// # }
 /// ```
 pub fn create_pan_gesture(host: &GestureHost, options: PanGestureOptions) -> PanGesture {
     let PanGestureOptions { axis, on_pan } = options;
@@ -316,10 +325,16 @@ fn hook_pan(
 /// [`create_pan_gesture`]. Wrap the element in the returned pan's
 /// [`PanGesture::area`] each frame; the pan goes when the element stops rendering.
 ///
-/// ```ignore
+/// ```
+/// # use std::cell::Cell;
+/// # use std::rc::Rc;
+/// # use gpui::{App, InteractiveElement, IntoElement, Window, div};
+/// # use rustryx_components::gestures::{PanAxis, PanGestureOptions, use_pan_gesture};
+/// # fn example(offset: Rc<Cell<f64>>, window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let pan = use_pan_gesture("card", PanGestureOptions::new(move |e| offset.set(e.translation.x))
 ///     .axis(PanAxis::X), window, cx);
 /// pan.area(div().id("card"))
+/// # }
 /// ```
 pub fn use_pan_gesture(
     id: impl Into<ElementId>,

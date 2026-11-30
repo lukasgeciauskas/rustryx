@@ -117,6 +117,7 @@ enum Resizable {
 }
 
 /// Upstream `SideNav`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct SideNav {
     id: ElementId,

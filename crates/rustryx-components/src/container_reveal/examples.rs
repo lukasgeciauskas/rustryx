@@ -8,6 +8,7 @@ use crate::layout::{SpacingStep, Stack};
 use crate::text::{Text, TextType};
 
 /// Builds the useContainerReveal examples for the gallery, and the hook's doc example.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let reveal = use_container_reveal("reveal-row", Default::default(), window, cx);

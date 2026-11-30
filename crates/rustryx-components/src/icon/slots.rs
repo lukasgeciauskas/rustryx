@@ -3,7 +3,9 @@
 //! there (`table-sort-indicator`), which a theme may draw with another icon, at another
 //! size or in another variant, or hide, for each of the component's states.
 //!
-//! ```ignore
+//! ```
+//! # use rustryx_components::icon::{ComponentIconChoice, ComponentIconRequest, IconSize, LIST_REORDER_HANDLE, TABLE_SORT_INDICATOR, set_component_icon};
+//! # fn example(cx: &mut gpui::App) {
 //! set_component_icon(TABLE_SORT_INDICATOR, |state| match state {
 //!     "none" => ComponentIconChoice::Hidden,
 //!     _ => ComponentIconChoice::Fallback,
@@ -11,6 +13,7 @@
 //! set_component_icon(LIST_REORDER_HANDLE, |_| ComponentIconChoice::Request(
 //!     ComponentIconRequest { size: Some(IconSize::Md), ..ComponentIconRequest::default() },
 //! ), cx);
+//! # }
 //! ```
 
 use std::collections::HashMap;
@@ -97,12 +100,14 @@ impl ResolvedComponentIcon {
     }
 
     /// The icon's own size.
+    #[must_use]
     pub fn size(mut self, size: IconSize) -> Self {
         self.size = Some(size);
         self
     }
 
     /// The icon's own variant.
+    #[must_use]
     pub fn variant(mut self, variant: impl Into<SharedString>) -> Self {
         self.variant = Some(variant.into());
         self

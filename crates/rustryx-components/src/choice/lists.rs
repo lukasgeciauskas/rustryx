@@ -177,12 +177,14 @@ impl RadioListItem {
     }
 
     /// Upstream `startContent`: after the circle, before the label.
+    #[must_use]
     pub fn start_content(mut self, content: impl IntoElement) -> Self {
         self.start_content = Some(content.into_any_element());
         self
     }
 
     /// Upstream `endContent`.
+    #[must_use]
     pub fn end_content(mut self, content: impl IntoElement) -> Self {
         self.end_content = Some(content.into_any_element());
         self
@@ -193,12 +195,16 @@ type SelectFn = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
 
 /// Single choice from a list, upstream `RadioList`.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_components::choice::{RadioList, RadioListItem};
+/// # fn example() -> impl gpui::IntoElement {
 /// RadioList::new("plan", "Plan", "pro")
 ///     .item(RadioListItem::new("free", "Free"))
 ///     .item(RadioListItem::new("pro", "Pro"))
 ///     .on_change(|value, _, _| { /* store it */ })
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct RadioList {
     id: ElementId,
@@ -491,6 +497,7 @@ type CheckFn = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 /// One box of a [`CheckboxList`], upstream `CheckboxListItem`. Rendered on its own (in a
 /// List, or anywhere) it is a standalone checkbox row: its own [`checked`](Self::checked)
 /// and [`on_check`](Self::on_check).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CheckboxListItem {
     /// The standalone row's element id; a CheckboxList names its rows itself.
@@ -757,12 +764,17 @@ impl RenderOnce for CheckboxListItem {
 
 /// Multiple choices from a list, upstream `CheckboxList`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::SharedString;
+/// # use rustryx_components::choice::{CheckboxList, CheckboxListItem};
+/// # fn example(selected: Vec<SharedString>) -> impl gpui::IntoElement {
 /// CheckboxList::new("toppings", "Toppings")
 ///     .value(selected.clone())
 ///     .item(CheckboxListItem::new("Cheese").value("cheese"))
 ///     .on_change(|values, _, _| { /* store them */ })
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CheckboxList {
     id: ElementId,

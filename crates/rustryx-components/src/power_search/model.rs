@@ -60,6 +60,7 @@ impl EnumItem {
     }
 
     /// Upstream `icon`.
+    #[must_use]
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
         self.icon = Some(icon.into());
         self
@@ -464,6 +465,7 @@ impl PowerSearchOperator {
     }
 
     /// Upstream `isValueOnlyMatchAllowed` (FR27).
+    #[must_use]
     pub fn value_only_match(mut self, allowed: bool) -> Self {
         self.value_only_match = allowed;
         self
@@ -524,54 +526,63 @@ impl PowerSearchField {
     }
 
     /// Adds an operator.
+    #[must_use]
     pub fn operator(mut self, operator: PowerSearchOperator) -> Self {
         self.operators.push(operator);
         self
     }
 
     /// Upstream `operators`.
+    #[must_use]
     pub fn operators(mut self, operators: impl IntoIterator<Item = PowerSearchOperator>) -> Self {
         self.operators.extend(operators);
         self
     }
 
     /// Upstream `defaultOperator`.
+    #[must_use]
     pub fn default_operator(mut self, key: impl Into<SharedString>) -> Self {
         self.default_operator = Some(key.into());
         self
     }
 
     /// Upstream `icon`.
+    #[must_use]
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
         self.icon = Some(icon.into());
         self
     }
 
     /// Upstream `group`.
+    #[must_use]
     pub fn group(mut self, group: impl Into<SharedString>) -> Self {
         self.group = Some(group.into());
         self
     }
 
     /// Upstream `description`.
+    #[must_use]
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
     }
 
     /// Upstream `typeaheadAliases`.
+    #[must_use]
     pub fn aliases(mut self, aliases: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.typeahead_aliases = aliases.into_iter().map(Into::into).collect();
         self
     }
 
     /// Upstream `typeaheadMinQueryLength`.
+    #[must_use]
     pub fn min_query_length(mut self, length: usize) -> Self {
         self.typeahead_min_query_length = Some(length);
         self
     }
 
     /// Upstream `isValueMatchAllowed`.
+    #[must_use]
     pub fn value_match_allowed(mut self, allowed: bool) -> Self {
         self.value_match_allowed = Some(allowed);
         self
@@ -613,12 +624,14 @@ impl PowerSearchConfig {
     }
 
     /// Adds a field.
+    #[must_use]
     pub fn field(mut self, field: PowerSearchField) -> Self {
         self.fields.push(field);
         self
     }
 
     /// Upstream `contentSearchFieldKey`.
+    #[must_use]
     pub fn content_search_field(mut self, key: impl Into<SharedString>) -> Self {
         self.content_search_field_key = Some(key.into());
         self
@@ -665,6 +678,7 @@ impl PowerSearchFilter {
     }
 
     /// Upstream `isReadOnly`.
+    #[must_use]
     pub fn read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
         self

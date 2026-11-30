@@ -733,6 +733,7 @@ fn scoped_theme(window: &mut Window, cx: &mut App) -> AnyElement {
 
 /// The Tour examples: steps as data with a conditional step, an intro dialog, a step that
 /// opens its anchor's panel, a backdrop, a card anchor, every placement and a scoped theme.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     Stack::vertical()
         .gap(SpacingStep::S8)

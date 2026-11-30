@@ -46,9 +46,13 @@ pub struct EntryAnimation {
 
 /// Upstream `useEntryAnimation`. Call it where the element renders; `id` names the element.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, IntoElement, ParentElement, Window, div};
+/// # use rustryx_components::animator::{EntryAnimationPreset, use_entry_animation};
+/// # fn example(message: &'static str, window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let entry = use_entry_animation("error", EntryAnimationPreset::SlideDown, window, cx);
 /// entry.apply(div().child(message), window, cx)
+/// # }
 /// ```
 pub fn use_entry_animation(
     id: impl Into<ElementId>,

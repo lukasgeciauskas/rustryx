@@ -75,6 +75,7 @@ struct AreaState {
 }
 
 /// A multi-line text field, upstream `TextArea`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TextArea {
     id: ElementId,

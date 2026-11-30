@@ -22,6 +22,7 @@ use crate::nav::{NavHeadingClose, NavHeadingDismiss, NavHeadingMenuHost};
 use crate::overlay::{Popover, PopoverController};
 
 /// Upstream `SideNavHeading`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct SideNavHeading {
     id: ElementId,

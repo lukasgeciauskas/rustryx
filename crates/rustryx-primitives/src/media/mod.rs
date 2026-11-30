@@ -763,6 +763,7 @@ fn load_tracks(sources: &[MediaTrackSource]) -> Vec<TextTrack> {
 
 /// Draws a media element's current video frame, fitted into its box (`object-fit:
 /// contain`), with the showing track's cues over its bottom.
+#[must_use]
 pub fn media_view(element: &Entity<MediaElement>, cx: &App) -> gpui::Div {
     let el = element.read(cx);
     let frame: Option<gpui::AnyElement> = match el.frame() {

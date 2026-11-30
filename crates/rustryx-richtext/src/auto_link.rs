@@ -5,8 +5,11 @@
 //! AutoLinkPlugin), so an application with its own link conventions passes
 //! its own matchers.
 //!
-//! ```ignore
+//! ```
+//! # use rustryx_richtext::{RichTextEditor, RichTextEditorAutoLinkPlugin};
+//! # fn example() -> impl gpui::IntoElement {
 //! RichTextEditor::new("notes", "Notes").plugin(RichTextEditorAutoLinkPlugin::new())
+//! # }
 //! ```
 
 use std::rc::Rc;
@@ -81,6 +84,7 @@ impl RichTextEditorAutoLinkPlugin {
     /// Upstream matchers: the link matchers to use (default:
     /// [default_link_matchers]). Build more with
     /// [create_link_matcher_with_regexp].
+    #[must_use]
     pub fn matchers(mut self, matchers: impl IntoIterator<Item = LinkMatcher>) -> Self {
         self.matchers = Some(matchers.into_iter().collect());
         self
@@ -88,6 +92,7 @@ impl RichTextEditorAutoLinkPlugin {
 
     /// Upstream onChange(url, prevUrl): auto-linking made, changed or removed
     /// a link (the new URL is None when it was removed).
+    #[must_use]
     pub fn on_change(mut self, f: impl Fn(Option<&str>, Option<&str>) + 'static) -> Self {
         self.on_change = Some(Rc::new(f));
         self

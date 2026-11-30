@@ -158,9 +158,13 @@ pub(crate) struct ButtonRadius(pub Pixels);
 
 /// An action trigger, upstream `Button`.
 ///
-/// ```ignore
-/// Button::new("save", "Save changes").variant(ButtonVariant::Primary).on_click(|_, _, _| {})
 /// ```
+/// # use rustryx_components::button::{Button, ButtonVariant};
+/// # fn example() -> impl gpui::IntoElement {
+/// Button::new("save", "Save changes").variant(ButtonVariant::Primary).on_click(|_, _, _| {})
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Button {
     id: ElementId,
@@ -916,6 +920,7 @@ impl RenderOnce for Button {
 }
 
 /// A button showing only an icon, upstream `IconButton`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct IconButton(Button);
 
@@ -1009,6 +1014,7 @@ impl RenderOnce for IconButton {
 
 /// Connected buttons with shared dividers and outer-only corners,
 /// upstream `ButtonGroup`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ButtonGroup {
     id: ElementId,

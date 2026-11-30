@@ -3,7 +3,10 @@
 //! Upstream components take 10–30 optional props. Each becomes a builder
 //! method named after the prop. Three forms cover them:
 //!
-//! ```ignore
+//! ```
+//! # #[derive(Clone, Copy, Default)] pub enum TextType { #[default] Body }
+//! # #[derive(Clone, Copy)] pub enum TextSize { Sm }
+//! # #[derive(Default)] pub struct Text { ty: TextType, size: Option<TextSize>, strikethrough: bool }
 //! impl Text {
 //!     rustryx_primitives::setters! {
 //!         /// Semantic text type (`type`).
@@ -14,6 +17,8 @@
 //!         !strikethrough,
 //!     }
 //! }
+//! # let text = Text::default().ty(TextType::Body).size(TextSize::Sm).strikethrough(true);
+//! # assert!(text.strikethrough && text.size.is_some());
 //! ```
 //!
 //! - `name: T` sets a field of type `T` from `impl Into<T>`.

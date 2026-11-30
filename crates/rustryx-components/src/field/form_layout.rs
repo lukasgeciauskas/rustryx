@@ -111,6 +111,7 @@ pub(crate) fn resolved(default: Option<Optionality>, required: bool, optional: b
 const COLLAPSE_WIDTH: Pixels = px(480.);
 
 /// Arranges form fields with consistent spacing, upstream `FormLayout`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct FormLayout {
     id: ElementId,

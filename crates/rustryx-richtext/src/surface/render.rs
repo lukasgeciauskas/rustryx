@@ -87,11 +87,16 @@ const COPY_FEEDBACK: Duration = Duration::from_millis(2000);
 
 /// A document drawn as core Markdown draws one. See the module docs.
 ///
-/// ```ignore
+/// ```
+/// # use std::rc::Rc;
+/// # use rustryx_richtext::surface::{Density, Document, DocumentSurface, ParagraphRegistry};
+/// # fn example(document: Document, registry: ParagraphRegistry) -> impl gpui::IntoElement {
 /// DocumentSurface::new("notes", Rc::new(document))
 ///     .density(Density::Compact)
 ///     .registry(&registry)
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct DocumentSurface {
     id: ElementId,
@@ -1328,6 +1333,7 @@ impl RenderOnce for DocumentSurface {
 }
 
 /// Renders `document` with the default options (a read surface, default density).
+#[must_use]
 pub fn render_document(id: impl Into<ElementId>, document: impl Into<Rc<Document>>) -> AnyElement {
     DocumentSurface::new(id, document).into_any_element()
 }

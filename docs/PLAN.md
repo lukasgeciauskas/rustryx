@@ -1523,7 +1523,15 @@ The remaining primitives:
     line layout cache key, and applied after shaping: each glyph moves right by the
     spacing times the graphemes before it in its run, and the run grows by the spacing
     per grapheme, as Chromium adds it after every character.
-  - Sticky containment (R18 addition, planned): R18 takes the clip (`content_mask`) as a
+  - Text content (R41, planned): several entries come down to "GPUI cannot read an
+    element's text": TableSelectionToolbar's count label, Selector's empty texts,
+    LineClamp's tooltip text, DialogHeroHeader's and others' names from element
+    children, the chat log announcing names, `aria-labelledby` targets read for their
+    text. The frame records the text each element paints (as R26's painted tree does for
+    headless runs); `Window::text_content(id)` reads an element's, as `innerText`
+    does; and AccessKit nodes whose role takes its name from its contents, and the
+    targets of labelled-by relations, get that text, as browsers compute names.
+  - Sticky containment (R18 addition, built `769fb8b`): R18 takes the clip (`content_mask`) as a
     sticky element's scrollport, so a ScrollableArea's viewport always is one. Upstream's
     `when_scrollable` makes a fitting viewport `overflow: visible`. In the fork a
     `clip_only_when_scrollable` style keeps the scroll container's layout but pushes no
@@ -1600,8 +1608,13 @@ The remaining primitives:
     `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks
     become doctests wherever possible). State (2026-11-30): no `todo!`, `dbg!`, TODO or
     FIXME (the Markdown tests' TODOs are upstream `todoPlugin` data); every library crate
-    denies missing docs; 373 builder structs (`#[derive(IntoElement)]`) with no
-    `#[must_use]` yet; 145 doc examples marked `ignore` or `no_run` beside 153 that run.
+    denies missing docs. Done (2026-11-30): 981 `#[must_use]` (every component type and
+    hand-written element, element-returning functions, the `self -> Self` builders
+    clippy's `return_self_not_must_use` names); every doc example compiles (148 doctests,
+    two `no_run` that need the platform), several corrected to the real API. Naming drift
+    found, not yet changed: kept `is_`/`has_` prefixes, integer setters that reject a bare
+    literal (`impl Into<usize>`), `with_*` builders, renames away from upstream's props,
+    interactive parts with no `ElementId`, roots that are not `Styled`, `SVGIcon` casing.
   - Stage 2, docs: a getting-started guide (per-OS requirements with Linux's GStreamer and GTK
     packages, init, themes, components, customization, headless testing and automation),
     feature flags, the CLI docs; rustdoc published with the gallery.

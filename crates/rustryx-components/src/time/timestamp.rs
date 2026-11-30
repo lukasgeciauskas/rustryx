@@ -414,6 +414,7 @@ struct LiveState {
 }
 
 /// A formatted instant, upstream `Timestamp`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Timestamp {
     id: ElementId,

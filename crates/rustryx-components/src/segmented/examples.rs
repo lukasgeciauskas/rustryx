@@ -23,6 +23,7 @@ fn store(entity: Entity<SharedString>) -> impl Fn(SharedString, &mut Window, &mu
 
 /// Builds the gallery's Segments page, which is also the doc example of SegmentedControl,
 /// TabList and Toolbar.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let view = window.use_keyed_state("view", cx, |_, _| SharedString::from("list"));

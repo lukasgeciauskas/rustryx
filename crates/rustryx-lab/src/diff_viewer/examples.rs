@@ -39,6 +39,7 @@ fn story(title: &'static str, description: &'static str, body: impl IntoElement)
 /// The DiffViewer examples: unified and split views, sideways scrolling, every display
 /// option, wrapping, a whole patch, two texts, a large change, a Viewed toggle, review
 /// comments, a long comment and a compact viewer.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let viewed = window.use_keyed_state("diff-viewed", cx, |_, _| false);
     let comments = window.use_keyed_state("diff-comments", cx, |_, _| {

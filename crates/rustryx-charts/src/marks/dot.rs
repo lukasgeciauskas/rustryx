@@ -39,30 +39,35 @@ impl DotOptions {
     }
 
     /// Sets `color`.
+    #[must_use]
     pub fn color(mut self, color: impl Into<ColorAccessor>) -> Self {
         self.color = Some(color.into());
         self
     }
 
     /// Sets `radius`: each dot's radius, in pixels.
+    #[must_use]
     pub fn radius(mut self, radius: f64) -> Self {
         self.radius = Some(radius);
         self
     }
 
     /// Sets `opacity`, 0 to 1.
+    #[must_use]
     pub fn opacity(mut self, opacity: f64) -> Self {
         self.opacity = Some(opacity);
         self
     }
 
     /// Sets `dodge`: dots sharing an x spread apart.
+    #[must_use]
     pub fn dodge(mut self, dodge: bool) -> Self {
         self.dodge = dodge;
         self
     }
 
     /// Sets `label`: the series' name in the legend and tooltip.
+    #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self

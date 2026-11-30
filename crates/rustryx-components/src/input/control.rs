@@ -97,6 +97,7 @@ pub(crate) fn row_height(size: ElementSize, t: &Tokens, rem: Pixels) -> Pixels {
 /// The control box: border, surface, padding and the status, focus, hover
 /// and disabled looks. `part` is the theme with the target's token
 /// re-definitions, which apply to the box itself as CSS custom properties do.
+#[must_use]
 pub fn control_box(
     chrome: &Chrome,
     part: &ResolvedTheme,
@@ -243,6 +244,7 @@ pub fn described_by(
 /// The status glyph a control shows: under `tooltip` placement with a
 /// message, a focusable button whose tooltip carries the message (upstream
 /// `useInputStatusIcon`, FR9); otherwise a plain icon.
+#[must_use]
 pub fn status_indicator(
     id: &gpui::ElementId,
     status: StatusType,

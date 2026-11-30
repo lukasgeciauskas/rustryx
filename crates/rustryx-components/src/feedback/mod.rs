@@ -76,6 +76,7 @@ pub struct ProgressMark {
 type ValueFormatter = Rc<dyn Fn(f64, f64) -> String>;
 
 /// Determinate or indeterminate progress, upstream `ProgressBar`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ProgressBar {
     id: ElementId,
@@ -510,6 +511,7 @@ struct BannerState {
 
 /// A persistent message for errors, updates, warnings or confirmations,
 /// upstream `Banner`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Banner {
     id: ElementId,

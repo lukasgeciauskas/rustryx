@@ -49,6 +49,7 @@ fn story(title: &'static str, chart: impl IntoElement, legend: Option<ChartLegen
 /// The RadialChart examples: a spider chart, a pie, a donut, a spider with an inner
 /// radius and a donut with its tooltip. Upstream's stories put the legend inside the
 /// chart's SVG, where a browser does not draw HTML; here it sits below.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let colors = use_chart_colors(window, cx);
     let c = colors.categorical(5);

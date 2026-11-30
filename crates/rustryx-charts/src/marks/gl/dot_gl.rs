@@ -36,12 +36,14 @@ impl DotGlOptions {
     }
 
     /// Sets the points' diameter (upstream `size`).
+    #[must_use]
     pub fn size(mut self, size: f64) -> Self {
         self.size = Some(size);
         self
     }
 
     /// Sets the points' opacity (upstream `opacity`).
+    #[must_use]
     pub fn opacity(mut self, opacity: f64) -> Self {
         self.opacity = Some(opacity);
         self

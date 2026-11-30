@@ -99,30 +99,35 @@ impl SelectorOptionData {
     }
 
     /// Upstream `label`.
+    #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = label.into();
         self
     }
 
     /// Upstream `description`.
+    #[must_use]
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
     }
 
     /// Upstream `disabled`.
+    #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
     /// Upstream `icon`: a built-in name or SVG path.
+    #[must_use]
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
         self.icon = Some(OptionIcon::Source(icon.into()));
         self
     }
 
     /// Upstream `icon` as any element: `build` makes it each time the option draws.
+    #[must_use]
     pub fn icon_element(
         mut self,
         build: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -132,6 +137,7 @@ impl SelectorOptionData {
     }
 
     /// Upstream `action`.
+    #[must_use]
     pub fn action(mut self, f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self {
         self.action = Some(Rc::new(f));
         self

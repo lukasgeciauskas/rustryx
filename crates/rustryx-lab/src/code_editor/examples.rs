@@ -52,6 +52,7 @@ fn story(title: &'static str, body: impl IntoElement) -> AnyElement {
 
 /// The CodeEditor examples: TypeScript, JSON and Python, a placeholder, read-only, a
 /// maximum height, and the small size.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let lines: Vec<String> = (1..=30).map(|i| format!("const line{i} = {i};")).collect();
     Stack::vertical()

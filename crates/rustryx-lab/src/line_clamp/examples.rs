@@ -19,6 +19,7 @@ fn example(title: &'static str, body: impl IntoElement) -> AnyElement {
 }
 
 /// The LineClamp examples.
+#[must_use]
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     Stack::vertical()
         .gap(SpacingStep::S8)

@@ -34,9 +34,14 @@ type ActionFn = Rc<dyn Fn(&mut Window, &mut App) -> Task<()>>;
 
 /// Upstream `ChatMessageList`.
 ///
-/// ```ignore
-/// ChatMessageList::new("log").children(messages).streaming(is_streaming)
 /// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::chat::{ChatMessage, ChatMessageList};
+/// # fn example(messages: Vec<ChatMessage>, is_streaming: bool) -> impl gpui::IntoElement {
+/// ChatMessageList::new("log").children(messages).streaming(is_streaming)
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatMessageList {
     id: ElementId,

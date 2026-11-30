@@ -99,6 +99,7 @@ fn same_transformers(a: &[Transformer], b: &[Transformer]) -> bool {
 }
 
 /// RichTextEditor. See the module docs.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct RichTextEditor {
     id: ElementId,

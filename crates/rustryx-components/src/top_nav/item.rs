@@ -23,6 +23,7 @@ use crate::nav::{close_drawer_after, drawer_close, nav_item_row};
 type Action = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// Upstream `TopNavItem`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TopNavItem {
     id: ElementId,

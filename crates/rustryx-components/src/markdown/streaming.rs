@@ -60,9 +60,13 @@ pub(crate) fn snap_to_grapheme_boundary(text: &str, offset: usize) -> usize {
 /// it is the whole `target`. The reveal restarts when the target empties, and finishes
 /// at once when streaming stops.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// # use rustryx_components::markdown::{Markdown, use_streaming_text};
+/// # fn example(reply: String, is_streaming: bool, window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let shown = use_streaming_text("reply", &reply, is_streaming, Default::default(), window, cx);
 /// Markdown::new("reply-md", shown)
+/// # }
 /// ```
 pub fn use_streaming_text(
     id: impl Into<ElementId>,

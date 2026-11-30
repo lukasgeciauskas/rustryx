@@ -37,6 +37,7 @@ const HOVER_DELAY: Duration = Duration::from_millis(150);
 const HIDE_DELAY: Duration = Duration::from_millis(200);
 
 /// Upstream `TopNavHeading`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TopNavHeading {
     id: ElementId,

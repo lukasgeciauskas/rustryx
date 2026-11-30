@@ -130,9 +130,12 @@ pub struct UseMediaPlayerResult {
 /// it while rendering; the view draws again when the state changes. Panics outside
 /// a MediaPlayer.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_lab::media_player::use_media_player;
+/// # fn example(cx: &gpui::App) {
 /// let player = use_media_player(cx);
 /// let percent = if player.state.duration > 0. { player.state.current_time / player.state.duration } else { 0. };
+/// # }
 /// ```
 pub fn use_media_player(cx: &App) -> UseMediaPlayerResult {
     let context = use_player_context("useMediaPlayer", cx);

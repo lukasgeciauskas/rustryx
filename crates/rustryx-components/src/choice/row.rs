@@ -89,6 +89,7 @@ pub(crate) fn toggles(event: &ClickEvent) -> bool {
 }
 
 impl ChoiceRow {
+    #[must_use]
     pub fn render(self, window: &mut Window, cx: &mut App) -> Stateful<gpui::Div> {
         let theme = current(window, cx);
         let t = theme.tokens();

@@ -25,6 +25,7 @@ fn example(title: &'static str, body: impl IntoElement) -> AnyElement {
 
 /// The ChatReasoning examples: collapsed, expanded, streaming, a custom label and inside
 /// a message.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     // Streaming: the shimmer stops 5 s after the gallery first shows it.
     let started = *window

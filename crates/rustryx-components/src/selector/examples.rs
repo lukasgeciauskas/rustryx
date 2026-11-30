@@ -83,6 +83,7 @@ fn countries() -> Vec<SelectorEntry> {
 }
 
 /// Builds the Selector examples: part of the gallery's Collections page, and the doc example.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let people = vec![

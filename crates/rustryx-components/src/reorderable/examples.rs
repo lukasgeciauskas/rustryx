@@ -10,6 +10,7 @@ use crate::text::{Text, TextType};
 
 /// Builds the reordering examples: an app's own cards in a wrapping grid, attached with shift
 /// feedback.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let theme = rustryx_theme::current(window, cx);
     let t = theme.tokens();

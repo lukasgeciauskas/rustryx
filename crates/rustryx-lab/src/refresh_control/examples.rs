@@ -222,6 +222,7 @@ fn story(title: &'static str, body: AnyElement) -> AnyElement {
 
 /// The pull-to-refresh examples: pull a list down past its top on a touch screen, or
 /// with a trackpad's two-finger scroll.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     Stack::vertical()
         .gap(SpacingStep::S8)

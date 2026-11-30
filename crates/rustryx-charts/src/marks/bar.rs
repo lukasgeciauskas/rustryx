@@ -40,36 +40,42 @@ impl BarOptions {
     }
 
     /// Sets `color`.
+    #[must_use]
     pub fn color(mut self, color: impl Into<ColorAccessor>) -> Self {
         self.color = Some(color.into());
         self
     }
 
     /// Sets `opacity`, 0 to 1.
+    #[must_use]
     pub fn opacity(mut self, opacity: f64) -> Self {
         self.opacity = Some(opacity);
         self
     }
 
     /// Sets `radius`: the bars' corner radius, in pixels.
+    #[must_use]
     pub fn radius(mut self, radius: f64) -> Self {
         self.radius = Some(radius);
         self
     }
 
     /// Sets `stack`: series with the same stack id stack on each other.
+    #[must_use]
     pub fn stack(mut self, stack: impl Into<SharedString>) -> Self {
         self.stack = Some(stack.into());
         self
     }
 
     /// Sets `group`: bars with the same group id sit side by side.
+    #[must_use]
     pub fn group(mut self, group: impl Into<SharedString>) -> Self {
         self.group = Some(group.into());
         self
     }
 
     /// Sets `label`: the series' name in the legend and tooltip.
+    #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self

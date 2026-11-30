@@ -47,6 +47,7 @@ enum EmptyChoice {
 
 /// A table (upstream `Table`): rows from `data` through `columns`, or the
 /// caller's composition (children mode, [`Table::composed`]).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Table<T: TableRecord> {
     id: ElementId,

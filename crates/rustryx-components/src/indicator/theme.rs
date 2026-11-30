@@ -16,10 +16,14 @@
 //! that indicator follows (upstream `getIndicator`: the theme's override, else the
 //! default). With no entry, each host draws its own picture.
 //!
-//! ```ignore
+//! ```
+//! # use gpui::{IntoElement, Styled, svg};
+//! # use rustryx_components::indicator::{SPINNER, set_theme_indicator};
+//! # fn example(cx: &mut gpui::App) {
 //! set_theme_indicator(SPINNER, |request, _, _| {
 //!     svg().path("icons/dots.svg").size(request.size).into_any_element()
 //! }, cx);
+//! # }
 //! ```
 
 use std::collections::HashMap;

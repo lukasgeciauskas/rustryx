@@ -16,6 +16,7 @@ pub(crate) struct IconWeightOverride(pub f32);
 
 /// Upstream's `--astryx-icon-weight` on an ancestor: pins every weighted icon inside
 /// `child` to `weight`.
+#[must_use]
 pub fn pin_icon_weight(weight: f32, child: impl IntoElement) -> impl IntoElement {
     provide(IconWeightOverride(weight), child)
 }

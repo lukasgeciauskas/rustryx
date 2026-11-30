@@ -667,12 +667,17 @@ impl super::dictation::DictationTarget for ChatComposerInputHandle {
 
 /// Upstream `ChatComposerInput`.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_components::chat::{ChatComposerInput, ChatComposerToken, ChatComposerTrigger};
+/// # use rustryx_components::search::{SearchItem, Searchable, static_source};
+/// # fn example(people: Vec<SearchItem>) -> impl gpui::IntoElement {
 /// ChatComposerInput::new("input")
 ///     .triggers([ChatComposerTrigger::new('@', static_source(people), |item| {
 ///         ChatComposerToken::badge(format!("@{}", item.id()), item.label()).into()
 ///     })])
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatComposerInput {
     id: ElementId,

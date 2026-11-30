@@ -41,13 +41,19 @@ pub const MAX_TABLE_POINTS: usize = 100;
 /// The root of a lab chart (upstream lab `Chart`): computes the scales from `data` and gives
 /// them to its children (axes, marks, tooltips), read with [`use_chart`](super::use_chart).
 ///
-/// ```ignore
+/// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_charts::Datum;
+/// # use rustryx_lab::lab_chart::{AxisPosition, Chart, ChartAxis, ChartBar, ChartColorsApi};
+/// # fn example(data: Vec<Datum>, colors: &ChartColorsApi) -> impl gpui::IntoElement {
 /// Chart::new("revenue", data, "month", ["revenue"])
 ///     .height(300.)
 ///     .child(ChartAxis::new(AxisPosition::Bottom))
 ///     .child(ChartAxis::new(AxisPosition::Left))
 ///     .child(ChartBar::new("revenue", colors.categorical(1)[0]))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Chart {
     id: ElementId,

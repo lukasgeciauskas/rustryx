@@ -494,11 +494,18 @@ fn pointer_watch(player: Entity<PlayerState>) -> impl IntoElement {
 /// state of the media element inside it, scopes keyboard shortcuts to itself,
 /// announces the changes those shortcuts make, and decides when the controls show.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::layout::{SpacingStep, Stack};
+/// # use rustryx_lab::media_player::{MediaPlayButton, MediaPlayer, MediaPlayerElement, MediaTimeSlider};
+/// # use rustryx_primitives::media::MediaKind;
+/// # fn example() -> impl gpui::IntoElement {
 /// MediaPlayer::new("memo", "Voice memo")
 ///     .child(MediaPlayerElement::new(MediaKind::Audio).src("media/memo.m4a"))
 ///     .child(Stack::horizontal().gap(SpacingStep::S2).child(MediaPlayButton::new()).child(MediaTimeSlider::new()))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MediaPlayer {
     id: ElementId,

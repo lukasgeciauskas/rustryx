@@ -460,12 +460,17 @@ impl Shared {
 
 /// One value from a list, upstream `Selector`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::SharedString;
+/// # use rustryx_components::selector::Selector;
+/// # fn example(fruit: Option<SharedString>) -> impl gpui::IntoElement {
 /// Selector::new("fruit", "Fruit", ["Apple", "Banana", "Orange"])
 ///     .value(fruit.clone())
 ///     .placeholder("Select a fruit…")
 ///     .on_change(|value, _, cx| { /* store it */ })
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Selector {
     id: ElementId,

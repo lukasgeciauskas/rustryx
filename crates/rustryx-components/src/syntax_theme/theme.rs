@@ -194,6 +194,7 @@ pub fn use_syntax_theme(window: &Window, cx: &App) -> Option<UseSyntaxTheme> {
 }
 
 /// Upstream `SyntaxTheme`: code inside draws with `theme`'s colors.
+#[must_use]
 pub fn syntax_theme(theme: SyntaxThemeDefinition, child: impl IntoElement) -> AnyElement {
     provide(ActiveSyntaxTheme(Rc::new(theme)), child).into_any_element()
 }

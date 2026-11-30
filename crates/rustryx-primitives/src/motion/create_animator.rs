@@ -66,26 +66,31 @@ impl AnimatorValues {
         Self::default()
     }
     /// With `x`.
+    #[must_use]
     pub fn x(mut self, value: f64) -> Self {
         self.x = Some(value);
         self
     }
     /// With `y`.
+    #[must_use]
     pub fn y(mut self, value: f64) -> Self {
         self.y = Some(value);
         self
     }
     /// With `scale`.
+    #[must_use]
     pub fn scale(mut self, value: f64) -> Self {
         self.scale = Some(value);
         self
     }
     /// With `rotate`.
+    #[must_use]
     pub fn rotate(mut self, value: f64) -> Self {
         self.rotate = Some(value);
         self
     }
     /// With `opacity`.
+    #[must_use]
     pub fn opacity(mut self, value: f64) -> Self {
         self.opacity = Some(value);
         self

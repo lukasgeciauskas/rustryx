@@ -128,6 +128,7 @@ impl CalendarEvent {
     }
 
     /// Upstream `category`.
+    #[must_use]
     pub fn category(mut self, category: impl Into<SharedString>) -> Self {
         self.category = Some(category.into());
         self

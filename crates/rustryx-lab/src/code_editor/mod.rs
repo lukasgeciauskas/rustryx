@@ -172,11 +172,17 @@ fn source_key(text: &str, language: &str) -> u64 {
 
 /// Upstream lab `CodeEditor`: an editable code input, controlled.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, SharedString};
+/// # use rustryx_lab::code_editor::CodeEditor;
+/// # fn save(code: SharedString, cx: &mut App) {}
+/// # fn example(code: SharedString) -> impl gpui::IntoElement {
 /// CodeEditor::new("source", "Source code", code.clone(), |next, _, cx| save(next, cx))
 ///     .language("typescript")
 ///     .line_numbers(true)
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct CodeEditor {
     id: ElementId,
     label: SharedString,

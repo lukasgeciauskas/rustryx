@@ -142,12 +142,14 @@ impl TableSortable {
 
     /// Upstream `allowUnsortedState`: a third press returns to unsorted (on
     /// by default).
+    #[must_use]
     pub fn allow_unsorted_state(mut self, allow: bool) -> Self {
         self.allow_unsorted = allow;
         self
     }
 
     /// Upstream `isMultiSortEnabled`: Shift+press adds a key.
+    #[must_use]
     pub fn multi_sort(mut self, multi: bool) -> Self {
         self.multi_sort = multi;
         self
@@ -404,12 +406,14 @@ impl<T> SortableStateConfig<T> {
     }
 
     /// Upstream `defaultSort`: the hook's own state to start.
+    #[must_use]
     pub fn default_sort(mut self, sort: Vec<SortEntry>) -> Self {
         self.default_sort = sort;
         self
     }
 
     /// Upstream `sort` with `onSortChange`: a state the caller owns.
+    #[must_use]
     pub fn sort(
         mut self,
         sort: Vec<SortEntry>,
@@ -421,6 +425,7 @@ impl<T> SortableStateConfig<T> {
 
     /// Upstream `comparators`: an ascending order for one sort key (the
     /// hook flips it for descending).
+    #[must_use]
     pub fn comparator(
         mut self,
         key: impl Into<SharedString>,
@@ -431,12 +436,14 @@ impl<T> SortableStateConfig<T> {
     }
 
     /// Upstream `allowUnsortedState`: a third press returns to unsorted (on by default).
+    #[must_use]
     pub fn allow_unsorted_state(mut self, allow: bool) -> Self {
         self.allow_unsorted = allow;
         self
     }
 
     /// Upstream `isMultiSortEnabled`: Shift+press adds a key.
+    #[must_use]
     pub fn multi_sort(mut self, multi: bool) -> Self {
         self.multi_sort = multi;
         self

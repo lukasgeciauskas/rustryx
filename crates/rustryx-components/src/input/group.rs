@@ -118,6 +118,7 @@ pub(crate) fn raised_ring(
 
 /// A group of one input with its prefix and suffix addons, joined into one
 /// row, upstream `InputGroup`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct InputGroup {
     id: ElementId,
@@ -256,6 +257,7 @@ impl RenderOnce for InputGroup {
 
 /// A prefix or suffix in an [`InputGroup`], such as "$" or "https://",
 /// upstream `InputGroupText`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct InputGroupText {
     style: StyleRefinement,

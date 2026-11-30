@@ -37,6 +37,7 @@ impl GradientDirection {
     }
 
     /// The direction mirrored left to right, for right-to-left layouts.
+    #[must_use]
     pub fn mirrored(self) -> Self {
         match self {
             GradientDirection::ToRight => GradientDirection::ToLeft,
@@ -284,6 +285,7 @@ pub fn paint_gradient(
 
 /// An element filled with a multi-stop gradient. Size, place and round it
 /// with `Styled` methods.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Gradient {
     direction: GradientDirection,

@@ -107,18 +107,21 @@ impl Tab {
     }
 
     /// Upstream `icon`: shown while not selected.
+    #[must_use]
     pub fn icon(mut self, icon: impl IntoElement) -> Self {
         self.icon = Some(icon.into_any_element());
         self
     }
 
     /// Upstream `selectedIcon`: shown while selected; else `icon`.
+    #[must_use]
     pub fn selected_icon(mut self, icon: impl IntoElement) -> Self {
         self.selected_icon = Some(icon.into_any_element());
         self
     }
 
     /// Upstream `endContent`: a badge or status dot after the label.
+    #[must_use]
     pub fn end_content(mut self, content: impl IntoElement) -> Self {
         self.end_content = Some(content.into_any_element());
         self
@@ -150,6 +153,7 @@ impl TabMenuOption {
     }
 
     /// Upstream `icon`.
+    #[must_use]
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
         self.icon = Some(icon.into());
         self
@@ -204,12 +208,16 @@ impl TabItem {
 
 /// A strip of tabs, upstream `TabList`.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_components::tabs::{Tab, TabList};
+/// # fn example() -> impl gpui::IntoElement {
 /// TabList::new("sections", "overview")
 ///     .tab(Tab::new("overview", "Overview"))
 ///     .tab(Tab::new("activity", "Activity"))
 ///     .on_change(|value, _, _| { /* store it */ })
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TabList {
     id: ElementId,

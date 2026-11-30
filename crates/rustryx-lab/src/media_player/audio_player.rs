@@ -40,10 +40,14 @@ type ArtworkFn = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 /// playback speed, and volume. It sits in a Section container, so its background
 /// and padding follow the theme. Queues and playlists belong to the product.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_lab::media_player::AudioPlayer;
+/// # fn example() -> impl gpui::IntoElement {
 /// AudioPlayer::new("episode", "media/episode-12.mp3", "Designing for every screen")
 ///     .subtitle("The Interface Show · Episode 12")
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct AudioPlayer {
     id: ElementId,

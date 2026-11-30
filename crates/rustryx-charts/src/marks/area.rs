@@ -53,54 +53,63 @@ impl AreaOptions {
     }
 
     /// Sets `color`.
+    #[must_use]
     pub fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
     }
 
     /// Sets `opacity`, 0 to 1.
+    #[must_use]
     pub fn opacity(mut self, opacity: f64) -> Self {
         self.opacity = Some(opacity);
         self
     }
 
     /// Sets `curve`: how points are joined.
+    #[must_use]
     pub fn curve(mut self, curve: CurveType) -> Self {
         self.curve = curve;
         self
     }
 
     /// Sets `stack`: series with the same stack id stack on each other.
+    #[must_use]
     pub fn stack(mut self, stack: impl Into<SharedString>) -> Self {
         self.stack = Some(stack.into());
         self
     }
 
     /// Sets `gradient`: whether the fill fades toward the baseline.
+    #[must_use]
     pub fn gradient(mut self, gradient: bool) -> Self {
         self.gradient = gradient;
         self
     }
 
     /// Sets `stroke`: whether the area's top edge is drawn.
+    #[must_use]
     pub fn stroke(mut self, stroke: bool) -> Self {
         self.stroke = Some(stroke);
         self
     }
 
     /// Sets `label`: the series' name in the legend and tooltip.
+    #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
     /// The top line's width (recharts' `strokeWidth`).
+    #[must_use]
     pub fn stroke_width(mut self, width: f64) -> Self {
         self.stroke_width = Some(width);
         self
     }
 
     /// Dashes the top line (recharts' `strokeDasharray`).
+    #[must_use]
     pub fn stroke_dasharray(mut self, dash: impl Into<Vec<f64>>) -> Self {
         self.stroke_dasharray = dash.into();
         self
@@ -108,6 +117,7 @@ impl AreaOptions {
 
     /// The gradient's opacities at its top and bottom stops, as an app's
     /// `<linearGradient>` writes them (`stopOpacity`).
+    #[must_use]
     pub fn gradient_opacity(mut self, top: f64, bottom: f64) -> Self {
         self.opacity = Some(top);
         self.gradient_end_opacity = Some(bottom);
@@ -116,6 +126,7 @@ impl AreaOptions {
 
     /// Where the gradient's stops sit (`offset`, as fractions: `0.05, 0.95` for
     /// `5%` and `95%`).
+    #[must_use]
     pub fn gradient_stops(mut self, top: f64, bottom: f64) -> Self {
         self.gradient_stops = Some((top, bottom));
         self

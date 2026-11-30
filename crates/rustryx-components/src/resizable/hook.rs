@@ -29,6 +29,7 @@ impl ResizableBasis {
     }
 
     /// Measures its parent's box on each layout; place it inside the container.
+    #[must_use]
     pub fn probe(&self) -> impl IntoElement {
         let cell = self.0.clone();
         canvas(
@@ -90,84 +91,98 @@ impl UseResizable {
     }
 
     /// Upstream `defaultSize`: a percentage resolves once into pixels. Default 250.
+    #[must_use]
     pub fn default_size(mut self, size: impl Into<ResizableSize>) -> Self {
         self.default_size = Some(size.into());
         self
     }
 
     /// Upstream `minSize`. Default 50.
+    #[must_use]
     pub fn min_size(mut self, size: impl Into<ResizableSize>) -> Self {
         self.min_size = Some(size.into());
         self
     }
 
     /// Upstream `maxSize`. Unbounded by default.
+    #[must_use]
     pub fn max_size(mut self, size: impl Into<ResizableSize>) -> Self {
         self.max_size = Some(size.into());
         self
     }
 
     /// Upstream `snaps`: the pixel sizes the region rests on.
+    #[must_use]
     pub fn snaps(mut self, snaps: impl IntoIterator<Item = f32>) -> Self {
         self.snaps = snaps.into_iter().collect();
         self
     }
 
     /// Upstream `collapsible`.
+    #[must_use]
     pub fn collapsible(mut self, collapsible: bool) -> Self {
         self.collapsible = collapsible;
         self
     }
 
     /// Upstream `collapsedSize`: under it a lift or a key step collapses. Default 40.
+    #[must_use]
     pub fn collapsed_size(mut self, size: f32) -> Self {
         self.collapsed_size = Some(size);
         self
     }
 
     /// Upstream `shrinkOrder`. Upstream reads it nowhere; kept for parity.
+    #[must_use]
     pub fn shrink_order(mut self, order: i32) -> Self {
         self.shrink_order = Some(order);
         self
     }
 
     /// Upstream `containerRef`.
+    #[must_use]
     pub fn container(mut self, basis: ResizableBasis) -> Self {
         self.container = Some(basis);
         self
     }
 
     /// Upstream `direction`.
+    #[must_use]
     pub fn direction(mut self, direction: ResizeDirection) -> Self {
         self.direction = direction;
         self
     }
 
     /// Upstream `autoSaveId`: the size and collapse state persist under it.
+    #[must_use]
     pub fn auto_save_id(mut self, id: impl Into<SharedString>) -> Self {
         self.auto_save_id = Some(id.into());
         self
     }
 
     /// Upstream `defaultIsCollapsed`; a persisted entry wins over it.
+    #[must_use]
     pub fn default_is_collapsed(mut self, collapsed: bool) -> Self {
         self.default_is_collapsed = Some(collapsed);
         self
     }
 
     /// Upstream `isCollapsed`: controlled; every change reports instead.
+    #[must_use]
     pub fn is_collapsed(mut self, collapsed: bool) -> Self {
         self.is_collapsed = Some(collapsed);
         self
     }
 
     /// Upstream `onSizeChange`.
+    #[must_use]
     pub fn on_size_change(mut self, f: impl Fn(f32, &mut Window, &mut App) + 'static) -> Self {
         self.on_size_change = Some(Rc::new(f));
         self
     }
 
     /// Upstream `onCollapseChange`: once per change of the collapse state.
+    #[must_use]
     pub fn on_collapse_change(mut self, f: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self {
         self.on_collapse_change = Some(Rc::new(f));
         self
@@ -298,24 +313,28 @@ impl ResizableProps {
     }
 
     /// For a hand-built region: a gesture begins.
+    #[must_use]
     pub fn on_resize_start(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.custom_driver(|d| d.on_start = Some(Rc::new(f)));
         self
     }
 
     /// For a hand-built region: the gesture moved by a delta from its start.
+    #[must_use]
     pub fn on_resize_move(mut self, f: impl Fn(f32, &mut Window, &mut App) + 'static) -> Self {
         self.custom_driver(|d| d.on_move = Some(Rc::new(f)));
         self
     }
 
     /// For a hand-built region: the gesture ended.
+    #[must_use]
     pub fn on_resize_end(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.custom_driver(|d| d.on_end = Some(Rc::new(f)));
         self
     }
 
     /// For a hand-built region: the gesture ended without completing.
+    #[must_use]
     pub fn on_resize_cancel(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.custom_driver(|d| d.on_cancel = Some(Rc::new(f)));
         self
@@ -776,24 +795,28 @@ impl UseResizableRegions {
     }
 
     /// Upstream `direction`: the axis every region resizes along.
+    #[must_use]
     pub fn direction(mut self, direction: ResizeDirection) -> Self {
         self.direction = direction;
         self
     }
 
     /// Upstream `containerRef`: the container percentages resolve against.
+    #[must_use]
     pub fn container(mut self, basis: ResizableBasis) -> Self {
         self.container = Some(basis);
         self
     }
 
     /// Upstream `autoSaveId`: each region persists under `{autoSaveId}:{name}`.
+    #[must_use]
     pub fn auto_save_id(mut self, id: impl Into<SharedString>) -> Self {
         self.auto_save_id = Some(id.into());
         self
     }
 
     /// Upstream `regions`: a region's sizing; its axis, container and key come from here.
+    #[must_use]
     pub fn region(mut self, name: impl Into<SharedString>, config: UseResizable) -> Self {
         self.regions.push((name.into(), config));
         self

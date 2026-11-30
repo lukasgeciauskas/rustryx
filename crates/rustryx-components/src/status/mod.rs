@@ -100,6 +100,7 @@ impl SpinnerShade {
 const ARC_FRACTION: f32 = 0.375;
 
 /// A loading indicator for work of unknown length, upstream `Spinner`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Spinner {
     size: SpinnerSize,
@@ -403,6 +404,7 @@ fn skeleton_fill(t: &Tokens, contrast: ContrastPreference) -> Hsla {
 
 /// A pulsing placeholder in the shape of content that is loading, upstream
 /// `Skeleton`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Skeleton {
     width: Length,
@@ -565,6 +567,7 @@ impl BadgeVariant {
 }
 
 /// A status or category tag, upstream `Badge`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Badge {
     label: SharedString,
@@ -715,6 +718,7 @@ impl StatusDotVariant {
 const DOT_SIZE: Pixels = px(8.);
 
 /// A small colored dot for a status, upstream `StatusDot`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct StatusDot {
     variant: StatusDotVariant,

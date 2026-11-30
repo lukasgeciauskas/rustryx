@@ -124,18 +124,21 @@ impl ToastOptions {
     }
 
     /// Upstream `type`.
+    #[must_use]
     pub fn kind(mut self, kind: ToastType) -> Self {
         self.kind = kind;
         self
     }
 
     /// Upstream `isAutoHide`: on for info, off for errors, by default.
+    #[must_use]
     pub fn auto_hide(mut self, auto_hide: bool) -> Self {
         self.auto_hide = Some(auto_hide);
         self
     }
 
     /// Upstream `autoHideDuration`: 5 seconds by default.
+    #[must_use]
     pub fn auto_hide_duration(mut self, duration: Duration) -> Self {
         self.auto_hide_duration = Some(duration);
         self
@@ -143,6 +146,7 @@ impl ToastOptions {
 
     /// Upstream `endContent`: an Undo button or a link before the dismiss
     /// button.
+    #[must_use]
     pub fn end_content(
         mut self,
         content: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -152,18 +156,21 @@ impl ToastOptions {
     }
 
     /// Upstream `uniqueID`.
+    #[must_use]
     pub fn unique_id(mut self, id: impl Into<SharedString>) -> Self {
         self.unique_id = Some(id.into());
         self
     }
 
     /// Upstream `collisionBehavior`.
+    #[must_use]
     pub fn collision(mut self, collision: ToastCollision) -> Self {
         self.collision = collision;
         self
     }
 
     /// Upstream `onHide`.
+    #[must_use]
     pub fn on_hide(
         mut self,
         f: impl Fn(ToastDismissReason, &mut Window, &mut App) + 'static,
@@ -270,6 +277,7 @@ struct Countdown {
 type DismissFn = Rc<dyn Fn(ToastDismissReason, &mut Window, &mut App)>;
 
 /// One toast, upstream `Toast`; normally drawn by a [`ToastViewport`].
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Toast {
     id: ElementId,
@@ -493,6 +501,7 @@ impl RenderOnce for Toast {
 
 /// Draws the toast queue in a corner of the window, upstream
 /// `ToastViewport`. Render one per window.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ToastViewport {
     position: ToastPosition,

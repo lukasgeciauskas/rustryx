@@ -65,6 +65,7 @@ impl SankeyNodeDatum {
     }
 
     /// Upstream `color`.
+    #[must_use]
     pub fn color(mut self, color: Oklch) -> Self {
         self.color = Some(color);
         self
@@ -555,14 +556,19 @@ pub fn chart_width(container: f64, column_count: usize, min_column_width: f64) -
 
 /// The root of a Sankey (flow) diagram (upstream lab `SankeyChart`).
 ///
-/// ```ignore
+/// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_lab::sankey::{SankeyChart, SankeyColumn, SankeyGrid, SankeyLabel, SankeyLink, SankeyLinkDatum, SankeyNode, SankeyNodeDatum};
+/// # fn example(nodes: Vec<SankeyNodeDatum>, links: Vec<SankeyLinkDatum>) -> impl gpui::IntoElement {
 /// SankeyChart::new("funnel", nodes, links)
 ///     .columns([SankeyColumn::labeled("Source", ["a", "b"]), SankeyColumn::labeled("Target", ["c", "d"])])
 ///     .child(SankeyGrid::new())
 ///     .child(SankeyLink::new())
 ///     .child(SankeyNode::new())
 ///     .child(SankeyLabel::new())
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct SankeyChart {
     id: ElementId,

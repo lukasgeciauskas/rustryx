@@ -245,6 +245,7 @@ impl IconShape {
     }
 
     /// Upstream `role`.
+    #[must_use]
     pub fn role(mut self, role: IconShapeRole) -> Self {
         self.role = Some(role);
         self
@@ -588,9 +589,13 @@ pub(crate) fn stacked(size: f32, docs: Vec<(String, f32)>, color: Hsla) -> gpui:
 /// Each shape's role decides how it behaves across variations; in bold, fill-role
 /// shapes that overlap get a knockout mask for clean gaps.
 ///
-/// ```ignore
-/// SVGIcon::new(bell_icon()).variation(SVGIconVariation::Twotone).color(SVGIconColor::Accent)
 /// ```
+/// # use rustryx_lab::svg_icon::{SVGIcon, SVGIconColor, SVGIconVariation, bell_icon};
+/// # fn example() -> impl gpui::IntoElement {
+/// SVGIcon::new(bell_icon()).variation(SVGIconVariation::Twotone).color(SVGIconColor::Accent)
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct SVGIcon {
     icon: SVGIconDef,

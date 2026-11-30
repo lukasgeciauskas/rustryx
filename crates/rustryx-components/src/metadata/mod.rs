@@ -122,11 +122,16 @@ const COLUMN_MIN: f32 = 280.;
 
 /// Labeled values, upstream `MetadataList`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::metadata::{MetadataList, MetadataListItem};
+/// # fn example() -> impl gpui::IntoElement {
 /// MetadataList::new("details")
 ///     .child(MetadataListItem::new("Name", "MetadataList"))
 ///     .child(MetadataListItem::new("Status", "Active"))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MetadataList {
     id: ElementId,
@@ -427,6 +432,7 @@ fn metadata_list_name(id: &ElementId) -> SharedString {
 }
 
 /// One labeled value, upstream `MetadataListItem`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MetadataListItem {
     label: SharedString,

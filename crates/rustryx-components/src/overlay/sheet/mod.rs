@@ -121,6 +121,7 @@ pub(crate) struct SheetHost {
 pub(crate) struct SheetEscape(pub bool);
 
 /// A sheet rising from the bottom edge, upstream `BottomSheet`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct BottomSheet {
     id: ElementId,

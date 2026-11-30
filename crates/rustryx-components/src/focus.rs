@@ -79,6 +79,7 @@ pub(crate) fn rings_since(seq: u64, cx: &App) -> (u64, Vec<Bounds<Pixels>>) {
 }
 
 /// The ring for an element whose corner radius is `radius`.
+#[must_use]
 pub fn focus_ring(t: &Tokens, radius: Pixels, rem: Pixels) -> Div {
     let width = t.focus.outline_width.to_pixels(rem);
     let offset = t.focus.outline_offset.to_pixels(rem);
@@ -103,6 +104,7 @@ pub fn focus_ring(t: &Tokens, radius: Pixels, rem: Pixels) -> Div {
 
 /// The ring drawn inside an element by its own width, for rows a menu or
 /// list paints edge to edge (upstream's negative outline offset).
+#[must_use]
 pub fn focus_ring_inset(t: &Tokens, radius: Pixels, rem: Pixels) -> Div {
     let width = t.focus.outline_width.to_pixels(rem);
     let ring = div()
@@ -127,6 +129,7 @@ pub fn focus_ring_inset(t: &Tokens, radius: Pixels, rem: Pixels) -> Div {
 /// `focusOutlineStyles.focusWithin`): [`focus_ring`], except that forced colors draw it in
 /// the element's text color rather than `Highlight`, as they force the outline of an
 /// element that is not itself `:focus-visible`.
+#[must_use]
 pub fn focus_ring_within(t: &Tokens, radius: Pixels, rem: Pixels) -> Div {
     let mut ring = focus_ring(t, radius, rem);
     ring.style().forced_color_role = None;
@@ -135,6 +138,7 @@ pub fn focus_ring_within(t: &Tokens, radius: Pixels, rem: Pixels) -> Div {
 
 /// [`focus_ring_inset`] for a ring drawn while a descendant has visible focus (see
 /// [`focus_ring_within`]).
+#[must_use]
 pub fn focus_ring_within_inset(t: &Tokens, radius: Pixels, rem: Pixels) -> Div {
     let mut ring = focus_ring_inset(t, radius, rem);
     ring.style().forced_color_role = None;

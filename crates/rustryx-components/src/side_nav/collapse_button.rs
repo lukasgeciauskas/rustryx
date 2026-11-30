@@ -15,6 +15,7 @@ use crate::button::{ButtonVariant, IconButton};
 use crate::icon::{Icon, IconColor, IconSize};
 
 /// Upstream `SideNavCollapseButton`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct SideNavCollapseButton {
     collapsible: Option<SideNavCollapseConfig>,

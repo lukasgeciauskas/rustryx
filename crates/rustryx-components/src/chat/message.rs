@@ -23,11 +23,18 @@ use super::context::{
 
 /// Upstream `ChatMessage`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{ParentElement, SharedString};
+/// # use rustryx_components::chat::{ChatMessage, ChatMessageBubble, ChatMessageSender};
+/// # use rustryx_components::markdown::Markdown;
+/// # use rustryx_components::people::Avatar;
+/// # fn example(reply: SharedString) -> impl gpui::IntoElement {
 /// ChatMessage::new("m1", ChatMessageSender::Assistant)
 ///     .avatar(Avatar::new("ai").name("Assistant"))
 ///     .child(ChatMessageBubble::new().child(Markdown::new("m1-md", reply)))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatMessage {
     id: ElementId,

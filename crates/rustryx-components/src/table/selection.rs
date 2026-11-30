@@ -92,6 +92,7 @@ impl<T: 'static> TableSelection<T> {
 
     /// Upstream `getIsIndeterminate`: a partial selection; select-all shows
     /// its mixed state.
+    #[must_use]
     pub fn is_indeterminate(mut self, f: impl Fn() -> bool + 'static) -> Self {
         self.is_indeterminate = Some(Rc::new(f));
         self
@@ -99,6 +100,7 @@ impl<T: 'static> TableSelection<T> {
 
     /// Upstream `getIsItemSelectable`: a row it rejects has no checkbox (an
     /// empty cell). The caller's select-all leaves such rows out.
+    #[must_use]
     pub fn is_item_selectable(mut self, f: impl Fn(&T) -> bool + 'static) -> Self {
         self.is_selectable = Some(Rc::new(f));
         self
@@ -106,6 +108,7 @@ impl<T: 'static> TableSelection<T> {
 
     /// Upstream `getIsItemEnabled`: a row it rejects shows a disabled
     /// checkbox that keeps its state.
+    #[must_use]
     pub fn is_item_enabled(mut self, f: impl Fn(&T) -> bool + 'static) -> Self {
         self.is_enabled = Some(Rc::new(f));
         self
@@ -113,6 +116,7 @@ impl<T: 'static> TableSelection<T> {
 
     /// Upstream `getRowLabel`: the checkbox's hidden name is "Select" and
     /// this; "Select row" without.
+    #[must_use]
     pub fn row_label(mut self, f: impl Fn(&T) -> SharedString + 'static) -> Self {
         self.row_label = Some(Rc::new(f));
         self
@@ -120,6 +124,7 @@ impl<T: 'static> TableSelection<T> {
 
     /// Upstream `hasRowHighlight`: the accent wash on selected rows (on by
     /// default); `aria-selected` stays either way.
+    #[must_use]
     pub fn row_highlight(mut self, highlight: bool) -> Self {
         self.highlight = highlight;
         self
@@ -289,6 +294,7 @@ impl<T> SelectionStateConfig<T> {
 
     /// Upstream `selectedKeys` with `setSelectedKeys`: a selection the
     /// caller owns. Without it the hook keeps its own.
+    #[must_use]
     pub fn selected_keys(
         mut self,
         keys: impl IntoIterator<Item = SharedString>,
@@ -303,6 +309,7 @@ impl<T> SelectionStateConfig<T> {
 
     /// Upstream `getIsItemSelectable`: rows it rejects have no checkbox and
     /// stay out of select-all.
+    #[must_use]
     pub fn is_item_selectable(mut self, f: impl Fn(&T) -> bool + 'static) -> Self {
         self.is_selectable = Some(Rc::new(f));
         self
@@ -310,6 +317,7 @@ impl<T> SelectionStateConfig<T> {
 
     /// Upstream `getIsItemEnabled`: rows it rejects are frozen; select-all
     /// keeps their state.
+    #[must_use]
     pub fn is_item_enabled(mut self, f: impl Fn(&T) -> bool + 'static) -> Self {
         self.is_enabled = Some(Rc::new(f));
         self
@@ -435,6 +443,7 @@ pub fn use_table_selection_state<T: TableRecord>(
 /// The bulk-actions bar for a selection (upstream `TableSelectionToolbar`):
 /// the caller's actions first, then the count and a clear button. It renders
 /// nothing while the selection is empty.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TableSelectionToolbar {
     id: ElementId,

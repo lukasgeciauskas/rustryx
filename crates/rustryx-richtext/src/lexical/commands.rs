@@ -105,24 +105,28 @@ impl KeyEvent {
     }
 
     /// The event with Shift held.
+    #[must_use]
     pub fn with_shift(mut self, shift: bool) -> Self {
         self.shift_key = shift;
         self
     }
 
     /// The event with Ctrl held.
+    #[must_use]
     pub fn with_ctrl(mut self, ctrl: bool) -> Self {
         self.ctrl_key = ctrl;
         self
     }
 
     /// The event with Alt held.
+    #[must_use]
     pub fn with_alt(mut self, alt: bool) -> Self {
         self.alt_key = alt;
         self
     }
 
     /// The event with Meta held.
+    #[must_use]
     pub fn with_meta(mut self, meta: bool) -> Self {
         self.meta_key = meta;
         self
@@ -139,6 +143,7 @@ impl KeyEvent {
     }
 
     /// A copy of the keys and modifiers, not yet prevented.
+    #[must_use]
     pub fn fresh_copy(&self) -> KeyEvent {
         KeyEvent {
             key: self.key.clone(),

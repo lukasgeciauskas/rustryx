@@ -58,6 +58,7 @@ impl<T: 'static> TableRowIndex<T> {
     /// Upstream `data` without `getRowKey`: numbers follow this order, a
     /// row matching its item (the same row of the same data, else an equal
     /// one; upstream matches by reference).
+    #[must_use]
     pub fn data(mut self, data: impl Into<Rc<[T]>>) -> Self
     where
         T: PartialEq,
@@ -74,6 +75,7 @@ impl<T: 'static> TableRowIndex<T> {
     }
 
     /// Upstream `data` with `getRowKey`: rows match by their unique key.
+    #[must_use]
     pub fn data_keyed(
         mut self,
         data: impl Into<Rc<[T]>>,
@@ -95,12 +97,14 @@ impl<T: 'static> TableRowIndex<T> {
     }
 
     /// Upstream `label` as text (`#` by default).
+    #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = IndexLabel::Text(label.into());
         self
     }
 
     /// Upstream `label` as any element.
+    #[must_use]
     pub fn label_element(
         mut self,
         label: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -110,6 +114,7 @@ impl<T: 'static> TableRowIndex<T> {
     }
 
     /// Upstream `startFrom`: the first number (1 by default).
+    #[must_use]
     pub fn start_from(mut self, start: i64) -> Self {
         self.start_from = start;
         self

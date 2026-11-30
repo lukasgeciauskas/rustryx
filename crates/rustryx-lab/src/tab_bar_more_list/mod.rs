@@ -28,9 +28,15 @@ type ValueFn = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
 
 /// The More tab's screen (upstream lab `TabBarMoreList`).
 ///
-/// ```ignore
-/// TabBarMoreList::new("more", tabs.clone()).value(tab).on_change(|value, _, _| { /* show it */ })
 /// ```
+/// # use gpui::SharedString;
+/// # use rustryx_lab::tab_bar::TabBarItem;
+/// # use rustryx_lab::tab_bar_more_list::TabBarMoreList;
+/// # fn example(tabs: Vec<TabBarItem>, tab: SharedString) -> impl gpui::IntoElement {
+/// TabBarMoreList::new("more", tabs.clone()).value(tab).on_change(|value, _, _| { /* show it */ })
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TabBarMoreList {
     id: ElementId,

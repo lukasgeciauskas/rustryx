@@ -259,6 +259,7 @@ type FilesFn = Rc<dyn Fn(Vec<PickedFile>, &mut Window, &mut App)>;
 /// A file picker with an input or dropzone look, upstream `FileInput`.
 /// The value is the chosen files: empty for none, at most one unless
 /// `multiple`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct FileInput {
     id: ElementId,

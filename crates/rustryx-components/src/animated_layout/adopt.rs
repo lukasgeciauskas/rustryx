@@ -125,6 +125,7 @@ impl HeightTransition {
     /// own height when open at rest (measured then), the shown part of that height under
     /// a clip while it moves, and none when closed. Its children may shrink with it, as a
     /// grid row's `min-height: 0` content does.
+    #[must_use]
     pub fn clip_box(&self, el: gpui::Div) -> gpui::Div {
         let measured = self.measured.clone();
         if self.is_moving() {
@@ -149,6 +150,7 @@ impl HeightTransition {
 
     /// Like [`wrap`](Self::wrap), but `content` is always there (a region a control
     /// names): the caller leaves its children out once it is closed at rest.
+    #[must_use]
     pub fn wrap_kept(self, content: impl IntoElement) -> AnyElement {
         let measured = self.measured.clone();
         let moving = self.is_moving();
@@ -170,6 +172,7 @@ impl HeightTransition {
 
     /// The content in its box: in flow when open at rest, under a clip while it moves,
     /// and an empty box when closed at rest (`content` is not built then).
+    #[must_use]
     pub fn wrap(self, content: impl FnOnce() -> AnyElement) -> AnyElement {
         if !self.mounted() {
             return div().into_any_element();

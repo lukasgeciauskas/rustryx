@@ -194,6 +194,7 @@ fn story(title: &'static str, width: f32, body: impl IntoElement) -> AnyElement 
 
 /// The ListInput examples: tag options with and without reordering, an empty list, a
 /// narrow list whose records stack, and the disabled and loading states.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let reorderable = window.use_keyed_state("list-input-tags", cx, |_, _| initial_tags());
     let plain = window.use_keyed_state("list-input-plain", cx, |_, _| initial_tags());

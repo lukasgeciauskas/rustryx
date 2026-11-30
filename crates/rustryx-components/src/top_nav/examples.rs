@@ -100,6 +100,7 @@ fn bar(id: &str) -> TopNav {
 }
 
 /// Builds the TopNav examples, which the gallery shows on its Shell page.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let theme = current(window, cx);
     let t = theme.tokens().clone();

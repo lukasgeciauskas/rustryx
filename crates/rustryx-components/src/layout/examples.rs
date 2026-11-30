@@ -26,6 +26,7 @@ fn tile(label: impl Into<SharedString>, window: &mut Window, cx: &mut App) -> im
 }
 
 /// Builds the gallery's Layout page, which is also the example in each layout component's doc.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let tiles = |n: usize, window: &mut Window, cx: &mut App| -> Vec<AnyElement> {
@@ -185,6 +186,7 @@ fn inline_flow(window: &mut Window, cx: &mut App) -> impl IntoElement {
 }
 
 /// Layout and its regions: an inbox with a resizable navigation panel.
+#[must_use]
 pub fn regions_examples(window: &mut Window, cx: &mut App) -> AnyElement {
     use crate::layout::{Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel};
     use crate::resizable::{ResizeHandle, UseResizable, use_resizable};

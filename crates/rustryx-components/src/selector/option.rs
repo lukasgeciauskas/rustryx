@@ -21,14 +21,19 @@ pub(crate) struct SelectorRowLayout(pub ItemLayout);
 /// A Selector option's content: an icon, a label, a description and end
 /// content on an Item row, upstream `SelectorOption`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::IntoElement;
+/// # use rustryx_components::selector::{Selector, SelectorOption, SelectorOptionData};
+/// # fn example(owners: Vec<SelectorOptionData>) -> impl IntoElement {
 /// Selector::new("owner", "Owner", owners)
 ///     .render_option(|option, _, _| {
 ///         SelectorOption::new(option.label.clone())
 ///             .description(option.description.clone().unwrap_or_default())
 ///             .into_any_element()
 ///     })
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct SelectorOption {
     label: AnyElement,

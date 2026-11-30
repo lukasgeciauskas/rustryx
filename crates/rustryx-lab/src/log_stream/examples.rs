@@ -133,6 +133,7 @@ struct Live {
 
 /// The LogStream examples: a terminal build log, monitoring rows in a Card, and a
 /// controlled live tail.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let live = window.use_keyed_state(ElementId::Name("log-stream-live".into()), cx, |_, _| Live {
         appended: 0,

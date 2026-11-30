@@ -61,6 +61,7 @@ struct MegaScope {
 }
 
 /// Upstream `TopNavMegaMenu`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TopNavMegaMenu {
     id: ElementId,
@@ -612,6 +613,7 @@ impl TopNavMegaMenu {
 }
 
 /// Upstream `TopNavMegaMenuItem`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TopNavMegaMenuItem {
     id: ElementId,
@@ -840,6 +842,7 @@ impl RenderOnce for TopNavMegaMenuItem {
 }
 
 /// Upstream `TopNavMegaMenuFeaturedCard`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TopNavMegaMenuFeaturedCard {
     id: ElementId,

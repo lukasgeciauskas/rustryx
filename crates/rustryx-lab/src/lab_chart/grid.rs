@@ -9,6 +9,7 @@ use super::paint::stroke_segment;
 
 /// Grid lines (upstream lab `ChartGrid`): horizontal ones at the y ticks, vertical ones at the
 /// band centers or x ticks.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartGrid {
     horizontal: bool,

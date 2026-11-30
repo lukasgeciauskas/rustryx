@@ -747,6 +747,7 @@ fn render_composer(props: ComposerBase, window: &mut Window, cx: &mut App) -> An
 
 /// Upstream lab `CommentComposer`: a comment composer, controlled: the host owns the
 /// draft and clears it once the comment posts.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct CommentComposer {
     base: ComposerBase,
     placeholder_set: bool,

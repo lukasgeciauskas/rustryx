@@ -30,6 +30,7 @@ impl TableStickyColumns {
 
     /// Upstream `startKeys`: the run from the first column through the last
     /// of these is pinned to the start edge.
+    #[must_use]
     pub fn start_keys(mut self, keys: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.start_keys = keys.into_iter().map(Into::into).collect();
         self
@@ -37,6 +38,7 @@ impl TableStickyColumns {
 
     /// Upstream `endKeys`: the run from the first of these through the last
     /// column is pinned to the end edge.
+    #[must_use]
     pub fn end_keys(mut self, keys: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.end_keys = keys.into_iter().map(Into::into).collect();
         self

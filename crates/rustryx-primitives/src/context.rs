@@ -112,6 +112,7 @@ pub fn provide<T: Clone + 'static>(value: T, child: impl IntoElement) -> Provide
 
 /// An element that provides a context value to its child. It has no layout
 /// of its own: it takes its child's box.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct Provider<T> {
     value: T,
     child: AnyElement,

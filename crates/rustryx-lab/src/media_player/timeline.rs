@@ -78,6 +78,7 @@ impl MediaTimelineMarker {
     }
 
     /// Upstream `content`, built while its popover is open.
+    #[must_use]
     pub fn content(
         mut self,
         content: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -226,9 +227,13 @@ struct TimelineData {
 /// media. The track shows the buffered range and optional chapters and markers; a
 /// pointer over it previews the time, the chapter and the nearest marker.
 ///
-/// ```ignore
-/// MediaTimeSlider::new().chapters(chapters).markers(markers)
 /// ```
+/// # use rustryx_lab::media_player::{MediaTimeSlider, MediaTimelineChapter, MediaTimelineMarker};
+/// # fn example(chapters: Vec<MediaTimelineChapter>, markers: Vec<MediaTimelineMarker>) -> impl gpui::IntoElement {
+/// MediaTimeSlider::new().chapters(chapters).markers(markers)
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MediaTimeSlider {
     chapters: Vec<MediaTimelineChapter>,

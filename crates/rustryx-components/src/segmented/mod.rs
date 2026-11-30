@@ -93,6 +93,7 @@ impl SegmentedControlItem {
     }
 
     /// Upstream `icon`: before the label.
+    #[must_use]
     pub fn icon(mut self, icon: impl IntoElement) -> Self {
         self.icon = Some(icon.into_any_element());
         self
@@ -288,12 +289,16 @@ fn press_tracking(
 /// A single choice among a few options shown side by side, upstream
 /// `SegmentedControl`.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_components::segmented::{SegmentedControl, SegmentedControlItem};
+/// # fn example() -> impl gpui::IntoElement {
 /// SegmentedControl::new("view", "View", "list")
 ///     .item(SegmentedControlItem::new("list", "List"))
 ///     .item(SegmentedControlItem::new("grid", "Grid"))
 ///     .on_change(|value, _, _| { /* store it */ })
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct SegmentedControl {
     id: ElementId,

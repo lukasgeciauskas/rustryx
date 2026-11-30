@@ -52,6 +52,7 @@ impl HitRect {
     }
 
     /// Grown by `insets` on each side.
+    #[must_use]
     pub fn grown(&self, insets: HitInsets) -> HitRect {
         HitRect {
             left: self.left - insets.left,
@@ -269,6 +270,7 @@ pub fn target_and_neighbours(
 
 /// A probe (absolute, its parent's full size) that notes the parent as an interactive
 /// target under a coarse primary pointer.
+#[must_use]
 pub fn target_probe(key: u64) -> impl gpui::IntoElement {
     use gpui::Styled;
     gpui::canvas(

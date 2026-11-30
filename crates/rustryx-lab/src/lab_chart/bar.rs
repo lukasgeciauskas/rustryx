@@ -9,6 +9,7 @@ use super::utils::{js_min, number_or_zero};
 
 /// Bar marks (upstream lab `ChartBar`): a band x scale is required; bars grow from the zero
 /// line, up for positive values and down for negative ones.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartBar {
     data_key: SharedString,

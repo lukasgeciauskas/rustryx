@@ -89,6 +89,7 @@ impl MediaIconName {
 /// Upstream `useMediaIcon`: a media glyph, the active theme's artwork for its key,
 /// else the Lucide-drawn fallback. It takes the size its button gives icons (1em
 /// otherwise) and the surrounding text color.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MediaIcon {
     name: MediaIconName,

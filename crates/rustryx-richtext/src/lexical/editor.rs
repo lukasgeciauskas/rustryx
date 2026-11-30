@@ -112,6 +112,7 @@ impl UpdateOptions {
     }
 
     /// These options plus a tag.
+    #[must_use]
     pub fn with_tag(mut self, tag: &str) -> Self {
         self.tags.push(tag.to_string());
         self

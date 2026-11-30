@@ -13,6 +13,7 @@ use super::SideNavCollapse;
 use rustryx_primitives::use_context;
 
 /// Upstream `SideNavSection`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct SideNavSection {
     id: ElementId,

@@ -20,6 +20,7 @@ pub enum CandlestickVariant {
 }
 
 /// Candlestick and box-whisker marks (upstream lab `ChartCandlestick`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartCandlestick {
     high: SharedString,

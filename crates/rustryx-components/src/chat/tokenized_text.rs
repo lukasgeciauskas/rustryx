@@ -71,9 +71,15 @@ pub(crate) fn split<S: AsRef<str>>(text: &str, values: &[S]) -> Vec<Segment> {
 /// paragraph it is one inline box (the paragraph's line breaking does not reach into
 /// it).
 ///
-/// ```ignore
-/// ChatTokenizedText::new(message.text.clone()).tokens(mention_tokens.clone())
 /// ```
+/// # use gpui::SharedString;
+/// # use rustryx_components::chat::{ChatComposerToken, ChatTokenizedText};
+/// # struct Message { text: SharedString }
+/// # fn example(message: Message, mention_tokens: Vec<ChatComposerToken>) -> impl gpui::IntoElement {
+/// ChatTokenizedText::new(message.text.clone()).tokens(mention_tokens.clone())
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatTokenizedText {
     text: SharedString,

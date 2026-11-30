@@ -34,16 +34,23 @@ const MAX_TABLE_POINTS: usize = 100;
 
 /// Several series on one responsive x and y coordinate system (upstream `Chart`).
 ///
-/// ```ignore
-/// Chart::new("revenue", data, "month")
-///     .series([bar("revenue"), line("trend")])
+/// ```
+/// # use rustryx_charts::{AxisPosition, BarOptions, Chart, ChartAxis, ChartGrid, LineOptions};
+/// # use rustryx_charts::{bar, datum, line};
+/// let data = vec![
+///     datum! { "month" => "Jan", "revenue" => 120, "trend" => 110 },
+///     datum! { "month" => "Feb", "revenue" => 150, "trend" => 135 },
+/// ];
+/// let chart = Chart::new("revenue", data, "month")
+///     .series([bar("revenue", BarOptions::default()), line("trend", LineOptions::default())])
 ///     .title("Monthly revenue")
 ///     .grid(ChartGrid::new())
 ///     .axis(ChartAxis::new(AxisPosition::Bottom))
 ///     .axis(ChartAxis::new(AxisPosition::Left))
 ///     .legend(true)
-///     .tooltip(true)
+///     .tooltip(true);
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Chart {
     id: ElementId,

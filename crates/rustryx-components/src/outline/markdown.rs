@@ -50,9 +50,13 @@ pub fn parse_outline_from_markdown(
 /// Upstream `useOutlineFromMarkdown`: the outline of `markdown`, parsed again only when the
 /// source, plugins or finality change. Pass Markdown the same source and plugins.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// # use rustryx_components::outline::{Outline, use_outline_from_markdown};
+/// # fn example(source: String, window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let items = use_outline_from_markdown("doc-outline", &source, Default::default(), window, cx);
 /// Outline::new("doc-outline", items)
+/// # }
 /// ```
 pub fn use_outline_from_markdown(
     id: impl Into<ElementId>,

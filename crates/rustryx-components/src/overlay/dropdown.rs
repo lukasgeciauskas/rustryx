@@ -121,12 +121,16 @@ pub(crate) fn menu_disclosure(
 
 /// A menu of actions behind a button, upstream `DropdownMenu`.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_components::overlay::{DropdownMenu, MenuItem};
+/// # fn example() -> impl gpui::IntoElement {
 /// DropdownMenu::new("sort")
 ///     .button_label("Sort")
 ///     .entry(MenuItem::new("newest", "Newest"))
 ///     .entry(MenuItem::new("oldest", "Oldest"))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct DropdownMenu {
     id: ElementId,
@@ -547,6 +551,7 @@ impl RenderOnce for DropdownMenu {
 }
 
 /// An overflow menu behind a three-dot button, upstream `MoreMenu`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MoreMenu {
     id: ElementId,

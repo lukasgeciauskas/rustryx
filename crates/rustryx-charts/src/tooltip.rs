@@ -105,6 +105,7 @@ pub type TooltipRender = Rc<
 
 /// A chart's grouped tooltip (upstream `ChartTooltip`): through `Chart::tooltip`, or
 /// among a chart's children with the chart's own series for full control.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement, Clone)]
 pub struct ChartTooltip {
     pub(crate) series: Vec<SeriesDef>,

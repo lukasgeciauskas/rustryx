@@ -172,6 +172,7 @@ impl EditorState {
     }
 
     /// clone(selection): a read-only copy, with another selection when given.
+    #[must_use]
     pub fn clone_with_selection(&self, selection: Option<Option<Selection>>) -> EditorState {
         let mut s = self.clone();
         if let Some(sel) = selection {

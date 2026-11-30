@@ -76,9 +76,15 @@ impl StackWrap {
 
 /// Arranges children in a row or column with token spacing.
 ///
-/// ```ignore
-/// Stack::vertical().gap(SpacingStep::S4).child(Text::new("One")).child(Text::new("Two"))
 /// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::layout::{SpacingStep, Stack};
+/// # use rustryx_components::text::Text;
+/// # fn example() -> impl gpui::IntoElement {
+/// Stack::vertical().gap(SpacingStep::S4).child(Text::new("One")).child(Text::new("Two"))
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Stack {
     direction: StackDirection,
@@ -324,6 +330,7 @@ pub enum StackItemSize {
 }
 
 /// A stack child with its own sizing and alignment, upstream `StackItem`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct StackItem {
     size: Option<StackItemSize>,

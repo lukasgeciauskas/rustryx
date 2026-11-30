@@ -80,6 +80,7 @@ const TOUCH_TARGET: f32 = 44.;
 
 /// A row with start content, label, description and end content, upstream
 /// `Item`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Item {
     id: ElementId,

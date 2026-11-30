@@ -95,24 +95,28 @@ impl TablePagination {
     }
 
     /// Upstream `totalItems`: the page count follows from it.
+    #[must_use]
     pub fn total_items(mut self, items: usize) -> Self {
         self.total_items = Some(items);
         self
     }
 
     /// Upstream `totalPages`, when the item count is unknown.
+    #[must_use]
     pub fn total_pages(mut self, pages: usize) -> Self {
         self.total_pages = Some(pages);
         self
     }
 
     /// Upstream `hasMore`: cursor pagination without a total.
+    #[must_use]
     pub fn has_more(mut self, more: bool) -> Self {
         self.has_more = Some(more);
         self
     }
 
     /// Upstream `pageSize` (10 by default, at least 1).
+    #[must_use]
     pub fn page_size(mut self, size: usize) -> Self {
         self.page_size = size.max(1);
         self
@@ -120,6 +124,7 @@ impl TablePagination {
 
     /// Upstream `onPageSizeChange`: with `page_size_options`, a page-size
     /// selector shows.
+    #[must_use]
     pub fn on_page_size_change(
         mut self,
         f: impl Fn(usize, &mut Window, &mut App) + 'static,
@@ -129,6 +134,7 @@ impl TablePagination {
     }
 
     /// Upstream `pageSizeOptions`.
+    #[must_use]
     pub fn page_size_options(mut self, options: impl IntoIterator<Item = usize>) -> Self {
         self.page_size_options = options.into_iter().collect();
         self
@@ -147,6 +153,7 @@ impl TablePagination {
 
     /// Upstream `label`: the landmark's name ("Table pagination"); with
     /// both positions, each side's name says which it is.
+    #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self

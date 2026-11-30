@@ -300,6 +300,7 @@ impl ScrollableArea {
     /// while it scrolls (FR12, AR1) and keeps focus when the overflow goes (AR2), the scrolling keys, and the measurement
     /// that publishes the state once a frame when it changes (FR5, FR9, PR1).
     /// The viewport takes the hook's id.
+    #[must_use]
     pub fn viewport(&self, el: Div) -> Stateful<Div> {
         let axis = self.options.axis;
         let state = self.state;
@@ -373,6 +374,7 @@ impl ScrollableArea {
 
     /// Upstream `getContentProps`: the real content box, at least the viewport's
     /// size, and as wide as its content when the inline axis scrolls (FR2).
+    #[must_use]
     pub fn content(&self, el: Div) -> Div {
         let el = el.min_w_full().min_h_full();
         if self.options.axis.inline() {

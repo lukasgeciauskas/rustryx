@@ -7,6 +7,7 @@ use super::context::{ThreeDContext, use_3d};
 use crate::lab_chart::paint::stroke_segment;
 
 /// The floor grid (upstream lab `ThreeDGrid`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ThreeDGrid {
     divisions: u32,

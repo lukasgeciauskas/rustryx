@@ -40,7 +40,10 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
   program any other way, and tell helpers the same.
 - **Linux on this machine:** WSL's Ubuntu 24.04 (WSL 1) has Rust 1.100.0 (rustup), the
   build tools, GPUI's Linux libraries, GStreamer 1.24 with the base, good, bad and libav
-  plugins, GTK 4.14, Mesa's software Vulkan, ffmpeg and Hunspell's en_US. Build there with
+  plugins, GTK 4.14, Mesa's software Vulkan, ffmpeg, Hunspell's en_US and the patched dx
+  0.7.10 (`cargo xtask install-dx`, 2026-11-30; it needs the dioxus-cli source in Cargo's
+  registry, which `cargo fetch` of a crate depending on `dioxus-cli = "=0.7.10"` brings
+  without building the stock CLI). Build there with
   the target directory in WSL's home (the Windows filesystem is slow from WSL 1):
   `wsl -d Ubuntu -- bash -lc 'cd "/mnt/c/Users/lukas/Desktop/CodingProjects/Rust Rewrite/Astryx Rust" && CARGO_TARGET_DIR=~/rustryx-target cargo test --locked -p rustryx-primitives'`.
   WSL 1 has no GPU and no display: headless runs draw on Mesa's software Vulkan.
@@ -350,6 +353,8 @@ time:
 - **Mesa's lavapipe crashes on WSL 1** at device creation (Mesa 25.2): headless pictures
   can't be drawn there, but `--tree`, `--a11y` and `--script` start no renderer and work.
   Linux pictures come from CI's runner.
+- **The context-mode plugin is uninstalled (2026-11-30, at the owner's request);** its hooks
+  leave with the next restart of Claude Code. Until then the lesson below holds.
 - **Edit on disk when a context plugin rewrites reads.** With the context-mode plugin on,
   reading a file over about 4 KB through the Read tool returns a search placeholder rather
   than the text; writing that back destroyed `tools/export/export-cldr.mjs` once (restored

@@ -48,6 +48,7 @@ pub fn key_of(id: &ElementId) -> u64 {
 
 /// A probe (absolute, its parent's full size) that notes an interactive surface's box
 /// under a coarse primary pointer, so the hit areas around it stop halfway to it.
+#[must_use]
 pub fn target_probe(key: u64) -> impl IntoElement {
     rustryx_primitives::gestures::hit_area::target_probe(key)
 }

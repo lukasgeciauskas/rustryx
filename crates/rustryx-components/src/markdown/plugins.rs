@@ -22,11 +22,17 @@ pub type MarkdownExtensionRender =
 /// The UI half of a plugin's renderer, for
 /// `rustryx_markdown::plugins::ExtensionRenderer::with_render`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::IntoElement;
+/// # use rustryx_components::markdown::markdown_extension_render;
+/// # use rustryx_components::status::Badge;
+/// # use rustryx_markdown::plugins::ExtensionRenderer;
+/// # fn example() -> ExtensionRenderer {
 /// ExtensionRenderer::new(|node| Ok(format!("@{}", node.data["label"])))
 ///     .with_render(markdown_extension_render(|node, _, _| {
 ///         Ok(Badge::new(node.data["label"].as_str().unwrap_or("").to_string()).into_any_element())
 ///     }))
+/// # }
 /// ```
 pub fn markdown_extension_render(
     render: impl Fn(&ExtensionNode, &mut Window, &mut App) -> Result<AnyElement, String> + 'static,
@@ -103,6 +109,7 @@ fn render_guarded(
 /// Upstream `MarkdownPluginNodeRenderer`: one parsed extension node, rendered exactly as
 /// Markdown renders it, with no element of its own. Without a renderer it shows the
 /// node's source, or its plugin's text projection for a node with no source.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MarkdownPluginNodeRenderer {
     plugins: Vec<MarkdownPlugin>,

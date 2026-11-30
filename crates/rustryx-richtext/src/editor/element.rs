@@ -44,6 +44,7 @@ pub struct SurfaceStyle {
 }
 
 /// The editable surface for state. See the module docs.
+#[must_use]
 pub fn editing_surface(
     id: impl Into<ElementId>,
     state: &Entity<RichTextEditorState>,

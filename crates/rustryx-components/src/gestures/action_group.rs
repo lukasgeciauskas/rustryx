@@ -554,6 +554,7 @@ impl PressGroup {
 
     /// A member's probe, painted inside it: its box, whether it is enabled, its own
     /// activation and focus.
+    #[must_use]
     pub fn member(
         &self,
         key: impl Into<SharedString>,
@@ -618,6 +619,7 @@ pub struct ActionGroupTracking {
 impl ActionGroupTracking {
     /// The group's element (its members inside it): the press's area, and the context its
     /// members register in.
+    #[must_use]
     pub fn group<E: ParentElement + IntoElement>(&self, el: E) -> AnyElement {
         // Painted after the members: the members drawn this frame become the ones a press
         // reads.
@@ -645,6 +647,7 @@ impl ActionGroupTracking {
     /// group's box grows as far as its edge members would toward 44 px, stopping halfway
     /// to a neighbour, and a finger that lands there is the group's press. The element
     /// must be positioned.
+    #[must_use]
     pub fn group_with_hit_area<E: ParentElement + IntoElement>(
         &self,
         el: E,

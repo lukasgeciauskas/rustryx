@@ -42,16 +42,23 @@ pub enum DrawerSide {
 
 /// A side panel over the page, upstream `Drawer`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, ParentElement, Window};
+/// # use rustryx_components::layout::{Layout, LayoutContent};
+/// # use rustryx_components::overlay::{Drawer, DrawerHeader};
+/// # use rustryx_components::text::Text;
+/// # fn set_open(open: bool, window: &mut Window, cx: &mut App) {}
+/// # fn example(open: bool) -> impl gpui::IntoElement {
 /// Drawer::new("inspector", open, "Order 1042")
-///     .on_open_change(|open, window, cx| ...)
+///     .on_open_change(|open, window, cx| set_open(open, window, cx))
 ///     .child(
 ///         Layout::new()
-///             .header(DrawerHeader::new("Order 1042").on_open_change(...))
-///             .content(LayoutContent::new("body").child(...)),
+///             .header(DrawerHeader::new("Order 1042").on_open_change(set_open))
+///             .content(LayoutContent::new("body").child(Text::new("Shipped on Monday."))),
 ///     )
-///     .child(details)
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Drawer {
     id: ElementId,
@@ -322,6 +329,7 @@ impl RenderOnce for Drawer {
 /// A drawer's header, upstream `DrawerHeader`: DialogHeader's layout, with a
 /// title that does not name the drawer (its `label` does) and no divider
 /// unless asked.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct DrawerHeader(DialogHeader);
 

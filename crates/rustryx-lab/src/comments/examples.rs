@@ -602,6 +602,7 @@ fn sized(width: f32, height: Option<f32>, body: impl IntoElement) -> gpui::Div {
 /// The Comments examples: the full panel, inside a card, read-only, loading, empty, a
 /// margin comment, a thread in a popover, an open thread, live state, the composer, a
 /// load error, long content, narrow, saving an edit, and embedded in a popover.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let long_name = CommentUser::new("long", "Maximiliana Alejandra Rodr\u{ed}guez-Vanderberg");
     Stack::vertical()

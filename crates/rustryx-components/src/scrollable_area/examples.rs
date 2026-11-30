@@ -8,6 +8,7 @@ use crate::scrollable_area::{ScrollAxis, ScrollOverscroll, ScrollableArea};
 use crate::text::{Text, TextType};
 
 /// Builds the ScrollableArea examples, which the gallery shows on its Shell page.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let theme = current(window, cx);
     let t = theme.tokens().clone();

@@ -115,9 +115,14 @@ fn compose(
 /// Upstream lab `MediaPlayButton`: plays and pauses the media; after the end it
 /// replays from the start.
 ///
-/// ```ignore
-/// MediaPlayButton::new().variant(ButtonVariant::Primary)
 /// ```
+/// # use rustryx_components::button::ButtonVariant;
+/// # use rustryx_lab::media_player::MediaPlayButton;
+/// # fn example() -> impl gpui::IntoElement {
+/// MediaPlayButton::new().variant(ButtonVariant::Primary)
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MediaPlayButton {
     id: Option<ElementId>,
@@ -232,9 +237,13 @@ impl RenderOnce for MediaPlayButton {
 /// Upstream lab `MediaSeekButton`: skips back or forward by a fixed number of
 /// seconds; disabled until the media reports its duration.
 ///
-/// ```ignore
-/// MediaSeekButton::new(-15.)
 /// ```
+/// # use rustryx_lab::media_player::MediaSeekButton;
+/// # fn example() -> impl gpui::IntoElement {
+/// MediaSeekButton::new(-15.)
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MediaSeekButton {
     id: Option<ElementId>,
@@ -521,9 +530,13 @@ fn reveal_group(
 /// tooltip; in a container narrower than 480px it stays closed. The slider never
 /// renders where the platform ignores volume changes.
 ///
-/// ```ignore
-/// MediaVolume::new().slider_placement(MediaSliderPlacement::End)
 /// ```
+/// # use rustryx_lab::media_player::{MediaSliderPlacement, MediaVolume};
+/// # fn example() -> impl gpui::IntoElement {
+/// MediaVolume::new().slider_placement(MediaSliderPlacement::End)
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MediaVolume {
     size: Option<ElementSize>,
@@ -661,9 +674,13 @@ pub(crate) fn time_text(
 /// Upstream lab `MediaTime`: the playback time; a live stream shows "Live". It
 /// reads left to right in every direction.
 ///
-/// ```ignore
-/// MediaTime::new().display(MediaTimeDisplay::Remaining)
 /// ```
+/// # use rustryx_lab::media_player::{MediaTime, MediaTimeDisplay};
+/// # fn example() -> impl gpui::IntoElement {
+/// MediaTime::new().display(MediaTimeDisplay::Remaining)
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MediaTime {
     id: Option<ElementId>,
@@ -748,6 +765,7 @@ impl RenderOnce for MediaTime {
 
 /// Upstream lab `MediaCaptionsButton`: turns captions on and off. It renders
 /// nothing when the media has no caption or subtitle track.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MediaCaptionsButton {
     size: Option<ElementSize>,
@@ -814,6 +832,7 @@ impl RenderOnce for MediaCaptionsButton {
 /// Upstream lab `MediaFullscreenButton`: enters and exits fullscreen. The player's
 /// own root goes fullscreen, so the controls come along. It renders nothing where
 /// fullscreen is not available.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MediaFullscreenButton {
     size: Option<ElementSize>,
@@ -1116,9 +1135,13 @@ pub enum MediaPlaybackRateVariant {
 /// speed and keeps one width at every speed. In a container narrower than 480px
 /// the slider stays closed.
 ///
-/// ```ignore
-/// MediaPlaybackRate::new().variant(MediaPlaybackRateVariant::Menu).rates([0.75, 1., 1.25, 1.5, 2.])
 /// ```
+/// # use rustryx_lab::media_player::{MediaPlaybackRate, MediaPlaybackRateVariant};
+/// # fn example() -> impl gpui::IntoElement {
+/// MediaPlaybackRate::new().variant(MediaPlaybackRateVariant::Menu).rates([0.75, 1., 1.25, 1.5, 2.])
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MediaPlaybackRate {
     variant: MediaPlaybackRateVariant,

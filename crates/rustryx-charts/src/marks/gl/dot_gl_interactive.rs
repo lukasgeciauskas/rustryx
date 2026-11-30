@@ -53,18 +53,21 @@ impl DotGlInteractiveOptions {
     }
 
     /// Sets the points' diameter (upstream `size`).
+    #[must_use]
     pub fn size(mut self, size: f64) -> Self {
         self.size = Some(size);
         self
     }
 
     /// Sets the points' opacity (upstream `opacity`).
+    #[must_use]
     pub fn opacity(mut self, opacity: f64) -> Self {
         self.opacity = Some(opacity);
         self
     }
 
     /// Sets the hover card (upstream `renderTooltip`).
+    #[must_use]
     pub fn render_tooltip(
         mut self,
         render: impl Fn(&Datum, usize, &mut Window, &mut App) -> Option<AnyElement> + 'static,

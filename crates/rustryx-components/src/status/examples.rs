@@ -13,6 +13,7 @@ use crate::text::{Text, TextType};
 
 /// Builds the gallery's Status page, which is also the doc example of Spinner, Skeleton, Badge
 /// and StatusDot.
+#[must_use]
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let row = || {

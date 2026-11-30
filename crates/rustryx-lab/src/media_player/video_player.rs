@@ -71,12 +71,14 @@ impl VideoPlayerCaptionTrack {
     }
 
     /// Upstream `kind`.
+    #[must_use]
     pub fn kind(mut self, kind: TextTrackKind) -> Self {
         self.kind = kind;
         self
     }
 
     /// Upstream `isDefault`.
+    #[must_use]
     pub fn is_default(mut self, is_default: bool) -> Self {
         self.is_default = is_default;
         self
@@ -417,9 +419,13 @@ type Action = Rc<dyn Fn(&mut Window, &mut App)>;
 /// keyboard focus, and hides after two idle seconds while the video plays. On touch
 /// a tap shows the bar and the next tap hides it.
 ///
-/// ```ignore
-/// VideoPlayer::new("tour", "media/product-tour.mp4", "Product tour").poster("media/product-tour.jpg")
 /// ```
+/// # use rustryx_lab::media_player::VideoPlayer;
+/// # fn example() -> impl gpui::IntoElement {
+/// VideoPlayer::new("tour", "media/product-tour.mp4", "Product tour").poster("media/product-tour.jpg")
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct VideoPlayer {
     id: ElementId,

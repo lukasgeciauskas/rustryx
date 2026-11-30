@@ -152,12 +152,18 @@ struct PanelState {
 /// with a composer for new comments. Controlled: the host owns the data and every
 /// mutation; the panel owns presentation, selection and focus.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, SharedString, Task};
+/// # use rustryx_lab::comments::{CommentActivityEvent, CommentTask, CommentThreadData, CommentThreadShared, CommentUser, Comments};
+/// # fn post(body: SharedString, parent: Option<SharedString>, cx: &mut App) -> CommentTask { Task::ready(Ok(())) }
+/// # fn example(threads: Vec<CommentThreadData>, events: Vec<CommentActivityEvent>, viewer: CommentUser) -> impl gpui::IntoElement {
 /// Comments::new("comments", threads)
 ///     .events(events)
 ///     .current_user(viewer)
 ///     .on_submit(|body, parent, _, cx| post(body, parent, cx))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct Comments {
     id: ElementId,
     comments: Vec<CommentThreadData>,

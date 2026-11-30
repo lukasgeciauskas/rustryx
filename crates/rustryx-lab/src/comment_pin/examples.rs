@@ -315,6 +315,7 @@ fn placement(window: &mut Window, cx: &mut App) -> impl IntoElement {
 
 /// The CommentPin examples: default, grouped, the size matrix, the state matrix, and
 /// placement over content and in a margin.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     Stack::vertical()
         .gap(SpacingStep::S8)

@@ -21,6 +21,7 @@ pub enum CaretDirection {
 
 impl CaretDirection {
     /// flipDirection.
+    #[must_use]
     pub fn flip(self) -> Self {
         match self {
             CaretDirection::Next => CaretDirection::Previous,
@@ -138,6 +139,7 @@ impl PointCaret {
     }
 
     /// getSiblingCaret.
+    #[must_use]
     pub fn sibling_caret(&self) -> PointCaret {
         PointCaret::Sibling {
             origin: self.origin(),

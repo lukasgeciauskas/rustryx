@@ -62,10 +62,14 @@ type ElementFn = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 /// Upstream `ChatComposerTrigger`: a trigger character, where its suggestions come
 /// from, and what a pick inserts.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_components::chat::{ChatComposerToken, ChatComposerTrigger};
+/// # use rustryx_components::search::{SearchItem, Searchable, static_source};
+/// # fn example(people: Vec<SearchItem>) -> ChatComposerTrigger {
 /// ChatComposerTrigger::new('@', static_source(people), |item| {
 ///     ChatComposerToken::badge(format!("@{}", item.id()), item.label()).into()
 /// })
+/// # }
 /// ```
 #[derive(Clone)]
 pub struct ChatComposerTrigger {
@@ -110,6 +114,7 @@ impl ChatComposerTrigger {
     }
 
     /// Upstream `renderItem`: a row's content (by default its label).
+    #[must_use]
     pub fn render_item(
         mut self,
         f: impl Fn(&SearchItem, &mut Window, &mut App) -> AnyElement + 'static,
@@ -120,6 +125,7 @@ impl ChatComposerTrigger {
 
     /// Upstream `deserialize`: turns a serialized token back into one, when a draft is
     /// restored (a recalled message, a controlled value).
+    #[must_use]
     pub fn deserialize(mut self, f: impl Fn(&str) -> Option<ChatComposerToken> + 'static) -> Self {
         self.deserialize = Some(Rc::new(f));
         self
@@ -127,6 +133,7 @@ impl ChatComposerTrigger {
 
     /// Upstream `emptySearchText` as text: shown when the query matched nothing (an
     /// empty string shows nothing). Default "No results".
+    #[must_use]
     pub fn empty_search_text(mut self, text: impl Into<SharedString>) -> Self {
         let text: SharedString = text.into();
         self.empty_search_text = Some(Rc::new(move |_, _| text.clone().into_any_element()));
@@ -134,6 +141,7 @@ impl ChatComposerTrigger {
     }
 
     /// Upstream `emptySearchText` as any content: a link, a create row.
+    #[must_use]
     pub fn empty_search_content(
         mut self,
         f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -144,12 +152,14 @@ impl ChatComposerTrigger {
 
     /// Upstream `loadingText`: the row shown while an async search runs. Default
     /// "Searching…".
+    #[must_use]
     pub fn loading_text(mut self, text: impl Into<SharedString>) -> Self {
         self.loading_text = Some(text.into());
         self
     }
 
     /// Upstream `menuLabel`: the list's accessible name. Default "Suggestions".
+    #[must_use]
     pub fn menu_label(mut self, label: impl Into<SharedString>) -> Self {
         self.menu_label = Some(label.into());
         self
@@ -158,6 +168,7 @@ impl ChatComposerTrigger {
     /// Upstream `hasMultiWordQuery`: the query runs on through spaces, to a line break
     /// or about 64 characters, and a query matching nothing hides the menu unless
     /// `empty_search_text` is set.
+    #[must_use]
     pub fn multi_word_query(mut self, multi: bool) -> Self {
         self.multi_word_query = multi;
         self

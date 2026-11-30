@@ -22,6 +22,7 @@ use super::BottomSheet;
 type ActiveFn = Rc<dyn Fn(Option<SharedString>, &mut Window, &mut App)>;
 
 /// Steps through sheets, one open at a time, upstream `BottomSheetSwitcher`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct BottomSheetSwitcher {
     active_sheet: Option<SharedString>,

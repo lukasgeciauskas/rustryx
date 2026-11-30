@@ -22,10 +22,16 @@ use super::stream_scroll::{ChatScrollToBottomOptions, use_chat_stream_scroll};
 
 /// Upstream `ChatLayout`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{ParentElement, SharedString};
+/// # use rustryx_components::chat::{ChatComposer, ChatLayout, ChatMessage, ChatMessageList};
+/// # fn send(text: SharedString) {}
+/// # fn example(messages: Vec<ChatMessage>) -> impl gpui::IntoElement {
 /// ChatLayout::new("chat", ChatComposer::new("composer", |text, _, _| send(text)))
 ///     .child(ChatMessageList::new("log").children(messages))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatLayout {
     id: ElementId,

@@ -359,6 +359,7 @@ impl<T: Into<SharedString>> From<T> for TooltipContent {
 }
 
 /// Short text on hover and keyboard focus, upstream `Tooltip`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Tooltip {
     id: ElementId,

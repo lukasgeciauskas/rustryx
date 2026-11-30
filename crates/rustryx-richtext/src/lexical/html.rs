@@ -97,12 +97,14 @@ impl HtmlElement {
     }
 
     /// Sets an attribute (builder form of [HtmlElement::set_attr]).
+    #[must_use]
     pub fn attr(mut self, k: &str, v: &str) -> Self {
         self.set_attr(k, v);
         self
     }
 
     /// Sets a style property (builder form of [HtmlElement::set_style]).
+    #[must_use]
     pub fn style(mut self, k: &str, v: &str) -> Self {
         self.set_style(k, v);
         self

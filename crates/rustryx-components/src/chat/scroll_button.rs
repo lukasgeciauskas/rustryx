@@ -22,9 +22,14 @@ type ClickFn = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// Upstream `ChatLayoutScrollButton`.
 ///
-/// ```ignore
-/// ChatLayoutScrollButton::new("to-bottom", scrolled_up, |_, window, cx| scroll.scroll_to_bottom(..))
 /// ```
+/// # use gpui::ScrollHandle;
+/// # use rustryx_components::chat::ChatLayoutScrollButton;
+/// # fn example(scrolled_up: bool, scroll: ScrollHandle) -> impl gpui::IntoElement {
+/// ChatLayoutScrollButton::new("to-bottom", scrolled_up, move |_, _, _| scroll.scroll_to_bottom())
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatLayoutScrollButton {
     id: ElementId,

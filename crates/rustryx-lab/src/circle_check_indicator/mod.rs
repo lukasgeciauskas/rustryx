@@ -80,9 +80,14 @@ const CHECK_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 
 
 /// The iOS multiple-selection mark (upstream lab `CircleCheckIndicator`).
 ///
-/// ```ignore
-/// CircleCheckIndicator::new(IndicatorState::Checked).size(ChoiceSize::Sm).hover_group("row")
 /// ```
+/// # use rustryx_components::indicator::{ChoiceSize, IndicatorState};
+/// # use rustryx_lab::circle_check_indicator::CircleCheckIndicator;
+/// # fn example() -> impl gpui::IntoElement {
+/// CircleCheckIndicator::new(IndicatorState::Checked).size(ChoiceSize::Sm).hover_group("row")
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CircleCheckIndicator {
     id: Option<ElementId>,
@@ -140,10 +145,15 @@ impl CircleCheckIndicator {
     /// `defineTheme({indicators: {checkbox: CircleCheckIndicator}})`): its state, size,
     /// disabled look, row hover and children come from the host.
     ///
-    /// ```ignore
+    /// ```
+    /// # use gpui::IntoElement;
+    /// # use rustryx_components::indicator::{CHECKBOX, set_theme_indicator};
+    /// # use rustryx_lab::circle_check_indicator::CircleCheckIndicator;
+    /// # fn example(cx: &mut gpui::App) {
     /// set_theme_indicator(CHECKBOX, |request, _, _| {
     ///     CircleCheckIndicator::from_request(request).into_any_element()
     /// }, cx);
+    /// # }
     /// ```
     pub fn from_request(request: IndicatorRequest) -> Self {
         let state = match request.state {

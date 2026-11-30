@@ -59,6 +59,7 @@ fn paged(
 }
 
 /// The PageControl examples.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     Stack::vertical()
         .gap(SpacingStep::S8)

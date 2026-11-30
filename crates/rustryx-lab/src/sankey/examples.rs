@@ -425,6 +425,7 @@ fn colored(id: &'static str, color: SankeyLinkColor) -> SankeyChart {
 
 /// The SankeyChart examples: upstream's stories, from the conversion funnel to the
 /// leaned gradients.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     Stack::vertical()
         .gap(SpacingStep::S8)

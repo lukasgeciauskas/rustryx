@@ -19,6 +19,7 @@ const SIX: [(&str, &str, &str); 6] = [
 ];
 
 /// The TabBarMoreList examples.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let chosen = window.use_keyed_state("tbm-chosen", cx, |_, _| SharedString::from("info"));
     let tabs: Vec<TabBarItem> = SIX

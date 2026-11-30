@@ -97,6 +97,7 @@ impl ProgressChannel {
     }
 
     /// With a weight.
+    #[must_use]
     pub fn weight(mut self, weight: f64) -> Self {
         self.weight = weight;
         self

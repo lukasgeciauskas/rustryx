@@ -4,14 +4,18 @@
 //! [`ListKeys`] is the key logic. [`ListFocus`] holds one focus handle per
 //! item between frames and supplies the container's key-down listener:
 //!
-//! ```ignore
+//! ```
+//! # use gpui::{App, ElementId, InteractiveElement, IntoElement, ParentElement, Window, div};
+//! # use rustryx_primitives::{ListFocus, ListKeys};
+//! # fn list(id: ElementId, items: Vec<String>, disabled_flags: Vec<bool>, selected: Option<usize>, rtl: bool, window: &mut Window, cx: &mut App) -> impl IntoElement {
 //! let list = ListFocus::new(&id, items.len(), ListKeys::horizontal(), window, cx)
 //!     .disabled(disabled_flags)
-//!     .rtl(dir.is_rtl());
+//!     .rtl(rtl);
 //! let tab_stop = list.tab_stop(selected, window);
 //! div().on_key_down(list.key_down_listener()).children(items.iter().enumerate().map(|(i, item)| {
-//!     div().track_focus(&list.item_handle(i, tab_stop)) // ...
+//!     div().track_focus(&list.item_handle(i, tab_stop)).child(item.clone())
 //! }))
+//! # }
 //! ```
 
 use std::rc::Rc;
@@ -89,24 +93,28 @@ impl ListKeys {
     }
 
     /// Whether focus wraps at the ends.
+    #[must_use]
     pub fn wrap(mut self, wrap: bool) -> Self {
         self.wrap = wrap;
         self
     }
 
     /// Whether Home and End move to the ends.
+    #[must_use]
     pub fn home_end(mut self, home_end: bool) -> Self {
         self.home_end = home_end;
         self
     }
 
     /// Whether disabled items take focus.
+    #[must_use]
     pub fn reach_disabled(mut self, reach: bool) -> Self {
         self.reach_disabled = reach;
         self
     }
 
     /// Whether left and right swap, right to left.
+    #[must_use]
     pub fn rtl(mut self, rtl: bool) -> Self {
         self.rtl = rtl;
         self
@@ -253,6 +261,7 @@ impl ListFocus {
     }
 
     /// Which items are disabled; arrows skip them unless the keys reach them.
+    #[must_use]
     pub fn disabled(mut self, disabled: impl IntoIterator<Item = bool>) -> Self {
         let mut flags: Vec<bool> = disabled.into_iter().collect();
         flags.resize(self.handles.len(), false);
@@ -261,6 +270,7 @@ impl ListFocus {
     }
 
     /// Right-to-left text: horizontal arrows mirror.
+    #[must_use]
     pub fn rtl(mut self, rtl: bool) -> Self {
         self.keys.rtl = rtl;
         self
@@ -268,6 +278,7 @@ impl ListFocus {
 
     /// Upstream `onEscape`: Escape calls it and stops there; without it,
     /// Escape reaches the surrounding layer.
+    #[must_use]
     pub fn on_escape(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_escape = Some(Rc::new(f));
         self
@@ -275,6 +286,7 @@ impl ListFocus {
 
     /// Called with the item each arrow key moves to, after focusing it, so
     /// a list can follow focus (radios select as they move).
+    #[must_use]
     pub fn on_move(mut self, f: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_move = Some(Rc::new(f));
         self

@@ -21,6 +21,7 @@ use rustryx_primitives::motion::{AnimatorAnimateOptions, AnimatorValues};
 use rustryx_theme::ThemeStyled as _;
 
 /// The gallery's Gestures page, which is also the docs' example for the gesture hooks.
+#[must_use]
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     Stack::vertical()

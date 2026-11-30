@@ -47,12 +47,14 @@ impl Hotkey {
     }
 
     /// Also fires while typing in a text input, upstream `allowInInputs`.
+    #[must_use]
     pub fn allow_in_inputs(mut self, allow: bool) -> Self {
         self.allow_in_inputs = allow;
         self
     }
 
     /// Suspends the shortcut without removing it, upstream `isDisabled`.
+    #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
@@ -149,6 +151,7 @@ pub fn hotkeys(shortcuts: impl IntoIterator<Item = Hotkey>, child: impl IntoElem
 }
 
 /// The element [`hotkeys`] returns. It takes its child's box.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct Hotkeys {
     shortcuts: Rc<[Hotkey]>,
     child: AnyElement,

@@ -11,6 +11,7 @@ use crate::text::{Text, TextType};
 use rustryx_primitives::motion::AnimatorValues;
 
 /// Builds the animator examples for the gallery, with the animated layout and gesture examples.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let animated_layout = crate::animated_layout::examples::examples(window, cx);

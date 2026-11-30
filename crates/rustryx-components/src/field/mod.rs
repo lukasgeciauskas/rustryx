@@ -107,6 +107,7 @@ impl InputStatus {
 
 /// A field's label, optional/required marker and description, upstream
 /// `FieldLabel`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct FieldLabel {
     label: SharedString,
@@ -359,6 +360,7 @@ struct Announced(Option<(StatusType, SharedString)>);
 /// A field's validation message, upstream `FieldStatus`. It announces
 /// itself when it appears and whenever its message or type changes:
 /// assertively for errors, politely otherwise.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct FieldStatus {
     id: ElementId,
@@ -528,6 +530,7 @@ pub enum StatusPlacement {
 
 /// The shell of a custom control: a label above, the control, and a status
 /// below, upstream `Field`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Field {
     id: ElementId,

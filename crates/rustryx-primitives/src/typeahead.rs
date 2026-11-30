@@ -149,6 +149,7 @@ impl Typeahead {
     }
 
     /// Upstream `resetMs`: the pause that clears the typed text.
+    #[must_use]
     pub fn reset_after(mut self, pause: Duration) -> Self {
         self.reset_after = pause;
         self

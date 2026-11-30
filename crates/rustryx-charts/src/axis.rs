@@ -61,11 +61,13 @@ pub type TickFormat = Rc<dyn Fn(&ChartValue) -> Option<SharedString>>;
 
 /// A chart axis (upstream `ChartAxis`).
 ///
-/// ```ignore
-/// ChartAxis::new(AxisPosition::Bottom)                    // edge line and labels
-/// ChartAxis::new(AxisPosition::Left)                      // labels only
-/// ChartAxis::new(AxisPosition::Left).show_axis_line(true).show_ticks(true)
 /// ```
+/// # use rustryx_charts::{AxisPosition, ChartAxis};
+/// let bottom = ChartAxis::new(AxisPosition::Bottom); // edge line and labels
+/// let left = ChartAxis::new(AxisPosition::Left); // labels only
+/// let ruled = ChartAxis::new(AxisPosition::Left).show_axis_line(true).show_ticks(true);
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement, Clone)]
 pub struct ChartAxis {
     position: AxisPosition,

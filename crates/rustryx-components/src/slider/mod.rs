@@ -93,6 +93,7 @@ impl SliderMark {
     }
 
     /// The label under the tick.
+    #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
@@ -183,9 +184,13 @@ struct DragState {
 
 /// A numeric value or range picked by dragging, upstream `Slider`.
 ///
-/// ```ignore
-/// Slider::new("volume", "Volume", volume).on_change(|value, _, _| { /* store it */ })
 /// ```
+/// # use rustryx_components::slider::Slider;
+/// # fn example(volume: f64) -> impl gpui::IntoElement {
+/// Slider::new("volume", "Volume", volume).on_change(|value, _, _| { /* store it */ })
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Slider {
     id: ElementId,

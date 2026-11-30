@@ -15,6 +15,7 @@ pub enum ChartSwatchVariant {
 }
 
 /// A color swatch (upstream `ChartSwatch`), hidden from assistive technology.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement, Clone, Copy, Debug)]
 pub struct ChartSwatch {
     color: Hsla,

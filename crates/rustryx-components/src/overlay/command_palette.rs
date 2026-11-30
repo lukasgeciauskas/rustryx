@@ -77,6 +77,7 @@ impl CommandPaletteInput {
     }
 
     /// Upstream `endContent`: after the spinner.
+    #[must_use]
     pub fn end_content(
         mut self,
         f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -86,6 +87,7 @@ impl CommandPaletteInput {
     }
 
     /// Upstream `onValueChange`: the query as it is typed.
+    #[must_use]
     pub fn on_value_change(
         mut self,
         f: impl Fn(SharedString, &mut Window, &mut App) + 'static,
@@ -103,6 +105,7 @@ impl Styled for CommandPaletteInput {
 
 /// The keyboard hints under the results, upstream `CommandPaletteFooter`:
 /// ↑ ↓ Navigate, ↵ Select, Esc Close, or the caller's content.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement, Default)]
 pub struct CommandPaletteFooter {
     children: SmallVec<[AnyElement; 2]>,
@@ -176,6 +179,7 @@ impl RenderOnce for CommandPaletteFooter {
 }
 
 /// The message when there are no results, upstream `CommandPaletteEmpty`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CommandPaletteEmpty {
     content: AnyElement,
@@ -212,6 +216,7 @@ impl RenderOnce for CommandPaletteEmpty {
 
 /// One result, upstream `CommandPaletteItem`: non-interactive content in an
 /// option row.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CommandPaletteItem {
     value: SharedString,
@@ -336,6 +341,7 @@ impl RenderOnce for CommandPaletteItem {
 }
 
 /// A section of results under a heading, upstream `CommandPaletteGroup`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CommandPaletteGroup {
     heading: SharedString,
@@ -397,6 +403,7 @@ impl RenderOnce for CommandPaletteGroup {
 }
 
 /// The scrolling results, upstream `CommandPaletteList`: a listbox.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CommandPaletteList {
     id: ElementId,
@@ -536,11 +543,18 @@ fn ordered<T: Searchable>(items: &[T]) -> Vec<(Option<SharedString>, Vec<T>)> {
 /// A dialog that searches a source and picks a result, upstream
 /// `CommandPalette`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::SharedString;
+/// # use rustryx_components::overlay::CommandPalette;
+/// # use rustryx_components::search::{SearchItem, static_source};
+/// # fn run_command(id: &SharedString) {}
+/// # fn example(open: bool, items: Vec<SearchItem>) -> impl gpui::IntoElement {
 /// CommandPalette::new("commands", open, static_source(items))
 ///     .on_open_change(|open, _, _| { /* store it */ })
 ///     .on_value_change(|id, _, _| run_command(&id))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CommandPalette<T: Searchable = SearchItem> {
     id: ElementId,

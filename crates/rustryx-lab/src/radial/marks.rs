@@ -467,6 +467,7 @@ pub(crate) fn text_at(x: f64, y: f64, anchor: TextAnchor, text: SharedString) ->
 }
 
 /// Concentric grid rings and spokes for a spider chart (upstream lab `RadialGrid`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct RadialGrid {
     rings: f64,
@@ -517,6 +518,7 @@ impl RenderOnce for RadialGrid {
 }
 
 /// A spider (radar) polygon for one row (upstream lab `RadialArea`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct RadialArea {
     data_key: SharedString,
@@ -596,6 +598,7 @@ impl RenderOnce for RadialArea {
 }
 
 /// Axis labels at each spider vertex (upstream lab `RadialAxis`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct RadialAxis {
     label_offset: f64,
@@ -644,6 +647,7 @@ impl RenderOnce for RadialAxis {
 }
 
 /// Pie or donut slices (upstream lab `RadialSlice`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct RadialSlice {
     colors: Vec<Hsla>,

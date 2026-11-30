@@ -198,12 +198,14 @@ impl TourStep {
     }
 
     /// Upstream \`body\`: text under the title.
+    #[must_use]
     pub fn body(mut self, body: impl Into<SharedString>) -> Self {
         self.body = Some(TourBody::Text(body.into()));
         self
     }
 
     /// Upstream \`body\` as any content, built each frame.
+    #[must_use]
     pub fn body_element(
         mut self,
         body: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -214,6 +216,7 @@ impl TourStep {
 
     /// Upstream \`anchorRef\`: the element the step describes. Without it the callout shows
     /// centered, with no ring.
+    #[must_use]
     pub fn anchor(mut self, anchor: &TourAnchor) -> Self {
         self.anchor = Some(anchor.clone());
         self
@@ -221,6 +224,7 @@ impl TourStep {
 
     /// Upstream \`placement\`: the side of the anchor the callout sits on (\`Below\` by
     /// default).
+    #[must_use]
     pub fn placement(mut self, placement: Placement) -> Self {
         self.placement = Some(placement);
         self
@@ -228,6 +232,7 @@ impl TourStep {
 
     /// Upstream \`alignment\`: how the callout lines up along that side (\`Start\` by
     /// default).
+    #[must_use]
     pub fn alignment(mut self, alignment: LayerAlign) -> Self {
         self.alignment = Some(alignment);
         self
@@ -236,6 +241,7 @@ impl TourStep {
     /// Upstream \`showAction\`: runs before the step reads its anchor, for example to open
     /// the panel the anchor is in. The step waits for a [\`TourShow::Pending\`]; a failure
     /// counts as a missing anchor.
+    #[must_use]
     pub fn show_action(
         mut self,
         action: impl Fn(&mut Window, &mut App) -> TourShow + 'static,
@@ -581,6 +587,7 @@ impl TourState {
 ///         |_reason, _, cx| set_active(None, cx),
 ///     ))
 /// \`\`\`
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Tour {
     id: ElementId,

@@ -129,6 +129,7 @@ pub enum SpanColumns {
 }
 
 /// A grid child spanning several tracks, upstream `GridSpan`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct GridSpan {
     columns: Option<SpanColumns>,
@@ -262,6 +263,7 @@ fn rtl_placements(columns: u16, spans: &[(u16, u16)]) -> Vec<(u16, u16)> {
 }
 
 /// A grid with fixed or responsive columns, upstream `Grid`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Grid {
     columns: GridColumns,

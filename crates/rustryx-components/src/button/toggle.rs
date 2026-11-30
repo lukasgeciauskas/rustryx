@@ -28,6 +28,7 @@ struct GroupContext {
 }
 
 /// A button with pressed and unpressed states, upstream `ToggleButton`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ToggleButton {
     id: ElementId,
@@ -262,6 +263,7 @@ pub enum SelectionMode {
 type ChangeFn = Rc<dyn Fn(Vec<SharedString>, &mut Window, &mut App)>;
 
 /// Toggle buttons sharing one selection, upstream `ToggleButtonGroup`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ToggleButtonGroup {
     id: ElementId,

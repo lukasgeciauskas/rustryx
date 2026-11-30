@@ -106,18 +106,21 @@ impl<T: 'static> TableRowExpansion<T> {
     /// Upstream `getRowLabel`: the chevron is named "Expand" or "Collapse"
     /// and this (trimmed); blank keeps the generic name. The menu's action
     /// keeps the generic wording (FR4).
+    #[must_use]
     pub fn row_label(mut self, f: impl Fn(&T) -> SharedString + 'static) -> Self {
         self.row_label = Some(Rc::new(f));
         self
     }
 
     /// Upstream `getIsItemExpandable`: every row by default.
+    #[must_use]
     pub fn is_item_expandable(mut self, f: impl Fn(&T) -> bool + 'static) -> Self {
         self.is_expandable = Some(Rc::new(f));
         self
     }
 
     /// Upstream `panelVariant` (transparent by default).
+    #[must_use]
     pub fn panel_variant(mut self, variant: PanelVariant) -> Self {
         self.panel_variant = variant;
         self
@@ -125,6 +128,7 @@ impl<T: 'static> TableRowExpansion<T> {
 
     /// Upstream `hasRowClickExpansion`: a pointer click anywhere on the row
     /// toggles it (presses on its controls do not).
+    #[must_use]
     pub fn row_click_expansion(mut self, on: bool) -> Self {
         self.row_click_expansion = on;
         self
@@ -137,6 +141,7 @@ impl<T: 'static> TableRowExpansion<T> {
     /// (`TableDividers::Grid` or `Columns`) changes at once, as without it.
     ///
     /// [`use_animated_layout`]: crate::animated_layout::use_animated_layout
+    #[must_use]
     pub fn animated_layout(mut self, layout: AnimatedLayout) -> Self {
         self.animated_layout = Some(layout);
         self

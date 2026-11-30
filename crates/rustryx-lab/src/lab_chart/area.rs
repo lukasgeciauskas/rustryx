@@ -11,6 +11,7 @@ use super::paint::paint_path;
 use super::utils::{number_or_zero, x_pixel};
 
 /// An area band between two y values (upstream lab `ChartArea`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartArea {
     y_upper: Option<SharedString>,

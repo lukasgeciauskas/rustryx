@@ -111,6 +111,7 @@ type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// A person's or team's picture: photo, then fallback photo, then initials,
 /// then an icon. Upstream `Avatar`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Avatar {
     id: ElementId,
@@ -386,6 +387,7 @@ pub enum AvatarStatusVariant {
 
 /// A status dot for an avatar's corner, sized from the avatar. Upstream
 /// `AvatarStatusDot`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct AvatarStatusDot {
     id: ElementId,
@@ -498,6 +500,7 @@ impl RenderOnce for AvatarStatusDot {
 }
 
 /// Overlapping avatars with an optional "+N" chip, upstream `AvatarGroup`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct AvatarGroup {
     id: ElementId,
@@ -596,6 +599,7 @@ impl RenderOnce for AvatarGroup {
 }
 
 /// The "+N" chip that ends an [`AvatarGroup`], upstream `AvatarGroupOverflow`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct AvatarGroupOverflow {
     count: usize,

@@ -94,6 +94,7 @@ pub struct MultiTrigger {
 impl MultiTrigger {
     /// Gives `el` the trigger's focus, press, keys and popup states
     /// (upstream: spread the props onto it).
+    #[must_use]
     pub fn attach(self, el: Stateful<Div>) -> Stateful<Div> {
         let (toggle, key) = (self.toggle.clone(), self.key.clone());
         el.track_focus(&self.focus)
@@ -349,10 +350,15 @@ fn has_label(options: &[SelectorOptionData], query: &str) -> bool {
 
 /// Several values from a list, upstream `MultiSelector`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::SharedString;
+/// # use rustryx_components::multi_selector::MultiSelector;
+/// # fn example(shown: Vec<SharedString>) -> impl gpui::IntoElement {
 /// MultiSelector::new("columns", "Columns", ["Name", "Owner", "Status"], shown.clone())
 ///     .on_change(|values, _, _, _| { /* store them */ })
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MultiSelector {
     id: ElementId,

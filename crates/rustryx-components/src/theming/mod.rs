@@ -187,6 +187,7 @@ fn environment(window: &Window, cx: &App) -> (f32, Pointer) {
 /// upstream's `system` takes the page's scheme; `Light` and `Dark` force one.
 /// The theme's fonts register, and its font stacks resolve, the first time it
 /// draws.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ThemeProvider {
     theme: Arc<Theme>,
@@ -297,6 +298,7 @@ fn rgba(color: Hsla) -> Rgba {
 /// (usually the token the parent paints, `background_inverted` say). Upstream
 /// measures the painted surface; GPUI cannot read a parent's paint, so the surface
 /// is named instead, and without one `Auto` takes the fallback.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct MediaTheme {
     mode: MediaThemeMode,

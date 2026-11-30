@@ -114,6 +114,7 @@ impl DirectionScope {
 
     /// The scope inside a quote or a list item whose own direction is `own`
     /// (upstream `innerDirectionScope`).
+    #[must_use]
     pub fn inner(self, own: Option<Direction>) -> Self {
         DirectionScope {
             provider: self.provider,

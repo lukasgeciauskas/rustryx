@@ -21,6 +21,7 @@ pub type DotGlTooltipRender =
     Rc<dyn Fn(&Datum, usize, &mut Window, &mut App) -> Option<AnyElement>>;
 
 /// A WebGL scatter with hover (upstream lab `ChartDotGLInteractive`).
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartDotGlInteractive {
     data_key: SharedString,

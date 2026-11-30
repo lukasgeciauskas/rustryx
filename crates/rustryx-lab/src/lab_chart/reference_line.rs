@@ -19,6 +19,7 @@ pub enum ReferenceLabelPosition {
 
 /// A reference line (upstream lab `ChartReferenceLine`): at `y` across the plot, or at `x`
 /// down it on a linear x scale.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartReferenceLine {
     y: Option<f64>,

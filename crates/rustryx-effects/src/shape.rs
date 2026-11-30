@@ -11,6 +11,7 @@ use gpui::{
 
 /// A polygon whose corners are fractions of the element's box: `(0, 0)` is
 /// the top left, `(1, 1)` the bottom right, as CSS `polygon(0% 0%, ..)`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Shape {
     corners: Rc<[Point<f32>]>,

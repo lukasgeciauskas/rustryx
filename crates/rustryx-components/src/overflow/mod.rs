@@ -70,12 +70,19 @@ struct OverflowState {
 /// A row that hides what does not fit behind an indicator, upstream
 /// `OverflowList`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::IntoElement;
+/// # use rustryx_components::overflow::OverflowList;
+/// # use rustryx_components::status::Badge;
+/// # use rustryx_components::token::Token;
+/// # fn example() -> impl IntoElement {
 /// OverflowList::new("tags")
 ///     .item(|_, _| Token::new("tag-a", "Design").into_any_element())
 ///     .item(|_, _| Token::new("tag-b", "Engineering").into_any_element())
 ///     .overflow_renderer(|hidden, _, _| Badge::new(format!("+{}", hidden.len())).into_any_element())
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct OverflowList {
     id: ElementId,

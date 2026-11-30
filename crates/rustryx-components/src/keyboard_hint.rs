@@ -110,12 +110,14 @@ impl KeyboardHintOptions {
     }
 
     /// Upstream `dismissAfter`: hides the hint after this long.
+    #[must_use]
     pub fn dismiss_after(mut self, after: Duration) -> Self {
         self.dismiss_after = Some(after);
         self
     }
 
     /// Upstream `isEnabled`: when false, the hint never shows.
+    #[must_use]
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
@@ -216,6 +218,7 @@ impl KeyboardHint {
     /// The composite's container: the first arrow press dismisses the hint
     /// (the person found the keys), and while it shows the hint sits below
     /// the start of the focused item.
+    #[must_use]
     pub fn wrap(
         &self,
         container: Stateful<gpui::Div>,

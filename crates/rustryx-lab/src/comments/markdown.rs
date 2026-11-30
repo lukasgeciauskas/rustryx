@@ -84,6 +84,7 @@ fn agent_command_plugin(agents: &[CommentAgentCommand]) -> Option<MarkdownInline
 
 /// Upstream `CommentMarkdown`: a comment body, compact Markdown whose images open in a
 /// Lightbox.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CommentMarkdown {
     id: ElementId,

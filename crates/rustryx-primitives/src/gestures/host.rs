@@ -372,6 +372,7 @@ impl GestureAttachment {
 
 /// The element that hosts an attachment's recognizers: it lays out as its
 /// child, inserts a hitbox over it and registers the window's listeners.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct GestureArea {
     attachment: GestureAttachment,
     child: AnyElement,

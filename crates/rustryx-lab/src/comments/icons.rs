@@ -310,6 +310,7 @@ fn paint_glyph(paths: &[&str], bounds: Bounds<Pixels>, color: Hsla, window: &mut
 
 /// Upstream `CommentIcon`: a comment glyph at the icon slot's size: the active theme's
 /// icon for its `comment:*` key when one is registered, else the bundled default.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct CommentIcon {
     name: CommentIconName,

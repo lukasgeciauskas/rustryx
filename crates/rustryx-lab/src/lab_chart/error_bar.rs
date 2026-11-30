@@ -9,6 +9,7 @@ use super::utils::{number_or_zero, x_pixel};
 
 /// Error bars (upstream lab `ChartErrorBar`): a stem from the lower bound to the upper, capped
 /// at each end. Pair it with `ChartBar` or `ChartDot`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartErrorBar {
     y_upper: SharedString,

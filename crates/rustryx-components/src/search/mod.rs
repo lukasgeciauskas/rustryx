@@ -51,18 +51,21 @@ impl SearchItem {
     }
 
     /// Upstream `auxiliaryData.group`.
+    #[must_use]
     pub fn group(mut self, group: impl Into<SharedString>) -> Self {
         self.group = Some(group.into());
         self
     }
 
     /// Words a [`static_source`] matches besides the label.
+    #[must_use]
     pub fn keywords(mut self, keywords: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.keywords = keywords.into_iter().map(Into::into).collect();
         self
     }
 
     /// Upstream `auxiliaryData`: anything else the item carries.
+    #[must_use]
     pub fn data(mut self, data: impl Any) -> Self {
         self.data = Some(Rc::new(data));
         self
@@ -170,6 +173,7 @@ pub fn static_source<T: Searchable>(items: impl IntoIterator<Item = T>) -> Stati
 
 impl<T: Searchable> StaticSource<T> {
     /// Upstream `options.keywords`: more words to match per item.
+    #[must_use]
     pub fn keywords(mut self, f: impl Fn(&T) -> Vec<SharedString> + 'static) -> Self {
         self.keywords = Some(Rc::new(f));
         self
@@ -197,6 +201,7 @@ impl<T: Searchable> StaticSource<T> {
 
 impl StaticSource<SearchItem> {
     /// Matches each item's own [`SearchItem::keywords`] too.
+    #[must_use]
     pub fn with_item_keywords(self) -> Self {
         self.keywords(|item: &SearchItem| item.keyword_list().to_vec())
     }

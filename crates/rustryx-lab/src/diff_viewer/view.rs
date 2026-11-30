@@ -506,10 +506,14 @@ struct ViewerState {
 /// unified or split view, with review-comment rows under any line and actionable line
 /// numbers.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_lab::diff_viewer::{DiffViewer, DiffViewerViewMode, parse_unified_diff};
+/// # fn example(patch: &str) -> impl gpui::IntoElement {
 /// let file = parse_unified_diff(patch).remove(0);
 /// DiffViewer::new("diff", file).view_mode(DiffViewerViewMode::Split)
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct DiffViewer {
     id: ElementId,
     file: DiffViewerFile,

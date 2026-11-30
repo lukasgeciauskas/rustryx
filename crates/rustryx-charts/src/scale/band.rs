@@ -55,6 +55,7 @@ impl BandScale {
 
     /// Sets the domain (d3-scale `band.domain(values)`). A repeated value keeps its
     /// first position, as d3's `InternMap` does.
+    #[must_use]
     pub fn domain<S: Into<SharedString>>(mut self, values: impl IntoIterator<Item = S>) -> Self {
         self.domain.clear();
         self.index.clear();
@@ -72,6 +73,7 @@ impl BandScale {
 
     /// Sets the range (d3-scale `band.range([r0, r1])`). A descending range lays the
     /// bands out from its high end, in domain order.
+    #[must_use]
     pub fn range(mut self, r0: f64, r1: f64) -> Self {
         self.r0 = r0;
         self.r1 = r1;
@@ -81,6 +83,7 @@ impl BandScale {
 
     /// Whether the step and the band starts and widths are whole numbers (d3-scale
     /// `band.round(round)`).
+    #[must_use]
     pub fn round(mut self, round: bool) -> Self {
         self.round = round;
         self.rescale();
@@ -89,6 +92,7 @@ impl BandScale {
 
     /// Sets both paddings (d3-scale `band.padding(padding)`): the outer padding to
     /// `padding` and the inner to it at most 1.
+    #[must_use]
     pub fn padding(mut self, padding: f64) -> Self {
         self.padding_outer = padding;
         self.padding_inner = js_min(1., padding);
@@ -98,6 +102,7 @@ impl BandScale {
 
     /// The share of each step left empty between bands, at most 1 (d3-scale
     /// `band.paddingInner(padding)`).
+    #[must_use]
     pub fn padding_inner(mut self, padding: f64) -> Self {
         self.padding_inner = js_min(1., padding);
         self.rescale();
@@ -106,6 +111,7 @@ impl BandScale {
 
     /// The space before the first band and after the last, in steps (d3-scale
     /// `band.paddingOuter(padding)`).
+    #[must_use]
     pub fn padding_outer(mut self, padding: f64) -> Self {
         self.padding_outer = padding;
         self.rescale();
@@ -114,6 +120,7 @@ impl BandScale {
 
     /// Where the bands sit in leftover space, from 0 (the start) to 1 (the end); 0.5
     /// centres them (d3-scale `band.align(align)`).
+    #[must_use]
     pub fn align(mut self, align: f64) -> Self {
         self.align = js_max(0., js_min(1., align));
         self.rescale();

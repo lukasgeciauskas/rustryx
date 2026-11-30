@@ -21,11 +21,18 @@ use crate::layout::{Orientation, SpacingStep};
 
 /// A bar of contextual actions, upstream `Toolbar`.
 ///
-/// ```ignore
-/// Toolbar::new("format", "Formatting")
-///     .start_content(ButtonGroup::new("style", "Style").child(..))
-///     .end_content(IconButton::new("more", "More", Icon::new("moreHorizontal")))
 /// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::button::{Button, ButtonGroup, IconButton};
+/// # use rustryx_components::icon::Icon;
+/// # use rustryx_components::toolbar::Toolbar;
+/// # fn example() -> impl gpui::IntoElement {
+/// Toolbar::new("format", "Formatting")
+///     .start_content(ButtonGroup::new("style", "Style").child(Button::new("bold", "Bold")))
+///     .end_content(IconButton::new("more", "More", Icon::new("moreHorizontal")))
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Toolbar {
     id: ElementId,

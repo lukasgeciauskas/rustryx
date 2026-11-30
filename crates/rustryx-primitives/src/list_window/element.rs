@@ -66,6 +66,7 @@ type RenderItem = Rc<dyn Fn(usize, &mut Window, &mut App) -> AnyElement>;
 
 /// A long list that renders only the rows covering what shows, plus
 /// overscan, and sizes itself for every row.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct WindowedList {
     id: ElementId,

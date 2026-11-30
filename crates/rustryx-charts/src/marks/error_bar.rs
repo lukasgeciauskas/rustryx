@@ -41,18 +41,21 @@ impl ErrorBarOptions {
     }
 
     /// Sets `color`.
+    #[must_use]
     pub fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
     }
 
     /// Sets `strokeWidth`, in pixels.
+    #[must_use]
     pub fn stroke_width(mut self, width: f64) -> Self {
         self.stroke_width = Some(width);
         self
     }
 
     /// Sets the width of the bars' caps, in pixels.
+    #[must_use]
     pub fn cap_width(mut self, width: f64) -> Self {
         self.cap_width = Some(width);
         self

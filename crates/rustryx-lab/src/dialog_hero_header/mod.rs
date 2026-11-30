@@ -66,7 +66,14 @@ pub fn requests_title_focus(in_modal_dialog: bool, title_hidden: bool) -> bool {
 /// high-emphasis sibling of `DialogHeader`, a LayoutHeader that drops into a Layout's
 /// header slot.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{AnyElement, App, ParentElement, Window};
+/// # use rustryx_components::layout::{Layout, LayoutContent};
+/// # use rustryx_components::overlay::Dialog;
+/// # use rustryx_components::text::Text;
+/// # use rustryx_lab::dialog_hero_header::{DialogHeroHeader, DialogHeroHeaderMediaMode};
+/// # fn set_open(open: bool, window: &mut Window, cx: &mut App) {}
+/// # fn example(open: bool, hero_image: AnyElement) -> impl gpui::IntoElement {
 /// Dialog::new("welcome", open).on_open_change(set_open).child(
 ///     Layout::new()
 ///         .header(
@@ -74,9 +81,11 @@ pub fn requests_title_focus(in_modal_dialog: bool, title_hidden: bool) -> bool {
 ///                 .media_mode(DialogHeroHeaderMediaMode::Dark)
 ///                 .on_open_change(set_open),
 ///         )
-///         .content(LayoutContent::new("body").child(..)),
+///         .content(LayoutContent::new("body").child(Text::new("Here is what is new."))),
 /// )
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct DialogHeroHeader {
     title: SharedString,

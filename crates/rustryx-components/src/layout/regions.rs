@@ -194,6 +194,7 @@ pub enum LayoutHeight {
 }
 
 /// Upstream `Layout`: header, start, content, end and footer slots.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Layout {
     header: Option<AnyElement>,
@@ -551,6 +552,7 @@ impl Bar {
 macro_rules! bar_component {
     ($name:ident, $footer:expr, $doc:literal) => {
         #[doc = $doc]
+        #[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
         #[derive(IntoElement)]
         pub struct $name(Bar);
 
@@ -709,6 +711,7 @@ impl Region {
 }
 
 /// Upstream `LayoutContent`: the main content area, scrolling by default.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct LayoutContent(Region);
 
@@ -720,6 +723,7 @@ impl LayoutContent {
 }
 
 /// Upstream `LayoutPanel`: a sidebar for navigation, settings or an inspector.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct LayoutPanel {
     region: Region,

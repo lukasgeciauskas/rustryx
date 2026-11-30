@@ -36,6 +36,7 @@ fn plan(id: &str, name: &'static str, price: &'static str) -> SelectableCardGrou
 }
 
 /// The SelectableCardGroup examples.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let chosen = window.use_keyed_state("scg-plan", cx, |_, _| Some(SharedString::from("basic")));
     let add_ons = window.use_keyed_state("scg-add-ons", cx, |_, _| vec![SharedString::from("pro")]);

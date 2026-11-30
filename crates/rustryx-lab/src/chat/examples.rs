@@ -198,6 +198,7 @@ fn virtualizer(window: &mut Window, cx: &mut App) -> AnyElement {
 }
 
 /// The Chat lab parts' examples.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     Stack::vertical()
         .gap(SpacingStep::S8)

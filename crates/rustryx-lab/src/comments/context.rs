@@ -795,6 +795,7 @@ impl Scope {
     }
 
     /// The delete confirmation and the edit history, when open (upstream `dialogs`).
+    #[must_use]
     pub fn dialogs(&self, window: &mut Window, cx: &mut App) -> AnyElement {
         let i18n = rustryx_i18n::current(cx);
         let s = self.read(cx);

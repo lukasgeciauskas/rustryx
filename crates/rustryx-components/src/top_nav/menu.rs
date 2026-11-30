@@ -66,30 +66,35 @@ impl TopNavMenuItemData {
     }
 
     /// Secondary text under the title.
+    #[must_use]
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
     }
 
     /// The name of an icon shown before the title.
+    #[must_use]
     pub fn icon(mut self, icon: &'static str) -> Self {
         self.icon = Some(icon);
         self
     }
 
     /// A URL the item links to.
+    #[must_use]
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         self.href = Some(href.into());
         self
     }
 
     /// Called when the item is picked.
+    #[must_use]
     pub fn on_click(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(Rc::new(f));
         self
     }
 
     /// Upstream `hasCloseOnSelect`: whether a keyboard, finger or pen pick closes the menu.
+    #[must_use]
     pub fn close_on_select(mut self, close: bool) -> Self {
         self.close_on_select = close;
         self
@@ -124,6 +129,7 @@ pub(crate) fn slot_alignment(slot: TopNavSlot) -> LayerAlign {
 }
 
 /// Upstream `TopNavMenu`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct TopNavMenu {
     id: ElementId,

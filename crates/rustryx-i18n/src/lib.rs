@@ -137,12 +137,14 @@ impl I18n {
     }
 
     /// Forces the text direction, upstream `dir`.
+    #[must_use]
     pub fn dir(mut self, direction: Direction) -> Self {
         self.inner_mut().direction = direction;
         self
     }
 
     /// The calendar dates are written in, upstream `calendar`.
+    #[must_use]
     pub fn calendar(mut self, calendar: CalendarSystem) -> Self {
         self.inner_mut().calendar = calendar;
         self
@@ -150,6 +152,7 @@ impl I18n {
 
     /// Adds a catalog for a locale tag, upstream `messages`. It takes
     /// precedence over Astryx's shipped catalog for the same tag.
+    #[must_use]
     pub fn messages<K, V>(
         mut self,
         tag: impl Into<SharedString>,
@@ -166,6 +169,7 @@ impl I18n {
 
     /// Replaces individual messages for a locale tag, upstream `overrides`.
     /// Overrides win over every catalog.
+    #[must_use]
     pub fn overrides<K, V>(
         mut self,
         tag: impl Into<SharedString>,

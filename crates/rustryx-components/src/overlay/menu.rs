@@ -146,6 +146,7 @@ impl MenuItem {
 
     /// Upstream `icon` as an icon type: a semantic icon name or an asset, drawn small in
     /// the row's secondary color (error on a destructive row).
+    #[must_use]
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
         self.icon = Some(MenuIcon::Source(icon.into()));
         self
@@ -153,6 +154,7 @@ impl MenuItem {
 
     /// Upstream `icon` as any node, drawn as built: an [`Icon`] with its own color, or
     /// one mirrored right to left (`LogicalStyled::mirror_in_rtl`).
+    #[must_use]
     pub fn icon_element(
         mut self,
         icon: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -162,48 +164,56 @@ impl MenuItem {
     }
 
     /// Upstream `description`.
+    #[must_use]
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
     }
 
     /// Upstream `onClick`.
+    #[must_use]
     pub fn on_click(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(Rc::new(f));
         self
     }
 
     /// Upstream `href`: the row opens it through the link handler (FR10).
+    #[must_use]
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         self.href = Some(href.into());
         self
     }
 
     /// Upstream `target`, with `href`.
+    #[must_use]
     pub fn target(mut self, target: impl Into<SharedString>) -> Self {
         self.target = Some(target.into());
         self
     }
 
     /// Upstream `isDisabled`: reached by the keyboard, never acts.
+    #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
     /// Upstream `variant: 'destructive'`.
+    #[must_use]
     pub fn destructive(mut self, destructive: bool) -> Self {
         self.destructive = destructive;
         self
     }
 
     /// Upstream `hasCloseOnSelect`: on by default.
+    #[must_use]
     pub fn close_on_select(mut self, close: bool) -> Self {
         self.close_on_select = close;
         self
     }
 
     /// Upstream `endContent`: a shortcut hint or a badge.
+    #[must_use]
     pub fn end_content(
         mut self,
         f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -213,6 +223,7 @@ impl MenuItem {
     }
 
     /// Upstream `items` (`DropdownMenuSubMenu`): the row opens a submenu.
+    #[must_use]
     pub fn submenu(mut self, entries: impl IntoIterator<Item = MenuEntry>) -> Self {
         self.submenu = entries.into_iter().collect();
         self
@@ -220,12 +231,14 @@ impl MenuItem {
 
     /// Upstream submenu `menuWidth`: the flyout's least width (else its
     /// content's, at least 160px).
+    #[must_use]
     pub fn submenu_width(mut self, width: impl Into<Length>) -> Self {
         self.submenu_width = Some(width.into());
         self
     }
 
     /// Upstream submenu `presentation`.
+    #[must_use]
     pub fn submenu_presentation(mut self, presentation: SubmenuPresentation) -> Self {
         self.submenu_presentation = presentation;
         self
@@ -233,6 +246,7 @@ impl MenuItem {
 
     /// Upstream submenu `hasSpinner`: a spinner instead of the chevron, for
     /// rows still loading.
+    #[must_use]
     pub fn spinner(mut self, spinner: bool) -> Self {
         self.spinner = spinner;
         self
@@ -240,6 +254,7 @@ impl MenuItem {
 
     /// Upstream submenu `delay`: the hover wait before the flyout opens
     /// (150 ms).
+    #[must_use]
     pub fn submenu_delay(mut self, delay: Duration) -> Self {
         self.show_delay = delay;
         self
@@ -247,12 +262,14 @@ impl MenuItem {
 
     /// Upstream submenu `hideDelay`: how long the flyout stays after the
     /// pointer leaves (200 ms).
+    #[must_use]
     pub fn submenu_hide_delay(mut self, delay: Duration) -> Self {
         self.hide_delay = delay;
         self
     }
 
     /// Upstream submenu `onOpenChange`.
+    #[must_use]
     pub fn on_submenu_open_change(
         mut self,
         f: impl Fn(bool, &mut Window, &mut App) + 'static,
@@ -263,6 +280,7 @@ impl MenuItem {
 
     /// Upstream submenu `header`: above its rows; the flyout becomes a modal
     /// dialog named by the row (FR20). A ContextMenu shows the rows alone.
+    #[must_use]
     pub fn submenu_header(
         mut self,
         f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -272,6 +290,7 @@ impl MenuItem {
     }
 
     /// Upstream submenu `footer`: below its rows, as `submenu_header`.
+    #[must_use]
     pub fn submenu_footer(
         mut self,
         f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -313,6 +332,7 @@ impl MenuCheckboxItem {
 
     /// Upstream `icon` as an icon type: a semantic icon name or an asset, drawn small in
     /// the row's secondary color (error on a destructive row).
+    #[must_use]
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
         self.icon = Some(MenuIcon::Source(icon.into()));
         self
@@ -320,6 +340,7 @@ impl MenuCheckboxItem {
 
     /// Upstream `icon` as any node, drawn as built: an [`Icon`] with its own color, or
     /// one mirrored right to left (`LogicalStyled::mirror_in_rtl`).
+    #[must_use]
     pub fn icon_element(
         mut self,
         icon: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -329,30 +350,35 @@ impl MenuCheckboxItem {
     }
 
     /// Upstream `description`.
+    #[must_use]
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
     }
 
     /// Upstream `onChange`.
+    #[must_use]
     pub fn on_change(mut self, f: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(f));
         self
     }
 
     /// Upstream `isDisabled`.
+    #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
     /// Upstream `hasCloseOnSelect`: off by default.
+    #[must_use]
     pub fn close_on_select(mut self, close: bool) -> Self {
         self.close_on_select = close;
         self
     }
 
     /// Upstream `endContent`.
+    #[must_use]
     pub fn end_content(
         mut self,
         f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -388,6 +414,7 @@ impl MenuRadioItem {
 
     /// Upstream `icon` as an icon type: a semantic icon name or an asset, drawn small in
     /// the row's secondary color (error on a destructive row).
+    #[must_use]
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
         self.icon = Some(MenuIcon::Source(icon.into()));
         self
@@ -395,6 +422,7 @@ impl MenuRadioItem {
 
     /// Upstream `icon` as any node, drawn as built: an [`Icon`] with its own color, or
     /// one mirrored right to left (`LogicalStyled::mirror_in_rtl`).
+    #[must_use]
     pub fn icon_element(
         mut self,
         icon: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -404,18 +432,21 @@ impl MenuRadioItem {
     }
 
     /// Upstream `description`.
+    #[must_use]
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
     }
 
     /// Upstream `isDisabled`.
+    #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
     /// Upstream `endContent`.
+    #[must_use]
     pub fn end_content(
         mut self,
         f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -450,24 +481,28 @@ impl MenuRadioGroup {
     }
 
     /// Upstream `label`: a heading over the rows, and the group's name.
+    #[must_use]
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self
     }
 
     /// Upstream `onChange`.
+    #[must_use]
     pub fn on_change(mut self, f: impl Fn(SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(f));
         self
     }
 
     /// Upstream compound `children`: one radio row.
+    #[must_use]
     pub fn item(mut self, item: MenuRadioItem) -> Self {
         self.items.push(item);
         self
     }
 
     /// Upstream `hasCloseOnSelect`: on by default.
+    #[must_use]
     pub fn close_on_select(mut self, close: bool) -> Self {
         self.close_on_select = close;
         self

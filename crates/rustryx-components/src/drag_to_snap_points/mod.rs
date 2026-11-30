@@ -82,6 +82,7 @@ impl DragToSnapPointsOptions {
     }
 
     /// Upstream `flickThreshold`.
+    #[must_use]
     pub fn flick_threshold(mut self, speed: f64) -> Self {
         self.flick_threshold = Some(speed);
         self
@@ -218,6 +219,7 @@ impl DragToSnapPoints {
     /// Draws `child` where the element is and lets a drag move it. Render it each
     /// frame the element shows; after [`Self::destroy`] it draws the element where
     /// it stopped, and no drag moves it.
+    #[must_use]
     pub fn area<E: IntoElement + Styled>(
         &self,
         child: E,
@@ -268,14 +270,22 @@ impl DragToSnapPoints {
 /// `on_settle(index)`. Render the element through [`DragToSnapPoints::area`] each
 /// frame, and call [`DragToSnapPoints::destroy`] when it leaves.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, InteractiveElement, Window, div};
+/// # use rustryx_components::drag_to_snap_points::{DragToSnapPointsOptions, SnapElement, create_drag_to_snap_points};
+/// # use rustryx_components::gestures::PanAxis;
+/// # use rustryx_primitives::gestures::host::gesture_host;
+/// # fn example(window: &mut Window, cx: &mut App) {
 /// let element = SnapElement::new();
 /// let drawer = create_drag_to_snap_points(&element, &gesture_host(window, cx),
 ///     DragToSnapPointsOptions::new(PanAxis::Y, [0., 240., 480.], |index, _, _| {
 ///         println!("settled on {index}");
 ///     }), cx);
-/// // Each frame: drawer.area(div().id("drawer"), window, cx)
-/// // From a button: drawer.settle_to(0, cx)
+/// // Each frame:
+/// let area = drawer.area(div().id("drawer"), window, cx);
+/// // From a button:
+/// drawer.settle_to(0, cx);
+/// # }
 /// ```
 pub fn create_drag_to_snap_points(
     element: &SnapElement,
@@ -344,6 +354,7 @@ impl UseDragToSnapPointsResult {
 
     /// Draws the element the hook's id names and lets a drag move it. Render it each
     /// frame the element shows.
+    #[must_use]
     pub fn area<E: IntoElement + Styled>(
         &self,
         child: E,
@@ -392,12 +403,17 @@ fn hook_key(options: &DragToSnapPointsOptions) -> (PanAxis, Vec<u64>, Option<u64
 /// [`UseDragToSnapPointsResult::area`] each frame; the drag ends when the element
 /// stops rendering.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, Entity, InteractiveElement, IntoElement, Window, div};
+/// # use rustryx_components::drag_to_snap_points::{DragToSnapPointsOptions, use_drag_to_snap_points};
+/// # use rustryx_components::gestures::PanAxis;
+/// # fn example(place: Entity<usize>, window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let snap = use_drag_to_snap_points("drawer",
 ///     DragToSnapPointsOptions::new(PanAxis::Y, [0., 240., 480.], move |i, _, cx| {
 ///         place.update(cx, |p, _| *p = i);
 ///     }), window, cx);
 /// snap.area(div().id("drawer"), window, cx)
+/// # }
 /// ```
 pub fn use_drag_to_snap_points(
     id: impl Into<ElementId>,

@@ -71,9 +71,13 @@ type ChangeFn = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 /// A row of page indicators under a paging view, as on iOS (upstream lab
 /// `PageControl`).
 ///
-/// ```ignore
-/// PageControl::new("pages", 5., page).on_change(|page, _, cx| { /* show it */ })
 /// ```
+/// # use rustryx_lab::page_control::PageControl;
+/// # fn example(page: f64) -> impl gpui::IntoElement {
+/// PageControl::new("pages", 5., page).on_change(|page, _, cx| { /* show it */ })
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct PageControl {
     id: ElementId,

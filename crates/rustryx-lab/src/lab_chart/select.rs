@@ -18,6 +18,7 @@ type OnSelectionChange = Rc<dyn Fn(Vec<usize>, &mut Window, &mut App)>;
 
 /// Point selection (upstream lab `ChartSelect`): a press within 30 px of a point selects it;
 /// shift or the platform key adds or removes it from `selected`.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChartSelect {
     on_select: Option<OnSelect>,

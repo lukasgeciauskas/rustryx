@@ -152,12 +152,18 @@ fn close(state: &Entity<ContextState>, window: &mut Window, cx: &mut App) {
 /// A menu that opens where it is invoked on its area, upstream
 /// `ContextMenu`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::ParentElement;
+/// # use rustryx_components::list::ListItem;
+/// # use rustryx_components::overlay::{ContextMenu, MenuItem};
+/// # fn example(file: &str) -> impl gpui::IntoElement {
 /// ContextMenu::new("file")
 ///     .entry(MenuItem::new("rename", "Rename"))
 ///     .entry(MenuItem::new("delete", "Delete").destructive(true))
-///     .child(FileRow::new(file))
+///     .child(ListItem::new("file-row", file.to_string()))
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ContextMenu {
     id: ElementId,
@@ -313,6 +319,7 @@ pub struct ContextSpec {
 /// Gives `area` a context menu: its invocations (the right press, Shift+F10
 /// and the Menu key, a long press) and, while open, the menu. The area
 /// should be `relative`.
+#[must_use]
 pub fn with_context_menu(
     mut area: Stateful<Div>,
     spec: ContextSpec,
@@ -613,36 +620,42 @@ pub(crate) struct ContextExtras {
 
 impl ContextMenuOptions {
     /// Adds rows.
+    #[must_use]
     pub fn items(mut self, items: impl IntoIterator<Item = MenuEntry>) -> Self {
         self.items.extend(items);
         self
     }
 
     /// Draws custom content in place of the rows.
+    #[must_use]
     pub fn render(mut self, f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self {
         self.render = Some(Rc::new(f));
         self
     }
 
     /// The menu's accessible name.
+    #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
     /// Whether nothing opens the menu.
+    #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
     /// Called when the menu opens or closes.
+    #[must_use]
     pub fn on_open_change(mut self, f: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self {
         self.on_open_change = Some(Rc::new(f));
         self
     }
 
     /// Which surface the menu opens as.
+    #[must_use]
     pub fn presentation(mut self, presentation: PopoverPresentation) -> Self {
         self.presentation = presentation;
         self
@@ -664,6 +677,7 @@ impl ContextMenuHandle {
     /// Gives `area` its context menu: it opens on the element's context request (a long
     /// press, a right press, or Shift+F10 and the Menu key), and its menu draws there. The
     /// element should be `relative`. Render it each frame in the scope the hook ran in.
+    #[must_use]
     pub fn attach(&self, area: Stateful<Div>, window: &mut Window, cx: &mut App) -> Stateful<Div> {
         let o = self.options.clone();
         with_context_menu(

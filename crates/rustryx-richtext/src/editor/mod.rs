@@ -6,9 +6,16 @@
 //! blur), the platform's text input ([input]) and the element that draws and
 //! wires it all ([element]).
 //!
-//! ```ignore
+//! ```
+//! # use gpui::{App, AppContext, IntoElement, Window};
+//! # use rustryx_richtext::editor::document::ReconcileOptions;
+//! # use rustryx_richtext::editor::state::RichTextEditorState;
+//! # use rustryx_richtext::editor::{SurfaceStyle, editing_surface};
+//! # use rustryx_richtext::lexical::Editor;
+//! # fn example(editor: Editor, options: ReconcileOptions, style: SurfaceStyle, window: &mut Window, cx: &mut App) -> impl IntoElement {
 //! let state = cx.new(|cx| RichTextEditorState::new(editor, options, window, cx));
 //! editing_surface("body", &state, style, window, cx)
+//! # }
 //! ```
 
 pub mod document;

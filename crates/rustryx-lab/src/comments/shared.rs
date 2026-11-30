@@ -23,18 +23,21 @@ pub trait CommentThreadShared: Sized {
     fn shared_props(&mut self) -> &mut CommentThreadSharedProps;
 
     /// Upstream `currentUser`: the viewer, whose comments they may edit and delete.
+    #[must_use]
     fn current_user(mut self, user: CommentUser) -> Self {
         self.shared_props().current_user = Some(user);
         self
     }
 
     /// Upstream `mode` (`Interactive` by default).
+    #[must_use]
     fn mode(mut self, mode: CommentMode) -> Self {
         self.shared_props().mode = mode;
         self
     }
 
     /// Upstream `container`: the parent surface (`Section` by default).
+    #[must_use]
     fn container(mut self, container: CommentContainer) -> Self {
         self.shared_props().container = container;
         self
@@ -42,12 +45,14 @@ pub trait CommentThreadShared: Sized {
 
     /// Upstream `composerPlaceholder`: the reply composer's placeholder (Comments' main
     /// composer too).
+    #[must_use]
     fn composer_placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.shared_props().composer_placeholder = Some(placeholder.into());
         self
     }
 
     /// Upstream `highlightColor`: anchored passages' highlight (yellow by default).
+    #[must_use]
     fn highlight_color(mut self, color: CommentHighlightColor) -> Self {
         self.shared_props().highlight_color = color;
         self
@@ -56,6 +61,7 @@ pub trait CommentThreadShared: Sized {
     /// Upstream `reactionOptions`: the picker's reactions
     /// ([`default_comment_reactions`](super::types::default_comment_reactions) by
     /// default).
+    #[must_use]
     fn reaction_options(
         mut self,
         options: impl IntoIterator<Item = CommentReactionOption>,
@@ -65,6 +71,7 @@ pub trait CommentThreadShared: Sized {
     }
 
     /// Upstream `agentCommands`: agents a comment can address with `/`.
+    #[must_use]
     fn agent_commands(
         mut self,
         agents: impl IntoIterator<Item = super::types::CommentAgentCommand>,
@@ -74,6 +81,7 @@ pub trait CommentThreadShared: Sized {
     }
 
     /// Upstream `composerTriggers`: typeahead triggers for every composer.
+    #[must_use]
     fn composer_triggers(
         mut self,
         triggers: impl IntoIterator<Item = ChatComposerTrigger>,
@@ -83,12 +91,14 @@ pub trait CommentThreadShared: Sized {
     }
 
     /// Upstream `markdownPlugins`: block plugins for comment bodies.
+    #[must_use]
     fn markdown_plugins(mut self, plugins: impl IntoIterator<Item = MarkdownPlugin>) -> Self {
         self.shared_props().markdown_plugins = plugins.into_iter().collect();
         self
     }
 
     /// Upstream `markdownInlinePlugins`: inline plugins for comment bodies.
+    #[must_use]
     fn markdown_inline_plugins(
         mut self,
         plugins: impl IntoIterator<Item = MarkdownInlinePlugin>,
@@ -98,6 +108,7 @@ pub trait CommentThreadShared: Sized {
     }
 
     /// Upstream `getReplyMention`: the mention a reply to a reply starts with.
+    #[must_use]
     fn get_reply_mention(
         mut self,
         f: impl Fn(&CommentUser) -> Option<SharedString> + 'static,
@@ -107,18 +118,21 @@ pub trait CommentThreadShared: Sized {
     }
 
     /// Upstream `hasEmojiPicker`: the composers' emoji button (on by default).
+    #[must_use]
     fn emoji_picker(mut self, on: bool) -> Self {
         self.shared_props().has_emoji_picker = Some(on);
         self
     }
 
     /// Upstream `isSubmitting`: a post in flight the host tracks.
+    #[must_use]
     fn submitting(mut self, submitting: bool) -> Self {
         self.shared_props().is_submitting = submitting;
         self
     }
 
     /// Upstream `onComposerDraftChange`: every composer draft change, with its context.
+    #[must_use]
     fn on_composer_draft_change(
         mut self,
         f: impl Fn(SharedString, CommentComposerContext, &mut Window, &mut App) + 'static,
@@ -129,6 +143,7 @@ pub trait CommentThreadShared: Sized {
 
     /// Upstream `onSubmit`: posts a comment (`None` parent) or a reply under a thread's
     /// first comment. A task that fails keeps the draft and shows an error.
+    #[must_use]
     fn on_submit(
         mut self,
         f: impl Fn(SharedString, Option<SharedString>, &mut Window, &mut App) -> CommentTask + 'static,
@@ -138,6 +153,7 @@ pub trait CommentThreadShared: Sized {
     }
 
     /// Upstream `onSaveEdit`: saves an edited comment's body (id, body).
+    #[must_use]
     fn on_save_edit(
         mut self,
         f: impl Fn(SharedString, SharedString, &mut Window, &mut App) -> CommentTask + 'static,
@@ -147,6 +163,7 @@ pub trait CommentThreadShared: Sized {
     }
 
     /// Upstream `onDelete`: deletes a comment, after the viewer confirms.
+    #[must_use]
     fn on_delete(
         mut self,
         f: impl Fn(SharedString, &mut Window, &mut App) -> CommentTask + 'static,
@@ -157,6 +174,7 @@ pub trait CommentThreadShared: Sized {
 
     /// Upstream `onReact`: toggles the viewer's reaction (comment id, reaction key, and
     /// the option when picked).
+    #[must_use]
     fn on_react(
         mut self,
         f: impl Fn(
@@ -173,6 +191,7 @@ pub trait CommentThreadShared: Sized {
     }
 
     /// Upstream `onRetryComment`: sends a failed comment again.
+    #[must_use]
     fn on_retry_comment(
         mut self,
         f: impl Fn(SharedString, &mut Window, &mut App) -> CommentTask + 'static,
@@ -182,6 +201,7 @@ pub trait CommentThreadShared: Sized {
     }
 
     /// Upstream `onResolveThread`: adds Mark as resolved to open threads.
+    #[must_use]
     fn on_resolve_thread(
         mut self,
         f: impl Fn(SharedString, &mut Window, &mut App) -> CommentTask + 'static,
@@ -191,6 +211,7 @@ pub trait CommentThreadShared: Sized {
     }
 
     /// Upstream `onReopenThread`: adds Reopen to resolved threads.
+    #[must_use]
     fn on_reopen_thread(
         mut self,
         f: impl Fn(SharedString, &mut Window, &mut App) -> CommentTask + 'static,
@@ -201,6 +222,7 @@ pub trait CommentThreadShared: Sized {
 
     /// Upstream `loadVersions`: an edited comment's earlier versions, newest first, for
     /// its history.
+    #[must_use]
     fn load_versions(
         mut self,
         f: impl Fn(SharedString, &mut Window, &mut App) -> Task<Result<Vec<CommentVersion>, ()>>
@@ -212,6 +234,7 @@ pub trait CommentThreadShared: Sized {
 
     /// Upstream `onUploadImages`: uploads images a composer attached, pasted or
     /// dropped, and adds the attach button.
+    #[must_use]
     fn on_upload_images(
         mut self,
         f: impl Fn(
@@ -227,6 +250,7 @@ pub trait CommentThreadShared: Sized {
     }
 
     /// Upstream `renderAnchor`: replaces a thread's quoted passage (given the default).
+    #[must_use]
     fn render_anchor(
         mut self,
         f: impl Fn(&CommentThreadData, AnyElement, &mut Window, &mut App) -> AnyElement + 'static,
@@ -236,6 +260,7 @@ pub trait CommentThreadShared: Sized {
     }
 
     /// Upstream `renderBody`: replaces a comment's Markdown body.
+    #[must_use]
     fn render_body(
         mut self,
         f: impl Fn(&CommentData, &mut Window, &mut App) -> AnyElement + 'static,
@@ -245,6 +270,7 @@ pub trait CommentThreadShared: Sized {
     }
 
     /// Upstream `renderVersionBody`: replaces a version's body in the history.
+    #[must_use]
     fn render_version_body(
         mut self,
         f: impl Fn(&CommentVersion, &mut Window, &mut App) -> AnyElement + 'static,
@@ -255,6 +281,7 @@ pub trait CommentThreadShared: Sized {
 
     /// Upstream `renderAdditionalActions`: product actions before a comment's more
     /// menu.
+    #[must_use]
     fn render_additional_actions(
         mut self,
         f: impl Fn(&CommentData, &mut Window, &mut App) -> AnyElement + 'static,
@@ -264,6 +291,7 @@ pub trait CommentThreadShared: Sized {
     }
 
     /// Upstream `renderComposer`: replaces every composer's input surface.
+    #[must_use]
     fn render_composer(
         mut self,
         f: impl Fn(CommentComposerRenderProps, &mut Window, &mut App) -> AnyElement + 'static,

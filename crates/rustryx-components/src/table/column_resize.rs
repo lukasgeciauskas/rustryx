@@ -171,12 +171,14 @@ impl<T> ColumnResizeConfig<T> {
     }
 
     /// Upstream `columnWidths`: the caller's widths, in pixels, by key.
+    #[must_use]
     pub fn column_widths(mut self, widths: impl IntoIterator<Item = (SharedString, f32)>) -> Self {
         self.column_widths = widths.into_iter().collect();
         self
     }
 
     /// Upstream `onColumnResizeEnd`: every changed width, to merge in.
+    #[must_use]
     pub fn on_column_resize_end(
         mut self,
         f: impl Fn(HashMap<SharedString, f32>, &mut Window, &mut App) + 'static,
@@ -186,12 +188,14 @@ impl<T> ColumnResizeConfig<T> {
     }
 
     /// Upstream `minWidth`: one minimum for every column.
+    #[must_use]
     pub fn min_width(mut self, min: f32) -> Self {
         self.min_width = Some(min);
         self
     }
 
     /// Upstream `maxWidth` (unbounded by default).
+    #[must_use]
     pub fn max_width(mut self, max: f32) -> Self {
         self.max_width = max;
         self
@@ -200,6 +204,7 @@ impl<T> ColumnResizeConfig<T> {
     /// Upstream `columns`: the column definitions, for each column's own
     /// minimum and for a proportional column to trade width with its
     /// neighbor.
+    #[must_use]
     pub fn columns(mut self, columns: Vec<TableColumn<T>>) -> Self {
         self.columns = Some(columns);
         self

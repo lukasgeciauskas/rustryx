@@ -79,12 +79,14 @@ impl ChatToolCallItem {
     }
 
     /// Upstream `stats`: more statistics after the counts.
+    #[must_use]
     pub fn stats(mut self, stats: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self {
         self.stats = Some(Rc::new(stats));
         self
     }
 
     /// Upstream `resultDetail`: the row becomes a disclosure of this content.
+    #[must_use]
     pub fn result_detail(
         mut self,
         detail: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
@@ -114,12 +116,16 @@ impl ChatToolCallItem {
 
 /// Upstream `ChatToolCalls`.
 ///
-/// ```ignore
+/// ```
+/// # use rustryx_components::chat::{ChatToolCallItem, ChatToolCalls};
+/// # fn example() -> impl gpui::IntoElement {
 /// ChatToolCalls::new("tools", vec![
 ///     ChatToolCallItem::new("search").target("astryx chat"),
 ///     ChatToolCallItem::new("edit_file").target("src/lib.rs").additions(12).deletions(3),
 /// ])
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatToolCalls {
     id: ElementId,

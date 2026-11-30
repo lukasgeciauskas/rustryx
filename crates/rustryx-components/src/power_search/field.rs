@@ -108,6 +108,7 @@ pub struct PowerSearchComponentOverride {
 
 impl PowerSearchComponentOverride {
     /// Draws the value type's filter tokens with `f`.
+    #[must_use]
     pub fn token(
         mut self,
         f: impl Fn(PowerSearchTokenProps, &mut Window, &mut App) -> AnyElement + 'static,
@@ -117,6 +118,7 @@ impl PowerSearchComponentOverride {
     }
 
     /// Draws the value type's editor with `f`.
+    #[must_use]
     pub fn editor(
         mut self,
         f: impl Fn(PowerSearchEditorProps, &mut Window, &mut App) -> AnyElement + 'static,
@@ -350,9 +352,14 @@ pub(crate) fn editor_geometry(
 /// A structured filter bar, upstream `PowerSearch`: each token is a
 /// filter of a field, an operator and a value.
 ///
-/// ```ignore
-/// PowerSearch::new("search", config.clone(), filters.clone(), |filters, _, _, _, _| { /* store */ })
 /// ```
+/// # use std::rc::Rc;
+/// # use rustryx_components::power_search::{PowerSearch, PowerSearchConfig, PowerSearchFilter};
+/// # fn example(config: Rc<PowerSearchConfig>, filters: Vec<PowerSearchFilter>) -> impl gpui::IntoElement {
+/// PowerSearch::new("search", config.clone(), filters.clone(), |filters, _, _, _, _| { /* store */ })
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct PowerSearch {
     id: ElementId,

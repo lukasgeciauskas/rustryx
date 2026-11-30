@@ -115,11 +115,18 @@ struct ComposerState {
 
 /// Upstream `ChatComposer`.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::SharedString;
+/// # use rustryx_components::chat::ChatComposer;
+/// # fn send(text: SharedString) {}
+/// # fn stop() {}
+/// # fn example(streaming: bool) -> impl gpui::IntoElement {
 /// ChatComposer::new("composer", |value, _, _| send(value))
 ///     .stop_shown(streaming)
 ///     .on_stop(|_, _| stop())
+/// # }
 /// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct ChatComposer {
     id: ElementId,

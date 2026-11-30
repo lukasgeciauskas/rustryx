@@ -90,12 +90,17 @@ pub enum HandleRevealBehavior {
 /// keeps its own default: List and TransferList use [`HandleRevealBehavior::Always`],
 /// ListInput [`HandleRevealBehavior::Adaptive`].
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{App, Window};
+/// # use rustryx_components::reorderable::{HandlePlacement, HandleRevealBehavior, ReorderHandleOptions, ReorderMove, ReorderableOptions};
+/// # fn on_reorder(m: &ReorderMove, window: &mut Window, cx: &mut App) {}
+/// # fn example() -> ReorderableOptions {
 /// ReorderableOptions::new(on_reorder).handle(
 ///     ReorderHandleOptions::default()
 ///         .placement(HandlePlacement::Start)
 ///         .reveal_behavior(HandleRevealBehavior::Adaptive),
 /// )
+/// # }
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ReorderHandleOptions {
@@ -107,12 +112,14 @@ pub struct ReorderHandleOptions {
 
 impl ReorderHandleOptions {
     /// Upstream `placement`.
+    #[must_use]
     pub fn placement(mut self, placement: HandlePlacement) -> Self {
         self.placement = placement;
         self
     }
 
     /// Upstream `revealBehavior`.
+    #[must_use]
     pub fn reveal_behavior(mut self, reveal: HandleRevealBehavior) -> Self {
         self.reveal_behavior = Some(reveal);
         self
@@ -250,6 +257,7 @@ impl ReorderableOptions {
 
     /// Whether the item with `key` can move. One it rejects shows no handle;
     /// one at either end bounds the others.
+    #[must_use]
     pub fn is_reorderable(mut self, f: impl Fn(&ItemKey) -> bool + 'static) -> Self {
         self.is_reorderable = Some(Rc::new(f));
         self
@@ -258,18 +266,21 @@ impl ReorderableOptions {
     /// Drop positions for a layout the measured one does not place (a fanned
     /// hand): one slot centre per item, in item order, from the top-left of
     /// the collection's box. An array of another length is ignored.
+    #[must_use]
     pub fn positions(mut self, f: impl Fn() -> Vec<Point<Pixels>> + 'static) -> Self {
         self.positions = Some(Rc::new(f));
         self
     }
 
     /// How a drag previews its landing place.
+    #[must_use]
     pub fn feedback_behavior(mut self, feedback: FeedbackBehavior) -> Self {
         self.feedback = feedback;
         self
     }
 
     /// The strings it announces and shows.
+    #[must_use]
     pub fn labels(mut self, labels: ReorderableLabels) -> Self {
         self.labels = labels;
         self
@@ -277,6 +288,7 @@ impl ReorderableOptions {
 
     /// Upstream `handle`: where each item's handle sits and when it shows. Without it
     /// the handle ends each item, and the collection decides when it shows.
+    #[must_use]
     pub fn handle(mut self, handle: ReorderHandleOptions) -> Self {
         self.handle = Some(handle);
         self
@@ -298,12 +310,21 @@ pub(crate) struct ReorderableInner {
 
 /// Makes a collection's items reorderable (FR1).
 ///
-/// ```ignore
+/// ```
+/// # use std::cell::RefCell;
+/// # use std::rc::Rc;
+/// # use gpui::{IntoElement, ParentElement};
+/// # use rustryx_components::list::{List, ListItem};
+/// # use rustryx_components::reorderable::{ReorderableOptions, create_reorderable};
+/// # struct Tasks;
+/// # impl Tasks { fn move_item(&mut self, key: &rustryx_components::reorderable::ItemKey, to: usize) {} }
+/// # fn example(tasks: Rc<RefCell<Tasks>>, rows: Vec<ListItem>) -> impl IntoElement {
 /// let reorderable = create_reorderable(ReorderableOptions::new(move |m, window, _| {
 ///     tasks.borrow_mut().move_item(&m.key, m.to);
 ///     window.refresh();
 /// }));
 /// List::new("tasks").reorderable(reorderable).children(rows)
+/// # }
 /// ```
 pub fn create_reorderable(options: ReorderableOptions) -> Reorderable {
     Reorderable(Rc::new(ReorderableInner {
@@ -371,6 +392,7 @@ impl Reorderable {
     /// rows into the owner's order, or a staged selector that aims them at its draft.
     /// This object's `start(key)` still finds the adapter's collection, and the
     /// adapter's `start` is this one's.
+    #[must_use]
     pub fn adapt(&self, mut options: ReorderableOptions) -> Reorderable {
         // An adapted list places its handles as the owner's list does.
         options.handle = options.handle.or(self.0.options.handle);
@@ -391,6 +413,7 @@ pub struct ReorderAttachment {
 impl ReorderAttachment {
     /// The container, laid out as the app likes (a column, a row, a
     /// wrapping grid): its children are the `count` items, in order.
+    #[must_use]
     pub fn container(&self, container: Div, count: usize) -> AnyElement {
         let session = self.rc.session.clone();
         container
@@ -404,6 +427,7 @@ impl ReorderAttachment {
 
     /// The item at `index` with `key`, named `name` in announcements and
     /// its handle's name. A rejected key moves nothing.
+    #[must_use]
     pub fn item(
         &self,
         index: usize,
@@ -419,6 +443,7 @@ impl ReorderAttachment {
     /// content (its handle) starts `inset` below its top (ListInput's first record
     /// carries the column labels above its fields). A landing glides it by its content's
     /// travel, so the content starts where it was shown.
+    #[must_use]
     pub fn item_with_inset(
         &self,
         index: usize,
@@ -454,6 +479,7 @@ impl ReorderAttachment {
     /// The item's handle: the app's `element`, given the handle's role,
     /// name ("Reorder" and the item's name), toggle state, Tab stop, drag
     /// and keys. A rejected item's handle stays as it was.
+    #[must_use]
     pub fn handle(&self, key: impl Into<ItemKey>, element: impl IntoElement) -> AnyElement {
         self.handle_disabled(key, element, false)
     }
@@ -463,6 +489,7 @@ impl ReorderAttachment {
     /// 1rem box with its target, named "Reorder" and the item's name, at `options`'
     /// edge, shown always or only while the item is hovered or holds the focus. A
     /// rejected item has none.
+    #[must_use]
     pub fn list_handle(&self, key: impl Into<ItemKey>, options: ListHandleOptions) -> AnyElement {
         AttachedListHandle {
             rc: self.rc.clone(),
@@ -482,6 +509,7 @@ impl ReorderAttachment {
     /// [`handle`](Self::handle) for an item whose collection is disabled or busy: with
     /// `disabled`, the handle stays a focusable Tab stop, named and described, but
     /// starts no drag and no reorder mode (upstream's `Handle` with `isDisabled`).
+    #[must_use]
     pub fn handle_disabled(
         &self,
         key: impl Into<ItemKey>,

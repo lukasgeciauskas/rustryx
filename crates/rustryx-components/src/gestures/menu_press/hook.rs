@@ -110,6 +110,7 @@ pub struct MenuPressOptions {
 impl MenuPressOptions {
     /// Upstream `onTriggerPress`: opens the menu under the held pointer and returns whether it
     /// opened.
+    #[must_use]
     pub fn on_trigger_press(
         mut self,
         f: impl Fn(MenuPressPointerType, &mut Window, &mut App) -> bool + 'static,
@@ -119,6 +120,7 @@ impl MenuPressOptions {
     }
 
     /// Upstream `onHighlight`: moves the highlight to a row, or clears it with `None`.
+    #[must_use]
     pub fn on_highlight(
         mut self,
         f: impl Fn(Option<SharedString>, &mut Window, &mut App) + 'static,
@@ -128,6 +130,7 @@ impl MenuPressOptions {
     }
 
     /// Upstream `onActivate`: acts on the row under the release.
+    #[must_use]
     pub fn on_activate(
         mut self,
         f: impl Fn(SharedString, &MenuRelease, &mut Window, &mut App) + 'static,
@@ -138,12 +141,14 @@ impl MenuPressOptions {
 
     /// Upstream `onDismiss`: closes the menu after a mouse was released outside it with nothing
     /// acting.
+    #[must_use]
     pub fn on_dismiss(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_dismiss = Some(Rc::new(f));
         self
     }
 
     /// The scroller a resting pointer near its edge scrolls, while the menu's rows overflow it.
+    #[must_use]
     pub fn scroller(mut self, handle: ScrollHandle) -> Self {
         self.scroller = Some(handle);
         self
@@ -151,24 +156,28 @@ impl MenuPressOptions {
 
     /// Upstream `longPressDelayMs`: how long a finger rests on the trigger before the menu
     /// opens, ms.
+    #[must_use]
     pub fn long_press_delay_ms(mut self, ms: f64) -> Self {
         self.long_press_delay_ms = Some(ms);
         self
     }
 
     /// Upstream `isDisabled`: the menu takes no press gestures.
+    #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
     /// The focus the menu takes when the highlight clears.
+    #[must_use]
     pub fn menu_focus(mut self, focus: FocusHandle) -> Self {
         self.menu_focus = Some(focus);
         self
     }
 
     /// Upstream `pressOnItemsOnly`.
+    #[must_use]
     pub fn press_on_items_only(mut self, only: bool) -> Self {
         self.press_on_items_only = only;
         self
@@ -194,12 +203,14 @@ impl MenuPressRow {
     }
 
     /// The handle the highlight focuses.
+    #[must_use]
     pub fn focus(mut self, focus: &FocusHandle) -> Self {
         self.focus = Some(focus.clone());
         self
     }
 
     /// What the row does when the release acts on it.
+    #[must_use]
     pub fn on_activate(
         mut self,
         f: impl Fn(&MenuRelease, &mut Window, &mut App) + 'static,
@@ -267,13 +278,20 @@ pub struct MenuPress(Rc<Inner>);
 /// Upstream `useMenuPress`: the press model of the menu `id` names, kept across frames.
 /// The options of the latest frame are the ones read.
 ///
-/// ```ignore
+/// ```
+/// # use gpui::{AnyElement, App, FocusHandle, Window};
+/// # use rustryx_components::gestures::menu_press::{MenuPressOptions, MenuPressRow, MenuRelease, use_menu_press};
+/// # fn open(window: &mut Window, cx: &mut App) {}
+/// # fn close(window: &mut Window, cx: &mut App) {}
+/// # fn copy(release: &MenuRelease, window: &mut Window, cx: &mut App) {}
+/// # fn example(button: AnyElement, list: AnyElement, row: AnyElement, handle: FocusHandle, window: &mut Window, cx: &mut App) {
 /// let press = use_menu_press("file-menu", MenuPressOptions::default()
 ///     .on_trigger_press(|_, window, cx| { open(window, cx); true })
 ///     .on_dismiss(|window, cx| close(window, cx)), window, cx);
-/// press.trigger(button)      // the control that opens it
-/// press.menu(list)           // the menu surface
-/// press.row(MenuPressRow::new("copy").focus(&handle).on_activate(copy), row) // each enabled row
+/// let trigger = press.trigger(button); // the control that opens it
+/// let menu = press.menu(list, true); // the menu surface
+/// let row = press.row(MenuPressRow::new("copy").focus(&handle).on_activate(copy), row); // each enabled row
+/// # }
 /// ```
 pub fn use_menu_press(
     id: impl Into<ElementId>,
@@ -1169,6 +1187,7 @@ enum Part {
 
 /// What [`MenuPress::menu`], [`MenuPress::trigger`] and [`MenuPress::row`] return: it lays out
 /// as its child and tells the model where it is.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 pub struct MenuPressSurface {
     press: MenuPress,
     part: Part,

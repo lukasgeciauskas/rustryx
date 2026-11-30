@@ -141,6 +141,7 @@ fn example(title: &'static str, chart: impl IntoElement) -> AnyElement {
 }
 
 /// The chart gallery.
+#[must_use]
 pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
     let showcase = Chart::new("chart-showcase", monthly(), "month")
         .series([bar("revenue", BarOptions::new().label("Revenue"))])

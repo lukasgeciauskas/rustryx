@@ -136,6 +136,7 @@ impl TableRowStatus {
     /// `icon` on a custom marker: the icon in its colour instead of a dot.
     /// A semantic status keeps its own glyph (upstream ignores `icon` with
     /// `status`).
+    #[must_use]
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
         match &mut self.kind {
             StatusKind::Custom { icon: slot, .. } => *slot = Some(icon.into()),

@@ -35,6 +35,7 @@ impl RenderOnce for Snippet {
 }
 
 /// Builds the SyntaxTheme examples, which the gallery shows on its Content page.
+#[must_use]
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let labelled = |label: &'static str, el: AnyElement| {
         Stack::vertical()

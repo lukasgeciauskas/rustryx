@@ -220,6 +220,7 @@ impl MarkdownInlinePlugin {
 
     /// Upstream `getEndIndex`: where a match ends (a byte index into the text), or
     /// `None` to skip it. By default, where the pattern's match ends.
+    #[must_use]
     pub fn end_index(
         mut self,
         f: impl Fn(&str, &fancy_regex::Captures) -> Option<usize> + 'static,
@@ -257,6 +258,7 @@ pub struct MarkdownComponents {
 macro_rules! renderer {
     ($(#[$doc:meta])* $name:ident: $props:ty) => {
         $(#[$doc])*
+        #[must_use]
         pub fn $name(
             mut self,
             render: impl Fn($props, &mut Window, &mut App) -> AnyElement + 'static,
@@ -319,9 +321,13 @@ type LinkClickFn = Rc<dyn Fn(&str, &ClickEvent, &mut Window, &mut App) -> bool>;
 
 /// Upstream `Markdown`.
 ///
-/// ```ignore
-/// Markdown::new("notes", "# Hello\n\nThis is **bold** and _italic_ text.\n\n- Item one\n- Item two")
 /// ```
+/// # use rustryx_components::markdown::Markdown;
+/// # fn example() -> impl gpui::IntoElement {
+/// Markdown::new("notes", "# Hello\n\nThis is **bold** and _italic_ text.\n\n- Item one\n- Item two")
+/// # }
+/// ```
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct Markdown {
     id: ElementId,

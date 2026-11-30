@@ -34,12 +34,14 @@ impl LinearScale {
     }
 
     /// Sets the domain (d3-scale `linear.domain([d0, d1])`).
+    #[must_use]
     pub fn domain(mut self, d0: f64, d1: f64) -> Self {
         self.domain = [d0, d1];
         self
     }
 
     /// Sets the range (d3-scale `linear.range([r0, r1])`).
+    #[must_use]
     pub fn range(mut self, r0: f64, r1: f64) -> Self {
         self.range = [r0, r1];
         self
@@ -47,12 +49,14 @@ impl LinearScale {
 
     /// Whether values outside the domain map to the range's ends instead of past them
     /// (d3-scale `linear.clamp(clamp)`).
+    #[must_use]
     pub fn clamp(mut self, clamp: bool) -> Self {
         self.clamp = clamp;
         self
     }
 
     /// Widens the domain to round values for about ten ticks (d3-scale `linear.nice()`).
+    #[must_use]
     pub fn nice(self) -> Self {
         self.nice_count(10.)
     }
@@ -61,6 +65,7 @@ impl LinearScale {
     /// `linear.nice(count)`). The domain changes only once the tick step settles,
     /// within ten rounds; a step that never settles, is zero or is NaN leaves it as it
     /// was.
+    #[must_use]
     pub fn nice_count(mut self, count: f64) -> Self {
         let [d0, d1] = self.domain;
         let (mut start, mut stop) = (d0, d1);

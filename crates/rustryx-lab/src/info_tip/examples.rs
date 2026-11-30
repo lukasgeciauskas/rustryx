@@ -15,6 +15,7 @@ fn example(title: &'static str, body: impl IntoElement) -> AnyElement {
 }
 
 /// The InfoTip examples: alone, and next to a label.
+#[must_use]
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     Stack::vertical()
         .gap(SpacingStep::S8)

@@ -10,6 +10,7 @@ use crate::text::{Text, TextType};
 use crate::time::{Timer, TimerFormat, Timestamp, TimestampEntry, TimestampFormat};
 
 /// Builds the gallery's Time page, which is also the doc example of Timer and Timestamp.
+#[must_use]
 pub fn examples(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let label = |text: &'static str| Text::new(text).text_type(TextType::Supporting);
     let now = SystemTime::now()

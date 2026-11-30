@@ -58,6 +58,7 @@ impl OutlineSource {
     }
 
     /// Wraps the element that holds the headings (upstream `containerRef`).
+    #[must_use]
     pub fn container(&self, child: impl IntoElement) -> AnyElement {
         Container {
             state: self.state.clone(),

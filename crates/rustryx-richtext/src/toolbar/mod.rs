@@ -8,8 +8,11 @@
 //! controls in step with the selection and dispatches the standard Lexical
 //! commands.
 //!
-//! ```ignore
+//! ```
+//! # use rustryx_richtext::{RichTextEditor, RichTextEditorToolbar};
+//! # fn example() -> impl gpui::IntoElement {
 //! RichTextEditor::new("notes", "Notes").toolbar(RichTextEditorToolbar::new())
+//! # }
 //! ```
 
 pub mod icons;
@@ -352,6 +355,7 @@ impl Drop for ToolbarState {
 }
 
 /// RichTextEditorToolbar. See the module docs.
+#[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
 #[derive(IntoElement)]
 pub struct RichTextEditorToolbar {
     label: Option<SharedString>,
