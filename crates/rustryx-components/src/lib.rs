@@ -14,6 +14,7 @@ pub mod chat;
 pub mod choice;
 pub mod code_block;
 pub mod collapsible;
+pub mod color_picker;
 pub mod complex_selector;
 pub mod container_reveal;
 pub mod containers;

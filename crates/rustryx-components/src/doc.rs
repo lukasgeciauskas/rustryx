@@ -288,10 +288,17 @@ pub const SPEC_ONLY: &[ComponentDoc] = &[
     crate::overlay::USE_CONTEXT_MENU_DOC,
 ];
 
-/// The registered doc for an upstream component name.
+/// Rustryx extensions: components Astryx doesn't have, built in its style for the apps
+/// that use Rustryx (LAM ASM's color fields). Their props are named as Astryx would name
+/// them; `rustryx component <Name>` shows them, and `rustryx parity` fails if upstream
+/// ever ships a component of the same name.
+pub const EXTENSIONS: &[ComponentDoc] = &[crate::color_picker::COLOR_PICKER_DOC];
+
+/// The registered doc for an upstream component name, or a Rustryx extension's.
 pub fn find(name: &str) -> Option<&'static ComponentDoc> {
     REGISTRY
         .iter()
         .chain(SPEC_ONLY)
+        .chain(EXTENSIONS)
         .find(|doc| doc.name.eq_ignore_ascii_case(name))
 }

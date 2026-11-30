@@ -23,6 +23,14 @@ fn run() {
         ))
         .run(|cx: &mut App| {
             rustryx::init(cx);
+            // In the browser the address bar follows the page (`?page=..&section=..`, the
+            // rest of the query kept) and Back and Forward move between pages; natively the
+            // route is a plain value. The gallery keeps whatever path it is served at.
+            rustryx::primitives::route::init_router(
+                rustryx::primitives::route::RouteStyle::Path { base: "".into() },
+                rustryx::primitives::route::Route::default(),
+                cx,
+            );
             let themes = gallery::available_themes();
             // Every theme's fonts load up front so switching never reflows
             // through a fallback face.
@@ -143,12 +151,10 @@ fn env(name: &str) -> Option<String> {
         let search = web_sys::window()
             .and_then(|window| window.location().search().ok())
             .unwrap_or_default();
-        search
-            .trim_start_matches('?')
-            .split('&')
-            .filter_map(|pair| pair.split_once('='))
-            .find(|(k, _)| *k == key)
-            .map(|(_, v)| v.to_string())
+        // Decoded: `?page=Rich%20text` names the "Rich text" page.
+        rustryx::primitives::route::Route::parse(&search)
+            .query(&key)
+            .map(str::to_string)
     }
 }
 

@@ -1,0 +1,111 @@
+//! The LAM ASM-like example as an app: a window natively, the page's canvas in a browser.
+//! Natively it also runs headless (`lam-asm-example --snap shot.png --scene stats`,
+//! `--tree`, `--a11y`, `--script`; `--list-scenes`), as the gallery does.
+
+#![cfg_attr(target_family = "wasm", no_main)]
+
+use gpui::{App, Bounds, WindowBounds, WindowOptions, px, size};
+use rustryx_lam_asm_example::{LamAsm, assets, init};
+
+fn run() {
+    application().with_assets(assets()).run(|cx: &mut App| {
+        init(cx);
+        let bounds = Bounds::centered(None, size(px(1400.), px(900.)), cx);
+        cx.open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                ..Default::default()
+            },
+            |_, cx| LamAsm::view(cx),
+        )
+        .expect("failed to open the window");
+        cx.activate(true);
+    });
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn application() -> gpui::Application {
+    gpui_platform::application()
+}
+
+#[cfg(target_family = "wasm")]
+fn application() -> gpui::Application {
+    gpui_platform::application_with_web_backend(gpui_platform::WebBackendPreference::Auto)
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn main() {
+    if let Some(code) = headless::main() {
+        std::process::exit(code);
+    }
+    run();
+}
+
+#[cfg(target_family = "wasm")]
+#[wasm_bindgen::prelude::wasm_bindgen(start)]
+pub fn start() {
+    gpui_platform::web_init();
+    run();
+}
+
+#[cfg(not(target_family = "wasm"))]
+mod headless {
+    use anyhow::Result;
+    use gpui::{App, px, size};
+    use rustryx::headless::{Args, Headless, HeadlessApp};
+    use rustryx_lam_asm_example::{LamAsm, SCENES, assets, init, scene_route};
+
+    /// Runs headless when the command line asks for it: `Some(exit code)` then.
+    pub fn main() -> Option<i32> {
+        let args = match Args::from_env() {
+            Ok(args) => args,
+            Err(error) => {
+                eprintln!("lam-asm-example: {error:#}");
+                return Some(2);
+            }
+        };
+        if !args.is_headless() {
+            return None;
+        }
+        match rustryx::headless::run(&args, assets(), &mut Scenes) {
+            Ok(()) => Some(0),
+            Err(error) => {
+                eprintln!("lam-asm-example: {error:#}");
+                Some(1)
+            }
+        }
+    }
+
+    struct Scenes;
+
+    impl HeadlessApp for Scenes {
+        fn setup(&mut self, cx: &mut App, _args: &Args) -> Result<()> {
+            init(cx);
+            Ok(())
+        }
+
+        fn open(&mut self, headless: &mut Headless, window: (f32, f32), args: &Args) -> Result<()> {
+            let scene = args.scene.clone().unwrap_or_else(|| "home".into());
+            let Some(route) = scene_route(&scene) else {
+                anyhow::bail!(
+                    "no scene {scene:?}; --list-scenes lists them, or give a route (/mt-stats)"
+                );
+            };
+            headless.update(|cx| rustryx::primitives::route::navigate(route, cx));
+            headless.open(size(px(window.0), px(window.1)), args.scale, |_, cx| {
+                LamAsm::view(cx)
+            })
+        }
+
+        fn scenes(&self) -> Vec<String> {
+            SCENES
+                .iter()
+                .map(|(name, route)| format!("{name}  ({route})"))
+                .collect()
+        }
+
+        fn default_size(&self) -> (f32, f32) {
+            (1400.0, 900.0)
+        }
+    }
+}

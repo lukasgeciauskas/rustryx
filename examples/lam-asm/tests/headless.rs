@@ -1,0 +1,376 @@
+//! Headless snapshot tests of the LAM ASM-like example: every screen opens with no window
+//! on the platform's renderer, its accessibility tree names what LAM ASM's screen shows,
+//! the flows work through real input (clicks, keys, holds), and where this machine's
+//! renderer starts each screen is drawn to `target/headless/lam-asm/<scene>.png` (CI
+//! uploads `target/headless`).
+
+use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard};
+
+use gpui::{px, size};
+use rustryx::headless::Headless;
+use rustryx::primitives::route::{self, Route};
+use rustryx_lam_asm_example::{LamAsm, SCENES, assets, init, scene_route};
+
+/// Headless apps take turns: each makes its own GPU device and text system.
+static TURN: Mutex<()> = Mutex::new(());
+
+fn turn() -> MutexGuard<'static, ()> {
+    TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// The app at `scene`, 1400 by 900, settled.
+fn open(scene: &str) -> Headless {
+    let route = scene_route(scene).unwrap_or_else(|| panic!("no scene {scene}"));
+    let mut h = Headless::new(assets());
+    h.update(|cx| {
+        init(cx);
+        route::navigate(route, cx);
+    });
+    h.open(size(px(1400.), px(900.)), 1.0, |_, cx| LamAsm::view(cx))
+        .expect("the window opens");
+    h.advance(0.5, 30.);
+    h.settle(10);
+    h
+}
+
+fn route_of(h: &mut Headless) -> String {
+    h.update(|cx| route::route(cx).href())
+}
+
+/// Whether the tree or the painted text names `text`.
+fn shows(h: &mut Headless, text: &str) -> bool {
+    h.tree().find(text).is_some() || h.elements().find(text).is_some()
+}
+
+/// The center of the text field named `name` (not its label).
+fn input_at(h: &mut Headless, name: &str) -> (f32, f32) {
+    let tree = h.tree();
+    let node = tree
+        .nodes
+        .iter()
+        .find(|n| n.name.as_deref() == Some(name) && n.role.contains("Input"))
+        .unwrap_or_else(|| panic!("no field {name}"));
+    let c = node.bounds.center();
+    (f32::from(c.x), f32::from(c.y))
+}
+
+fn out_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/headless/lam-asm")
+}
+
+/// Draws the frame where the renderer starts: saved for review, and checked to be a drawn
+/// dark app (not empty, not one flat color).
+fn snapshot(h: &mut Headless, name: &str) {
+    if !h.can_draw() {
+        eprintln!("no renderer on this machine: {name} has no picture");
+        return;
+    }
+    let image = h.snapshot().expect("a picture");
+    assert_eq!(image.dimensions(), (1400, 900), "{name}");
+    let dir = out_dir();
+    std::fs::create_dir_all(&dir).ok();
+    image.save(dir.join(format!("{name}.png"))).expect("saved");
+    let pixels: Vec<[u8; 4]> = image.pixels().map(|p| p.0).collect();
+    let first = pixels[0];
+    let varied = pixels.iter().filter(|p| **p != first).count();
+    assert!(
+        varied > pixels.len() / 50,
+        "{name} drew something: {varied} varied pixels"
+    );
+    let dark = pixels
+        .iter()
+        .filter(|p| u32::from(p[0]) + u32::from(p[1]) + u32::from(p[2]) < 200)
+        .count();
+    assert!(dark > pixels.len() / 3, "{name} is the dark theme");
+}
+
+#[test]
+fn every_scene_opens_and_draws() {
+    let _turn = turn();
+    for (scene, _) in SCENES {
+        let mut h = open(scene);
+        assert!(shows(&mut h, "LAM ASM"), "{scene}: the sidebar's brand");
+        snapshot(&mut h, scene);
+    }
+}
+
+#[test]
+fn the_sidebar_lists_the_apps_and_routes_to_them() {
+    let _turn = turn();
+    let mut h = open("home");
+    for app in [
+        "Home",
+        "MT5 Account Stats",
+        "Accounts",
+        "Scheduler",
+        "AI Review",
+        "System Console",
+        "Settings",
+        "Economic Calendar",
+    ] {
+        assert!(h.tree().find(app).is_some(), "the sidebar lists {app}");
+    }
+    h.click("MT5 Account Stats").unwrap();
+    h.settle(5);
+    assert_eq!(route_of(&mut h), "/mt-stats");
+    h.click("System Console").unwrap();
+    h.settle(5);
+    assert_eq!(route_of(&mut h), "/console");
+    // Alt+Left goes back, as the browser's Back does on the web.
+    h.keys("alt-left");
+    h.settle(5);
+    assert_eq!(route_of(&mut h), "/mt-stats");
+}
+
+#[test]
+fn the_fleet_sorts_and_opens_an_account() {
+    let _turn = turn();
+    let mut h = open("stats");
+    assert!(shows(&mut h, "Daily P/L"), "the P/L tiles");
+    assert!(shows(&mut h, "Vantage-Live"), "the accounts table");
+    h.click("IC-Live").unwrap();
+    h.settle(5);
+    assert_eq!(route_of(&mut h), "/mt-stats/IC-Live");
+    assert!(shows(&mut h, "Balance and equity"), "the account's chart");
+    snapshot(&mut h, "flow-live-account");
+}
+
+#[test]
+fn an_account_has_its_charts_trades_and_profit_calendar() {
+    let _turn = turn();
+    let mut h = open("account");
+    assert!(shows(&mut h, "Balance and equity"));
+    assert!(shows(&mut h, "Daily P/L, last 30 days"));
+    h.click("Trades").unwrap();
+    h.settle(5);
+    assert_eq!(route_of(&mut h), "/mt-stats/FTMO-01/trades");
+    assert!(shows(&mut h, "EURUSD · H1"), "the candlestick chart");
+    h.click("Profit calendar").unwrap();
+    h.settle(5);
+    assert!(
+        h.tree().find("Profit calendar, November 2026").is_some(),
+        "the month heatmap"
+    );
+    assert!(h.tree().nodes.iter().any(|n| {
+        n.name
+            .as_deref()
+            .is_some_and(|name| name.starts_with("November 3: "))
+    }));
+}
+
+#[test]
+fn the_palette_and_the_shortcuts_move_around() {
+    let _turn = turn();
+    let mut h = open("home");
+    h.keys("/");
+    h.advance(0.5, 30.);
+    h.settle(5);
+    h.type_text("schedul");
+    h.advance(0.5, 30.);
+    h.settle(5);
+    // Nothing is highlighted at first (the palette's FR7): Down picks the first result.
+    h.keys("down");
+    h.settle(5);
+    h.keys("enter");
+    h.advance(0.5, 30.);
+    h.settle(5);
+    assert_eq!(
+        route_of(&mut h),
+        "/scheduler",
+        "the palette went to the Scheduler"
+    );
+    h.keys("g s");
+    h.settle(5);
+    assert_eq!(
+        route_of(&mut h),
+        "/mt-stats",
+        "g then s opens Account Stats"
+    );
+    h.keys("?");
+    h.settle(5);
+    assert!(
+        h.tree().find("Keyboard shortcuts").is_some(),
+        "? lists the shortcuts"
+    );
+    snapshot(&mut h, "flow-shortcuts");
+}
+
+#[test]
+fn the_scheduler_edits_a_draft_behind_a_save_bar() {
+    let _turn = turn();
+    let mut h = open("scheduler");
+    assert!(shows(&mut h, "This week"), "the week grid");
+    assert!(!shows(&mut h, "1 unsaved change"));
+    h.click("window-0-day-sat").unwrap();
+    h.settle(5);
+    assert!(shows(&mut h, "1 unsaved change"), "a day chip made a draft");
+    h.click("Save").unwrap();
+    h.advance(0.5, 30.);
+    h.settle(5);
+    assert!(
+        h.tree().find("Yes, save schedule").is_some(),
+        "saving asks first (T2)"
+    );
+    h.click("Yes, save schedule").unwrap();
+    h.advance(0.5, 30.);
+    h.settle(5);
+    assert!(!shows(&mut h, "1 unsaved change"), "saved");
+}
+
+#[test]
+fn the_console_filters_and_clears_with_undo() {
+    let _turn = turn();
+    let mut h = open("console");
+    assert!(shows(&mut h, "42 lines · newest at the bottom"));
+    h.click("Errors only").unwrap();
+    h.settle(5);
+    assert!(
+        !shows(&mut h, "42 lines · newest at the bottom"),
+        "errors only"
+    );
+    h.click("Errors only").unwrap();
+    h.click("Clear the view").unwrap();
+    h.settle(5);
+    assert!(shows(&mut h, "0 lines · newest at the bottom"));
+    h.click("Undo").unwrap();
+    h.settle(5);
+    assert!(
+        shows(&mut h, "42 lines · newest at the bottom"),
+        "Undo restored the view"
+    );
+}
+
+#[test]
+fn customize_picks_colors_and_saves_them() {
+    let _turn = turn();
+    let mut h = open("customize");
+    h.click("Accent color, #00a0d0").unwrap();
+    h.advance(0.5, 30.);
+    h.settle(5);
+    assert!(
+        h.tree().find("Saturation and brightness").is_some(),
+        "the picker's area"
+    );
+    assert!(h.tree().find("Hue").is_some(), "the hue slider");
+    snapshot(&mut h, "flow-color-picker");
+    // The area's thumb has focus; Down darkens the color, and the draft follows.
+    h.keys("shift-down");
+    h.settle(5);
+    h.keys("escape");
+    h.settle(5);
+    assert!(shows(&mut h, "1 unsaved change"));
+    h.click("Save").unwrap();
+    h.advance(0.5, 30.);
+    h.settle(5);
+    assert!(shows(&mut h, "Settings saved."), "{:?}", route_of(&mut h));
+}
+
+#[test]
+fn the_safety_tiers_undo_confirm_hold_and_type() {
+    let _turn = turn();
+    let mut h = open("accounts");
+    // T1: at once, with Undo.
+    h.click("Unlink EA id 4471").unwrap();
+    h.settle(5);
+    assert!(h.tree().find("Unlink EA id 4471").is_none());
+    h.click("Undo").unwrap();
+    h.settle(5);
+    assert!(
+        h.tree().find("Unlink EA id 4471").is_some(),
+        "Undo put it back"
+    );
+    // T2: a dialog naming the account.
+    h.click("Algo Trading").unwrap();
+    h.advance(0.5, 30.);
+    h.settle(5);
+    assert!(h.tree().find("Yes, turn algo off").is_some());
+    snapshot(&mut h, "flow-confirm");
+    h.click("Yes, turn algo off").unwrap();
+    h.advance(0.5, 30.);
+    h.settle(5);
+    assert!(shows(&mut h, "Algo Trading is off on FTMO-01."));
+    // T3: held for 1.5 s; letting go early does nothing.
+    h.click("Close all trades").unwrap();
+    h.advance(0.5, 30.);
+    h.settle(5);
+    h.mouse_down("Hold to close all trades", gpui::MouseButton::Left, 1)
+        .unwrap();
+    h.advance(0.6, 30.);
+    h.mouse_up("Hold to close all trades", gpui::MouseButton::Left, 1)
+        .unwrap();
+    h.settle(5);
+    assert!(
+        !shows(&mut h, "Every trade on this account was closed."),
+        "an early release does nothing"
+    );
+    h.mouse_down("Hold to close all trades", gpui::MouseButton::Left, 1)
+        .unwrap();
+    h.advance(1.7, 30.);
+    h.mouse_up("Hold to close all trades", gpui::MouseButton::Left, 1)
+        .unwrap_or(());
+    h.settle(5);
+    h.advance(0.5, 30.);
+    h.settle(5);
+    assert!(
+        shows(&mut h, "Every trade on this account was closed."),
+        "the hold confirmed"
+    );
+    // A typed confirmation: the password, then the hold.
+    h.click("Delete account").unwrap();
+    h.advance(0.5, 30.);
+    h.settle(5);
+    let field = input_at(&mut h, "Account password");
+    h.click(field).unwrap();
+    h.type_text("wrong");
+    h.mouse_down("Hold to delete account", gpui::MouseButton::Left, 1)
+        .unwrap();
+    h.advance(1.7, 30.);
+    h.mouse_up("Hold to delete account", gpui::MouseButton::Left, 1)
+        .unwrap();
+    h.settle(5);
+    assert!(shows(
+        &mut h,
+        "That isn't the account's password. Nothing was done."
+    ));
+    // The error under the field grew the dialog, which stays centered: find the field again.
+    let field = input_at(&mut h, "Account password");
+    h.click(field).unwrap();
+    h.keys("secondary-a");
+    h.type_text("lam-asm");
+    h.settle(5);
+    assert!(
+        !shows(
+            &mut h,
+            "That isn't the account's password. Nothing was done."
+        ),
+        "typing cleared the error"
+    );
+    // The hold's success closes the dialog: release where it was.
+    let hold = h.locate("Hold to delete account").unwrap();
+    h.mouse_down(hold, gpui::MouseButton::Left, 1).unwrap();
+    h.advance(1.7, 30.);
+    h.mouse_up(hold, gpui::MouseButton::Left, 1).unwrap();
+    h.settle(5);
+    h.advance(0.5, 30.);
+    h.settle(5);
+    assert!(shows(&mut h, "This account was deleted."));
+}
+
+#[test]
+fn ai_review_renders_markdown_and_offers_its_export() {
+    let _turn = turn();
+    let mut h = open("review");
+    assert!(shows(&mut h, "What worked"), "the Markdown's headings");
+    assert!(
+        shows(&mut h, "Pause XAUUSD from 13:15 to 14:00"),
+        "its table"
+    );
+    assert!(h.tree().find("Export Markdown").is_some());
+    // Natively the export asks where through the save dialog, which a headless run leaves
+    // unanswered; the button only has to start it.
+    h.click("Export Markdown").unwrap();
+    h.settle(5);
+    let route = route_of(&mut h);
+    assert_eq!(route, Route::new("ai-review").href());
+}

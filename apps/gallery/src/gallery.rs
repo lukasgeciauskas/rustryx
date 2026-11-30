@@ -5,10 +5,11 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Context, ElementId, Hsla, ScrollHandle, SharedString, Window, div, point,
-    prelude::*, px,
+    AnyElement, App, Context, ElementId, Hsla, ScrollHandle, SharedString, Subscription, Window,
+    div, point, prelude::*, px,
 };
 use rustryx::prelude::*;
+use rustryx::primitives::route::{self, Router};
 use rustryx::primitives::system::{self, ContrastPreference, SystemColors};
 use rustryx::theme::{self, ResolvedTheme, Theme};
 
@@ -93,6 +94,8 @@ pub struct Gallery {
     scroll: ScrollHandle,
     restore_scroll: Option<f32>,
     saved: Option<DevState>,
+    /// Follows the router: in the browser Back and Forward move between pages.
+    route_watch: Option<Subscription>,
 }
 
 impl Gallery {
@@ -131,6 +134,52 @@ impl Gallery {
             scroll: ScrollHandle::new(),
             restore_scroll: (scroll_y > 0.0).then_some(scroll_y),
             saved: None,
+            route_watch: None,
+        }
+    }
+
+    /// The page and section a route's `page` and `section` name, if it names a page.
+    fn named_by(route: &route::Route) -> Option<(Page, usize)> {
+        let wanted = route.query("page")?;
+        let page = Page::ALL
+            .iter()
+            .copied()
+            .find(|p| p.title().eq_ignore_ascii_case(wanted))?;
+        let section = route
+            .query("section")
+            .and_then(|name| {
+                page.sections()
+                    .iter()
+                    .position(|(title, _)| title.eq_ignore_ascii_case(name))
+                    .or_else(|| name.parse().ok().filter(|&i| i < page.sections().len()))
+            })
+            .unwrap_or(0);
+        Some((page, section))
+    }
+
+    /// Records the shown page and section in the route: in the browser the address bar
+    /// shows `?page=..&section=..` and Back returns to the page before.
+    fn push_route(&self, cx: &mut App) {
+        let mut next = route::route(cx)
+            .with_query("page", self.page.title())
+            .without_query("scroll");
+        next = match self.page.sections().get(self.section) {
+            Some((title, _)) if self.section > 0 => next.with_query("section", *title),
+            _ => next.without_query("section"),
+        };
+        route::navigate(next, cx);
+    }
+
+    /// Moves to the page the route names after Back or Forward.
+    fn follow_route(&mut self, cx: &mut Context<Self>) {
+        let Some((page, section)) = Self::named_by(&route::route(cx)) else {
+            return;
+        };
+        if (page, section) != (self.page, self.section) {
+            self.page = page;
+            self.section = section;
+            self.scroll.set_offset(point(px(0.), px(0.)));
+            cx.notify();
         }
     }
 
@@ -194,6 +243,9 @@ impl Gallery {
 
 impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.route_watch.is_none() {
+            self.route_watch = Some(cx.observe_global::<Router>(|this, cx| this.follow_route(cx)));
+        }
         let resolved = theme::current(window, cx);
         let t = resolved.tokens();
         let (active, mode) = theme::active(cx);
@@ -335,6 +387,7 @@ impl Render for Gallery {
                             this.page = page;
                             this.section = 0;
                             this.scroll.set_offset(point(px(0.), px(0.)));
+                            this.push_route(cx);
                         }
                         cx.notify();
                     }))
@@ -367,6 +420,7 @@ impl Render for Gallery {
                                 move |this, _, _, cx| {
                                     this.section = i;
                                     this.scroll.set_offset(point(px(0.), px(0.)));
+                                    this.push_route(cx);
                                     cx.notify();
                                 },
                             ))

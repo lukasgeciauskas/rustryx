@@ -26,6 +26,8 @@ pub mod modality;
 pub mod motion;
 pub mod platform;
 pub mod props;
+pub mod route;
+pub mod save_file;
 pub mod scroll_area;
 pub mod size;
 pub mod spell;

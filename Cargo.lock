@@ -5686,6 +5686,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustryx-lam-asm-example"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "gpui",
+ "gpui_platform",
+ "rustryx",
+ "wasm-bindgen",
+ "web-time",
+]
+
+[[package]]
 name = "rustryx-markdown"
 version = "0.1.0"
 dependencies = [

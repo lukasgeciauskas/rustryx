@@ -157,7 +157,15 @@ impl Page {
             Page::Buttons => rustryx::components::button::examples::examples(window, cx),
             Page::Links => rustryx::components::link::examples::examples(window, cx),
             Page::Choices => rustryx::components::choice::examples::examples(window, cx),
-            Page::Inputs => rustryx::components::input::examples::examples(window, cx),
+            Page::Inputs => gpui::div()
+                .flex()
+                .flex_col()
+                .gap(gpui::px(48.))
+                .child(rustryx::components::input::examples::examples(window, cx))
+                .child(rustryx::components::color_picker::examples::examples(
+                    window, cx,
+                ))
+                .into_any_element(),
             Page::Overlays => rustryx::components::overlay::examples::examples(window, cx),
             Page::Navigation => rustryx::components::segmented::examples::examples(window, cx),
             Page::Wayfinding => rustryx::components::pagination::examples::examples(window, cx),

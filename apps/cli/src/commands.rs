@@ -69,8 +69,35 @@ pub fn component_list(all: bool) -> Result {
         total += names.len();
         println!("{group}: {}", names.join(", "));
     }
+    let extensions: Vec<&str> = doc::EXTENSIONS.iter().map(|d| d.name).collect();
+    if !extensions.is_empty() {
+        println!(
+            "Rustryx extensions (no upstream): {}",
+            extensions.join(", ")
+        );
+    }
     println!("\n{total} listed; * = ported. `rustryx component <Name>` for details.");
     Ok(())
+}
+
+/// A Rustryx extension's page: no upstream doc, so its props come from its own mapping.
+fn extension(rust: &ComponentDoc, dense: bool) {
+    println!(
+        "{} · Rustryx extension (Astryx has none) · {}",
+        rust.name, rust.rust_type
+    );
+    println!("\nProps ({}):", rust.props.len());
+    for mapping in rust.props {
+        println!("  {} → {}", mapping.prop, rust_api(&mapping.rust));
+    }
+    println!(
+        "\nRust example ({}):\n{}",
+        rust.rust_type,
+        rust.example.trim_end()
+    );
+    if !dense {
+        println!("\nNo upstream source: built in Astryx's conventions (rustryx docs porting).");
+    }
 }
 
 fn text(value: &Value) -> &str {
@@ -98,6 +125,14 @@ fn rust_api(api: &RustApi) -> String {
 
 pub fn component(name: &str, dense: bool, package: Option<&str>) -> Result {
     let found = manifest::find(name, package);
+    if found.is_empty()
+        && let Some(rust) = doc::EXTENSIONS
+            .iter()
+            .find(|d| d.name.eq_ignore_ascii_case(name))
+    {
+        extension(rust, dense);
+        return Ok(());
+    }
     let Some(entry) = found.first() else {
         let close: Vec<&str> = manifest::entries()
             .iter()
@@ -377,6 +412,14 @@ pub fn registry_problems() -> Vec<String> {
             ));
         }
     }
+    for rust in doc::EXTENSIONS {
+        if !manifest::find(rust.name, None).is_empty() {
+            problems.push(format!(
+                "{} is a Rustryx extension, but upstream has one now: port upstream's",
+                rust.name
+            ));
+        }
+    }
     problems
 }
 
@@ -432,6 +475,13 @@ mod tests {
     #[test]
     fn registry_matches_upstream() {
         assert_eq!(registry_problems(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn extensions_print_without_an_upstream_doc() {
+        assert!(manifest::find("ColorPicker", None).is_empty());
+        assert!(doc::find("colorpicker").is_some());
+        assert_eq!(component("ColorPicker", true, None), Ok(()));
     }
 
     #[test]

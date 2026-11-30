@@ -5,6 +5,20 @@
 //! any key, with its catalogs or overrides.
 
 const ENGLISH: &[(&str, &str)] = &[
+    ("@astryx.colorPicker.area", "Saturation and brightness"),
+    (
+        "@astryx.colorPicker.areaValue",
+        "Saturation {saturation}, brightness {brightness}",
+    ),
+    ("@astryx.colorPicker.hex", "Hex color"),
+    (
+        "@astryx.colorPicker.hexInvalid",
+        "Enter a color as # and six hex digits, such as #3b82f6",
+    ),
+    ("@astryx.colorPicker.hue", "Hue"),
+    ("@astryx.colorPicker.hueValue", "{degrees} degrees"),
+    ("@astryx.colorPicker.swatches", "Preset colors"),
+    ("@astryx.colorPicker.trigger", "{label}, {value}"),
     ("@astryx.list.reorderMoveLeft", "Move left"),
     ("@astryx.list.reorderMoveRight", "Move right"),
     ("@astryx.list.reorderNotMoved", "Can't move {label}"),

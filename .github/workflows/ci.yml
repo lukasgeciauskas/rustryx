@@ -75,6 +75,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build the gallery for the browser
         run: cargo build -p rustryx-gallery --target wasm32-unknown-unknown
+      # The LAM ASM-like example (M25), as LAM ASM's hosted web app builds; natively it
+      # builds, lints and runs its headless snapshot tests in the jobs above (`--workspace`),
+      # whose pictures land in target/headless/lam-asm and upload with the gallery's.
+      - name: Build the LAM ASM example for the browser
+        run: cargo build -p rustryx-lam-asm-example --target wasm32-unknown-unknown
 
   # macOS: the same checks, then the platform's own proof. The gallery and the
   # GPUI fork's astryx_* examples run and are captured (tools/ci-macos.sh), and

@@ -85,6 +85,21 @@
 
 ## Components
 
+- **A press on a field's label doesn't focus its control (found in M25).** In a browser a
+  press on a `<label>` focuses (or toggles) the control it labels; a FieldLabel here
+  presses nothing, so a TextInput, NumberInput or the like is focused by a press on its
+  box or by Tab only. Headless runs feel it too: `click("Field name")` finds the label
+  first (it carries the field's name, ahead of the control in the tree) and leaves focus
+  where it was; tests click the node whose role is the input's
+  (`examples/lam-asm/tests/headless.rs`, `input_at`).
+
+- **A `Layout` of `LayoutHeight::Fill` in a fill-height AppShell grows with its content
+  (found in M25).** AppShell's main is the page's scroller, and its children sit in a
+  column of automatic height, so a nested Layout's `h_full` resolves to its content's
+  height: its LayoutContent never scrolls on its own and a LayoutFooter scrolls away with
+  the page instead of staying at the bottom, where upstream's `height: 100%` fills main's
+  box. The LAM ASM example floats its save bar over the window instead.
+
 - **Table: what GPUI's layout and AccessKit change.** An unknown row total (ARIA's `aria-rowcount=-1`, while more rows may load) has no
   AccessKit form, so no count is exposed then. A composed table's columns fit their
   content as a grid's `auto` tracks, which share leftover width equally rather than by
@@ -659,6 +674,8 @@
     lists the box it was laid out in), its colors are an element's own (a parent's
     `opacity` shows in `opacity`, not in `fill`), and `canvas` elements list only their
     box. Reading it draws the frame again on the same clock.
+  - A text field's text is drawn by its editor element, so `--tree` lists the field's box
+    but not its text; `--a11y` gives the text as the field's value (found in M25).
   - Keycaps (`--keys`) show `⌘` for GPUI's `cmd` (the Windows key off macOS); scripts'
     `"cmd": true` is `secondary` (Control off macOS) and shows `⌃`. Redrawing every frame
     while caps move roughly doubles a run's CPU per frame.

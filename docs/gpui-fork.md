@@ -83,6 +83,9 @@ Each patch lands before the components that need it.
 | R41 | Text content (**landed**, `2d9e49c`) | Each frame records the text each text element paints (its whole text, before wrapping or truncation) under the elements it paints inside. `Window::text_content(&GlobalElementId)`, `Window::text_content_by_aria_id(name)` and `FocusHandle::text_content(window)` read an element's text from the last frame as `innerText` joins it; `Window::record_text_content` reports text an element paints itself. In the accessibility tree a node with no label whose role takes its name from its contents (WAI-ARIA's list: button, link, heading, cell, row, tab, option, menu item, tree item, tooltip and others) is named by that text, a node labelled or described by others (R31) takes their text, a `Label` with no value takes its text as its value, and each text element painted where no node holds its text becomes a `Label` text node, in paint order. `aria_hidden(bool)` keeps a subtree out of all of it except `text_content`. A label, value or description set explicitly never changes | TableSelectionToolbar's count label, Selector's and MultiSelector's empty texts, LineClamp's tooltip, DialogHeroHeader's, CommentPin's and TabBar's names from element children, TreeList's and List's headers, the chat log and LogStream announcing text, static text for screen readers (M21) |
 | R42 | CSS scroll snap (**landed**, `9cae299`, one commit with R43) | `snap_x()`, `snap_y()` or `snap_both()` with `snap_mandatory()` or `snap_proximity()` on a scroller (`scroll-snap-type`); `snap_start()`, `snap_center()`, `snap_end()` or `snap_align(block, inline)` on any descendant (`scroll-snap-align`, its nearest scroller the container); `snap_always()` (`scroll-snap-stop`); `scroll_padding*` and `scroll_margin`. Chromium's snap selection (`cc/input/scroll_snap_data.cc`, `snap_selection_strategy.cc`) ported step for step. It snaps when a trackpad or touch gesture ends (R37's pause; a finger still down holds it), when a scrollbar drag ends, on a wheel's notch (the next snap position), on keys (`ScrollHandle::scroll_by_keyboard`), on scripts (`set_offset`, `scroll_to_offset`, `scroll_by`, `scroll_to_item*`) and after a resize or a content change (back to the same areas); momentum aims at the snap position it predicts (`SnapFlingController`); proximity snaps within a third of the snapport | Carousel (M9, KNOWN_ISSUES' "Carousel snapping settles after the gesture"), DateInput's Wheel and MonthScroller pager (M8), TouchDateField and TouchDateTimeField |
 | R43 | Smooth scrolling (**landed**, `9cae299`, one commit with R42) | `ScrollBehavior` (`Auto`, `Instant`, `Smooth`) on `ScrollHandle::scroll_to_offset`, `scroll_by`, `scroll_to_item_with`, `scroll_to_top_of_item_with`, `ScrollAnchor::scroll_to_with` and `UniformListScrollHandle::scroll_to_item_with`/`scroll_to_item_strict_with`; `scroll_smooth()` is CSS `scroll-behavior: smooth` for `Auto`. Desktop Chromium's programmatic curve, `cubic-bezier(0.4, 0, 0, 1)` for `sqrt(distance) / 60` s (at most 1.5 s), starting on the next frame; a user's wheel, trackpad, touch or thumb press stops it; reduced motion makes it instant. `is_scroll_animating`, `target_offset`, `stop_scroll_animation` | TabList's arrows (KNOWN_ISSUES' motion entry), Carousel's buttons, Outline's scroll spy, TabBar's panels, Tour, the keyboard target's scroll into view |
+| R44 | Screen readers on the web (**landed**, `66deab3`, one commit with R44-R46) | gpui_web mirrors GPUI's AccessKit tree into a hidden DOM subtree laid over the canvas (`#gpui-a11y`): an element per node with its ARIA role, name, description, states (expanded, selected, checked or pressed, disabled, current, invalid, required, read-only, busy, modal, popup, sort, level, set and table places), value (`aria-valuenow` and its range, a field's text, never a password's), relations (`aria-controls`, `-labelledby`, `-describedby`, `-activedescendant`, `-owns`, `-errormessage`), live region (`aria-live`, `aria-atomic`) and text, at the node's bounds, rewritten only where a node changed. The browser's focus follows GPUI's: the mirrored element of the focused node (the container of an active descendant keeps it, pointing with `aria-activedescendant`), or, in a text field, the IME textarea described as that field and placed over it. A screen reader's focus and clicks come back as AccessKit's `Focus` and `Click`; keys pressed on a mirrored element reach GPUI as from the textarea. GPUI now builds its tree on the web, and the focused node names its active descendant | LAM ASM's hosted web app (its DESIGN.md requires WCAG 2.2 AA; M25 stage 3) |
+| R45 | Password autofill on the web (**landed**, `66deab3`, one commit with R44-R46) | `CredentialField` (`CredentialPurpose`: `Username`, `EmailUsername`, `Email`, `CurrentPassword`, `NewPassword`, `OneTimeCode`), reported each frame with `Window::paint_credential_field`: on the web a real `<input>` with `type`, `autocomplete` and `name` in a `<form>` per form name, transparent over the GPUI field, so browsers and password managers fill it, offer to save it and generate passwords. The GPUI field stays the editor: keys typed in the input reach its text input, its text and selection are written to the input, and what the input changes on its own (autofill, a paste, a soft keyboard, an IME) comes back through `on_input`; focus goes both ways; a form leaves the page with its last field. Natively it does nothing | LAM ASM's sign-in, sign-up and password change (M25 stage 3) |
+| R46 | A DOM element at an element's bounds (**landed**, `66deab3`, one commit with R44-R46) | `dom_host(name)`, a styled box without children: on the web the DOM element registered with `gpui_web::dom_host::register(name, element)` shows at its bounds, moved and clipped with it, cut away (`clip-path`) wherever the frame paints over it after it (a popover, a dialog's backdrop), hidden but kept in the page while the box isn't painted; focus both ways (`track_focus`), Tab and Shift-Tab in it to GPUI, the wheel over it to GPUI's scrollers, and in the accessibility tree under the box's node (`aria-owns`). `Window::supports_dom_overlays` says where it works; elsewhere the box draws only its style | Cloudflare Turnstile on LAM ASM's sign-in, the browser's colour picker (M25 stage 3) |
 
 ### How each patch works
 
@@ -743,7 +746,7 @@ Each patch lands before the components that need it.
     of a combobox outside, and an `Increment` listener, each on reusing frames),
     `window::a11y::tests::a_replayed_range_rebuilds_its_nodes_under_the_current_node` (a range
     replayed under another parent, twice: the nodes as built, focus by handle, bounds).
-- **R42 (scroll snap) and R43 (smooth scrolling), as built (M20; built, uncommitted):**
+- **R42 (scroll snap) and R43 (smooth scrolling), as built (M20; `9cae299`):**
   - Style (`style.rs`, `styled.rs`): `scroll_snap_axis` (`ScrollSnapAxis::{None, X, Y,
     Both}`), `scroll_snap_strictness` (`Proximity` by default, `Mandatory`),
     `scroll_snap_align` (`ScrollSnapAlign { block, inline }` of `SnapAlign::{None, Start,
@@ -846,3 +849,126 @@ Each patch lands before the components that need it.
     `user_input_interrupts_a_smooth_scroll`,
     `instant_scrolls_and_reduced_motion_do_not_animate`, `scrolling_to_an_item_can_be_smooth`,
     `an_anchor_scrolls_into_view_smoothly`, `a_uniform_list_scrolls_to_an_item_smoothly`.
+- **R44 to R46, as built (M25 stage 3; `66deab3`):**
+  - GPUI (`crates/gpui`):
+    - The accessibility adapter is set up on the web too: `Window::new` no longer skips it
+      there (its channels use `try_send`, which the web has; they are unbounded, so it fails
+      only when closed, as `send_blocking` did). The web adapter activates at once (a page
+      can't tell whether a screen reader runs), so every frame builds the tree;
+      `Application::new_inaccessible` still leaves it out.
+    - `A11yNodeBuilder::finalize` sets the focused node's `active_descendant` when an active
+      descendant takes the tree's focus (R13's and `aria_active_descendant`'s), as
+      `aria-activedescendant` names it: an adapter that keeps the platform's focus on the
+      element taking the keys finds both. AccessKit's consumers read it the same way, with
+      the tree's focus still on the descendant.
+    - `window/dom_overlay.rs`: `Window::paint_credential_field(bounds, CredentialField)` and
+      `Window::paint_dom_host(bounds, name, focus, a11y_node)` record a `DomOverlay` in the
+      frame (with the scene's length then; cached views replay theirs with the scene's new
+      offset). After painting, the window works out what covers each one: every primitive
+      painted after it (`Scene::primitives_from`), clipped, except a transparent quad
+      without a border or a transparent shadow (`Primitive::covering_bounds`), merged into
+      at most 16 rectangles. The list goes to `PlatformWindow::update_dom_overlays` only when
+      it changed; `DomOverlayEvent::Focus` focuses the element's handle and
+      `DomOverlayEvent::Input` runs the field's `on_input`. A credential field's
+      `a11y_node` is the node tracking its focus handle. Platforms without overlays
+      (`supports_dom_overlays`, false by default) record nothing.
+    - `elements/dom_host.rs`: `dom_host(name)` wraps a `Stateful<Div>` named `name` (styles,
+      focus, ARIA) with a generic-container node unless it is given a role, and reports
+      itself after its own background, so only what paints later covers it.
+    - The test platform records overlays (`VisualTestContext::dom_overlays`,
+      `dom_overlay_updates`, `simulate_dom_overlay_event`).
+  - The web (`crates/gpui_web`, which now depends on `accesskit`, a workspace dependency
+    already in the lockfile):
+    - `a11y_map.rs` (no DOM, tested natively): AccessKit role to ARIA role (Chromium's map in
+      reverse: `Splitter` is `separator`, `SearchInput` `searchbox`, `NumberInput`
+      `spinbutton`, the DPUB and graphics roles, a `Section` a region only when named; text
+      runs and R41's label text nodes are `span`s holding their text; `GenericContainer`,
+      `Pane` and the layout table roles are plain `div`s), states, values (`aria-valuenow`
+      and its range on range roles, a field's value as its text, a password as bullets),
+      AccessKit's 0-based row and column indices as ARIA's 1-based ones, relations as the
+      mirrored elements' ids (`gpui-a11y-<node id>`), `tabindex="-1"` on nodes with the
+      `Focus` action, places in CSS pixels relative to the parent's element.
+    - `a11y.rs`: AccessKit's update semantics (a node in an update replaces its id's; what
+      the root no longer reaches goes), then a walk from the root that rewrites a node's
+      attributes, text and place only when the node, its parent's place or its owned
+      elements changed, and moves elements only when their order changed. A node without
+      bounds sits at its parent's origin. Its root (`#gpui-a11y`, at the canvas's client
+      rectangle, `overflow: clip`, `pointer-events: none`, transparent text) takes no
+      pointer events, so mouse input still reaches the canvas, while assistive technology
+      sees every element where the canvas draws it. `focusin` on a mirrored element sends
+      `Focus`, `click` (a double tap, Enter in browse mode) sends `Click`.
+    - Focus (`WebWindowInner::sync_focus`, after each update and focus change, in a
+      microtask): a DOM host GPUI focused; else a credential field's input; else, in a text
+      field (GPUI's text input state or a text-field role), the IME textarea, given the
+      field's ARIA (`a11y_map::field_attributes`) and, without a touchscreen, placed over the
+      field; else the mirrored element of the focused node; else the textarea. It never
+      takes the focus from elsewhere in the page. A press on the canvas leaves the focus on a
+      mirrored element or credential input for the sync to move; the keyboard-hiding
+      refocus on touchscreens leaves it there too. Keys pressed on the mirror reach GPUI
+      through the textarea's `keydown` and `keyup` code (`KeySource::Mirror`).
+    - `dom_overlays.rs` and `overlay_map.rs`: the layer `#gpui-overlays` (over the mirror,
+      `pointer-events: none` but for its elements). Each overlay's visible part is its clip
+      minus what covers it, as rectangles that don't overlap, written as
+      `clip-path: path(...)` (none when whole; `visibility: hidden` when nothing shows).
+      Credential inputs carry `data-gpui-credential`, `tabindex="-1"` (GPUI orders the
+      focus) and the purpose's `type`, `autocomplete`, `name` and `inputmode`; a style sheet
+      makes their text, caret, selection, placeholder and Edge's reveal button transparent
+      and holds an autofilled field's forced background off with a transition that never
+      ends. Keys typed in one reach GPUI (`KeySource::Overlay`): GPUI's bindings first, then
+      the character into GPUI's text input with the input's own default prevented; a field
+      without a text input of its own, a touchscreen's soft keyboard and a field GPUI hasn't
+      yet drawn focused (typed into at once after a click) type into the input. On a
+      touchscreen the textarea's keyboard isn't summoned for a credential field, whose input
+      has its own up. The `input` event, `selectionchange` and a paste into an unfocused field report
+      the input's whole value and selection (UTF-16; an email input has no selection) as
+      `DomOverlayEvent::Input`; a paste into the focused field goes to its text input.
+      Writes from GPUI set the value and, while focused, the selection only when they
+      differ, so neither side echoes the other. Forms never navigate (`submit` is
+      prevented); a form is removed with its last field, which is how a single-page app's
+      sign-in tells password managers it was submitted. A field named by its node takes the
+      node's name, description and states, and its node in the mirror owns the input
+      (`aria-owns`) instead of repeating it.
+    - DOM hosts: a wrapper per name (`data-gpui-host`) holding the registered element,
+      appended once (moving an iframe reloads it, so register it before it loads);
+      `dom_host::unregister` takes it out. Tab and Shift-Tab pressed in it go to GPUI
+      (others stay with the element), `focusin` focuses the box's handle, the wheel over it
+      scrolls GPUI's scrollers unless the element took it, and its box's mirrored node owns
+      it.
+  - Limits:
+    - A browser can't say whether a screen reader runs, so the tree is built and mirrored
+      every frame; an animation rebuilds and compares it each frame (only changed nodes are
+      written). Measured on the gallery (a debug build against the local fork in a scratch
+      copy of this workspace, `tools/browser-check.mjs`, SwiftShader): all 31 pages load
+      with no panic or exception; pages at rest draw at 5 ms either way; animated pages cost
+      about 0 to 15 % more than with `Application::new_inaccessible` (mean frame interval:
+      Buttons 35.9 against 33.3 ms, Content 95 against 84, Charts 37 against 32, Templates
+      15.3 against 13.5, Effects and Chat the same within noise).
+    - Transforms (R1) and offscreen layers' rotation don't move overlays or mirrored
+      elements; bounds are layout bounds.
+    - On touchscreens the textarea stays in its corner while a text field has the focus (a
+      software keyboard would push the page about to reveal it there), so a screen reader's
+      cursor for that field is the textarea's, not over the field; the field's mirrored
+      element is where touch exploration finds it.
+    - Pointer moves over a DOM host or a credential input are the element's: GPUI sees the
+      pointer leave (hover ends). A password manager's save prompt relies on the form
+      leaving the page or a navigation, as for any single-page app; no `PasswordCredential`
+      is stored.
+  - Tests: `a11y::tests::the_focused_node_names_its_active_descendant`;
+    `dom_overlay::tests` (purposes to HTML, merging covers, ids);
+    `dom_overlay_tests` (`a_credential_field_reaches_the_platform`,
+    `autofill_and_focus_reach_the_field`, `overlays_are_given_only_when_they_change`,
+    `a_dom_host_is_clipped_and_covered`); gpui_web natively: `a11y_map::tests` (every role
+    to a valid ARIA role or none, names, states and relations, values and ranges, text and
+    live regions, owned elements and stand-ins, attribute changes, rects and ids, the focus
+    owner of an active descendant) and `overlay_map::tests` (clips and covers, the style
+    sheet, credential inputs). In headless Chrome, `crates/gpui_web/examples/browser_check`
+    (its own workspace, the fork's lockfile with wasm-bindgen at 0.2.130 for the CLI):
+    `node check.mjs --build` builds the page, binds it and runs 15 checks over the
+    DevTools protocol, reading Chrome's accessibility tree (`Accessibility.getFullAXTree`,
+    `getAXNodeAndAncestors`): roles, names, descriptions, states, `aria-controls` and the
+    live region; places against the canvas; a click and a live region's update; only the
+    changed text written (a `MutationObserver`); focus both ways and keys from a mirrored
+    element; a combobox's focus on the described textarea with its active descendant;
+    credential inputs in the form over the fields, named once; typing, autofill and focus;
+    the form leaving and coming back; the colour picker at its box, scrolled, clipped,
+    covered and uncovered, focused both ways, hidden and kept, under its node.

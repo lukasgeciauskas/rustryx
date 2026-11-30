@@ -1,0 +1,39 @@
+[package]
+name = "rustryx-lam-asm-example"
+description = "A LAM ASM-like trading desk built only from Rustryx: the shell, MT5 Account Stats, the scheduler, the console, settings, the safety tiers and AI Review, native and in the browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "lam-asm-example"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+# `headless` gives the binary `--snap`, `--tree` and `--script` natively (as the gallery's);
+# it builds nothing on wasm.
+rustryx = { workspace = true, features = ["charts", "lab", "headless"] }
+gpui.workspace = true
+web-time.workspace = true
+
+# Each platform's features, as a downstream app sets them (examples/consumer).
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { workspace = true, features = ["wayland", "x11", "gtk-pickers"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui_platform = { workspace = true, features = ["font-kit"] }
+
+[target.'cfg(not(any(target_os = "linux", target_os = "macos")))'.dependencies]
+gpui_platform.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+wasm-bindgen.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
