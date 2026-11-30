@@ -72,4 +72,6 @@ Measured on the dev machine (Windows, debug): an edit in `rustryx-theme` or
   - `cargo clippy --workspace --all-targets -- -D warnings`;
   - `cargo test --workspace`;
   - `cargo xtask codegen --check`;
+  - `cargo xtask licenses --check` (after a dependency change, `cargo xtask licenses`
+    rewrites `licenses/THIRD_PARTY_LICENSES.md`);
   - `cargo build -p rustryx-gallery --target wasm32-unknown-unknown`.

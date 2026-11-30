@@ -16,6 +16,7 @@ mod dev;
 mod gpui_fork;
 mod gpui_src;
 mod install_dx;
+mod licenses;
 mod web;
 
 use std::path::{Path, PathBuf};
@@ -26,7 +27,7 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some((task, rest)) = args.split_first() else {
         bail!(
-            "usage: cargo xtask <codegen|dev|deploy|gpui-src|gpui-local|bump-gpui|install-dx|web> [options]"
+            "usage: cargo xtask <codegen|dev|deploy|gpui-src|gpui-local|bump-gpui|install-dx|licenses|web> [options]"
         );
     };
     match task.as_str() {
@@ -37,6 +38,7 @@ fn main() -> Result<()> {
         "gpui-local" => gpui_fork::local(rest),
         "bump-gpui" => gpui_fork::bump(rest),
         "install-dx" => install_dx::run(rest),
+        "licenses" => licenses::run(rest),
         "web" => web::run(rest),
         other => bail!("unknown task `{other}`"),
     }

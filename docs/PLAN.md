@@ -1606,6 +1606,12 @@ The remaining primitives:
     each built in CI with a headless snapshot test; a starter template for new apps.
   - Stage 4, licensing: LICENSE and THIRD_PARTY_NOTICES.md audited (fonts under OFL, icons,
     GPUI's Apache-2.0 attributions, spellbook's MPL-2.0, GStreamer's LGPL dynamic linking).
+    Found (2026-11-30, `cargo metadata`): no GPL-only crate (`self_cell` and `r-efi` offer
+    Apache or MIT beside GPL/LGPL); MPL-2.0 in `spellbook`, `dwrote`, `option-ext` and
+    the build tool `cbindgen`; Unicode-3.0 in ICU4X's data crates; BSD-2/3-Clause,
+    Zlib, ISC, CC0 and NCSA in a few. An `xtask licenses` command writes one generated
+    THIRD_PARTY_LICENSES file from each package's own license text in the registry, so the
+    list follows the lockfile; GStreamer and GTK are system libraries, linked dynamically.
   - Stage 5, release: crate metadata, CHANGELOG.md, version 1.0.0, the `v1.0.0` tag and a
     GitHub release; the final deploy and clean; HANDOFF rewritten for a maintained 1.0.
 

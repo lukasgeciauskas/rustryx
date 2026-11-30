@@ -46,6 +46,9 @@ jobs:
       - name: Generated code is up to date
         if: runner.os == 'Linux'
         run: cargo xtask codegen --check
+      - name: Third-party licenses are up to date
+        if: runner.os == 'Linux'
+        run: cargo xtask licenses --check
       # The gallery headless (M17): pictures, a tree and a script, with no window, on the
       # platform's renderer (Linux: wgpu on Mesa's software Vulkan).
       - name: Build the gallery
