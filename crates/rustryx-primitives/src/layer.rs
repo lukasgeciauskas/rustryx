@@ -34,6 +34,33 @@ use gpui::{
 use crate::anchored::{LayerOptions, LayerPosition, position_layer};
 use crate::{provide, use_context};
 
+/// Upstream `layerTextReset` (AST-038): the text a layer's content starts from, set by the
+/// theme ([`set_layer_text_reset`]), which owns the body type tokens.
+#[derive(Clone)]
+struct LayerTextReset(Rc<ResetFn>);
+
+/// Builds the reset from the theme in effect.
+type ResetFn = dyn Fn(&Window, &App) -> gpui::TextStyleRefinement;
+
+impl Global for LayerTextReset {}
+
+/// Sets the text every layer's content starts from (upstream `layerTextReset`, applied at a
+/// layer's content boundary): the body type and the other text properties at their initial
+/// values, so a popover or a dialog does not take its trigger's text. `rustryx_theme`'s
+/// `init` sets it; without it a layer's content inherits the text around its trigger.
+pub fn set_layer_text_reset(
+    reset: impl Fn(&Window, &App) -> gpui::TextStyleRefinement + 'static,
+    cx: &mut App,
+) {
+    cx.set_global(LayerTextReset(Rc::new(reset)));
+}
+
+/// The text a layer's content starts from, if a reset is set.
+fn layer_text_reset(window: &Window, cx: &App) -> Option<gpui::TextStyleRefinement> {
+    cx.try_global::<LayerTextReset>()
+        .map(|reset| (reset.0)(window, cx))
+}
+
 /// What Escape does to the topmost layer, upstream `LayerEscapeBehavior`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum EscapeBehavior {
@@ -374,7 +401,10 @@ impl Element for Measured {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, ()) {
-        let child = self.child.request_layout(window, cx);
+        // The layer's content boundary: its text starts from the reset (upstream
+        // `layerTextReset`), in layout, prepaint (which a deferred draw keeps) and paint.
+        let reset = layer_text_reset(window, cx);
+        let child = window.with_text_style(reset, |window| self.child.request_layout(window, cx));
         let Some(cap) = self.cap else {
             return (child, ());
         };
@@ -399,7 +429,8 @@ impl Element for Measured {
         self.entry
             .bounds
             .set(Some(window.element_transform().apply_bounds(bounds)));
-        self.child.prepaint(window, cx);
+        let reset = layer_text_reset(window, cx);
+        window.with_text_style(reset, |window| self.child.prepaint(window, cx));
     }
 
     fn paint(
@@ -412,7 +443,8 @@ impl Element for Measured {
         window: &mut Window,
         cx: &mut App,
     ) {
-        self.child.paint(window, cx);
+        let reset = layer_text_reset(window, cx);
+        window.with_text_style(reset, |window| self.child.paint(window, cx));
     }
 }
 

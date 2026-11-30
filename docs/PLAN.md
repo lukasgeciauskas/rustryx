@@ -1528,7 +1528,14 @@ The remaining primitives:
     line layout cache key, and applied after shaping: each glyph moves right by the
     spacing times the graphemes before it in its run, and the run grows by the spacing
     per grapheme, as Chromium adds it after every character.
-  - Text content (R41, planned): several entries come down to "GPUI cannot read an
+  - Text content (R41, landed `2d9e49c`): `Window::text_content` (by id, `aria_id` or focus
+    handle) reads an element's painted text as `innerText`; nodes whose role takes its
+    name from content are named by their text; labelled-by targets give their text; static
+    text becomes `Label` nodes in the accessibility tree; `aria_hidden` drops decoration.
+    Next in Rustryx: `aria_hidden` where upstream has `aria-hidden` (837 places), the
+    inline flow and rich-text paragraphs reporting their text (`record_text_content`), and
+    the entries it closes (below).
+  - Text content (R41, as planned): several entries come down to "GPUI cannot read an
     element's text": TableSelectionToolbar's count label, Selector's empty texts,
     LineClamp's tooltip text, DialogHeroHeader's and others' names from element
     children, the chat log announcing names, `aria-labelledby` targets read for their
@@ -1581,7 +1588,10 @@ The remaining primitives:
     description, status message, placeholder (while empty), counter and Tab hint, in
     upstream's order; Field's label, description and status message are named nodes
     when the field has a `label_id`.
-  - Found (2026-11-30): upstream's `layerTextReset` (font family, size, weight and
+  - Done (2026-11-30): upstream's `layerTextReset` at every layer's content boundary
+    (`rustryx_primitives::set_layer_text_reset`, set by `rustryx_theme::init`; `Measured`
+    lays out, prepaints and paints a layer's content inside it). Found then: upstream's
+    `layerTextReset` (font family, size, weight and
     leading from the body tokens; normal style, start alignment, no transform, normal
     letter and word spacing, normal white space) at every layer's content boundary
     (`useLayer`, Dialog, Drawer, BottomSheet, Lightbox, MobileNav, ToastViewport) has no

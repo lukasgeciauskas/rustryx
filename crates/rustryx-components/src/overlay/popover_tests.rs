@@ -290,3 +290,50 @@ fn ar1_a_plain_trigger_controls_the_surface_too(cx: &mut TestAppContext) {
         [(Role::Dialog, Some("Filters".into()))]
     );
 }
+
+// Upstream's layerTextReset (AST-038): a layer's content starts from the body type, not
+// the text around its trigger.
+#[gpui::test]
+fn a_popovers_content_starts_from_the_body_type(cx: &mut TestAppContext) {
+    let cx = host(cx, || {
+        div()
+            .font_weight(gpui::FontWeight::BOLD)
+            .italic()
+            .child("Around")
+            .child(
+                Popover::new("p", "Filters")
+                    .open(true)
+                    .content(div().debug_selector(|| "p-content".into()).child("Inside"))
+                    .child(Button::new("trigger", "Filters")),
+            )
+            .into_any_element()
+    });
+    cx.update(|window, _| window.set_record_painted_elements(true));
+    assert!(open(cx));
+    let (painted, body) = cx.update(|window, cx| {
+        let t = rustryx_theme::current(window, cx);
+        (
+            window.painted_elements().to_vec(),
+            t.tokens().text.body.weight.0,
+        )
+    });
+    let text = |s: &str| {
+        painted
+            .iter()
+            .find(|e| e.text.as_deref().is_some_and(|t| t.contains(s)))
+            .unwrap_or_else(|| {
+                let texts: Vec<_> = painted
+                    .iter()
+                    .filter_map(|e| e.text.as_ref().map(|t| (e.kind, t.to_string())))
+                    .collect();
+                panic!("no {s} in {texts:?}")
+            })
+    };
+    assert!(
+        text("Around").italic && text("Around").font_weight == 700.,
+        "the page's text"
+    );
+    let inside = text("Inside");
+    assert!(!inside.italic, "the reset's normal style");
+    assert_eq!(inside.font_weight, body, "the body weight");
+}

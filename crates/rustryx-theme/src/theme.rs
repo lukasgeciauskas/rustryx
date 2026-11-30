@@ -597,10 +597,37 @@ pub fn init(cx: &mut App) {
         reads_system_text_size,
         active_window: Cell::new(None),
     });
+    // Upstream `layerTextReset`: a layer's content starts from the body type.
+    rustryx_primitives::set_layer_text_reset(layer_text_reset, cx);
     // The platform's readings arrive in the background (Linux): the theme follows them.
     if reads_system_text_size {
         rustryx_primitives::system::on_text_scale_change(refresh_system_text_size);
     }
+}
+
+/// Upstream `layerTextReset` (AST-038): the text a layer's content starts from, so it does
+/// not take its trigger's: the body font, size, weight and leading, normal style, start
+/// alignment, no letter spacing and normal white space. Color and direction carry on, as
+/// upstream leaves the writing context and the surface's colors to the layer.
+pub fn layer_text_reset(window: &Window, cx: &App) -> gpui::TextStyleRefinement {
+    let theme = current(window, cx);
+    let t = theme.tokens();
+    let mut style = StyleRefinement::default();
+    apply_style(
+        &mut style,
+        &StyleProp::FontFamily(t.font.family.body.clone()),
+    );
+    let mut text = style.text;
+    text.font_size = Some(t.text.body.size);
+    text.font_weight = Some(t.text.body.weight);
+    text.line_height = Some(gpui::DefiniteLength::Fraction(t.text.body.leading));
+    text.font_style = Some(gpui::FontStyle::Normal);
+    text.text_align = Some(gpui::TextAlign::Start);
+    text.letter_spacing = Some(gpui::DefiniteLength::Absolute(
+        gpui::AbsoluteLength::Pixels(gpui::px(0.)),
+    ));
+    text.white_space = Some(gpui::WhiteSpace::Normal);
+    text
 }
 
 /// Readies a theme to draw: registers its fonts and rewrites its font stacks

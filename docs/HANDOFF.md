@@ -24,7 +24,7 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
   ubuntu, windows, macos and wasm for each push; check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `1e46b5aa7c751a2eaf9e1a62a84e13670a0d441c` (patches R1 to R3 and R5 to R40 on Zed `06e8349`,
+  `2d9e49c4f3eea5abe45380662d47dd0eb421a8e3` (patches R1 to R3 and R5 to R41 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -353,6 +353,12 @@ time:
 - **Mesa's lavapipe crashes on WSL 1** at device creation (Mesa 25.2): headless pictures
   can't be drawn there, but `--tree`, `--a11y` and `--script` start no renderer and work.
   Linux pictures come from CI's runner.
+- **A helper's `gpui-local on` once rode into a commit (`5236ac3`, fixed in `fb1894a`).**
+  A helper that points the workspace at ../zed-astryx edits `Cargo.toml` and the lockfile
+  while it works; a commit made meanwhile carries the patch and CI fails on the missing
+  path. `cargo xtask codegen --check` now fails while the patch is in `Cargo.toml`. Don't
+  commit in this repo while a helper has the local fork on, and tell helpers that commit
+  windows exist.
 - **The context-mode plugin is uninstalled (2026-11-30, at the owner's request);** its hooks
   leave with the next restart of Claude Code. Until then the lesson below holds.
 - **Edit on disk when a context plugin rewrites reads.** With the context-mode plugin on,

@@ -54,7 +54,7 @@ Each patch lands before the components that need it.
 | R12 | Focus traps and `aria-haspopup` (**landed**, `93e506e`) | `tab_trap()`: Tab and Shift-Tab from inside an element cycle among its tab stops; `Window::with_tab_scope`; `aria_has_popup(HasPopup)` | Every M5 layer: Popover's focus region, dialogs, drawers and menus; popup triggers |
 | R13 | Active descendants across layers (**landed**, `01da1ad`) | `aria_active_descendant_of(&FocusHandle)`: an element is the active descendant of the element tracking that handle while it is focused, wherever it sits in the tree | Selector's listbox options (M6), and every combobox popup after it |
 | R14 | `aria-sort` (**landed**, `d436e06`) | `aria_sort(SortDirection)` on any stateful element, setting AccessKit's sort direction; `SortDirection` is re-exported | A sortable Table column's header (M7) |
-| R15 | Named nodes and `aria-controls` (**landed**, `52f7859`) | `aria_id(name)` names an element's node as an HTML `id` does; `aria_controls(names)` points at named nodes. Both are collected per frame and resolved when the tree is finished, so a relation may name a node that comes later; unknown names are skipped | A tree table's expanders and row expansion's toggles (M7) |
+| R15 | Named nodes and `aria-controls` (**landed**, `52f7859`; cached views keep their nodes: `ee002bc`, pinned after `2d9e49c`) | `aria_id(name)` names an element's node as an HTML `id` does; `aria_controls(names)` points at named nodes. Both are collected per frame and resolved when the tree is finished, so a relation may name a node that comes later; unknown names are skipped. A cached view whose prepaint and paint a frame reuses keeps its part of the tree as if it had drawn again: its nodes, their names and relations (R31), names from contents and text nodes (R41), focus, active descendants and action listeners | A tree table's expanders and row expansion's toggles (M7); any cached view while a screen reader is attached |
 | R16 | Native pickers (**landed**, `b39b0e1`; macOS `769561f`; Linux `a6792c9`) | `Window::show_native_picker(NativePickerRequest)` opens the platform's date, time or date-and-time picker below an anchor (Windows, macOS, the web; Linux with GTK 4 behind the `gtk-pickers` feature, below the anchor on X11 and a dialog the compositor places on Wayland) and answers `Picked` (an ISO value), `Cleared` or `Dismissed` through a channel; `native_picker_supported(kind)` says whether one exists | The native surfaces of DateInput, TimeInput and DateTimeInput (M8) |
 | R17 | Scroll chaining, overscroll containment and scrollbars (**landed**, `1aea36f`) | A scroll moves the innermost element that can take it and chains to its ancestor at an edge; `overscroll_contain` keeps it there; every scrolling `div` draws scrollbars (drag the thumb, press the track to page), auto-hiding where the platform does; `scrollbar_thin`, `scrollbar_none` and `scrollbar_color` follow CSS | ScrollableArea and the scrolling parts of Layout, the navs and AppShell (M9, AST-025 FR14 and FR15); every scroll region already ported |
 | R18 | Sticky positioning (**landed**, `5bf80b6`; containment `769fb8b`; a scroller's own box as the scrollport `06fdada`, `1e46b5a`) | `sticky_top`, `sticky_bottom`, `sticky_left` and `sticky_right` follow CSS `position: sticky`: an element stays at its offset from its scrollport's edge while scrolling would carry it past, never leaving its parent; a sticky element draws and takes the pointer above its siblings. `sticky_containment(StickyContainment::WhenScrollable)` makes a clip its sticky descendants' scrollport only while its content overflows: while it fits it still clips, as `overflow: clip`, and they stick to the scroller outside it | AppShell's `auto` header and side region (M9, AppShell FR6); later sticky table headers and columns; ScrollableArea's `stickyContainment` (`whenScrollable` by default, FR6) |
@@ -80,6 +80,7 @@ Each patch lands before the components that need it.
 | R38 | Letter spacing (**landed**, `c0bf675`) | `letter_spacing(length)` and `letter_spacing_em(em)` on any element, CSS `letter-spacing`: an `em` resolves against the font size where it is declared, and children keep the pixels. After shaping, as Chromium's `ShapeResult::ApplySpacing`, each grapheme cluster's advance grows by the spacing, the last one's too, except a default-ignorable character's or a cursive script's letter; a spaced run shapes without `liga`, `clig` and `calt`. Measurement, wrapping, truncation, hit testing and decorations follow the spaced glyphs | Layer's text reset (`normal`), LogStream's level labels (`0.08em`), Sankey's grid and labels |
 | R39 | A hidden pointer (**landed**, `5945275`, one commit with R40) | `CursorStyle::None` and `cursor_none()`, CSS `cursor: none`: the pointer hides while it is over the element and shows again when it leaves or another style applies, a redraw with the pointer at rest included. Windows sets no cursor (`SetCursor(NULL)`), macOS a transparent cursor in the view's cursor rect (as WebKit does), X11 the invisible cursor that hiding while typing uses, Wayland a null cursor surface and the web the page's `cursor: none`; the test platform records it (`TestAppContext::cursor_style`) | VideoPlayer's idle surface: upstream's MediaPlayer sets `cursor: none` after two idle seconds of play (M22) |
 | R40 | A clipboard write that reports (**landed**, `5945275`, one commit with R39) | `App::write_to_clipboard_async(item)`, a `Task<Result<(), ClipboardWriteError>>` beside Zed's `read_from_clipboard_async`: `Unavailable`, `Denied`, `UnsupportedContent` or `Failed`, from each platform's own outcome (Windows' `OpenClipboard`, `EmptyClipboard` and `SetClipboardData`; macOS's `setData:forType:`; X11's selection owner read back; Wayland's data device, focus and serial; the browser's `writeText` promise). `write_to_clipboard` is unchanged; `TestAppContext::set_clipboard_write_error` makes writes fail | CodeBlock's failed copy state and `onCopyError`; the failed states of Markdown's copy-link and Timestamp's copy buttons (M22) |
+| R41 | Text content (**landed**, `2d9e49c`) | Each frame records the text each text element paints (its whole text, before wrapping or truncation) under the elements it paints inside. `Window::text_content(&GlobalElementId)`, `Window::text_content_by_aria_id(name)` and `FocusHandle::text_content(window)` read an element's text from the last frame as `innerText` joins it; `Window::record_text_content` reports text an element paints itself. In the accessibility tree a node with no label whose role takes its name from its contents (WAI-ARIA's list: button, link, heading, cell, row, tab, option, menu item, tree item, tooltip and others) is named by that text, a node labelled or described by others (R31) takes their text, a `Label` with no value takes its text as its value, and each text element painted where no node holds its text becomes a `Label` text node, in paint order. `aria_hidden(bool)` keeps a subtree out of all of it except `text_content`. A label, value or description set explicitly never changes | TableSelectionToolbar's count label, Selector's and MultiSelector's empty texts, LineClamp's tooltip, DialogHeroHeader's, CommentPin's and TabBar's names from element children, TreeList's and List's headers, the chat log and LogStream announcing text, static text for screen readers (M21) |
 
 ### How each patch works
 
@@ -614,3 +615,129 @@ Each patch lands before the components that need it.
   - R39 addition (`platform/test/window.rs`, `db64d21`): a simulated pointer move hovers a
     test window and a simulated exit unhovers it, through the window's hover callback as
     the platforms report it, so a test reads the cursor a real window would show.
+- **R41 (text content), as built (`2d9e49c`, on the fork's `1e46b5a`):**
+  - Recording (`text_content.rs`, `window.rs`, `element.rs`, `elements/div.rs`,
+    `elements/text.rs`): `TextLayout::paint` (every `&str`, `SharedString`, `Text`, `StyledText`
+    and `InteractiveText`) and `TextLayout::paint_foreground` record the element's whole source
+    text, a `SharedString` clone, with its bounds in `Frame::text`. `Drawable::paint` opens a
+    span for each element with an id over the runs painted while it paints, keyed by its global
+    id's hash (also its AccessKit node id); `Interactivity::paint` lets the span be found by the
+    element's `aria_id` name and tracked focus handle, and gives a focus-tracking element without
+    an id a span of its own. `reuse_paint` copies a cached view's runs, spans and names with their
+    indices moved. It is always on: a vector push of a few dozen bytes per text element and per
+    element with an id, into vectors cleared and reused every frame.
+  - Joins, as `innerText` as far as GPUI's model allows: GPUI has no anonymous inline text, so
+    each text element is a box (a block, or a flex or grid item, which CSS blockifies) and two
+    text elements' text is separated by a line break; one element's text keeps its own hard line
+    breaks and spaces, and soft wraps, truncation and line clamps don't change it. The paragraph
+    role sets its text apart by two line breaks (`<p>`); in a row (`Row`, `LayoutTableRow`) each
+    cell after the first (`Cell`, `GridCell`, `ColumnHeader`, `RowHeader`, `LayoutTableCell`)
+    starts with a tab. Where breaks meet the strongest applies (a tab, two line breaks, one) and
+    none lead or trail. What isn't painted (`hidden()`, `invisible()`, a list's rows out of view)
+    is absent; clipped, scrolled-away and transparent text is there, as in a browser. A deferred
+    draw paints after the tree, so a popover's text is not its trigger's, as with a portal.
+  - Reading: `Window::text_content(&GlobalElementId)` (a custom element has its id in `paint`),
+    `Window::text_content_by_aria_id(name)` (`getElementById(name).innerText`) and
+    `FocusHandle::text_content(window)` return the last frame's text, `None` when nothing by that
+    key painted and an empty string when it painted no text. `Window::record_text_content(text,
+    bounds)` is for an element that paints shaped lines itself; Rustryx's inline flow
+    (`text/inline.rs`) and the rich-text paragraph don't call it yet, so their text is absent
+    until they do (a text field holds its text as its own node's value).
+  - `aria_hidden(bool)` (`InteractiveElement`; `Element::is_aria_hidden`, forwarded by `Div` and
+    `Stateful`): `aria-hidden="true"`. The subtree leaves the accessibility tree (a depth counter
+    beside R20's `inert_depth`) and its text, and inert text, is marked hidden: no name or text
+    node reads it, while `text_content` keeps it, as `innerText` does. It keeps its pointer and
+    tab stops.
+  - Accessibility (`window/a11y/text.rs`, run by `A11y::end_frame` after R15's and R31's
+    relations resolve, only while a screen reader is attached), on the tree as built, then set:
+    a node with no label that others label takes their text, each target read by its own label,
+    else its contents, else its value, joined by spaces (accname 2B; AccessKit's consumer reads
+    only a target's label, or a `Label` target's value); a node with no description that others
+    describe takes theirs the same way (AccessKit doesn't follow `described_by` at all); a node
+    with no label whose role takes its name from its contents takes the text inside it,
+    whitespace collapsed, a descendant node's own label standing in for that node's text and
+    hidden text skipped (accname 2C, 2F); a `Label` with neither label nor value takes its text
+    as its value. The roles named from contents: `Button`, `DefaultButton`, `CheckBox`,
+    `RadioButton`, `Switch`, `Link`, `MenuItem`, `MenuItemCheckBox`, `MenuItemRadio`,
+    `ListBoxOption`, `MenuListOption`, `Tab`, `TreeItem`, `Tooltip`, `Cell`, `GridCell`,
+    `ColumnHeader`, `RowHeader`, `Row`, `Heading`, `DisclosureTriangle`, `Comment` and DPUB's
+    link roles.
+  - Text nodes: each text element painted where no node holds its text becomes a `Label` node
+    with the text as its value and its bounds, a child of the nearest node it painted inside
+    (else the window's), placed among that node's children in paint order. Nodes whose children
+    are presentational (buttons, checkboxes, radios, switches, tabs, options, checkable menu
+    items, images, meters, progress bars, scrollbars, separators, sliders, spin buttons, math)
+    and nodes that hold their text (a `Label` with a value, text fields, terminals) take none,
+    nor do anything inside them, blank text or hidden text. A text node's id hashes the nearest
+    element with an id it painted inside and its place among that element's text, so it keeps
+    its id while that element's text keeps its order. Why nodes rather than names alone:
+    AccessKit's adapters announce live regions per node (UIA's `LiveRegionChanged` for a named
+    node added or renamed, macOS for a node with a value, AT-SPI by name), so a log's text
+    reaches a screen reader only as nodes, and a browser exposes every text node. One node per
+    text element, as a browser has one static text per text node; merging a block's texts would
+    read them as one object. Cost, measured on a page of 50 groups, each with a button and 20
+    lines: 1,101 nodes, 1,000 of them text nodes, where there were 101; in a debug build a frame
+    took 61.2 ms with a screen reader attached and 57.6 ms without (the whole tree, R41's pass
+    included).
+  - Limits: R5's inline-level boxes are boxes too, so their texts are separated by a line break
+    where a browser joins inline boxes on one line (names collapse breaks into spaces, so names
+    read the same). Accname reads `aria-labelledby` before `aria-label`; AccessKit and this pass
+    keep an explicit label first, as explicit names never change. An embedded control's value
+    (accname 2E) is not read into a name. A deferred draw doesn't inherit inert or
+    `aria_hidden` from where it was deferred (as R20). Until R15's addition (below), a cached
+    view whose prepaint a frame reused added no accessibility nodes that frame (GPUI's:
+    `prepaint_view` replays `reuse_prepaint`, which built no nodes), so its text attached to the
+    nearest node outside it.
+  - Tests: `text_content::tests`: `text_content_joins_an_elements_text_as_inner_text` (line
+    breaks, a paragraph, a table's tabs, truncation, hidden content, a deferred draw, by name, by
+    focus handle and by global id with `record_text_content`), `a_reused_view_keeps_its_text`,
+    `names_come_from_contents` (explicit names untouched, a descendant's label, hidden text, no
+    text nodes in a button), `relations_read_their_targets_text` (labelled-by and described-by
+    text, explicit label and description untouched), `static_text_becomes_text_nodes` (order
+    among children, the window's text, inert and blank text, stable ids). R31's
+    `relations_by_name_and_live_regions_reach_the_tree` now finds its nodes by role too, since
+    its dialog is named by its title.
+- **R15 addition: cached views keep their accessibility nodes, as built (`ee002bc`, on
+  the fork's `2d9e49c`):**
+  - The bug: GPUI builds the tree in prepaint (`Drawable::prepaint` pushes each node,
+    `Interactivity::prepaint` registers focus handles, names and relations) and registers action
+    listeners in paint, but a cached view (`AnyView::cached`) whose cache key holds copies the
+    last frame's prepaint and paint (`reuse_prepaint`, `reuse_paint`) and runs neither. On every
+    frame where something else in the window redrew, the view's nodes, R15's and R31's relations
+    into and out of it, its focus and its action listeners left the tree, and R41's pass hung its
+    text nodes on the nearest node outside it: a screen reader lost part of the window.
+  - Recording (`window/a11y.rs`): while a screen reader is attached, the builder records each
+    call prepaint makes, in order (`A11yRecord`): a node opened; a node closed, as it was
+    finished (its children and a synthetic children callback's changes included); a synthetic
+    leaf; the bounds the `Click` action uses; the focus handle a node tracks; active descendant
+    claims (R13's `aria_active_descendant_of` now records its owner's handle whether or not it
+    is focused, so the claim can be worked out again); names; relations. The records and the
+    action listeners are double-buffered as the frame is (`previous_records`,
+    `previous_action_listeners`, swapped in `begin_frame` and released in `end_frame`), and
+    `PrepaintStateIndex` and `PaintIndex` hold where they stand, as for R30's and R32's records.
+  - Reuse (`window.rs`, `view.rs`): `reuse_prepaint` replays the view's range of the last
+    frame's records under the node that is current now. Each node is pushed as a stand-in, so
+    its parent outside the view lists it in paint order, and replaced by its finished copy when
+    it closes; focus and active descendants are set again from the window's focus; the replay is
+    recorded for the next frame. Relations, names from contents and text nodes are resolved when
+    the tree is finished, as for any node, so a relation from outside into the view resolves and
+    one out of it reads the text as it is now. `reuse_paint` moves the view's action listeners
+    over. A node whose id another node took this frame is skipped with its subtree, as a fresh
+    prepaint skips it, and a range that ends inside a node closes it. A view drawn while no
+    screen reader was attached recorded nothing, so its cache key holds whether one was
+    (`a11y_active`) and the first frame with one draws it again (attaching one refreshes the
+    window anyway).
+  - Action listeners are kept in paint order rather than in a map; `handle_a11y_action` runs
+    each one registered for the node and action, as before. `Window::on_a11y_action` ignores a
+    listener while no screen reader is attached: nothing can request an action then, and before
+    this they piled up frame after frame until one was.
+  - Cost, while a screen reader is attached: one more copy of each node per frame (the record)
+    and a few small records per element with a node; nothing without one.
+  - Tests: `accessibility_tests::a_reused_view_keeps_its_accessibility_nodes` (a cached panel
+    after siblings that redraw: the tree on the frame that reuses the panel equals the frame
+    that painted it, `text_content` too; a toggle outside controls the panel and is labelled by
+    its heading; the panel is described by a hint outside, which then changes; the panel's text
+    node, a popup it defers, focus inside it, an option inside it that is the active descendant
+    of a combobox outside, and an `Increment` listener, each on reusing frames),
+    `window::a11y::tests::a_replayed_range_rebuilds_its_nodes_under_the_current_node` (a range
+    replayed under another parent, twice: the nodes as built, focus by handle, bounds).
