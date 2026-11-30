@@ -371,8 +371,15 @@ time:
 
 ## Next
 
-- M18 to M24 (`docs/PLAN.md`) take the port to 1.0. Built so far: the GStreamer media
-  engine (M19), GTK 4 pickers (fork patch R16 on Linux), backdrop filters with Chromium's
-  mirrored edge, Skia's downsampling and `saturate` (R35), hover through key presses
-  (R36), R28 to R34, and `Intl`'s date forms (M21). The rest is in PLAN's M19 to M24.
+- M18 to M24 (`docs/PLAN.md`) take the port to 1.0. M18 is closed (CI green on
+  `b20c035` and `b3629c1`, gallery deployed 2026-11-30, build folders cleaned). Built
+  since: the GStreamer media engine (M19), GTK 4 pickers (fork patch R16 on Linux),
+  backdrop filters with Chromium's mirrored edge, Skia's downsampling and `saturate`
+  (R35), hover through key presses (R36), scroll latching (R37), R28 to R34, `Intl`'s
+  date forms and M21 stage 3's relations (`aria-controls` in about 35 cases, header
+  `aria-labelledby`, live regions), with `--a11y` reporting relations.
+- Next, in order: RichTextEditor's relations (M21); the rest of M20 (letter spacing as
+  R38, sticky containment, the scrolling bundle, partial redraw, paragraph bidi,
+  per-side forced-colors borders); M19 stage 3 (hot-patching on Linux needs `dx` in
+  WSL: ask the owner before installing); M21 stages 2 and 3's audits; M22 to M24.
   `docs/MAINTENANCE.md` is the monthly Zed and upstream update.
