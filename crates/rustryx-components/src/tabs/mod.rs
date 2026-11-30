@@ -75,6 +75,7 @@ pub struct Tab {
     icon: Option<AnyElement>,
     selected_icon: Option<AnyElement>,
     end_content: Option<AnyElement>,
+    panel_id: Option<SharedString>,
     style: StyleRefinement,
 }
 
@@ -89,6 +90,7 @@ impl Tab {
             icon: None,
             selected_icon: None,
             end_content: None,
+            panel_id: None,
             style: StyleRefinement::default(),
         }
     }
@@ -98,6 +100,10 @@ impl Tab {
         !label_hidden,
         /// Upstream `href`: the tab is a link (ignored in the tabs pattern).
         ?href: SharedString,
+        /// Upstream `panelId`: the panel this tab opens, as its `aria-controls` in the
+        /// tabs pattern (`TabPattern::TabList`). Give the panel element the same name
+        /// with `aria_id`. No effect under the navigation pattern.
+        ?panel_id: SharedString,
     }
 
     /// Upstream `icon`: shown while not selected.
@@ -592,7 +598,9 @@ impl RenderOnce for TabList {
                 .role(role)
                 .aria_label(tab.label);
             if is_tablist {
-                el.aria_selected(is_selected).into_any_element()
+                el.aria_selected(is_selected)
+                    .aria_controls(tab.panel_id)
+                    .into_any_element()
             } else {
                 el.into_any_element()
             }
@@ -849,10 +857,7 @@ pub const TAB_DOC: ComponentDoc = ComponentDoc {
         p("label", RustApi::Argument("label")),
         p("isLabelHidden", RustApi::Method("label_hidden")),
         p("href", RustApi::Method("href")),
-        p(
-            "panelId",
-            RustApi::Waived("GPUI's accessibility tree has no panel ids to point at"),
-        ),
+        p("panelId", RustApi::Method("panel_id")),
         p(
             "as",
             RustApi::Waived("the link handler (link_provider) routes every href"),

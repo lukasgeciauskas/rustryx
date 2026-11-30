@@ -588,7 +588,7 @@ impl RenderOnce for FunnelTrigger {
             el = el.opacity(0.35).group_hover(self.group, |s| s.opacity(1.));
         }
         if let Some(d) = &disclosure {
-            el = el.aria_expanded(d.expanded);
+            el = d.apply_controls(el.aria_expanded(d.expanded));
             if let Some(toggle) = d.toggle.clone() {
                 el = el.on_click(move |_, window, cx| {
                     cx.stop_propagation();

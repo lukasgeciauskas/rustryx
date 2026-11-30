@@ -32,7 +32,7 @@ use crate::motion::transition;
 use crate::overlay::PopoverPresentation;
 use crate::press::ActionCell;
 use crate::selector::options::matches_query;
-use crate::selector::search_row::{PanelSearch, panel_search};
+use crate::selector::search_row::{PanelSearch, listbox_name, panel_search};
 use crate::selector::{
     SelectorEntry, SelectorIndicatorPosition, SelectorOptionData, SelectorVariant,
     selectable_options, trigger_line,
@@ -87,6 +87,8 @@ pub struct MultiTrigger {
     popup: HasPopup,
     toggle: ActFn,
     key: HandledKeyFn,
+    /// The listbox the control names (upstream `aria-controls`), unless read-only.
+    controls: Option<SharedString>,
 }
 
 impl MultiTrigger {
@@ -97,6 +99,7 @@ impl MultiTrigger {
         el.track_focus(&self.focus)
             .aria_has_popup(self.popup)
             .aria_expanded(self.expanded)
+            .aria_controls(self.controls)
             .aria_busy(self.busy)
             .on_click(move |event, window, cx| {
                 // Enter and Space act on key-down.
@@ -1409,6 +1412,7 @@ impl RenderOnce for MultiSelector {
                     popup: popup_kind,
                     toggle: toggle.clone(),
                     key: key_fn.clone(),
+                    controls: (!read_only).then(|| listbox_name(&self.id)),
                 },
                 window,
                 cx,
@@ -1948,6 +1952,8 @@ impl MultiSelector {
             .aria_busy(a.busy);
         if !read_only {
             control = control.aria_has_popup(a.popup);
+            // Upstream `aria-controls={isListboxReferable ? listboxId : undefined}`.
+            control = control.aria_controls([listbox_name(&self.id)]);
         }
         if !described.is_empty() {
             control = control.aria_description(SharedString::from(described.join(" ")));
@@ -2369,6 +2375,7 @@ impl MultiSelector {
         };
         let mut listbox = div()
             .id(ElementId::Name(format!("{}-listbox", self.id).into()))
+            .aria_id(listbox_name(&self.id))
             .debug_selector(move || list_selector)
             .relative()
             .flex()

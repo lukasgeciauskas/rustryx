@@ -1076,7 +1076,14 @@ impl RenderOnce for ChatComposerInput {
         .aria_disabled(disabled);
         // AR1: a multiline textbox, or a combobox once triggers are configured.
         field = if has_triggers {
-            field.role(Role::ComboBox).aria_expanded(menu_open)
+            field
+                .role(Role::ComboBox)
+                .aria_expanded(menu_open)
+                // Upstream `aria-controls`: the suggestions listbox, while it shows and
+                // the composer is enabled (ChatComposerInput drops it when disabled).
+                .when(menu_open && !disabled, |el| {
+                    el.aria_controls([TriggerMenu::listbox_name(&key)])
+                })
         } else {
             field.role(Role::MultilineTextInput)
         };

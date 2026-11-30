@@ -620,3 +620,37 @@ fn a_press_beside_the_video_closes_the_viewer(cx: &mut TestAppContext) {
     refresh(cx);
     assert!(!*open.borrow());
 }
+
+#[gpui::test]
+fn a_long_caption_s_toggle_names_the_caption(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let caption = "A long caption that runs well past the two lines the band shows. ".repeat(12);
+    let cx = host(cx, move || {
+        Lightbox::new(
+            "lb",
+            true,
+            [photo(400, 200, "Photo 1").caption(caption.clone())],
+        )
+        .into_any_element()
+    });
+    wait(cx, 600);
+    let links: Vec<_> = a11y_tree(cx)
+        .controllers()
+        .into_iter()
+        .map(|(role, _, controlled)| {
+            (
+                role,
+                controlled
+                    .into_iter()
+                    .map(|(role, _)| role)
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        links,
+        [(Role::Button, vec![Role::Group])],
+        "upstream's aria-controls: fullCaptionId"
+    );
+}

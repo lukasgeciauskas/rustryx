@@ -268,3 +268,20 @@ fn fr11_the_toggle_shows_only_in_the_mobile_layout_and_toggles(cx: &mut TestAppC
     click(cx, "phone");
     assert_eq!(*log.borrow(), vec!["open true".to_string()]);
 }
+
+#[gpui::test]
+fn a_hand_built_context_without_an_id_leaves_the_toggle_naming_nothing(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    let cx = host(cx, || {
+        provide(
+            AppShellMobile::new(false, |_, _, _| {}),
+            div().child(MobileNavToggle::new("toggle")),
+        )
+        .into_any_element()
+    });
+    settle(cx);
+    assert!(
+        a11y_tree(cx).controllers().is_empty(),
+        "upstream: no mobileNavId, no aria-controls"
+    );
+}

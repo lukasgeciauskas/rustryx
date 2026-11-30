@@ -946,3 +946,28 @@ fn expanding_a_pasted_token_dissolves_it_into_text(cx: &mut TestAppContext) {
     settle(cx);
     assert_eq!(last(&log), "long text");
 }
+
+// ---- Accessibility relations ------------------------------------------------
+
+#[gpui::test]
+fn ar1_the_combobox_names_the_suggestions_while_they_show(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let log: Log = Rc::default();
+    let cx = input_host(cx, &log, |i| i.triggers([mention()]));
+    click(cx, "i-editor");
+    let tree = a11y_tree(cx);
+    assert!(tree.only(Role::ComboBox).1.controls().is_empty(), "no menu");
+    typed(cx, "hi @al");
+    assert!(drawn(cx, "i-trigger-menu-alan"));
+    let tree = a11y_tree(cx);
+    let (_, field) = tree.only(Role::ComboBox);
+    assert_eq!(
+        tree.describe(field.controls())
+            .into_iter()
+            .map(|(role, _)| role)
+            .collect::<Vec<_>>(),
+        [Role::ListBox],
+        "upstream useTriggerMenu's aria-controls: listboxId"
+    );
+}

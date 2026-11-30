@@ -438,3 +438,60 @@ fn fr2_adaptive_native_keeps_the_astryx_time_for_presets(cx: &mut TestAppContext
     assert!(cx.debug_bounds("dti-native-date-value").is_some());
     assert!(cx.debug_bounds("dti-native-time-value").is_none());
 }
+
+// ---- Accessibility relations ------------------------------------------------
+
+/// The roles of what the node controls (`aria-controls`).
+fn controlled_roles(
+    tree: &crate::a11y_support::A11yTree,
+    node: &gpui::accesskit::Node,
+) -> Vec<gpui::accesskit::Role> {
+    tree.describe(node.controls())
+        .into_iter()
+        .map(|(role, _)| role)
+        .collect()
+}
+
+#[gpui::test]
+fn ar_the_open_date_field_controls_the_calendar_popover(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let (cx, _) = field(cx, None, |f| f);
+    let date_field = |tree: &crate::a11y_support::A11yTree| {
+        let combos = tree.all(Role::ComboBox);
+        controlled_roles(tree, combos[0].1)
+    };
+    assert!(date_field(&a11y_tree(cx)).is_empty());
+    press(cx, "tab");
+    press(cx, "enter");
+    cx.run_until_parked();
+    assert_eq!(date_field(&a11y_tree(cx)), [Role::Dialog]);
+}
+
+#[gpui::test]
+fn ar_the_open_time_field_controls_its_list_of_preset_times(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let (cx, _) = field(cx, Some(at(d(2026, 11, 18), t(14, 0))), |f| {
+        f.time_option_interval(TimeOptionInterval::Thirty)
+    });
+    let time_field = |tree: &crate::a11y_support::A11yTree| {
+        let combos = tree.all(Role::ComboBox);
+        assert_eq!(combos.len(), 2, "the date field and the time field");
+        controlled_roles(tree, combos[1].1)
+    };
+    assert!(
+        time_field(&a11y_tree(cx)).is_empty(),
+        "closed, it names no list"
+    );
+    focus_date(cx);
+    press(cx, "tab");
+    press(cx, "alt-down");
+    cx.run_until_parked();
+    assert!(option_shows(cx, t(14, 0)));
+    assert_eq!(
+        time_field(&a11y_tree(cx)),
+        [Role::ListBox],
+        "upstream's aria-controls: the time listbox, while it is open"
+    );
+}

@@ -639,3 +639,52 @@ fn menu_fr7_a_collapsing_drawer_group_is_inert(cx: &mut TestAppContext) {
 fn mega_fr9_a_collapsing_drawer_group_is_inert(cx: &mut TestAppContext) {
     drawer_group_is_inert_while_it_collapses(cx, true);
 }
+
+fn drawer_group_names_its_items(cx: &mut TestAppContext, mega: bool) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let cx = host(
+        cx,
+        page(move || {
+            let group: gpui::AnyElement = if mega {
+                TopNavMegaMenu::new("group", "Products")
+                    .item(TopNavMegaMenuItem::new("g-1", "One").href("https://example.com/1"))
+                    .into_any_element()
+            } else {
+                TopNavMenu::new("group", "Docs", menu_items()).into_any_element()
+            };
+            provide(
+                AppShellMobile::new(true, |_, _, _| {}),
+                provide(
+                    TopNavRenderMode::Drawer,
+                    TopNav::new("nav").start_content(group),
+                ),
+            )
+            .into_any_element()
+        }),
+    );
+    settle(cx);
+    wait(cx, 600);
+    click(cx, "group");
+    wait(cx, 600);
+    let label = if mega { "Products" } else { "Docs" };
+    assert_eq!(
+        a11y_tree(cx)
+            .controls_of(Role::Button, label)
+            .into_iter()
+            .map(|(role, _)| role)
+            .collect::<Vec<_>>(),
+        [Role::Group],
+        "upstream's aria-controls: menuId-items"
+    );
+}
+
+#[gpui::test]
+fn menu_the_drawer_header_names_its_rows(cx: &mut TestAppContext) {
+    drawer_group_names_its_items(cx, false);
+}
+
+#[gpui::test]
+fn mega_the_drawer_header_names_its_group(cx: &mut TestAppContext) {
+    drawer_group_names_its_items(cx, true);
+}

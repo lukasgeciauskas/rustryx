@@ -360,3 +360,51 @@ fn fr9_placement_and_alignment_follow_the_trigger(cx: &mut TestAppContext) {
         "start-aligned"
     );
 }
+
+// ---- Accessibility relations ------------------------------------------------
+
+#[gpui::test]
+fn ar_the_trigger_names_its_open_dialog(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let (cx, _, _) = host(cx, |c, _, _| c);
+    assert!(
+        a11y_tree(cx)
+            .find(Role::ComboBox, "Fruit")
+            .1
+            .controls()
+            .is_empty(),
+        "a closed popup is named by nothing"
+    );
+    press(cx, "tab");
+    press(cx, "down");
+    assert!(is_open(cx));
+    assert_eq!(
+        a11y_tree(cx).controls_of(Role::ComboBox, "Fruit"),
+        [(Role::Dialog, Some("Fruit".into()))],
+        "upstream's aria-controls: the content, here the dialog around it"
+    );
+}
+
+#[gpui::test]
+fn ar_a_caller_control_names_the_dialog_too(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let (cx, _, _) = host(cx, |c, _, _| {
+        c.render_trigger(|t, _, _| {
+            t.attach(
+                div()
+                    .id("chip")
+                    .debug_selector(|| "chip".into())
+                    .size(px(24.)),
+            )
+            .into_any_element()
+        })
+    });
+    click(cx, "chip");
+    assert!(is_open(cx));
+    assert_eq!(
+        a11y_tree(cx).controls_of(Role::ComboBox, "Fruit"),
+        [(Role::Dialog, Some("Fruit".into()))]
+    );
+}

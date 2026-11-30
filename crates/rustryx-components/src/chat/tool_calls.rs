@@ -395,6 +395,8 @@ fn call_row(
             crate::focus::focus_ring(t, t.radius.element.to_pixels(rem), rem)
         }
     });
+    // Upstream `aria-controls={hasDetail && isDetailOpen ? detailId : undefined}`.
+    let detail_name: SharedString = format!("{id}-detail").into();
     let button = row
         .id(id.clone())
         .debug_selector(move || key.clone())
@@ -402,6 +404,7 @@ fn call_row(
         .track_focus(&focus)
         .role(gpui::Role::Button)
         .aria_expanded(is_open)
+        .when(is_open, |el| el.aria_controls([detail_name.clone()]))
         .cursor_pointer()
         .rounded(t.radius.element)
         .px(t.spacing.s1)
@@ -418,6 +421,10 @@ fn call_row(
         .child(button)
         .children(is_open.then(|| {
             div()
+                // A node the row's `aria-controls` names (upstream `detailId`).
+                .id(ElementId::Name(detail_name.clone()))
+                .role(gpui::Role::Group)
+                .aria_id(detail_name.clone())
                 .padding_start(dir, px(16.) + t.spacing.s1_5.to_pixels(rem))
                 .pb(t.spacing.s2)
                 .child(detail(window, cx))
@@ -456,6 +463,8 @@ impl RenderOnce for ChatToolCalls {
         let latest = self.calls.last().expect("two or more calls");
         let i18n = rustryx_i18n::current(cx);
         let header_key = format!("{}-header", self.id);
+        // Upstream `aria-controls={contentId}`: the calls, named while they are drawn.
+        let content_name: SharedString = format!("{}-calls", self.id).into();
         let mut header = div()
             .id(ElementId::Name(header_key.clone().into()))
             .debug_selector(move || header_key.clone())
@@ -463,6 +472,7 @@ impl RenderOnce for ChatToolCalls {
             .track_focus(&focus)
             .role(gpui::Role::Button)
             .aria_expanded(expanded)
+            .aria_controls([content_name.clone()])
             .cursor_pointer()
             .flex_row_logical(dir)
             .items_center()
@@ -538,7 +548,12 @@ impl RenderOnce for ChatToolCalls {
             cx,
         );
         let list = height.wrap(|| {
-            let mut list = div().flex().flex_col();
+            let mut list = div()
+                .id(ElementId::Name(content_name.clone()))
+                .role(gpui::Role::Group)
+                .aria_id(content_name)
+                .flex()
+                .flex_col();
             for call in &self.calls {
                 let id = ElementId::Name(format!("{}-call-{}", self.id, call.row_key()).into());
                 list = list.child(call_row(id, call, true, window, cx));

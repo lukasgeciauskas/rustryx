@@ -267,3 +267,107 @@ fn card_fr6_escape_from_inside_returns_focus_to_the_trigger(cx: &mut TestAppCont
         "focus was back on the trigger"
     );
 }
+
+// ---- Accessibility relations ------------------------------------------------
+
+#[gpui::test]
+fn infotip_names_its_help_in_aria_controls_only_while_it_shows(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let cx = host(cx, || InfoTip::new("t", "Help").into_any_element());
+    let tree = a11y_tree(cx);
+    assert!(
+        tree.only(Role::Button).1.controls().is_empty(),
+        "hidden help"
+    );
+    cx.simulate_click(point(px(128.), px(128.)), Modifiers::none());
+    assert!(shown(cx).is_some());
+    let tree = a11y_tree(cx);
+    let (_, button) = tree.only(Role::Button);
+    assert_eq!(
+        tree.describe(button.controls())
+            .into_iter()
+            .map(|(role, _)| role)
+            .collect::<Vec<_>>(),
+        [Role::Tooltip],
+        "upstream's aria-controls: the shown tooltip"
+    );
+}
+
+#[gpui::test]
+fn card_a_labelled_card_s_trigger_controls_it_while_it_is_open(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let open = Rc::new(std::cell::Cell::new(false));
+    let cx = host(cx, {
+        let open = open.clone();
+        move || {
+            HoverCard::new("t")
+                .label("Ada Lovelace")
+                .open(open.get())
+                .content(div().child("Mathematician"))
+                .child(Button::new("b", "Ada").w(px(80.)))
+                .into_any_element()
+        }
+    });
+    assert!(
+        a11y_tree(cx)
+            .find(Role::Button, "Ada")
+            .1
+            .controls()
+            .is_empty(),
+        "a closed card is named by nothing"
+    );
+    open.set(true);
+    assert!(shown(cx).is_some());
+    assert_eq!(
+        a11y_tree(cx).controls_of(Role::Button, "Ada"),
+        [(Role::Dialog, Some("Ada Lovelace".into()))],
+        "upstream's labelledTriggerAttributes"
+    );
+}
+
+#[gpui::test]
+fn card_use_hover_card_names_the_card_for_aria_controls(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    use gpui::{InteractiveElement as _, StatefulInteractiveElement as _};
+    let cx = host(cx, || Probe.into_any_element());
+    #[derive(IntoElement)]
+    struct Probe;
+    impl gpui::RenderOnce for Probe {
+        fn render(self, window: &mut Window, cx: &mut gpui::App) -> impl IntoElement {
+            let card = use_hover_card(
+                "row",
+                HoverCardOptions {
+                    label: Some("Profile".into()),
+                    ..HoverCardOptions::default()
+                },
+                window,
+                cx,
+            );
+            card.show(window, cx);
+            let attachment = card.attachment(
+                None,
+                Rc::new(|_, _| div().child("Ada").into_any_element()),
+                window,
+                cx,
+            );
+            attachment.apply(
+                div()
+                    .id("row")
+                    .w(px(80.))
+                    .h(px(24.))
+                    .role(gpui::Role::Row)
+                    .aria_label("Ada")
+                    .aria_controls(card.is_open(cx).then(|| card.aria_id())),
+            )
+        }
+    }
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert_eq!(
+        a11y_tree(cx).controls_of(Role::Row, "Ada"),
+        [(Role::Dialog, Some("Profile".into()))]
+    );
+}

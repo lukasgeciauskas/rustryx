@@ -2567,3 +2567,67 @@ fn scrolls_a_month_the_way_the_arrows_point_and_home_to_its_start_right_to_left(
         "{moved:?} from {sunday:?}"
     );
 }
+
+#[gpui::test]
+fn an_open_event_block_names_its_popover(cx: &mut TestAppContext) {
+    use gpui::accesskit::Role;
+    let roles = |cx: &mut VisualTestContext| {
+        crate::a11y_support::a11y_tree(cx)
+            .controllers()
+            .into_iter()
+            .map(|(role, _, controlled)| {
+                (
+                    role,
+                    controlled
+                        .into_iter()
+                        .map(|(role, _)| role)
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let (_, cx) = render_week(
+        cx,
+        grid_options(8., 20., 30., Some(details())),
+        popover_events(),
+    );
+    assert!(roles(cx).is_empty(), "closed popovers are named by nothing");
+    click(cx, "s-block-2026-05-13/earlier");
+    assert_eq!(grid().open.as_deref(), Some("2026-05-13/earlier"));
+    assert_eq!(
+        roles(cx),
+        [(Role::Button, vec![Role::Dialog])],
+        "upstream TimeGridView's aria-controls: popover.id"
+    );
+}
+
+#[gpui::test]
+fn a_month_s_more_button_names_its_open_popover(cx: &mut TestAppContext) {
+    use gpui::accesskit::Role;
+    let roles = |cx: &mut VisualTestContext| {
+        crate::a11y_support::a11y_tree(cx)
+            .controllers()
+            .into_iter()
+            .map(|(role, _, controlled)| {
+                (
+                    role,
+                    controlled
+                        .into_iter()
+                        .map(|(role, _)| role)
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let view = create_schedule_monthly_view(ScheduleMonthlyViewOptions::default());
+    let (_, cx) = host(cx, move || {
+        sized(schedule(&view, busy_month_events(), utc(2026, 5, 13, 0, 0)))
+    });
+    click(cx, "s-more-2026-05-13");
+    assert!(month().popover.is_some());
+    assert_eq!(
+        roles(cx),
+        [(Role::Button, vec![Role::Dialog])],
+        "upstream useScheduleViewPopover's aria-controls: popover.id"
+    );
+}

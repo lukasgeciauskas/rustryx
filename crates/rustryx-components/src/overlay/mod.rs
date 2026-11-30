@@ -54,6 +54,7 @@ pub use dialog::{
     AutoFocus, Dialog, DialogController, DialogHeader, DialogPosition, DialogPurpose, DialogVariant,
 };
 pub use dialog::{FocusScope, focus_scope};
+pub(crate) use disclosure::NamesPopup;
 pub use disclosure::{Disclosure, disclosure};
 pub use drawer::{Drawer, DrawerHeader, DrawerSide};
 pub(crate) use dropdown::MenuTrigger;
@@ -72,7 +73,9 @@ pub use menu::{
     MenuSize, SubmenuPresentation,
 };
 pub(crate) use motion::{clearance, entrance, gutter, viewport_cap};
-pub use popover::{Popover, PopoverController, PopoverPresentation, PopoverRole};
+pub use popover::{
+    Popover, PopoverController, PopoverPresentation, PopoverRole, popover_surface_name,
+};
 pub(crate) use presentation::presents_as_sheet;
 pub use presentation::{
     COMPACT_HEIGHT_BELOW, CompactDefinition, PresentationDefault, PresentationHold,
@@ -81,13 +84,15 @@ pub use presentation::{
 };
 pub use scrim::{Overlay, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn};
 pub(crate) use sheet::is_sheet_presented;
-pub use sheet::{BottomSheet, BottomSheetSwitcher, SheetHeight, SnapPoint};
+pub use sheet::{BottomSheet, BottomSheetSwitcher, SheetHeight, SnapPoint, sheet_surface_name};
 pub use toast::{
     Toast, ToastCollision, ToastDismissReason, ToastHandle, ToastOptions, ToastPosition, ToastType,
     ToastViewport, show_toast,
 };
 pub(crate) use tooltip::tooltip_describes;
-pub use tooltip::{FocusTrigger, Tooltip, TooltipContent, TooltipController, TouchTrigger};
+pub use tooltip::{
+    FocusTrigger, Tooltip, TooltipContent, TooltipController, TouchTrigger, tooltip_surface_name,
+};
 
 use gpui::{AnyElement, ElementId, IntoElement, SharedString};
 

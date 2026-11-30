@@ -272,9 +272,12 @@ impl RenderOnce for Collapsible {
         if is_focus_visible(&focus, window) {
             trigger = trigger.child(focus_ring(t, px(0.), rem));
         }
+        // Upstream `aria-controls={contentId}`: the content, named while it is drawn.
+        let content_name: SharedString = format!("{:?}-content-region", self.id).into();
         let trigger = trigger
             .role(Role::Button)
             .aria_expanded(open)
+            .aria_controls([content_name.clone()])
             .aria_disabled(self.disabled);
 
         // FR10: the content reveals and conceals from its block-end edge on the handle's
@@ -318,7 +321,15 @@ impl RenderOnce for Collapsible {
                 .line_height(relative(t.text.body.leading))
                 .font_weight(t.text.body.weight)
                 .text_color(t.color.text_primary)
-                .child(div().children(self.children));
+                // A node the trigger's `aria-controls` can name (upstream's content
+                // `<div id>`; a role-less element is no node here).
+                .child(
+                    div()
+                        .id(ElementId::Name(content_name.clone()))
+                        .role(Role::Group)
+                        .aria_id(content_name)
+                        .children(self.children),
+                );
             if let Some(p) = pad(density) {
                 content = content.pb(p);
             }

@@ -373,7 +373,9 @@ impl TreeList {
         variant: TreeListVariant,
     }
 
-    /// Upstream `header`: above the tree.
+    /// Upstream `header`: above the tree, which names it through `aria-labelledby`. GPUI
+    /// cannot read the header's text, so give that text as [`aria_label`](Self::aria_label)
+    /// too.
     pub fn header(mut self, header: impl IntoElement) -> Self {
         self.header = Some(header.into_any_element());
         self
@@ -1098,7 +1100,17 @@ impl RenderOnce for TreeList {
             None,
         );
         root.style().refine(&self.style);
-        let header = self.header.take().map(|h| div().mb(t.spacing.s2).child(h));
+        // Upstream's `<div id={headerId}>`: a node the tree's `aria-labelledby` names.
+        let header_name: SharedString = format!("{}-header", self.id).into();
+        let has_header = self.header.is_some();
+        let header = self.header.take().map(|h| {
+            div()
+                .id(ElementId::Name(header_name.clone()))
+                .role(Role::Group)
+                .aria_id(header_name.clone())
+                .mb(t.spacing.s2)
+                .child(h)
+        });
         let tree_selector = format!("{}-tree", self.id);
         let mut tree = div()
             .id(ElementId::Name(format!("{}-tree", self.id).into()))
@@ -1110,6 +1122,10 @@ impl RenderOnce for TreeList {
             .children(rows);
         if let Some(label) = self.aria_label.clone() {
             tree = tree.aria_label(label);
+        }
+        // Upstream `aria-labelledby={hasHeader ? headerId : ariaLabelledby}`.
+        if has_header {
+            tree = tree.aria_labelled_by([header_name]);
         }
         if !self_animating {
             return root.children(header).child(tree);

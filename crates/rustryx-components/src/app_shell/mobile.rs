@@ -5,7 +5,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::{App, Bounds, Pixels, Window};
+use gpui::{App, Bounds, Pixels, SharedString, Window};
 use rustryx_primitives::use_context;
 
 /// Opens (true) or closes (false) the drawer.
@@ -24,6 +24,10 @@ pub struct AppShellMobile {
     pub has_auto_toggle: bool,
     /// Opens or closes the drawer: upstream `openMobileNav` and `closeMobileNav`.
     pub set_open: OpenFn,
+    /// Upstream `mobileNavId`: the `aria_id` the drawer carries and the toggle names in
+    /// `aria-controls`. AppShell sets it; a context built by hand may leave it out, and
+    /// the toggle then names nothing.
+    pub mobile_nav_id: Option<SharedString>,
     /// Where the toggle is, so a drawer opened from the keyboard knows its opener's side.
     pub(crate) opener: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
@@ -37,6 +41,7 @@ impl Default for AppShellMobile {
             enabled: false,
             has_auto_toggle: true,
             set_open: Rc::new(|_, _, _| {}),
+            mobile_nav_id: None,
             opener: Rc::default(),
         }
     }

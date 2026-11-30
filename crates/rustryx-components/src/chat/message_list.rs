@@ -145,6 +145,8 @@ impl RenderOnce for ChatMessageList {
         let mut root = div()
             .id(self.id.clone())
             .role(Role::Log)
+            // Upstream `aria-live="polite"` (fork patch R31): what is added is announced.
+            .aria_live(gpui::accesskit::Live::Polite)
             .aria_busy(self.streaming)
             .when_some(self.label.clone(), |el, label| el.aria_label(label))
             .track_focus(&focus)

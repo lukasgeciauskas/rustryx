@@ -580,3 +580,39 @@ fn fr30_a_people_more_row_opens_its_tokenizer_sheet_searching(cx: &mut TestAppCo
         other => panic!("{other:?}"),
     }
 }
+
+#[gpui::test]
+fn the_content_search_names_its_results_list(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    cx.update(|cx| {
+        rustryx_theme::init(cx);
+        rustryx_primitives::focus::init(cx);
+        rustryx_primitives::editing::init(cx);
+    });
+    let (filters, log): (Filters, Log) = Default::default();
+    let (_, cx) = cx.add_window_view(move |_, _| SearchHost { filters, log });
+    cx.update(|window, _| window.activate_window());
+    settle(cx);
+    click(cx, "ps-trigger");
+    assert!(shown(cx, "ps-sheet-result-genre"));
+    let tree = a11y_tree(cx);
+    let named: Vec<_> = tree
+        .0
+        .nodes
+        .iter()
+        .filter(|(_, node)| matches!(node.role(), Role::TextInput | Role::SearchInput))
+        .map(|(_, node)| {
+            tree.describe(node.controls())
+                .into_iter()
+                .map(|(role, _)| role)
+                .collect::<Vec<_>>()
+        })
+        .filter(|roles| !roles.is_empty())
+        .collect();
+    assert_eq!(
+        named,
+        [[Role::List]],
+        "upstream's aria-controls: contentResultsId, the suggestions"
+    );
+}

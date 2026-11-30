@@ -1093,6 +1093,23 @@ fn track_pointer(
     }
 }
 
+/// The `aria_id` of the `menu` node of the MenuList with element id `id`, which its
+/// trigger's `aria-controls` names (upstream `menuId`).
+pub(crate) fn menu_list_name(id: &ElementId) -> SharedString {
+    id.to_string().into()
+}
+
+/// The `aria_id` of what the submenu row `item` of the MenuList `list` opens: its
+/// flyout's dialog when the submenu has a header or footer (upstream `frameId`), or else
+/// the flyout's menu (upstream `contentId`).
+fn submenu_name(list: &ElementId, item: &MenuItem, regions: bool) -> SharedString {
+    if regions && (item.submenu_header.is_some() || item.submenu_footer.is_some()) {
+        format!("{list}-{}-surface", item.id).into()
+    } else {
+        menu_list_name(&ElementId::Name(format!("{list}-{}-sub", item.id).into()))
+    }
+}
+
 /// The rows of one menu level, upstream's `role="menu"` list.
 #[derive(IntoElement)]
 pub(crate) struct MenuList {
@@ -1716,6 +1733,11 @@ impl RenderOnce for MenuList {
             }
             if has_sub && !drills[row_at] {
                 el = el.aria_expanded(sub_open).aria_has_popup(HasPopup::Menu);
+                // Upstream `aria-controls={isOpen ? (hasRegions ? frameId : contentId) :
+                // undefined}`: the open flyout's dialog, or its menu.
+                if sub_open && let Row::Action(item) = &row {
+                    el = el.aria_controls([submenu_name(&self.id, item, tree.regions)]);
+                }
             }
             if focused {
                 el = el.bg(t.color.overlay_hover);
@@ -1832,6 +1854,7 @@ impl RenderOnce for MenuList {
         let list_selector = self.id.to_string();
         let mut container = div()
             .id(self.id.clone())
+            .aria_id(menu_list_name(&self.id))
             .debug_selector(|| list_selector)
             .track_focus(&container_focus)
             .key_context("menu")
@@ -2226,6 +2249,7 @@ impl MenuList {
             surface = surface
                 .tab_trap()
                 .role(Role::Dialog)
+                .aria_id(submenu_name(&self.id, item, tree.regions))
                 .aria_modal(true)
                 .aria_label(item.label.clone())
                 .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))

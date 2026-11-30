@@ -1838,3 +1838,62 @@ fn uploads_pasted_images_and_appends_them_as_markdown(cx: &mut TestAppContext) {
         "See this\n\n![Chart](https://cdn.example/chart.png)"
     );
 }
+
+#[gpui::test]
+fn view_replies_names_the_replies_region(cx: &mut TestAppContext) {
+    use gpui::accesskit::Role;
+    let roles = |cx: &mut VisualTestContext| {
+        crate::a11y_support::a11y_tree(cx)
+            .controllers()
+            .into_iter()
+            .map(|(role, _, controlled)| {
+                (
+                    role,
+                    controlled
+                        .into_iter()
+                        .map(|(role, _)| role)
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let cx = host(cx, |_, _| {
+        Comments::new("c", comments())
+            .current_user(viewer())
+            .into_any_element()
+    });
+    assert!(shown(cx, "reply-disclosure-root-1"));
+    assert!(
+        roles(cx).contains(&(Role::Button, vec![Role::Group])),
+        "upstream's aria-controls: repliesRegionId"
+    );
+}
+
+#[gpui::test]
+fn the_open_emoji_button_names_its_picker(cx: &mut TestAppContext) {
+    use gpui::accesskit::Role;
+    let roles = |cx: &mut VisualTestContext| {
+        crate::a11y_support::a11y_tree(cx)
+            .controllers()
+            .into_iter()
+            .map(|(role, _, controlled)| {
+                (
+                    role,
+                    controlled
+                        .into_iter()
+                        .map(|(role, _)| role)
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let posts: Calls = Rc::default();
+    let (cx, _) = composer_host(cx, &posts, |c| c);
+    assert!(roles(cx).iter().all(|(_, c)| !c.contains(&Role::Dialog)));
+    click(cx, "cc-emoji-button");
+    assert!(shown(cx, "cc-emoji-picker-cell-0"));
+    assert!(
+        roles(cx).contains(&(Role::Button, vec![Role::Dialog])),
+        "upstream's popover trigger props: aria-controls"
+    );
+}

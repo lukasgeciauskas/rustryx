@@ -22,6 +22,12 @@ pub(crate) type QueryFn = Rc<dyn Fn(String, &mut Window, &mut App)>;
 pub(crate) type SearchKeyFn = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App) -> bool>;
 pub(crate) type CloseFn = Rc<dyn Fn(&mut Window, &mut App)>;
 
+/// The `aria_id` of the listbox of the Selector or MultiSelector with element id `id`
+/// (upstream `listboxId`), which its trigger and search field name in `aria-controls`.
+pub(crate) fn listbox_name(id: &ElementId) -> SharedString {
+    format!("{id}-listbox").into()
+}
+
 /// What one panel's search row needs.
 pub(crate) struct PanelSearch {
     /// The component's id: the row is `{id}-search-row`, the clear button
@@ -95,6 +101,8 @@ pub(crate) fn panel_search(p: PanelSearch, window: &mut Window, cx: &mut App) ->
         .role(Role::ComboBox)
         .aria_label(p.label.clone())
         .aria_expanded(true)
+        // Upstream `aria-controls={listboxId}`: the list it filters.
+        .aria_controls([listbox_name(&p.id)])
         .aria_required(p.required);
     let clear = p.has_query.then(|| {
         let (on_query, editor, focus) = (p.on_query.clone(), editor.clone(), search_focus.clone());

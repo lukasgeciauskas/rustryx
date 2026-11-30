@@ -218,6 +218,12 @@ impl Styled for SideNav {
     }
 }
 
+/// The `aria_id` of the navigation landmark of the SideNav with element id `id`
+/// (upstream `navId`), which its resize handle names in `aria-controls`.
+fn side_nav_name(id: &ElementId) -> gpui::SharedString {
+    format!("{id}-nav").into()
+}
+
 impl RenderOnce for SideNav {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
@@ -551,6 +557,7 @@ impl RenderOnce for SideNav {
             .flex_none()
             .overflow_hidden()
             .role(Role::Navigation)
+            .aria_id(side_nav_name(&self.id))
             .aria_label(i18n.t("@astryx.sideNav.label"));
         theme.refine(nav.style(), "side-nav", &[], None);
         nav.style().refine(&self.style);
@@ -718,6 +725,8 @@ impl RenderOnce for SideNav {
             .when(!collapsed && !moving, |d| {
                 d.child(
                     ResizeHandle::new(ElementId::Name(format!("{:?}-resize", self.id).into()))
+                        // Upstream `aria-controls={navId}`: the rail it resizes.
+                        .controls(side_nav_name(&self.id))
                         .position(ResizeHandlePosition::Overlay)
                         .resizable(&region)
                         .label(i18n.t("@astryx.sideNav.resizeSidebar")),

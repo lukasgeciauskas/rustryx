@@ -703,7 +703,7 @@ impl RenderOnce for DateRangeInput {
             }
         });
         if open {
-            trigger = trigger.aria_controls([format!("{popover_id}-surface")]);
+            trigger = trigger.aria_controls([crate::overlay::popover_surface_name(&popover_id)]);
         }
         if !described.is_empty() {
             trigger = trigger.aria_description(SharedString::from(described.join(" ")));

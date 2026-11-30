@@ -658,6 +658,12 @@ fn segment_box(
         .min_w_0()
 }
 
+/// The `aria_id` of the list of preset times (upstream `timeListboxId`), which the time
+/// field's `aria-controls` names while the list is open.
+fn time_listbox_name(id: &ElementId) -> SharedString {
+    format!("{id}-time-listbox").into()
+}
+
 impl RenderOnce for DateTimeInput {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
@@ -1158,6 +1164,10 @@ impl RenderOnce for DateTimeInput {
         .aria_required(required)
         .aria_invalid(date_status_type == Some(StatusType::Error) || date_shown)
         .aria_placeholder(date_placeholder)
+        // Upstream `aria-controls={popover.isOpen ? popover.id : undefined}`.
+        .when(date_open, |el| {
+            el.aria_controls([crate::overlay::popover_surface_name(&date_popover_id)])
+        })
         .on_mouse_down(MouseButton::Left, move |_, window, cx| {
             if !locked && !open_popover.is_open(cx) {
                 open_popover.show_without_focus(window, cx);
@@ -1402,6 +1412,10 @@ impl RenderOnce for DateTimeInput {
             time_input = time_input
                 .aria_expanded(time_open)
                 .aria_has_popup(gpui::HasPopup::Listbox);
+            // The open list of preset times (upstream `timeListboxId`).
+            if time_open {
+                time_input = time_input.aria_controls([time_listbox_name(&self.id)]);
+            }
         }
         if let Some(description) = &description {
             time_input = time_input.aria_description(description.clone());
@@ -1428,6 +1442,7 @@ impl RenderOnce for DateTimeInput {
                     let t = theme.tokens();
                     let mut list = div()
                         .id(ElementId::Name(format!("{id}-time-listbox").into()))
+                        .aria_id(time_listbox_name(&id))
                         .flex()
                         .flex_col()
                         .max_h(px(300.))

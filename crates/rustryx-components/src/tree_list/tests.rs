@@ -607,3 +607,35 @@ mod motion {
         assert_eq!(top(cx, "t-row-docs"), row);
     }
 }
+
+#[gpui::test]
+fn a_header_names_the_tree_through_aria_labelledby(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let cx = crate::segmented::tests::host(cx, || {
+        div()
+            .w(px(300.))
+            .child(
+                TreeList::new("with", vec![TreeListItemData::new("a", "Alpha")])
+                    .header(div().child("Files"))
+                    .aria_label("Files"),
+            )
+            .child(
+                TreeList::new("without", vec![TreeListItemData::new("b", "Beta")])
+                    .aria_label("Other"),
+            )
+            .into_any_element()
+    });
+    let tree = a11y_tree(cx);
+    let (_, with_header) = tree.find(Role::Tree, "Files");
+    assert_eq!(
+        tree.labelled_by(with_header),
+        [(Role::Group, None)],
+        "upstream's aria-labelledby: headerId"
+    );
+    let (_, without) = tree.find(Role::Tree, "Other");
+    assert!(
+        without.labelled_by().is_empty(),
+        "no header: its aria-label alone"
+    );
+}

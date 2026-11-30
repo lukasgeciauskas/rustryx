@@ -365,3 +365,27 @@ mod motion {
         focus_leaves_closing_content(cx, true);
     }
 }
+
+#[gpui::test]
+fn the_trigger_names_its_content_in_aria_controls(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let cx = host(cx, || {
+        div()
+            .w(px(300.))
+            .child(Collapsible::new("c", "Details").child("Body"))
+            .into_any_element()
+    });
+    let controllers = a11y_tree(cx).controllers();
+    assert_eq!(controllers.len(), 1, "the trigger");
+    assert_eq!(controllers[0].0, Role::Button);
+    assert_eq!(
+        controllers[0]
+            .2
+            .iter()
+            .map(|(role, _)| *role)
+            .collect::<Vec<_>>(),
+        [Role::Group],
+        "upstream's aria-controls: contentId"
+    );
+}

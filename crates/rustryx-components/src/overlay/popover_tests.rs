@@ -252,3 +252,41 @@ fn fr1_any_element_the_popover_wraps_can_open_it(cx: &mut TestAppContext) {
     cx.simulate_click(point(px(130.), px(130.)), Modifiers::none());
     assert!(!open(cx), "and a second press closes it");
 }
+
+#[gpui::test]
+fn ar1_an_open_trigger_controls_the_surface_and_a_closed_one_names_none(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let cx = host(cx, popover(Log::default(), true));
+    let tree = a11y_tree(cx);
+    assert!(
+        tree.find(Role::Button, "Filters").1.controls().is_empty(),
+        "a closed trigger names no surface"
+    );
+    cx.simulate_click(point(px(130.), px(130.)), Modifiers::none());
+    assert!(open(cx));
+    let tree = a11y_tree(cx);
+    assert_eq!(
+        tree.controls_of(Role::Button, "Filters"),
+        [(Role::Dialog, Some("Filters".into()))],
+        "upstream's aria-controls: the popover's surface"
+    );
+}
+
+#[gpui::test]
+fn ar1_a_plain_trigger_controls_the_surface_too(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let cx = host(cx, || {
+        Popover::new("p", "Filters")
+            .content(div().debug_selector(|| "p-content".into()).child("Body"))
+            .child(PlainTrigger)
+            .into_any_element()
+    });
+    cx.simulate_click(point(px(130.), px(130.)), Modifiers::none());
+    assert!(open(cx));
+    assert_eq!(
+        a11y_tree(cx).controls_of(Role::Button, "Filters"),
+        [(Role::Dialog, Some("Filters".into()))]
+    );
+}

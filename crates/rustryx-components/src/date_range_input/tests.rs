@@ -246,3 +246,34 @@ fn ast085_a_disabled_field_does_not_open(cx: &mut TestAppContext) {
     open(cx);
     assert!(!calendar_shows(cx, d(2026, 11, 10)));
 }
+
+// ---- Accessibility relations ------------------------------------------------
+
+#[gpui::test]
+fn ar_the_open_trigger_controls_the_calendar_popover(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let (cx, _) = field(cx, None, |f| f);
+    let trigger = |tree: &crate::a11y_support::A11yTree| {
+        let found: Vec<_> = tree
+            .all(Role::Button)
+            .into_iter()
+            .filter(|(_, node)| node.has_popup().is_some())
+            .map(|(_, node)| tree.describe(node.controls()))
+            .collect();
+        assert_eq!(found.len(), 1, "one popup trigger");
+        found.into_iter().next().unwrap()
+    };
+    assert!(
+        trigger(&a11y_tree(cx)).is_empty(),
+        "a closed trigger names nothing"
+    );
+    open(cx);
+    assert!(calendar_shows(cx, d(2026, 11, 10)));
+    let controlled = trigger(&a11y_tree(cx));
+    assert_eq!(
+        controlled.iter().map(|(role, _)| *role).collect::<Vec<_>>(),
+        [Role::Dialog],
+        "upstream's aria-controls: the open popover"
+    );
+}

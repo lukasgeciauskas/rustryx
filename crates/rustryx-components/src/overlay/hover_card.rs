@@ -266,6 +266,12 @@ pub fn use_hover_card(
 }
 
 impl UseHoverCard {
+    /// Upstream `id`: the `aria_id` of the card, for the element's `aria_controls`
+    /// while the card is open (a name no node has this frame is skipped).
+    pub fn aria_id(&self) -> SharedString {
+        super::tooltip::tooltip_surface_name(&self.id)
+    }
+
     /// Upstream `isOpen`: whether the card shows.
     pub fn is_open(&self, cx: &App) -> bool {
         is_visible(&self.state, cx)

@@ -80,6 +80,8 @@ impl RenderOnce for MobileNavToggle {
                 IconButton::new(self.id, label, icon)
                     .variant(ButtonVariant::Ghost)
                     .expanded(shell.is_open)
+                    // Upstream `aria-controls={mobileNavId || undefined}`.
+                    .controls(shell.mobile_nav_id.clone())
                     .on_click(move |event, window, cx| {
                         toggle.toggle(window, cx);
                         if let Some(f) = &on_click {

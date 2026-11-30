@@ -1109,3 +1109,141 @@ fn fr8_render_fills_the_menu_with_custom_content(cx: &mut TestAppContext) {
     assert!(shown(cx, "custom-content"));
     assert!(!shown(cx, "h-list"), "the content replaces the rows");
 }
+
+// ---- Accessibility relations ------------------------------------------------
+
+#[gpui::test]
+fn the_trigger_controls_its_menu(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let log = Log::default();
+    let cx = host(cx, &log, menu(&log));
+    assert!(
+        a11y_tree(cx)
+            .find(Role::Button, "Sort")
+            .1
+            .controls()
+            .is_empty(),
+        "a closed menu draws no node to name"
+    );
+    keyboard_open(cx);
+    assert_eq!(
+        a11y_tree(cx).controls_of(Role::Button, "Sort"),
+        [(Role::Menu, Some("Sort".into()))],
+        "upstream's aria-controls: menuId"
+    );
+}
+
+#[gpui::test]
+fn a_menu_with_a_header_s_trigger_controls_its_dialog(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let log = Log::default();
+    let cx = host(cx, &log, {
+        let log = log.clone();
+        move || {
+            DropdownMenu::new("m")
+                .button_label("Sort")
+                .header(div().child("Sort by"))
+                .items(entries(&log))
+                .into_any_element()
+        }
+    });
+    keyboard_open(cx);
+    assert_eq!(
+        a11y_tree(cx).controls_of(Role::Button, "Sort"),
+        [(Role::Dialog, Some("Sort".into()))],
+        "upstream's aria-controls: the popover, which holds the regions"
+    );
+}
+
+#[gpui::test]
+fn an_open_submenu_row_controls_its_flyout_menu(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let log = Log::default();
+    let cx = host(cx, &log, with_submenu(&log));
+    keyboard_open(cx);
+    assert!(
+        a11y_tree(cx)
+            .find(Role::MenuItem, "Move to")
+            .1
+            .controls()
+            .is_empty(),
+        "a closed flyout is named by no row"
+    );
+    press(cx, "right");
+    assert!(shown(cx, "m-list-move-sub"));
+    assert_eq!(
+        a11y_tree(cx).controls_of(Role::MenuItem, "Move to"),
+        [(Role::Menu, Some("Move to".into()))],
+        "upstream's aria-controls: contentId while open"
+    );
+    press(cx, "left");
+    assert!(
+        a11y_tree(cx)
+            .find(Role::MenuItem, "Move to")
+            .1
+            .controls()
+            .is_empty(),
+        "closed again, it names nothing"
+    );
+}
+
+#[gpui::test]
+fn an_open_submenu_row_with_a_header_controls_its_flyout_dialog(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let log = Log::default();
+    let cx = host(cx, &log, {
+        let log = log.clone();
+        move || {
+            DropdownMenu::new("m")
+                .button_label("Actions")
+                .entry(
+                    MenuItem::new("move", "Move to")
+                        .submenu_header(|_, _| div().child("Folders").into_any_element())
+                        .submenu([action("inbox", "Inbox", &log)]),
+                )
+                .into_any_element()
+        }
+    });
+    keyboard_open(cx);
+    press(cx, "right");
+    assert_eq!(
+        a11y_tree(cx).controls_of(Role::MenuItem, "Move to"),
+        [(Role::Dialog, Some("Move to".into()))],
+        "upstream's aria-controls: frameId while open"
+    );
+}
+
+#[gpui::test]
+fn a_breadcrumb_item_s_menu_trigger_names_its_menu(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use crate::breadcrumbs::{BreadcrumbItem, Breadcrumbs};
+    use gpui::accesskit::Role;
+    let log = Log::default();
+    let cx = host(cx, &log, {
+        let log = log.clone();
+        move || {
+            Breadcrumbs::new("trail")
+                .item(BreadcrumbItem::new("Home").href("/"))
+                .item(BreadcrumbItem::new("Projects").menu(entries(&log)))
+                .item(BreadcrumbItem::new("Apollo"))
+                .into_any_element()
+        }
+    });
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    let controlled: Vec<_> = a11y_tree(cx)
+        .controllers()
+        .into_iter()
+        .flat_map(|(_, _, controlled)| controlled)
+        .collect();
+    assert_eq!(
+        controlled,
+        [(Role::Menu, Some("Projects".into()))],
+        "upstream's aria-controls: menuId"
+    );
+}

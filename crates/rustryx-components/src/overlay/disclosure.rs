@@ -10,7 +10,7 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Div, HasPopup, KeyDownEvent, Stateful, Window};
+use gpui::{AnyElement, App, Div, HasPopup, KeyDownEvent, SharedString, Stateful, Window};
 use rustryx_primitives::use_context;
 
 use crate::gestures::menu_press::MenuPress;
@@ -43,6 +43,9 @@ pub struct Disclosure {
     /// Hides an enclosing trigger's disclosure from the controls inside: a
     /// field's clear button is no popup trigger.
     pub(crate) detached: bool,
+    /// The `aria_id` of the surface the trigger controls (`aria-controls`), while
+    /// the popup names one: an open popover's surface or an open menu.
+    pub(crate) controls: Option<SharedString>,
 }
 
 impl Disclosure {
@@ -59,6 +62,7 @@ impl Disclosure {
             on_key: None,
             open_tint: false,
             detached: false,
+            controls: None,
         }
     }
 
@@ -80,6 +84,27 @@ impl Disclosure {
         self.popup
     }
 
+    /// Names the surface the trigger controls (upstream `aria-controls`), by the
+    /// `aria_id` the surface carries.
+    pub fn controls(mut self, name: impl Into<SharedString>) -> Self {
+        self.controls = Some(name.into());
+        self
+    }
+
+    /// The surface the trigger controls (upstream `aria-controls`), if the popup names
+    /// one now. A trigger that wires itself passes it to `aria_controls`.
+    pub fn controlled(&self) -> Option<&SharedString> {
+        self.controls.as_ref()
+    }
+
+    /// `el` with the popup's `aria-controls`, when it names a surface.
+    pub(crate) fn apply_controls<E: StatefulInteractiveElement>(&self, el: E) -> E {
+        match &self.controls {
+            Some(name) => el.aria_controls([name.clone()]),
+            None => el,
+        }
+    }
+
     /// Opens the popup, or closes it while it is open (upstream `onClick`); nothing while
     /// the popup ignores its trigger.
     pub fn toggle(&self, window: &mut Window, cx: &mut App) {
@@ -93,7 +118,8 @@ impl Disclosure {
     /// that toggles the popup (Enter and Space too, once `el` tracks a focus handle), and
     /// for a menu its press model, hover and keys. `el` takes its own role and name.
     pub fn trigger(&self, el: Stateful<Div>) -> AnyElement {
-        let mut el = el.aria_expanded(self.expanded).aria_has_popup(self.popup);
+        let mut el =
+            self.apply_controls(el.aria_expanded(self.expanded).aria_has_popup(self.popup));
         if let Some(toggle) = self.toggle.clone() {
             el = el.on_click(move |_, window, cx| toggle(window, cx));
         }
@@ -110,6 +136,21 @@ impl Disclosure {
         match &self.menu_press {
             Some(press) => press.trigger(el).into_any_element(),
             None => el.into_any_element(),
+        }
+    }
+}
+
+/// A trigger that takes only its popup's `aria-controls` from the [`Disclosure`] around
+/// it: one whose role supports neither `aria-expanded` nor `aria-haspopup` (upstream
+/// `ROLELESS_TRIGGER`), such as a Timestamp's time.
+#[derive(IntoElement)]
+pub(crate) struct NamesPopup(pub Stateful<Div>);
+
+impl RenderOnce for NamesPopup {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        match disclosure(cx) {
+            Some(d) => d.apply_controls(self.0),
+            None => self.0,
         }
     }
 }

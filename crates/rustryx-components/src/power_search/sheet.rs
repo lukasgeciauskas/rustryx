@@ -833,6 +833,11 @@ pub(crate) fn flow(p: SheetProps, window: &mut Window, cx: &mut App) -> AnyEleme
                         content_query.clone(),
                     )
                     .label_hidden(true)
+                    // Upstream `aria-controls={contentResultsId}`: the results list. With
+                    // no results there is no list node to name (upstream's empty `<div>`).
+                    .aria_controls([crate::list::list_name(&ElementId::Name(
+                        format!("{}-sheet-results", p.id).into(),
+                    ))])
                     .placeholder(p.placeholder.clone())
                     .clear(true)
                     .size(ElementSize::Lg)

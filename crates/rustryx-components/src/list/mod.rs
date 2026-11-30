@@ -12,7 +12,7 @@ mod tests;
 
 pub use item::ListItem;
 pub(crate) use list::ListContext;
-pub use list::{List, ListEdge, ListStyle};
+pub use list::{List, ListEdge, ListStyle, list_name};
 pub use list::{
     ListCounterGroup, ListMarker, ListTask, ListTaskToggle, list_marker_scope,
     list_marker_scope_outside,

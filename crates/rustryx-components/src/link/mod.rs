@@ -61,6 +61,8 @@ pub struct Link {
     weight: Option<TextWeight>,
     color: TextColor,
     max_lines: usize,
+    expanded: Option<bool>,
+    controls: Vec<SharedString>,
     style: StyleRefinement,
     children: SmallVec<[AnyElement; 1]>,
 }
@@ -86,6 +88,8 @@ impl Link {
             weight: None,
             color: TextColor::Accent,
             max_lines: 0,
+            expanded: None,
+            controls: Vec::new(),
             style: StyleRefinement::default(),
             children: SmallVec::new(),
         }
@@ -122,6 +126,20 @@ impl Link {
         color: TextColor,
         /// Upstream `maxLines`: 0 never truncates.
         max_lines: usize,
+    }
+
+    /// Upstream `aria-expanded`: whether the region this link discloses is open, for a
+    /// link that is a disclosure toggle (Lightbox's caption "more").
+    pub fn expanded(mut self, expanded: bool) -> Self {
+        self.expanded = Some(expanded);
+        self
+    }
+
+    /// Upstream `aria-controls`: the regions this link discloses, by the `aria_id` each
+    /// carries. A name no node has this frame is skipped.
+    pub fn controls(mut self, names: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
+        self.controls = names.into_iter().map(Into::into).collect();
+        self
     }
 
     /// Upstream `onClick`: runs before navigation; `window.prevent_default()`
@@ -294,6 +312,12 @@ impl Link {
             .aria_label(name.clone());
         if self.disabled {
             proxy = proxy.aria_disabled(true);
+        }
+        if let Some(expanded) = self.expanded {
+            proxy = proxy.aria_expanded(expanded);
+        }
+        if !self.controls.is_empty() {
+            proxy = proxy.aria_controls(self.controls.clone());
         }
         // Its tooltip, or one around it, describes it unless the text repeats its name
         // (FR10, Tooltip AR1).
@@ -472,6 +496,12 @@ impl RenderOnce for Link {
         let mut el = el.role(role).aria_label(name);
         if let Some(description) = description {
             el = el.aria_description(description);
+        }
+        if let Some(expanded) = self.expanded {
+            el = el.aria_expanded(expanded);
+        }
+        if !self.controls.is_empty() {
+            el = el.aria_controls(self.controls);
         }
         crate::overlay::with_tooltip(&self.id, self.tooltip, true, el)
     }

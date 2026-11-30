@@ -96,3 +96,80 @@ fn fades_out_at_the_strips_own_edge_not_at_the_bleed_edge() {
     assert_eq!(rtl.angle, 270.);
     assert_eq!(rtl.stops[0], MaskStop::px(px(4.), 0.));
 }
+
+#[gpui::test]
+fn a_tab_names_its_panel_in_the_tabs_pattern_only(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    use gpui::{InteractiveElement as _, ParentElement as _, StatefulInteractiveElement as _};
+    let tabs = |pattern: TabPattern| {
+        move || {
+            gpui::div()
+                .child(
+                    TabList::new("t", "a")
+                        .pattern(pattern)
+                        .tab(Tab::new("a", "Alpha").panel_id("panel-a"))
+                        .tab(Tab::new("b", "Beta")),
+                )
+                .child(
+                    gpui::div()
+                        .id("panel")
+                        .role(gpui::Role::TabPanel)
+                        .aria_id("panel-a")
+                        .aria_label("Alpha panel"),
+                )
+                .into_any_element()
+        }
+    };
+    let cx = host(cx, tabs(TabPattern::TabList));
+    assert_eq!(
+        a11y_tree(cx).controls_of(Role::Tab, "Alpha"),
+        [(Role::TabPanel, Some("Alpha panel".into()))],
+        "upstream's aria-controls: panelId"
+    );
+    assert!(
+        a11y_tree(cx)
+            .find(Role::Tab, "Beta")
+            .1
+            .controls()
+            .is_empty()
+    );
+}
+
+#[gpui::test]
+fn a_navigation_tab_names_no_panel(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    let cx = host(cx, || {
+        TabList::new("t", "a")
+            .tab(Tab::new("a", "Alpha").panel_id("panel-a"))
+            .into_any_element()
+    });
+    assert!(a11y_tree(cx).controllers().is_empty());
+}
+
+#[gpui::test]
+fn a_tab_menu_names_its_menu(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let cx = host(cx, || {
+        TabList::new("t", "a")
+            .tab(Tab::new("a", "Alpha"))
+            .menu(TabMenu::new("More", [TabMenuOption::new("c", "Gamma")]))
+            .into_any_element()
+    });
+    press(cx, "tab");
+    press(cx, "right");
+    press(cx, "enter");
+    cx.run_until_parked();
+    let controllers = a11y_tree(cx).controllers();
+    assert_eq!(controllers.len(), 1, "the menu's trigger");
+    assert_eq!(
+        controllers[0]
+            .2
+            .iter()
+            .map(|(role, _)| *role)
+            .collect::<Vec<_>>(),
+        [Role::Menu],
+        "upstream's aria-controls: menuId"
+    );
+}

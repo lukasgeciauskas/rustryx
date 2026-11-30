@@ -1414,6 +1414,7 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
             .child(text)
             .into_any_element()
     };
+    let body_name: SharedString = format!("{id}-body").into();
     let body: AnyElement = if file.is_binary {
         message(i18n.t("@astryx.diffViewer.binary"))
     } else if file.hunks.is_empty() {
@@ -1574,6 +1575,8 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
                 )
                 .debug_selector(move || selector)
                 .aria_expanded(!is_collapsed)
+                // Upstream `aria-controls={bodyId}`: the body, named while it shows.
+                .aria_controls([body_name.clone()])
                 .flex_row_logical(dir)
                 .items_center()
                 .gap(s1)
@@ -1677,6 +1680,16 @@ fn render(props: DiffViewer, window: &mut Window, cx: &mut App) -> AnyElement {
         None,
     );
     root.style().refine(&props.style);
+    // Upstream's `<div id={bodyId}>` around the body, which the header's toggle names.
+    let body = div()
+        .id(ElementId::Name(body_name.clone()))
+        .role(Role::Group)
+        .aria_id(body_name)
+        .flex()
+        .flex_col()
+        .w_full()
+        .min_w_0()
+        .child(body);
     root.children(header)
         .children((!is_collapsed).then_some(body))
         .into_any_element()

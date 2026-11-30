@@ -669,6 +669,8 @@ impl RenderOnce for Banner {
             )
         });
 
+        // The content region the toggle discloses (upstream `contentId`).
+        let content_name: SharedString = format!("{:?}-content", self.id).into();
         let toggle = has_toggle.then(|| {
             let label = if open {
                 i18n.t("@astryx.banner.collapse")
@@ -693,6 +695,8 @@ impl RenderOnce for Banner {
             .size(ElementSize::Sm)
             .tooltip(label)
             .expanded(open)
+            // Upstream `aria-controls={showContent ? contentId : undefined}`.
+            .controls((open && has_children).then(|| content_name.clone()))
             .on_click(move |_, window, cx| {
                 if !controlled {
                     state.update(cx, |s, _| s.open = Some(!open));
@@ -798,6 +802,12 @@ impl RenderOnce for Banner {
 
         let body = (has_children && open).then(|| {
             div()
+                // A node the toggle's `aria-controls` names (upstream's `<div id>`; a
+                // role-less element is no node here).
+                .id(ElementId::Name(content_name.clone()))
+                .when(has_toggle, |el| {
+                    el.role(Role::Group).aria_id(content_name.clone())
+                })
                 .bg(t.color.background_card)
                 .py(t.spacing.s3)
                 .px(t.spacing.s4)
@@ -907,6 +917,43 @@ fn forced_fill_edge(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui::test]
+    fn a_collapsible_banner_s_toggle_names_its_content_while_it_shows(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        use crate::a11y_support::a11y_tree;
+        use gpui::accesskit::Role;
+        let open = std::rc::Rc::new(std::cell::Cell::new(true));
+        let cx = crate::segmented::tests::host(cx, {
+            let open = open.clone();
+            move || {
+                div()
+                    .w(px(500.))
+                    .child(
+                        Banner::new("b", BannerStatus::Info, "Update")
+                            .collapsible(Collapsible::Controlled { open: open.get() })
+                            .child("Details"),
+                    )
+                    .into_any_element()
+            }
+        });
+        let roles = |cx: &mut gpui::VisualTestContext| {
+            a11y_tree(cx)
+                .controllers()
+                .into_iter()
+                .flat_map(|(_, _, controlled)| controlled)
+                .map(|(role, _)| role)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            roles(cx),
+            [Role::Group],
+            "upstream's aria-controls: contentId"
+        );
+        open.set(false);
+        assert!(roles(cx).is_empty(), "collapsed, the content is not drawn");
+    }
 
     #[test]
     fn progress_fraction_clamps() {

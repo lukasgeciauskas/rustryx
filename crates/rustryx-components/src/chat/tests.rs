@@ -364,3 +364,45 @@ fn an_idle_chat_layout_draws_no_frames(cx: &mut TestAppContext) {
     let drawn = paints.get() - before;
     assert!(drawn <= 1, "{drawn} frames drawn while idle");
 }
+
+#[gpui::test]
+fn the_log_is_polite_and_a_named_message_is_labelled_by_its_name(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::{Live, Role};
+    let cx = host(cx, || {
+        div()
+            .w(px(600.))
+            .child(
+                ChatMessageList::new("log")
+                    .child(
+                        ChatMessage::new("named", ChatMessageSender::Assistant)
+                            .name("Ada")
+                            .child(ChatMessageBubble::new().child("Hello")),
+                    )
+                    .child(
+                        ChatMessage::new("plain", ChatMessageSender::User)
+                            .child(ChatMessageBubble::new().child("Hi")),
+                    ),
+            )
+            .into_any_element()
+    });
+    settle(cx);
+    let tree = a11y_tree(cx);
+    let (_, log) = tree.only(Role::Log);
+    assert_eq!(
+        log.live(),
+        Some(Live::Polite),
+        "upstream's aria-live=\"polite\""
+    );
+    let articles = tree.all(Role::Article);
+    assert_eq!(articles.len(), 2);
+    let labelled: Vec<_> = articles
+        .iter()
+        .map(|(_, node)| tree.labelled_by(node))
+        .collect();
+    assert_eq!(
+        labelled,
+        [vec![(Role::Group, None)], vec![]],
+        "upstream's aria-labelledby: nameId, only with a name"
+    );
+}

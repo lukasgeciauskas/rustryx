@@ -24,7 +24,7 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
   ubuntu, windows, macos and wasm for each push; check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `a6792c9c7d411d976f25d9debd41735bc9477dc0` (patches R1 to R3 and R5 to R36 on Zed `06e8349`,
+  `b4cd7ecb2aae456f7cc44d33015338c3494a7b49` (patches R1 to R3 and R5 to R37 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.

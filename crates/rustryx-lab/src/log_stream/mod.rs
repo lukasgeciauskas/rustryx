@@ -658,6 +658,14 @@ impl RenderOnce for LogStream {
             .track_scroll(&scroll)
             .role(Role::Log)
             .aria_label(label)
+            // Upstream `aria-live={following ? 'polite' : 'off'}` (fork patch R31). AccessKit
+            // announces the named nodes added inside a live region; a row's text is no node,
+            // so the appended rows are still read out through `announce` above.
+            .aria_live(if following {
+                gpui::accesskit::Live::Polite
+            } else {
+                gpui::accesskit::Live::Off
+            })
             .children(rows);
         if let Some(max) = self.max_height {
             scroller = scroller.max_h(max);

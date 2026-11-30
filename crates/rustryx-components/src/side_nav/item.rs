@@ -409,6 +409,8 @@ impl RenderOnce for SideNavItem {
         };
         let has_primary = self.href.is_some() || self.on_click.is_some();
         let independent = collapsible && has_primary;
+        // The group of children a collapsible item shows (upstream `${id}-children`).
+        let children_name: SharedString = format!("{:?}-children", self.id).into();
         // The chevron turns half a turn as the group opens, over `--duration-fast` (at once
         // under reduced motion, upstream `expandChevron`).
         let chevron_turn = crate::motion::transition(
@@ -471,6 +473,8 @@ impl RenderOnce for SideNavItem {
         if collapsible && !independent {
             row = row
                 .aria_expanded(!item_collapsed)
+                // Upstream `aria-controls={`${id}-children`}`.
+                .aria_controls([children_name.clone()])
                 .child(chevron(!item_collapsed));
         }
         if !self.disabled {
@@ -526,6 +530,8 @@ impl RenderOnce for SideNavItem {
                 )
                 .variant(ButtonVariant::Ghost)
                 .size(ElementSize::Sm)
+                .expanded(!item_collapsed)
+                .controls([children_name.clone()])
                 .on_click(move |_, window, cx| toggle(window, cx))
             });
             div()
@@ -546,6 +552,7 @@ impl RenderOnce for SideNavItem {
                 ItemDepth(depth + 1),
                 div()
                     .id(ElementId::Name(format!("{:?}-group", self.id).into()))
+                    .aria_id(children_name)
                     .flex()
                     .flex_col()
                     .gap(t.spacing.s0_5)

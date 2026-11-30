@@ -259,6 +259,13 @@ impl RenderOnce for MobileNav {
             .font_stack(&t.font.family.body)
             .text_style(&t.text.body)
             .role(Role::Dialog)
+            // AppShell's `mobileNavId`, which its toggle names, else one of its own.
+            .aria_id(
+                shell
+                    .as_ref()
+                    .and_then(|s| s.mobile_nav_id.clone())
+                    .unwrap_or_else(|| format!("{}-drawer", self.id).into()),
+            )
             .aria_label(label.clone())
             .aria_modal(true);
         // FR5: sliding out after the dialog closed, the drawer is inert (fork patch R20).

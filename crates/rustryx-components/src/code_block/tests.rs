@@ -284,3 +284,37 @@ fn fr5_the_collapsing_body_is_inert_and_tab_skips_it(cx: &mut TestAppContext) {
     settle(cx);
     assert_eq!(*after.borrow(), 1);
 }
+
+#[gpui::test]
+fn fr5_the_header_names_the_code_region_while_it_is_expanded(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let cx = page(cx, || {
+        CodeBlock::new("cb", TEN).language("rust").collapsible(true)
+    });
+    let controllers = a11y_tree(cx).controllers();
+    assert_eq!(controllers.len(), 1, "the collapse header");
+    assert_eq!(controllers[0].0, Role::Button);
+    assert_eq!(
+        controllers[0]
+            .2
+            .iter()
+            .map(|(role, _)| *role)
+            .collect::<Vec<_>>(),
+        [Role::Group],
+        "upstream's aria-controls: regionId"
+    );
+    click(cx, "cb-header");
+    frames(cx, 800);
+    assert!(
+        a11y_tree(cx).controllers().is_empty(),
+        "collapsed, the region is inert and out of the tree"
+    );
+}
+
+#[gpui::test]
+fn fr5_a_block_that_cannot_collapse_names_nothing(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    let cx = page(cx, || CodeBlock::new("cb", TEN).language("rust"));
+    assert!(a11y_tree(cx).controllers().is_empty());
+}

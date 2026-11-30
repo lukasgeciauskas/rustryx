@@ -76,6 +76,8 @@ pub mod typeahead;
 pub(crate) mod wheel;
 
 #[cfg(test)]
+mod a11y_support;
+#[cfg(test)]
 mod m15_tests;
 
 pub use doc::{ComponentDoc, PropMapping, RustApi};

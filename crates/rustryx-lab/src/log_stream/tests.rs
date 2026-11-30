@@ -370,3 +370,30 @@ fn render_entry_replaces_the_default_row(cx: &mut TestAppContext) {
         "no row buttons"
     );
 }
+
+#[gpui::test]
+fn the_log_region_is_polite_only_while_following(cx: &mut TestAppContext) {
+    use gpui::accesskit::{Live, Role};
+    let props = Props {
+        max_height: Some(60.),
+        ..Props::default()
+    };
+    props.following.set(Some(true));
+    let cx = page(cx, props.clone());
+    let live = |cx: &mut VisualTestContext| {
+        cx.activate_accessibility();
+        settle(cx);
+        let tree = cx.accessibility_tree().expect("a tree");
+        tree.nodes
+            .iter()
+            .find(|(_, node)| node.role() == Role::Log)
+            .and_then(|(_, node)| node.live())
+    };
+    assert_eq!(
+        live(cx),
+        Some(Live::Polite),
+        "upstream: polite while following"
+    );
+    props.following.set(Some(false));
+    assert_eq!(live(cx), Some(Live::Off), "and off while unfollowed");
+}

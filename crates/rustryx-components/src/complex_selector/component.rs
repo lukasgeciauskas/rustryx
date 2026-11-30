@@ -79,6 +79,8 @@ pub struct ComplexTrigger {
     key: HandledKeyFn,
     on_click: Option<ClickFn>,
     on_key_down: Option<KeyFn>,
+    /// The popup the control names (upstream `aria-controls={contentId}`).
+    controls: SharedString,
 }
 
 impl ComplexTrigger {
@@ -92,6 +94,7 @@ impl ComplexTrigger {
             .aria_label(self.label.clone())
             .aria_has_popup(HasPopup::Dialog)
             .aria_expanded(self.expanded)
+            .aria_controls([self.controls.clone()])
             .aria_busy(self.busy)
             .aria_required(self.required)
             .aria_disabled(self.disabled)
@@ -171,6 +174,13 @@ impl ComplexSelectorController {
 
 fn popup_id(id: &ElementId) -> ElementId {
     ElementId::Name(format!("{id}-popup").into())
+}
+
+/// The `aria_id` of the popover's dialog, which the trigger names in `aria-controls`.
+/// Upstream names the role-less content `<div>` inside it (`contentId`); a role-less
+/// element is no accessibility node here, so the trigger names the dialog around it.
+fn popup_name(id: &ElementId) -> SharedString {
+    crate::overlay::popover_surface_name(&popup_id(id))
 }
 
 /// A trigger and a dialog popover around rich content, upstream
@@ -480,6 +490,7 @@ impl<V: Clone + 'static> RenderOnce for ComplexSelector<V> {
                     key: key_fn.clone(),
                     on_click: self.on_click.clone(),
                     on_key_down: self.on_key_down.clone(),
+                    controls: popup_name(&self.id),
                 },
                 window,
                 cx,
@@ -688,6 +699,7 @@ impl<V: Clone + 'static> RenderOnce for ComplexSelector<V> {
                     .aria_label(self.label.clone())
                     .aria_has_popup(HasPopup::Dialog)
                     .aria_expanded(open)
+                    .aria_controls([popup_name(&self.id)])
                     .aria_required(self.required)
                     .aria_invalid(status == Some(StatusType::Error))
                     .aria_busy(busy)

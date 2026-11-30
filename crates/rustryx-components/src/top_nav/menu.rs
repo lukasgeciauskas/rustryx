@@ -367,6 +367,7 @@ impl TopNavMenu {
         let focus = control_focus(&self.id, window, cx);
         let (hover, pressed) = (t.color.overlay_hover, t.color.overlay_pressed);
         let selector = format!("{}", self.id);
+        let items_name: SharedString = format!("{:?}-items", self.id).into();
         let header = nav_item_row(
             div()
                 .id(self.id.clone())
@@ -393,6 +394,8 @@ impl TopNavMenu {
         .role(Role::Button)
         .aria_label(self.label.clone())
         .aria_expanded(is_expanded)
+        // Upstream `aria-controls={`${menuId}-items`}`: the rows it shows.
+        .aria_controls([items_name.clone()])
         .child(self.label.clone())
         .child(chevron_el)
         .on_click(move |_, _, cx| {
@@ -410,6 +413,9 @@ impl TopNavMenu {
         // Collapsed rows are out of the tree (FR7); collapsing, they are inert.
         let rows = height.wrap(|| {
             div()
+                .id(ElementId::Name(items_name.clone()))
+                .role(Role::Group)
+                .aria_id(items_name.clone())
                 .flex()
                 .flex_col()
                 .children(self.items.iter().enumerate().map(|(i, item)| {

@@ -140,6 +140,9 @@ impl RenderOnce for ChatMessage {
         let metadata = self.metadata.filter(|_| !system);
         let has_avatar = avatar.is_some();
 
+        // Upstream `aria-labelledby={hasName ? nameId : undefined}`: the visible name
+        // labels the article; the sender fallback stays its `aria-label`.
+        let name_id: gpui::SharedString = format!("{}-name", self.id).into();
         let mut root = div()
             .id(self.id.clone())
             .role(Role::Article)
@@ -147,6 +150,7 @@ impl RenderOnce for ChatMessage {
                 "@astryx.chatMessage.messageFrom",
                 &[("sender", sender.as_str().into())],
             ))
+            .when(name.is_some(), |el| el.aria_labelled_by([name_id.clone()]))
             .relative()
             .flex()
             .items_start()
@@ -199,6 +203,10 @@ impl RenderOnce for ChatMessage {
         let content = column_el
             .children(name.map(|name| {
                 div()
+                    // A node the article's `aria-labelledby` names (upstream `nameId`).
+                    .id(ElementId::Name(name_id.clone()))
+                    .role(Role::Group)
+                    .aria_id(name_id.clone())
                     .text_style(&t.text.supporting)
                     .font_weight(t.font.weight.semibold)
                     .text_color(t.color.text_secondary)

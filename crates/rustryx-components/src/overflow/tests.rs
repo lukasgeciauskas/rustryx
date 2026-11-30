@@ -188,3 +188,32 @@ fn fr5_changes_to_the_collapsed_set_are_reported(cx: &mut TestAppContext) {
         "back to empty"
     );
 }
+
+#[gpui::test]
+fn the_measuring_copy_stays_out_of_the_accessibility_tree(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::StatefulInteractiveElement as _;
+    use gpui::accesskit::Role;
+    let width: Width = Rc::new(RefCell::new(1000.));
+    let cx = host(cx, &width, || {
+        let mut list = OverflowList::new("o");
+        for i in 0..3 {
+            list = list.keyed_item(format!("k{i}"), move |_, _| {
+                div()
+                    .id(("button", i as usize))
+                    .w(px(50.))
+                    .h(px(20.))
+                    .role(gpui::Role::Button)
+                    .aria_label(format!("Item {i}"))
+                    .into_any_element()
+            });
+        }
+        list.into_any_element()
+    });
+    let tree = a11y_tree(cx);
+    assert_eq!(
+        tree.all(Role::Button).len(),
+        3,
+        "upstream's aria-hidden inert copy: each item once, from the visible row"
+    );
+}

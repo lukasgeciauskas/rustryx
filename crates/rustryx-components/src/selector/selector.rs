@@ -1302,6 +1302,9 @@ impl RenderOnce for Selector {
             } else {
                 HasPopup::Listbox
             });
+            // Upstream `aria-controls={isListboxReferable ? listboxId : undefined}`: a
+            // listbox that is not drawn (closed) is named by nothing.
+            control = control.aria_controls([super::search_row::listbox_name(&self.id)]);
         }
         if !described.is_empty() {
             control = control.aria_description(SharedString::from(described.join(" ")));
@@ -1870,6 +1873,7 @@ impl Selector {
         let list_selector = format!("{}-listbox", self.id);
         let mut listbox = div()
             .id(ElementId::Name(format!("{}-listbox", self.id).into()))
+            .aria_id(super::search_row::listbox_name(&self.id))
             .debug_selector(move || list_selector)
             .relative()
             .flex()

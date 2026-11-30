@@ -300,6 +300,8 @@ impl RenderOnce for OverflowList {
                 )
                 .into_any_element()
         };
+        // Upstream's `aria-hidden inert` measuring copy: out of the accessibility tree, so
+        // its items' nodes do not repeat the visible row's ids (fork patch R20).
         let mut copy = div()
             .absolute()
             .top_0()
@@ -307,6 +309,7 @@ impl RenderOnce for OverflowList {
             .h(px(0.))
             .overflow_hidden()
             .invisible()
+            .inert(true)
             .flex_row_logical(dir)
             .items_center()
             .gap(gap)

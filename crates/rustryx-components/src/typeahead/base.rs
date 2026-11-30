@@ -685,6 +685,12 @@ impl<T: Searchable> BaseTypeahead<T> {
         if dialog_menu {
             input = input.aria_has_popup(gpui::HasPopup::Dialog);
         }
+        // Upstream `aria-controls={isDialogMenu ? popover.id : listboxId}`.
+        input = input.aria_controls([if dialog_menu {
+            dialog_name(&self.id)
+        } else {
+            listbox_name(&self.id)
+        }]);
         if let Some(label) = &self.label {
             input = input.aria_label(label.clone());
         }
@@ -775,6 +781,7 @@ impl<T: Searchable> BaseTypeahead<T> {
                     );
                     div()
                         .id(ElementId::Name(format!("{id}-typeahead-dialog").into()))
+                        .aria_id(dialog_name(&id))
                         .tab_trap()
                         .role(Role::Dialog)
                         .aria_label(label.clone())
@@ -1052,6 +1059,17 @@ fn handle_key<T: Searchable>(
     true
 }
 
+/// The `aria_id` of the results listbox (upstream `listboxId`), which the input names in
+/// `aria-controls`.
+fn listbox_name(id: &ElementId) -> SharedString {
+    format!("{id}-typeahead-listbox").into()
+}
+
+/// The `aria_id` of a dialog menu (upstream `popover.id`), which the input names instead.
+fn dialog_name(id: &ElementId) -> SharedString {
+    format!("{id}-typeahead-dialog").into()
+}
+
 /// The result list (FR4, FR17).
 #[allow(clippy::too_many_arguments)]
 fn listbox<T: Searchable>(
@@ -1083,6 +1101,7 @@ fn listbox<T: Searchable>(
     let entry_label = search.entry_label.clone();
     let mut list = div()
         .id(ElementId::Name(format!("{id}-typeahead-listbox").into()))
+        .aria_id(listbox_name(id))
         .debug_selector({
             let s = format!("{id}-listbox");
             move || s

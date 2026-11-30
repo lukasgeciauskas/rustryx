@@ -5,7 +5,8 @@ use std::rc::Rc;
 
 use gpui::{
     Context, InteractiveElement, IntoElement, Modifiers, ParentElement, Pixels, Point, Render,
-    SharedString, Styled, TestAppContext, VisualTestContext, Window, div, px,
+    SharedString, StatefulInteractiveElement, Styled, TestAppContext, VisualTestContext, Window,
+    div, px,
 };
 use rustryx_primitives::Politeness;
 
@@ -422,6 +423,34 @@ fn fr10_enter_on_the_action_cell_presses_its_control(cx: &mut TestAppContext) {
     assert!(!is_open(cx));
 }
 
+// Upstream clicks the cell's first focusable element, whatever it is: here a plain
+// element with its own click listener (fork patches R30 and R32).
+#[gpui::test]
+fn fr10_enter_clicks_a_custom_control_in_the_action_cell(cx: &mut TestAppContext) {
+    let pressed = Log::default();
+    let p = pressed.clone();
+    let handle = cx.update(|cx| cx.focus_handle());
+    let options = vec![
+        SelectorEntry::from("Apple"),
+        SelectorEntry::Option(SelectorOptionData::new("Banana").action(move |_, _| {
+            let p = p.clone();
+            div()
+                .id("custom-more")
+                .track_focus(&handle)
+                .size(px(16.))
+                .on_click(move |_, _, _| p.borrow_mut().push("custom".into()))
+                .into_any_element()
+        })),
+    ];
+    let (cx, value, _) = host(cx, options, &[], |m, _, _| m);
+    click(cx, "m-control");
+    press(cx, "down");
+    press(cx, "right");
+    press(cx, "enter");
+    assert_eq!(*pressed.borrow(), ["custom"]);
+    assert!(values(&value).is_empty(), "the selection does not change");
+}
+
 #[gpui::test]
 fn fr11_a_disabled_trigger_opens_nothing(cx: &mut TestAppContext) {
     let clicks = Log::default();
@@ -713,4 +742,55 @@ fn label_tooltip_has_no_effect_with_a_callers_trigger(cx: &mut TestAppContext) {
             .any(|e| e.kind == "svg" && e.source.as_deref() == Some(info.as_str()))
     });
     assert!(!any, "no label of its own, so no tooltip icon");
+}
+
+// ---- Accessibility relations ------------------------------------------------
+
+#[gpui::test]
+fn ar_the_trigger_names_the_listbox_it_opens(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let (cx, _, _) = host(cx, fruits(), &[], plain);
+    assert!(
+        a11y_tree(cx)
+            .find(Role::ComboBox, "Fruit")
+            .1
+            .controls()
+            .is_empty(),
+        "a closed list is named by nothing"
+    );
+    press(cx, "tab");
+    press(cx, "down");
+    assert!(is_open(cx));
+    assert_eq!(
+        a11y_tree(cx).controls_of(Role::ComboBox, "Fruit"),
+        [(Role::ListBox, Some("Fruit".into()))],
+        "upstream's aria-controls: listboxId"
+    );
+}
+
+#[gpui::test]
+fn ar_a_caller_control_names_the_listbox_too(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let (cx, _, _) = host(cx, fruits(), &[], |m, _, _| {
+        m.render_trigger(|t, _, _| {
+            t.attach(
+                div()
+                    .id("glyph")
+                    .debug_selector(|| "glyph".into())
+                    .size(px(24.))
+                    .role(gpui::Role::Button)
+                    .aria_label("Pick fruit"),
+            )
+            .into_any_element()
+        })
+    });
+    click(cx, "glyph");
+    assert!(is_open(cx));
+    assert_eq!(
+        a11y_tree(cx).controls_of(Role::Button, "Pick fruit"),
+        [(Role::ListBox, Some("Fruit".into()))],
+        "upstream's render-trigger props carry aria-controls"
+    );
 }

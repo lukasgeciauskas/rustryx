@@ -655,7 +655,16 @@ fn render_row(scope: &Scope, row: CommentRow, window: &mut Window, cx: &mut App)
     }
     thread_rows = thread_rows.child(article);
     if depth0 && !replies.is_empty() {
-        let mut region = div().flex().flex_col().gap(t.spacing.s2).w_full();
+        // Upstream `repliesRegionId`: the region View replies names in `aria-controls`.
+        let replies_name: SharedString = scoped(&sid, format!("replies-{cid}")).to_string().into();
+        let mut region = div()
+            .id(ElementId::Name(replies_name.clone()))
+            .role(gpui::Role::Group)
+            .aria_id(replies_name.clone())
+            .flex()
+            .flex_col()
+            .gap(t.spacing.s2)
+            .w_full();
         if unread_reveal {
             let s = format!("unread-replies-revealed-{cid}");
             region = region.debug_selector(move || s);
@@ -682,6 +691,9 @@ fn render_row(scope: &Scope, row: CommentRow, window: &mut Window, cx: &mut App)
                             .whitespace_nowrap()
                             .child(
                                 Link::new(id, disclosure_label.clone())
+                                    // Upstream `aria-expanded` and `aria-controls`.
+                                    .expanded(replies_visible)
+                                    .controls([replies_name.clone()])
                                     .disabled(disclosure_busy)
                                     .on_click(move |event, window, cx| {
                                         if !disclosure_busy {

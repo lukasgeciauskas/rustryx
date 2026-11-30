@@ -125,6 +125,11 @@ impl RenderOnce for InfoTip {
             .aria_label(label)
             .aria_description(content.clone())
             .aria_expanded(pinned)
+            // Upstream `aria-controls={isShown ? tooltipIdOf(tooltip.describedBy) :
+            // undefined}`: the help, pinned or previewed.
+            .when(tooltip.is_shown(cx), |el| {
+                el.aria_controls([super::tooltip::tooltip_surface_name(&self.id)])
+            })
             // A press pins the help, or unpins it (FR9).
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();

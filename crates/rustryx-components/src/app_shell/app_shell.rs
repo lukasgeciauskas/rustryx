@@ -313,6 +313,8 @@ impl RenderOnce for AppShell {
             enabled,
             has_auto_toggle: has_toggle,
             set_open,
+            // Shared by the drawer (its `aria_id`) and the toggle (its `aria-controls`).
+            mobile_nav_id: Some(format!("{}-mobile-nav", self.id).into()),
             opener: state.read(cx).opener.clone(),
         };
         let is_auto = self.height == LayoutHeight::Auto;

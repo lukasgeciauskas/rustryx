@@ -126,7 +126,10 @@ fn fr14_contain_keeps_a_scroll_at_the_edge_and_allow_chains(cx: &mut TestAppCont
             .into_any_element()
     });
     settle(cx);
+    // Each turn a gesture of its own: a gesture latches to one scroller (fork patch R37).
     let wheel = |cx: &mut VisualTestContext, dy: f32| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(600));
         cx.simulate_event(ScrollEvent {
             position: point(px(50.), px(50.)),
             delta: ScrollDelta::Pixels(point(px(0.), px(dy))),

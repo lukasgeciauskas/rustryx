@@ -57,6 +57,7 @@ pub struct ResizeHandle {
     label: Option<SharedString>,
     resizable: Option<ResizableProps>,
     grip: Option<AnyElement>,
+    controls: Option<SharedString>,
     style: StyleRefinement,
 }
 
@@ -75,6 +76,7 @@ impl ResizeHandle {
             label: None,
             resizable: None,
             grip: None,
+            controls: None,
             style: StyleRefinement::default(),
         }
     }
@@ -130,6 +132,13 @@ impl ResizeHandle {
     /// Upstream `resizable`: `use_resizable`'s region or its props.
     pub fn resizable(mut self, resizable: impl Into<ResizableProps>) -> Self {
         self.resizable = Some(resizable.into());
+        self
+    }
+
+    /// Upstream `aria-controls`: the pane it resizes, by the `aria_id` the pane carries.
+    /// Without one the splitter names no pane (Resizable AR1).
+    pub fn controls(mut self, name: impl Into<SharedString>) -> Self {
+        self.controls = Some(name.into());
         self
     }
 
@@ -256,6 +265,7 @@ impl RenderOnce for ResizeHandle {
             } else {
                 Orientation::Horizontal
             })
+            .aria_controls(self.controls.clone())
             .aria_disabled(self.disabled);
         if let Some(p) = &props {
             let max = p.announced_max();

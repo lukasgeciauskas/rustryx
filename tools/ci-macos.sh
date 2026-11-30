@@ -63,6 +63,11 @@ gallery() {
     # The default theme's stacks start with -apple-system: the system font.
     capture "gallery-Text-default-theme" 20 \
         env GALLERY_THEME=default GALLERY_PAGE=Text GALLERY_MODE=light "$exe"
+    # Backdrop filters on Metal (fork patches R2 and R35): ChatLayout's blurred dock over
+    # the messages, and the lab TabBar's blur(16px) saturate(180%) capsule.
+    capture "gallery-Chat-light" 20 env GALLERY_PAGE=Chat GALLERY_MODE=light "$exe"
+    capture "gallery-Lab-TabBar" 20 \
+        env GALLERY_PAGE=Lab GALLERY_SECTION=TabBar GALLERY_MODE=light "$exe"
 }
 
 fork() {

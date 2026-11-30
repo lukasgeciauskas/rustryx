@@ -25,13 +25,20 @@ pub(crate) type ClickFn = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 pub(crate) struct ActionCell(Rc<std::cell::RefCell<Option<ClickFn>>>);
 
 impl ActionCell {
-    /// Presses the registered control; false when there is none.
+    /// Upstream's `cell.querySelector(focusable).click()`: clicks the first focusable
+    /// element painted in the cell's `bounds` last frame, in document order (fork patches
+    /// R30 and R32), any element with a click listener, an Astryx control or not; else
+    /// presses the control that registered. False when there is neither.
     pub(crate) fn activate(
         &self,
         bounds: gpui::Bounds<Pixels>,
         window: &mut Window,
         cx: &mut App,
     ) -> bool {
+        if let Some(first) = window.focus_handles_within(bounds, cx).into_iter().next() {
+            window.click(&first, cx);
+            return true;
+        }
         let f = self.0.borrow().clone();
         match f {
             Some(f) => {

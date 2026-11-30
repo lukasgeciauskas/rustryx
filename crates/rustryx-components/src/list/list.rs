@@ -233,6 +233,18 @@ pub(crate) struct ListRow {
     pub index: usize,
 }
 
+/// The `aria_id` of the header of the List with element id `id` (upstream `headerId`),
+/// which the list's `aria-labelledby` names.
+fn list_header_name(id: &ElementId) -> SharedString {
+    format!("{id}-header").into()
+}
+
+/// The `aria_id` of the `list` node of the List with element id `id`, for a control's
+/// `aria-controls` (PowerSearch's sheet search names its results).
+pub fn list_name(id: &ElementId) -> SharedString {
+    id.to_string().into()
+}
+
 /// A vertical list of ListItem rows, upstream `List`.
 ///
 /// ```ignore
@@ -327,8 +339,9 @@ impl List {
         self
     }
 
-    /// Upstream `header`: content above the rows. Name the list with
-    /// [`label`](Self::label) (upstream names it by the header's text).
+    /// Upstream `header`: content above the rows, which names the list through
+    /// `aria-labelledby`. GPUI cannot read the header's text, so give that text as
+    /// [`label`](Self::label) too.
     pub fn header(mut self, header: impl IntoElement) -> Self {
         self.header = Some(header.into_any_element());
         self
@@ -628,6 +641,7 @@ impl RenderOnce for List {
         let overlay = reorder.as_ref().map(crate::reorderable::session::overlay);
         let mut list = base
             .id(self.id.clone())
+            .aria_id(list_name(&self.id))
             .flex()
             .flex_col()
             .gap(gap)
@@ -635,6 +649,10 @@ impl RenderOnce for List {
             .role(Role::List);
         if let Some(label) = self.label.clone() {
             list = list.aria_label(label);
+        }
+        // Upstream `aria-labelledby={headerId}` while the list renders a header.
+        if has_header {
+            list = list.aria_labelled_by([list_header_name(&self.id)]);
         }
         // Outset and bleed rows reach into the host's padding, so the list
         // (and its clip) reaches its padding edge first.
@@ -706,7 +724,16 @@ impl RenderOnce for List {
             Some(header) => div()
                 .flex()
                 .flex_col()
-                .child(div().mb(t.spacing.s2).child(header))
+                .child(
+                    // Upstream's `<div id={headerId}>`: a node the list's
+                    // `aria-labelledby` names (a role-less element is no node here).
+                    div()
+                        .id(ElementId::Name(list_header_name(&self.id)))
+                        .role(Role::Group)
+                        .aria_id(list_header_name(&self.id))
+                        .mb(t.spacing.s2)
+                        .child(header),
+                )
                 .child(list)
                 .into_any_element(),
         }

@@ -1511,6 +1511,27 @@ The remaining primitives:
     and the chart tooltip, which keeps to the pointer through Escape and key presses
     (R36). Next here: the scrolling bundle, letter spacing, paragraph bidi, partial
     redraw, per-side forced-colors borders.
+  - R37 (scroll latching) is in, pinned at `b4cd7ec`: a gesture stays with the scroller it
+    moved first, as Chromium latches it.
+  - Letter spacing (R38, planned): upstream sets it in Layer's text reset (`normal`),
+    LogStream's level labels and Sankey's grid and labels; no theme does. A
+    `letter_spacing` on `TextStyle` and `TextRun` (Zed builds `TextRun` by struct
+    literal in 54 places across 9 crates, each to take the new field), carried into the
+    line layout cache key, and applied after shaping: each glyph moves right by the
+    spacing times the graphemes before it in its run, and the run grows by the spacing
+    per grapheme, as Chromium adds it after every character.
+  - Sticky containment (R18 addition, planned): R18 takes the clip (`content_mask`) as a
+    sticky element's scrollport, so a ScrollableArea's viewport always is one. Upstream's
+    `when_scrollable` makes a fitting viewport `overflow: visible`. In the fork a
+    `clip_only_when_scrollable` style keeps the scroll container's layout but pushes no
+    content mask while its content fits; `Interactivity::prepaint` pushes
+    `style.overflow_mask` (div.rs about 2873 and 3134) before it computes this frame's
+    `scroll_max` (about 2991), so the fit must come from the layout's content size first,
+    or the first frame that overflows draws unclipped.
+  - Partial redraw: on a software renderer a page with one animation (Status's spinner,
+    ChatReasoning's shimmer, a chart) draws at about 50 to 60 ms a frame in headless
+    Chrome (tools/browser-check.mjs), where a page at rest draws at 5 ms; GPUI repaints
+    the whole window for any animation frame.
 - **M21 Component fidelity.**
   - Stage 1, every Components entry in KNOWN_ISSUES fixed to upstream's behaviour or proven a
     platform limit: Table, selectors, lists, dates and pickers, AppShell, Markdown, Chat, the
@@ -1531,6 +1552,17 @@ The remaining primitives:
     `aria-controls` in about 50 components (popup triggers, Collapsible, SideNav, TabList,
     Typeahead, CommandPalette...), the port in six; each trigger names its surface's
     `aria_id` (fork patch R15).
+  - Progress (2026-11-30), stage 3: `aria-controls` ported in about 35 upstream cases
+    (popup triggers, date inputs, selectors, Typeahead, CommandPalette, Collapsible, Banner,
+    MetadataList, CodeBlock, SideNav, Tab, TopNav, AppShell, MobileNav, lab Comments,
+    DiffViewer, Schedule), List's and TreeList's headers through `aria-labelledby`,
+    ChatMessageList as a polite live region with each message labelled by its name row,
+    LogStream's `aria-live`; each relation has a test that reads the accessibility tree
+    (R29). OverflowList's measuring copy is inert, as upstream's is (its duplicate node ids
+    panicked once a screen reader attached). MultiSelector's action cell clicks its first
+    focusable element, as upstream's `querySelector` does (R30's `focus_handles_within`
+    and R32). Left: RichTextEditor's relations, TreeList rows labelled by their label span,
+    a HoverCard trigger that is plain text (no node to carry the relation).
   - Progress (2026-11-30): every Gregorian date style is written in `Intl`'s form:
     `spec/cldr.json` holds Node's `formatToParts` forms of 28 option bags in 108 locales,
     and each field takes the ICU4X symbol whose text is the sample's; 2,991 of 3,024 forms

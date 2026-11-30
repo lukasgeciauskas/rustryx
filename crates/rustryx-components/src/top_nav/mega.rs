@@ -532,6 +532,7 @@ impl TopNavMegaMenu {
         let focus = control_focus(&self.id, window, cx);
         let (hover, pressed) = (t.color.overlay_hover, t.color.overlay_pressed);
         let selector = format!("{}", self.id);
+        let items_name: SharedString = format!("{:?}-items", self.id).into();
         let mut header = nav_item_row(
             div()
                 .id(self.id.clone())
@@ -558,6 +559,8 @@ impl TopNavMegaMenu {
         .role(Role::Button)
         .aria_label(self.label.clone())
         .aria_expanded(is_expanded)
+        // Upstream `aria-controls={`${menuId}-items`}`: the group it shows.
+        .aria_controls([items_name.clone()])
         .child(self.label.clone())
         .child(chevron_el)
         .on_click(move |_, _, cx| {
@@ -580,6 +583,9 @@ impl TopNavMegaMenu {
         let (items, featured) = (self.items, self.featured);
         let group = height.wrap(move || {
             div()
+                .id(ElementId::Name(items_name.clone()))
+                .role(Role::Group)
+                .aria_id(items_name)
                 .flex()
                 .flex_col()
                 .children(items)

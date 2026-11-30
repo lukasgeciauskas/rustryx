@@ -187,6 +187,7 @@ pub struct Button {
     target: Option<SharedString>,
     pressed: Option<bool>,
     expanded: Option<bool>,
+    controls: Vec<SharedString>,
     current: Option<gpui::AriaCurrent>,
     aria_label: Option<SharedString>,
     style: StyleRefinement,
@@ -231,6 +232,7 @@ impl Button {
             target: None,
             pressed: None,
             expanded: None,
+            controls: Vec::new(),
             current: None,
             aria_label: None,
             style: StyleRefinement::default(),
@@ -314,6 +316,13 @@ impl Button {
     /// open, for disclosure triggers.
     pub fn expanded(mut self, expanded: bool) -> Self {
         self.expanded = Some(expanded);
+        self
+    }
+
+    /// Upstream `aria-controls`: the regions this button discloses, by the `aria_id`
+    /// each carries, for disclosure triggers. A name no node has this frame is skipped.
+    pub fn controls(mut self, names: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
+        self.controls = names.into_iter().map(Into::into).collect();
         self
     }
 
@@ -877,6 +886,16 @@ impl RenderOnce for Button {
         if let Some(d) = &disclosure {
             el = el.aria_has_popup(d.popup);
         }
+        // Its own `aria-controls`, then the popup's (upstream `mergeIds`).
+        let controls: Vec<SharedString> = self
+            .controls
+            .iter()
+            .cloned()
+            .chain(disclosure.as_ref().and_then(|d| d.controls.clone()))
+            .collect();
+        if !controls.is_empty() {
+            el = el.aria_controls(controls);
+        }
         if let Some(description) = description {
             el = el.aria_description(description);
         }
@@ -958,6 +977,10 @@ impl IconButton {
     /// Upstream `aria-expanded`, for disclosure triggers.
     pub fn expanded(self, expanded: bool) -> Self {
         Self(self.0.expanded(expanded))
+    }
+    /// Upstream `aria-controls`, for disclosure triggers.
+    pub fn controls(self, names: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
+        Self(self.0.controls(names))
     }
     /// Upstream `onClick`.
     pub fn on_click(self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {

@@ -115,6 +115,7 @@ pub(crate) fn menu_disclosure(
         on_key: Some(on_key),
         open_tint: true,
         detached: false,
+        controls: None,
     }
 }
 
@@ -379,12 +380,8 @@ impl RenderOnce for DropdownMenu {
             max_height: if sheet { px(100_000.) } else { cap },
             regions: true,
         };
-        let list = MenuList::new(
-            ElementId::Name(format!("{}-list", self.id).into()),
-            self.entries,
-            label.clone(),
-            tree,
-        );
+        let list_id = ElementId::Name(format!("{}-list", self.id).into());
+        let list = MenuList::new(list_id.clone(), self.entries, label.clone(), tree);
 
         // Under a finger, where the primary pointer is coarse, a tap or a drag during the
         // entrance reaches nothing, as in UIMenu: the menu's own box is held (the page
@@ -498,8 +495,17 @@ impl RenderOnce for DropdownMenu {
         } else {
             HasPopup::Menu
         };
+        // Upstream `aria-controls`: the sheet (`sheetId`), the dialog that holds a menu
+        // with regions (`popover.id`) or the menu (`menuId`), open or not.
+        let controls = if sheet {
+            super::popover::popover_sheet_name(&self.id)
+        } else if regions {
+            super::popover::popover_surface_name(&self.id)
+        } else {
+            super::menu::menu_list_name(&list_id)
+        };
         let trigger = provide(
-            menu_disclosure(&root, &controller, open, popup, cx),
+            menu_disclosure(&root, &controller, open, popup, cx).controls(controls),
             trigger,
         );
 
@@ -768,7 +774,7 @@ impl RenderOnce for MenuTrigger {
         let expanded = disclosure.as_ref().is_some_and(|d| d.expanded);
         let menu_press = disclosure.as_ref().and_then(|d| d.menu_press.clone());
         if let Some(d) = disclosure {
-            el = el.aria_expanded(d.expanded).aria_has_popup(d.popup);
+            el = d.apply_controls(el.aria_expanded(d.expanded).aria_has_popup(d.popup));
             if let Some(toggle) = d.toggle {
                 el = el.on_click(move |_, window, cx| {
                     cx.stop_propagation();

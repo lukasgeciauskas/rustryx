@@ -176,6 +176,13 @@ impl TooltipState {
     }
 }
 
+/// The `aria_id` of the surface of the tooltip or hover card with element id `id`: what
+/// its trigger's `aria-controls` names while it shows (upstream `tooltipIdOf`, the hover
+/// card's `id`).
+pub fn tooltip_surface_name(id: &ElementId) -> SharedString {
+    format!("{id}-surface").into()
+}
+
 /// Whether `state` shows.
 pub(crate) fn is_visible(state: &Entity<TooltipState>, cx: &App) -> bool {
     state.read(cx).visible()
@@ -771,6 +778,7 @@ pub(crate) fn with_surface(
     let selector = format!("{}-surface", spec.id);
     let mut surface = div()
         .id(ElementId::Name(format!("{}-surface", spec.id).into()))
+        .aria_id(tooltip_surface_name(spec.id))
         .debug_selector(|| selector)
         .rounded(t.radius.container)
         .font_stack(&t.font.family.body)
@@ -892,6 +900,10 @@ impl RenderOnce for Tooltip {
             _ => None,
         };
         let indicate = self.hover_indication.unwrap_or(self.text.is_some());
+        // A labelled card is a dialog its trigger names through `aria-controls` while it
+        // shows (upstream `labelledTriggerAttributes`).
+        let controls = (visible && matches!(self.surface, Surface::Card { label: Some(_) }))
+            .then(|| tooltip_surface_name(&self.id));
         let trigger: AnyElement = match (self.text, self.trigger) {
             (Some(text), _) => {
                 let mut span = div()
@@ -914,11 +926,14 @@ impl RenderOnce for Tooltip {
                 (Some(d), _) => provide(TooltipDescribes(d.clone()), trigger).into_any_element(),
                 // A labeled card tells a button trigger it opens a dialog
                 // (HoverCard FR3).
-                (None, Surface::Card { label: Some(_) }) => provide(
-                    super::disclosure::Disclosure::new(visible, gpui::HasPopup::Dialog, None),
-                    trigger,
-                )
-                .into_any_element(),
+                (None, Surface::Card { label: Some(_) }) => {
+                    let mut disclosure =
+                        super::disclosure::Disclosure::new(visible, gpui::HasPopup::Dialog, None);
+                    if let Some(name) = controls {
+                        disclosure = disclosure.controls(name);
+                    }
+                    provide(disclosure, trigger).into_any_element()
+                }
                 (None, _) => trigger,
             },
             (None, None) => div().into_any_element(),

@@ -283,3 +283,31 @@ fn fr10_a_failed_search_settles_as_an_empty_answer(cx: &mut TestAppContext) {
     assert!(!shown(cx, "recent"), "the empty state, not an error");
     assert_eq!(said(cx), "No results");
 }
+
+// ---- Accessibility relations ------------------------------------------------
+
+#[gpui::test]
+fn the_field_names_the_results_list_while_it_shows_one(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let log = Log::default();
+    let cx = host(cx, palette(&log));
+    assert!(shown(cx, "new"));
+    let tree = a11y_tree(cx);
+    let (_, field) = tree.only(Role::ComboBox);
+    assert_eq!(
+        tree.describe(field.controls())
+            .into_iter()
+            .map(|(role, _)| role)
+            .collect::<Vec<_>>(),
+        [Role::ListBox],
+        "upstream's aria-controls: listId, while there is a listbox"
+    );
+    typed(cx, "zzz");
+    assert!(!shown(cx, "new"));
+    let tree = a11y_tree(cx);
+    assert!(
+        tree.only(Role::ComboBox).1.controls().is_empty(),
+        "no results, no listbox to name"
+    );
+}

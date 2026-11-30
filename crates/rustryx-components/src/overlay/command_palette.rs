@@ -434,6 +434,12 @@ impl Styled for CommandPaletteList {
     }
 }
 
+/// The `aria_id` of the CommandPaletteList with element id `id` (upstream `listId`),
+/// which the palette's field names in `aria-controls` while it shows results.
+pub(crate) fn palette_list_name(id: &ElementId) -> SharedString {
+    id.to_string().into()
+}
+
 impl RenderOnce for CommandPaletteList {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
@@ -445,6 +451,7 @@ impl RenderOnce for CommandPaletteList {
             crate::gestures::scroller::use_scroll_handle(self.id.clone(), window, cx);
         let mut el = div()
             .id(self.id.clone())
+            .aria_id(palette_list_name(&self.id))
             .flex()
             .flex_col()
             .gap(t.spacing.s0_5)
@@ -1054,7 +1061,13 @@ impl<T: Searchable> RenderOnce for CommandPalette<T> {
             .line_height(relative(t.text.body.leading))
             .role(Role::ComboBox)
             .aria_label(field_label)
-            .aria_expanded(!flat.is_empty());
+            .aria_expanded(!flat.is_empty())
+            // Upstream `aria-controls={hasListbox ? ctx.listId : undefined}`.
+            .when(!flat.is_empty(), |el| {
+                el.aria_controls([palette_list_name(&ElementId::Name(
+                    format!("{}-list", self.id).into(),
+                ))])
+            });
         let mut input = div()
             .flex()
             .items_center()

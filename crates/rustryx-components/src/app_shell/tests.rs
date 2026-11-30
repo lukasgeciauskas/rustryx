@@ -402,3 +402,36 @@ fn fr17_a_change_during_a_running_swap_starts_its_cross_fade_from_what_the_conte
     frames(cx, 800);
     assert!(cx.debug_bounds("app-shell-content-copy").is_none());
 }
+
+#[gpui::test]
+fn fr13_the_toggle_names_the_mobile_drawer(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let log = Log::default();
+    let cx = host(cx, {
+        let log = log.clone();
+        move || {
+            AppShell::new("shell")
+                .mobile_nav(mobile())
+                .side_nav(side_nav(log.clone()))
+                .child(div().child("Content"))
+                .into_any_element()
+        }
+    });
+    phone(cx);
+    click(cx, "shell-toggle");
+    wait(cx, 600);
+    assert!(shown(cx, "nav-drawer-drawer"));
+    let dialogs: Vec<_> = a11y_tree(cx)
+        .controllers()
+        .into_iter()
+        .filter(|(role, _, _)| *role == Role::Button)
+        .flat_map(|(_, _, controlled)| controlled)
+        .map(|(role, _)| role)
+        .collect();
+    assert_eq!(
+        dialogs,
+        [Role::Dialog],
+        "upstream's mobileNavId: the toggle's aria-controls names the drawer"
+    );
+}

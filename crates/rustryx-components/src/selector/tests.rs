@@ -781,3 +781,45 @@ fn ar6_an_empty_popup_is_a_named_group_not_a_listbox(cx: &mut TestAppContext) {
     }
     assert_eq!(role(cx), listbox, "the listbox returns with the options");
 }
+
+// ---- Accessibility relations ------------------------------------------------
+
+#[gpui::test]
+fn ar1_the_trigger_names_the_listbox_it_opens(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let (cx, _) = host(cx, fruits(), None, |s| s);
+    assert!(
+        a11y_tree(cx)
+            .find(Role::ComboBox, "Fruit")
+            .1
+            .controls()
+            .is_empty(),
+        "a closed list is named by nothing"
+    );
+    press(cx, "tab");
+    press(cx, "down");
+    assert!(is_open(cx));
+    assert_eq!(
+        a11y_tree(cx).controls_of(Role::ComboBox, "Fruit"),
+        [(Role::ListBox, Some("Fruit".into()))],
+        "upstream's aria-controls: listboxId"
+    );
+}
+
+#[gpui::test]
+fn ar1_the_search_field_names_the_listbox_it_filters(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let (cx, _) = host(cx, fruits(), None, |s| s.search(true));
+    press(cx, "tab");
+    press(cx, "down");
+    assert!(is_open(cx));
+    let tree = a11y_tree(cx);
+    let (_, field) = tree.only(Role::ComboBox);
+    assert_eq!(
+        tree.describe(field.controls()),
+        [(Role::ListBox, Some("Fruit".into()))],
+        "the search row's combobox names the list"
+    );
+}

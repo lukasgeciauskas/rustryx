@@ -730,6 +730,10 @@ impl RenderOnce for DateInput {
                         open_ctx.popover.show_without_focus(window, cx);
                     }
                 });
+        // Upstream `aria-controls={popover.isOpen ? popover.id : undefined}`.
+        if open {
+            editor = editor.aria_controls([crate::overlay::popover_surface_name(&popover_id)]);
+        }
         if !described.is_empty() {
             editor = editor.aria_description(SharedString::from(described.join(" ")));
         }

@@ -756,3 +756,40 @@ fn a_finger_dragging_a_wheel_plays_a_selection_tick_per_row(cx: &mut TestAppCont
     wait(cx, 1500);
     set_haptic_player(None);
 }
+
+// ---- Accessibility relations ------------------------------------------------
+
+/// The roles of what the node controls (`aria-controls`).
+fn controlled_roles(
+    tree: &crate::a11y_support::A11yTree,
+    node: &gpui::accesskit::Node,
+) -> Vec<gpui::accesskit::Role> {
+    tree.describe(node.controls())
+        .into_iter()
+        .map(|(role, _)| role)
+        .collect()
+}
+
+#[gpui::test]
+fn ar_the_open_field_controls_the_calendar_popover(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let (cx, _) = field(cx, None, |f| f);
+    let tree = a11y_tree(cx);
+    let (_, combo) = tree.only(Role::ComboBox);
+    assert!(
+        combo.controls().is_empty(),
+        "a closed field names no popover"
+    );
+    press(cx, "tab");
+    press(cx, "enter");
+    cx.run_until_parked();
+    assert!(calendar_shows(cx, d(2026, 11, 25)));
+    let tree = a11y_tree(cx);
+    let (_, combo) = tree.only(Role::ComboBox);
+    assert_eq!(
+        controlled_roles(&tree, combo),
+        [Role::Dialog],
+        "upstream's aria-controls: the open popover"
+    );
+}

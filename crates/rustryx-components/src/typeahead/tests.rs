@@ -331,3 +331,34 @@ fn fr14_the_controller_opens_a_dialog_menu(cx: &mut TestAppContext) {
         "a search does not open a dialog menu"
     );
 }
+
+// ---- Accessibility relations ------------------------------------------------
+
+#[gpui::test]
+fn the_input_names_the_results_listbox(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let (cx, _, _) = host(cx, None, |v, l| typeahead(v, l).into_any_element());
+    assert!(
+        a11y_tree(cx)
+            .find(Role::ComboBox, "Person")
+            .1
+            .controls()
+            .is_empty(),
+        "no results drawn, nothing named"
+    );
+    press(cx, "tab");
+    cx.simulate_input("gr");
+    wait(cx, 200);
+    assert!(open(cx));
+    let tree = a11y_tree(cx);
+    let (_, input) = tree.find(Role::ComboBox, "Person");
+    assert_eq!(
+        tree.describe(input.controls())
+            .into_iter()
+            .map(|(role, _)| role)
+            .collect::<Vec<_>>(),
+        [Role::ListBox],
+        "upstream's aria-controls: listboxId"
+    );
+}

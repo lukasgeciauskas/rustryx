@@ -445,6 +445,18 @@ impl Styled for Popover {
     }
 }
 
+/// The `aria_id` of the surface of the popover with element id `id`, which its trigger's
+/// `aria-controls` names while it is open (upstream `popover.id`).
+pub fn popover_surface_name(id: &ElementId) -> SharedString {
+    format!("{id}-surface").into()
+}
+
+/// The `aria_id` of the BottomSheet a popover with element id `id` presents as on a
+/// compact screen (upstream `sheetId`).
+pub(crate) fn popover_sheet_name(id: &ElementId) -> SharedString {
+    super::sheet::sheet_surface_name(&ElementId::Name(format!("{id}-sheet").into()))
+}
+
 impl RenderOnce for Popover {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
@@ -474,17 +486,6 @@ impl RenderOnce for Popover {
                 request(&state, !open, window, cx);
             }) as Rc<dyn Fn(&mut Window, &mut App)>
         });
-        let trigger = provide(
-            Disclosure::new(
-                open,
-                match self.role {
-                    PopoverRole::Dialog => HasPopup::Dialog,
-                    PopoverRole::None => HasPopup::Menu,
-                },
-                toggle,
-            ),
-            self.trigger.unwrap_or_else(|| div().into_any_element()),
-        );
         // The sheet presentations: the trigger stays where it is, and a
         // BottomSheet holds the content.
         // An opening chooses its surface, and keeps it until the next one: a phone
@@ -494,6 +495,27 @@ impl RenderOnce for Popover {
             let was_open = std::mem::replace(&mut s.drawn_open, open);
             s.surface_hold.follow(open, was_open, || resolved)
         });
+        let mut disclosure = Disclosure::new(
+            open,
+            match self.role {
+                PopoverRole::Dialog => HasPopup::Dialog,
+                PopoverRole::None => HasPopup::Menu,
+            },
+            toggle,
+        );
+        // A closed trigger names no surface; an open one names the sheet or the
+        // surface it opened (upstream's trigger attach, `aria-controls`).
+        if open {
+            disclosure = disclosure.controls(if sheet {
+                popover_sheet_name(&self.id)
+            } else {
+                popover_surface_name(&self.id)
+            });
+        }
+        let trigger = provide(
+            disclosure,
+            self.trigger.unwrap_or_else(|| div().into_any_element()),
+        );
         if sheet {
             let content = self.content;
             let sheet_state = state.clone();
@@ -610,6 +632,7 @@ impl RenderOnce for Popover {
         );
         let mut surface = div()
             .id(ElementId::Name(format!("{}-surface", self.id).into()))
+            .aria_id(popover_surface_name(&self.id))
             .track_focus(&surface_focus)
             .tab_trap()
             .occlude()

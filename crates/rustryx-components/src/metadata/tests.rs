@@ -138,3 +138,27 @@ fn fr4_show_more_and_less(cx: &mut TestAppContext) {
     settle(cx);
     assert_eq!(values(cx, 4).len(), 2, "collapsed again");
 }
+
+#[gpui::test]
+fn fr4_the_toggle_names_the_list_it_extends(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let cx = host(cx, || {
+        MetadataList::new("m")
+            .max_items(2)
+            .children(items(4))
+            .into_any_element()
+    });
+    let controllers = a11y_tree(cx).controllers();
+    assert_eq!(controllers.len(), 1, "the Show more toggle");
+    assert_eq!(controllers[0].0, Role::Button);
+    assert_eq!(
+        controllers[0]
+            .2
+            .iter()
+            .map(|(role, _)| *role)
+            .collect::<Vec<_>>(),
+        [Role::DescriptionList],
+        "upstream's aria-controls: contentId, the <dl>"
+    );
+}

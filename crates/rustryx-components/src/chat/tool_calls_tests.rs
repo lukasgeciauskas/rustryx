@@ -185,3 +185,52 @@ fn fr3_a_collapsing_group_is_inert(cx: &mut TestAppContext) {
     frames(cx, 600);
     assert!(cx.debug_bounds("t-call-one").is_some(), "expanded again");
 }
+
+#[gpui::test]
+fn fr1_fr4_the_group_names_its_calls_and_an_open_row_its_detail(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let roles = |cx: &mut VisualTestContext| {
+        a11y_tree(cx)
+            .controllers()
+            .into_iter()
+            .map(|(role, _, controlled)| {
+                (
+                    role,
+                    controlled
+                        .into_iter()
+                        .map(|(role, _)| role)
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    {
+        let cx = page(cx, || {
+            ChatToolCalls::new("t", calls()).default_expanded(true)
+        });
+        assert_eq!(
+            roles(cx),
+            [(Role::Button, vec![Role::Group])],
+            "upstream's aria-controls: the header names contentId"
+        );
+    }
+    let cx = page(cx, || {
+        ChatToolCalls::new(
+            "t",
+            vec![
+                ChatToolCallItem::new("search")
+                    .result_detail(|_, _| div().h(px(50.)).child("3 results").into_any_element()),
+            ],
+        )
+    });
+    assert!(roles(cx).is_empty(), "a closed detail is named by nothing");
+    let row = cx.debug_bounds("t-call-0").unwrap();
+    cx.simulate_click(row.center(), Modifiers::none());
+    settle(cx);
+    assert_eq!(
+        roles(cx),
+        [(Role::Button, vec![Role::Group])],
+        "upstream's aria-controls: detailId while open"
+    );
+}

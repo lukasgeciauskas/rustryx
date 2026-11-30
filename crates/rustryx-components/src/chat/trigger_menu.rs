@@ -596,6 +596,12 @@ impl TriggerMenu {
         }
     }
 
+    /// The `aria_id` of the suggestions listbox of the editor keyed `id` (upstream
+    /// `listboxId`), which the editor names in `aria-controls` while the menu shows.
+    pub(crate) fn listbox_name(id: &str) -> SharedString {
+        format!("{id}-trigger-menu").into()
+    }
+
     /// The menu's surface while it shows: upstream's `renderMenu`, a listbox above
     /// the caret. `owner` is the editor's focus, which the highlighted row names as its
     /// active descendant.
@@ -644,6 +650,7 @@ impl TriggerMenu {
         let list_id = format!("{id}-trigger-menu");
         let mut list = div()
             .id(gpui::ElementId::Name(list_id.clone().into()))
+            .aria_id(Self::listbox_name(id))
             .debug_selector({
                 let s = list_id.clone();
                 move || s

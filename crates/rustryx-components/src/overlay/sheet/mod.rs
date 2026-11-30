@@ -143,6 +143,12 @@ pub struct BottomSheet {
     style: StyleRefinement,
 }
 
+/// The `aria_id` of the panel of the BottomSheet with element id `id`, which a trigger's
+/// `aria-controls` names (upstream `sheetId`).
+pub fn sheet_surface_name(id: &ElementId) -> SharedString {
+    format!("{id}-sheet").into()
+}
+
 impl BottomSheet {
     /// Upstream `isOpen` and `label`, the sheet's accessible name.
     pub fn new(id: impl Into<ElementId>, open: bool, label: impl Into<SharedString>) -> Self {
@@ -1694,6 +1700,7 @@ fn render_sheet(sheet: BottomSheet, window: &mut Window, cx: &mut App) -> AnyEle
 
     let mut panel = div()
         .id(ElementId::Name(format!("{}-sheet", sheet.id).into()))
+        .aria_id(sheet_surface_name(&sheet.id))
         .track_focus(&surface_focus)
         .occlude()
         .relative()

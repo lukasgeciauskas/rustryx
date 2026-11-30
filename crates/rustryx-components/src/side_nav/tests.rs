@@ -308,3 +308,43 @@ fn fr6_the_toggle_changes_the_rail_at_once(cx: &mut TestAppContext) {
         "no frame waits for a capture"
     );
 }
+
+#[gpui::test]
+fn a_collapsible_item_names_its_children_and_the_resize_handle_the_rail(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    cx.update(rustryx_primitives::storage::use_memory_storage);
+    let cx = host(cx, || {
+        div()
+            .h(px(500.))
+            .flex()
+            .child(
+                SideNav::new("nav").resizable(true).child(
+                    SideNavItem::new("tools", "Tools")
+                        .collapsible(true)
+                        .child(SideNavItem::new("tokens", "Tokens")),
+                ),
+            )
+            .into_any_element()
+    });
+    settle(cx);
+    let tree = a11y_tree(cx);
+    let roles = |controllers: &[crate::a11y_support::Controller], of: Role| {
+        controllers
+            .iter()
+            .filter(|(role, _, _)| *role == of)
+            .map(|(_, _, controlled)| controlled.iter().map(|(role, _)| *role).collect::<Vec<_>>())
+            .collect::<Vec<_>>()
+    };
+    let controllers = tree.controllers();
+    assert_eq!(
+        roles(&controllers, Role::Button),
+        [[Role::Group]],
+        "the row names its group of children"
+    );
+    assert_eq!(
+        roles(&controllers, Role::Splitter),
+        [[Role::Navigation]],
+        "the handle names the rail it resizes (upstream navId)"
+    );
+}

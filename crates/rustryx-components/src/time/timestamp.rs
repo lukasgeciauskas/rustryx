@@ -608,7 +608,9 @@ impl RenderOnce for Timestamp {
                 let lines = super::hover::lines(&i18n, seconds, &entries, &zone);
                 super::hover::card_content(&id, lines, window, cx)
             })
-            .child(el)
+            // The time names the open card (upstream `labelledTriggerAttributes` with
+            // `ROLELESS_TRIGGER`: `aria-controls` alone).
+            .child(crate::overlay::NamesPopup(el))
             .into_any_element()
     }
 }
@@ -668,6 +670,42 @@ mod js_date_tests {
         assert_eq!(
             TimestampValue::Iso("2026-04-21".into()).unix_seconds(),
             Some(1_776_729_600)
+        );
+    }
+}
+
+#[cfg(test)]
+mod a11y_tests {
+    use gpui::accesskit::Role;
+    use gpui::{IntoElement, TestAppContext};
+
+    use super::*;
+    use crate::a11y_support::a11y_tree;
+    use crate::segmented::tests::{host, press};
+
+    #[gpui::test]
+    fn the_time_names_its_open_card_in_aria_controls(cx: &mut TestAppContext) {
+        let cx = host(cx, || {
+            Timestamp::new("ts", 1_700_000_000_i64)
+                .format(TimestampFormat::Relative)
+                .into_any_element()
+        });
+        let tree = a11y_tree(cx);
+        let (_, time) = tree.only(Role::Time);
+        assert!(
+            time.controls().is_empty(),
+            "a closed card is named by nothing"
+        );
+        press(cx, "tab");
+        let tree = a11y_tree(cx);
+        let (_, time) = tree.only(Role::Time);
+        assert_eq!(
+            tree.describe(time.controls())
+                .into_iter()
+                .map(|(role, _)| role)
+                .collect::<Vec<_>>(),
+            [Role::Dialog],
+            "upstream's labelledTriggerAttributes on the role-less time"
         );
     }
 }

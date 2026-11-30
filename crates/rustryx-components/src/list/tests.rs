@@ -601,3 +601,36 @@ mod updates {
         assert_eq!(top(cx, "c"), b);
     }
 }
+
+#[gpui::test]
+fn a_header_names_the_list_through_aria_labelledby(cx: &mut TestAppContext) {
+    use crate::a11y_support::a11y_tree;
+    use gpui::accesskit::Role;
+    let cx = host(cx, || {
+        div()
+            .w(px(300.))
+            .child(
+                List::new("l")
+                    .header(div().child("Settings"))
+                    .label("Settings")
+                    .child(ListItem::new("a", "Alpha")),
+            )
+            .child(List::new("plain").child(ListItem::new("b", "Beta")))
+            .into_any_element()
+    });
+    let tree = a11y_tree(cx);
+    let lists = tree.all(Role::List);
+    assert_eq!(lists.len(), 2);
+    let (_, with_header) = tree.find(Role::List, "Settings");
+    assert_eq!(
+        tree.labelled_by(with_header),
+        [(Role::Group, None)],
+        "upstream's aria-labelledby: headerId"
+    );
+    let plain = lists
+        .iter()
+        .find(|(_, node)| node.label().is_none())
+        .expect("the list without a header")
+        .1;
+    assert!(plain.labelled_by().is_empty(), "no header, no relation");
+}

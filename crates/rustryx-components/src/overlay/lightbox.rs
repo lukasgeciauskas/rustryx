@@ -1830,6 +1830,8 @@ fn caption_band(
         })
         .unwrap_or(1);
     let long = lines > 2;
+    // The page's caption (upstream `fullCaptionId`), which "more" names.
+    let caption_name: SharedString = format!("{id}-caption").into();
     let toggle = long.then(|| {
         let state = state.clone();
         let label = if open {
@@ -1862,6 +1864,10 @@ fn caption_band(
                     ElementId::Name(format!("{id}-caption-toggle").into()),
                     label,
                 )
+                // Upstream `aria-expanded={isCaptionOpen}` and
+                // `aria-controls={fullCaptionId}`: the caption, clamped or open.
+                .expanded(open)
+                .controls([caption_name.clone()])
                 .on_click(move |_, window, cx| {
                     state.update(cx, |s, _| s.caption_open = !s.caption_open);
                     window.refresh();
@@ -1870,6 +1876,9 @@ fn caption_band(
             .children(area)
     });
     let text = div()
+        .id(ElementId::Name(caption_name.clone()))
+        .role(Role::Group)
+        .aria_id(caption_name.clone())
         .pt(t.spacing.s2)
         .px(t.spacing.s3)
         .max_w(px(600.))
@@ -1893,6 +1902,8 @@ fn caption_band(
             .child(
                 div()
                     .id(ElementId::Name(format!("{id}-caption-open").into()))
+                    .role(Role::Group)
+                    .aria_id(caption_name)
                     .pt(t.spacing.s2)
                     .px(t.spacing.s3)
                     .max_w(px(600.))

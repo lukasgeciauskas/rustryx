@@ -312,6 +312,12 @@ fn source_key(code: &str, language: &CodeLanguageInput) -> u64 {
     h.finish()
 }
 
+/// The `aria_id` of the collapsible code region of the CodeBlock with element id `id`
+/// (upstream `regionId`), which the collapse header names in `aria-controls`.
+fn code_region_name(id: &ElementId) -> SharedString {
+    format!("{id}-region").into()
+}
+
 impl RenderOnce for CodeBlock {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         if let Some(theme) = self.syntax_theme.take() {
@@ -643,6 +649,8 @@ impl RenderOnce for CodeBlock {
                     .cursor_pointer()
                     .role(Role::Button)
                     .aria_expanded(!collapsed)
+                    // Upstream `aria-controls={canCollapse ? regionId : undefined}`.
+                    .aria_controls([code_region_name(&self.id)])
                     .when(empty, |el| el.aria_label(i18n.t("@astryx.codeBlock.code")))
                     .on_click(move |_, window, cx| {
                         click_state.update(cx, |s, _| s.collapsed = !s.collapsed);
@@ -930,6 +938,11 @@ impl RenderOnce for CodeBlock {
                     // patch R20): out of the tab order, the pointer and the tree.
                     .inert(collapsed),
             )
+            // The node the header's `aria-controls` names while it is expanded
+            // (upstream `regionId`; collapsed, it is inert and out of the tree).
+            .id(ElementId::Name(code_region_name(&self.id)))
+            .when(can_collapse, |el| el.role(Role::Group))
+            .aria_id(code_region_name(&self.id))
             .child(body)
             .into_any_element();
 

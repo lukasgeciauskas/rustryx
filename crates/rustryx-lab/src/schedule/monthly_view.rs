@@ -220,6 +220,8 @@ impl RenderOnce for MonthTrigger {
         self.el
             .aria_expanded(self.expanded)
             .aria_has_popup(d.has_popup())
+            // Upstream `getTriggerProps`' `aria-controls`: the open popover.
+            .aria_controls(d.controlled().cloned())
             .on_click(move |_, window, cx| {
                 if switched {
                     // Its own content again, in the same open popover.

@@ -37,9 +37,6 @@
   changes when content starts to overflow. Right to left, a scroller whose element sets
   `text_direction(Rtl)` (fork patch R25) draws its vertical bar on the left, as browsers
   do; Rustryx's own scrollers set it, and the gallery sets it on its root.
-- **A wheel gesture is not latched (fork patch R17).** Browsers keep one gesture on the
-  container it started in; here each event chains on its own, so a trackpad fling that
-  reaches an inner box's edge goes on to scroll the page.
 - **A scroll container measures its direct children.** GPUI sizes the scrollable content
   from the children's boxes, not from their own overflow, so a child that should scroll
   sideways keeps its content width (`flex_none`, or a fixed width).
@@ -172,9 +169,16 @@
 - **Toasts need a ToastViewport in the window.** Upstream mounts a fallback viewport on
   the first toast when no LayerProvider exists; GPUI cannot add to a window's tree from
   outside it, so an app renders `ToastViewport::new()` once in its root view.
-- **A popup trigger has no `aria-controls`.** AccessKit links nodes by id, and GPUI does
-  not expose the node id of another element, so a trigger reports `aria-expanded` and
-  `aria-haspopup` but not which surface it controls.
+- **`aria-controls` needs a node at both ends (fork patches R15 and R31).** A trigger
+  names the surface it controls by the surface's `aria_id`, as upstream names an id, and a
+  GPUI element is an accessibility node only with a role and an element id. Where upstream
+  names a role-less `<div>` (a Collapsible's, Banner's or drawer menu's content, a
+  CodeBlock region, a ChatToolCalls group) the port gives it the `group` role.
+  ComplexSelector names its dialog, not the role-less content `<div>` inside it.
+  HoverCard's text trigger is a role-less span and so names nothing. A surface that is not
+  drawn or is inert this frame (a closed popup, a collapsed CodeBlock, PowerSearch's sheet
+  results while nothing matches) is skipped, where upstream's reference to a hidden
+  element still resolves.
 - **A text field's context menu takes focus from the field.** Browsers keep focus in a
   field while their native menu is open. Here the menu is an Astryx menu, so the field
   blurs as it opens (its `onBlur` runs) and focus comes back when it closes. Its strings
@@ -206,22 +210,19 @@
 - **A ComplexSelector's trigger has no separate value.** `trigger_label` and
   `placeholder` are elements, as upstream's nodes are, so the combobox carries the shown
   value as the text inside it rather than as an accessible value.
-- **Enter on a MultiSelector action cell presses Astryx buttons only.** Upstream clicks
-  the first focusable control in the cell. GPUI cannot click an element from code, so
-  the cell presses what registered with it: controls on the shared press path (Button,
-  IconButton and what is built on them). A custom element with its own `on_click` in
-  an action cell answers the pointer only.
 - **A Selector's (or MultiSelector's) `on_focus` misses focus coming back from its clear button.** GPUI's
   focus-in listener does not fire when focus moves between an element and its
   descendants, and the clear button sits inside the trigger's box. A press on the clear
   button also focuses the trigger first, where upstream leaves focus as it was.
-- **A TreeList row's name is its text `label`, and a header does not name the tree.**
-  Upstream's `label` takes any node and names the row by its text; here `label` is the
-  name (and typeahead text) and `label_content` the node shown in its place. Upstream
-  points `aria-labelledby` at the header; a GPUI element cannot name another, so pass
-  `aria_label`.
-- **A List is named by `label`, not its header.** Upstream points `aria-labelledby` at
-  the header; a GPUI element cannot name another, so a List takes its name as text.
+- **A TreeList row's name is its text `label`, and a header names the tree only as a
+  relation.** Upstream's `label` takes any node and names the row by its text; here
+  `label` is the name (and typeahead text) and `label_content` the node shown in its
+  place. A header now names the tree through `aria-labelledby` (fork patch R31), but
+  AccessKit takes a node's own label before its labelled-by nodes and reads no text from
+  a header's content, so pass the header's text as `aria_label` too.
+- **A List's header names it only as a relation.** The list points `aria-labelledby` at
+  its header, as upstream does, but AccessKit reads no text from the header's content, so
+  a List still takes its name as text from `label`.
 - **A bleeding List's corners follow its host's direct child.** Hosts tell each direct
   child whether it is first or last; a List nested deeper (in a Stack inside a Card)
   reads its ancestor's place, where CSS's `:first-child` reads the List's own.
@@ -326,10 +327,10 @@
 - **A named scroll viewport keeps its own tab stop (M9).** Upstream's
   `contentOrViewport` hands forward Tab entry to a lone leading native button or link
   inside; GPUI's focus handles carry no element kind, so the viewport stays a stop.
-- **No safe-area insets, ids or `aria-controls` in AppShell (M9).** GPUI reports no
-  display cutouts, so AppShell's `env(safe-area-inset-*)` padding is zero; and GPUI
-  elements have no DOM ids, so the main region's id, the drawer id and the toggle's
-  `aria-controls` have no form (the skip link moves focus to the main region directly).
+- **No safe-area insets or main-region id in AppShell (M9).** GPUI reports no display
+  cutouts, so AppShell's `env(safe-area-inset-*)` padding is zero; and the skip link
+  moves focus to the main region directly rather than through its id. (The drawer's
+  `mobileNavId` is its `aria_id`, which the toggle's `aria-controls` names.)
 - **CodeBlock's copy cannot fail, and lines keep the viewport's direction (M10).** GPUI's
   clipboard write reports no failure, so the failed-copy state (FR2) and `on_copy_error`
   never arise. Each line renders left to right; upstream gives every line `dir="auto"`, so
@@ -355,10 +356,12 @@
   spec, so their names are the port's; diagnostics are deduplicated per parse rather than
   per process. The Remark adapter runs a Rust function over the mdast subset as
   `serde_json` values. Offsets, spans and decoration ranges are UTF-8 bytes.
-- **Chat's log announces nothing itself (M10).** GPUI exposes no live-region property or
-  `aria-labelledby`, so ChatMessageList is a `log` role that a screen reader reads as the
-  platform reads logs, and a ChatMessage is named by its sender fallback, not its `name`.
-  A bubble's name row lowers the avatar a frame after it first renders.
+- **Chat's log announces names, not text (M10).** ChatMessageList is a polite live `log`
+  and a named ChatMessage points `aria-labelledby` at its name row (fork patch R31), but
+  AccessKit announces only the named nodes added to a live region (a message's "Message
+  from assistant"), takes a node's own label before its labelled-by nodes and reads no
+  text from them, so a message is read by its sender fallback, not its `name`. A
+  bubble's name row lowers the avatar a frame after it first renders.
 - **The composer's edges (M10).** Lines holding tokens wrap with the port's own greedy
   wrapper, which assumes left-to-right glyph order, so right-to-left text beside a token may
   wrap wrongly. A caller cancels a built-in key with `window.prevent_default()` and must
@@ -466,8 +469,10 @@
     text inside another element child is not measured.
   - DialogHeroHeader, CommentPin, TabBar and others name things from text props: GPUI
     cannot read an element's text, so a title given as an element still needs its text.
-  - LogStream's level labels have no letter spacing and its scrollbar is GPUI's; appended
-    rows are announced through `announce` (no `aria-live`).
+  - LogStream's level labels have no letter spacing and its scrollbar is GPUI's. The log
+    is `aria-live` polite while following and off otherwise (fork patch R31), but a row's
+    text is no accessibility node, so AccessKit has nothing to announce: appended rows
+    are announced through `announce`.
   - Tour: Tab from a callout wraps to the page's first tab stop (the callout is drawn
     above the page, so its stops come last); it still leaves the callout.
   - TabBar sits at the bottom of its nearest
@@ -573,8 +578,10 @@
     Node accepts it.
 
 - **RichTextEditor in GPUI (M14).**
-  - The editor is named and described by text (`aria_label`, `aria_description`): GPUI
-    has no `aria-labelledby` or `aria-describedby`.
+  - The editor is named and described by text (`aria_label`, `aria_description`). Fork
+    patch R31 can now link it to its label, description, status, placeholder, counter and
+    Tab hint as upstream's `aria-labelledby` and `aria-describedby` do; that port is
+    next in M21 (the text names stay, as AccessKit reads a node's own name first).
   - The clipboard carries plain text plus the engine's Lexical JSON and HTML as GPUI
     clipboard metadata, so copy and paste between editors keep their structure; HTML that
     another app put on the clipboard cannot be read, so a paste from a browser or a word

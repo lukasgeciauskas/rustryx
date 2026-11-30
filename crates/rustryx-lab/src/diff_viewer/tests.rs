@@ -639,3 +639,31 @@ fn infers_the_language_from_the_file_name() {
         "plaintext"
     );
 }
+
+#[gpui::test]
+fn the_header_toggle_names_the_body_while_it_shows(cx: &mut TestAppContext) {
+    use gpui::accesskit::Role;
+    let roles = |cx: &mut VisualTestContext| {
+        crate::a11y_support::a11y_tree(cx)
+            .controllers()
+            .into_iter()
+            .map(|(role, _, controlled)| {
+                (
+                    role,
+                    controlled
+                        .into_iter()
+                        .map(|(role, _)| role)
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let cx = host(cx, |_, _| DiffViewer::new("dv", math()).into_any_element());
+    assert_eq!(
+        roles(cx),
+        [(Role::Button, vec![Role::Group])],
+        "upstream's aria-controls: bodyId"
+    );
+    click(cx, "dv-toggle");
+    assert!(roles(cx).is_empty(), "collapsed, the body is not drawn");
+}

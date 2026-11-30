@@ -39,6 +39,8 @@ pub mod transfer_list;
 pub(crate) mod trig;
 
 #[cfg(test)]
+mod a11y_support;
+#[cfg(test)]
 mod m15_tests;
 
 pub use stat::{Stat, StatDelta, StatDeltaDirection, StatDeltaSentiment, StatSize};

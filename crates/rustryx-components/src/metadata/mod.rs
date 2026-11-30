@@ -270,6 +270,7 @@ impl RenderOnce for MetadataList {
         };
         let mut list = div()
             .id(ElementId::Name(format!("{}-list", self.id).into()))
+            .aria_id(metadata_list_name(&self.id))
             .relative()
             // Terms and values read from the start edge (CSS's `text-align: start`).
             .text_start(dir)
@@ -402,6 +403,8 @@ impl RenderOnce for MetadataList {
                 .forced_color_role(gpui::ForcedColorRole::Button)
                 .role(Role::Button)
                 .aria_expanded(shown_all)
+                // Upstream `aria-controls={contentId}`: the list it extends.
+                .aria_controls([metadata_list_name(&self.id)])
                 .aria_label(text.clone())
                 .on_click(move |_, window, cx| {
                     state.update(cx, |s, _| *s = !*s);
@@ -415,6 +418,12 @@ impl RenderOnce for MetadataList {
         }
         root
     }
+}
+
+/// The `aria_id` of the description list of the MetadataList with element id `id`
+/// (upstream `contentId`), which its show-more toggle names in `aria-controls`.
+fn metadata_list_name(id: &ElementId) -> SharedString {
+    format!("{id}-list").into()
 }
 
 /// One labeled value, upstream `MetadataListItem`.

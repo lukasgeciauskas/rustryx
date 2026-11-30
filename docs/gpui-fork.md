@@ -76,6 +76,7 @@ Each patch lands before the components that need it.
 | R34 | Logical text alignment (**landed**, `a82a478`) | `TextAlign::Start` and `End` (`text_align_start()`, `text_align_end()`), resolved by the direction the text lays out in, in paint and in inline line boxes | An app root that aligns text to its start as CSS's default `text-align: start` does |
 | R35 | Backdrop filters as Chromium draws them (**landed**, `3922124`) | A backdrop blur mirrors the region's pixels beyond its edges, as Chromium's `SkTileMode::kMirror` does; a blur above 4 device pixels halves its copy until its standard deviation is at most 4, blurs that and draws it back with linear filtering, as Skia does; `backdrop_brightness`, `backdrop_contrast` and `backdrop_saturate` (CSS `brightness()`, `contrast()`, `saturate()`) recolor the blurred backdrop, with or without a blur; DirectX, Metal and wgpu | The lab TabBar's `blur(16px) saturate(180%)` and theme-edit's `blur(14px) saturate(1.4)`; large frosted surfaces on software renderers (M16) |
 | R36 | Hover a key press keeps (**landed**, `0a4a06e`) | `App::set_keyboard_hides_hover(false)`: an element stays hovered while the pointer stays on it after a key press, as browsers keep `:hover` while someone types (GPUI hides it by default for keyboard navigation) | Every hover style and tooltip under a resting pointer while typing; the chart tooltip card (M21) |
+| R37 | Scroll latching (**landed**, `b4cd7ec`) | A scroll gesture stays with the scroller that took its first movement (`Window`'s `scroll_gesture`): under the pointer or not, it chains no further at that scroller's edge, and no other scroller takes it while it lasts. A trackpad's gesture runs from `Started` to `Ended` and on through momentum while events keep coming within 100 ms; a wheel without phases keeps one gesture while its turns come within 500 ms (Chromium's `kDefaultMouseWheelLatchingTransaction`) | Nested scrollers everywhere: a fling that reaches a list's end no longer scrolls the page |
 
 ### How each patch works
 
@@ -407,7 +408,8 @@ Each patch lands before the components that need it.
     layer; `brightness(0.5)`, `contrast(0.5)`). The R2 pixel tests pass unchanged (only
     comments now say mirrored); no tolerance was loosened. `cargo test -p gpui_wgpu --lib`
     needs `--features test-support`: with only `bench-support`, `gpui`'s test platform
-    doesn't compile.
+    doesn't compile. The Metal shader compiled and `metal_renderer::layer_tests` (33, with
+    R35's) passed in CI's macOS job, run 46322725125 (2026-11-29).
   - Not run here: Metal's shader is compiled and its tests run only on a Mac (CI's macOS
     job); on Windows `cargo check` and `cargo clippy -p gpui_apple --target
     aarch64-apple-darwin` pass with a placeholder `shaders.metallib`.
@@ -514,3 +516,15 @@ Each patch lands before the components that need it.
   - R36 (`app.rs`, `window.rs`, `elements/div.rs`): the app's `keyboard_hides_hover` cell is
     shared with each window it opens; `HitboxId::is_hovered` and the tooltip hover check
     hide hover after a key press only while it is set. Test: `keyboard_hover_tests`.
+  - R37 (`window.rs`, `elements/div.rs`, `elements/scrollbars.rs`): `Window::dispatch_event`
+    keeps the gesture a scroll event belongs to (`track_scroll_gesture`: a new one on
+    `Started` or after a pause), and a scroller's listener takes it only while no other
+    scroller holds it; the first that moves latches it by its offset cell, then keeps it
+    under the pointer or not and stops it at its edge. R17's chaining applies between
+    gestures. Tests: `a_gesture_stays_with_the_box_it_started_in`,
+    `the_latched_box_follows_its_gesture_off_it`, `a_gesture_ends_after_a_pause` (R17's
+    tests send each turn as a gesture of its own).
+  - R30 addition (`window.rs`): `Window::focus_handles_within(bounds, cx)`, the focus
+    handles of the elements painted inside a box last frame, in document order, for a
+    grid cell that presses its first focusable control as upstream's `querySelector`
+    does. Test: `focus_handles_within_tests`.

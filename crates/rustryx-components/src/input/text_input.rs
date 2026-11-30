@@ -105,6 +105,7 @@ pub struct TextInput {
     spell_check: Option<bool>,
     keyboard: KeyboardHints,
     width: Option<Length>,
+    aria_controls: Vec<SharedString>,
     control_style: StyleRefinement,
     style: StyleRefinement,
 }
@@ -167,6 +168,7 @@ impl TextInput {
             spell_check: None,
             keyboard: KeyboardHints::default(),
             width: None,
+            aria_controls: Vec::new(),
             control_style: StyleRefinement::default(),
             style: StyleRefinement::default(),
         }
@@ -208,6 +210,17 @@ impl TextInput {
         !auto_focus,
         /// Upstream `width`: the whole field.
         ?width: Length,
+    }
+
+    /// Upstream `aria-controls`, passed to the input: the elements the field controls, by
+    /// the `aria_id` each carries (a search field's results). A name no node has this
+    /// frame is skipped.
+    pub fn aria_controls(
+        mut self,
+        names: impl IntoIterator<Item = impl Into<SharedString>>,
+    ) -> Self {
+        self.aria_controls = names.into_iter().map(Into::into).collect();
+        self
     }
 
     /// Upstream `onChange`: the new text after each edit.
@@ -487,6 +500,9 @@ impl RenderOnce for TextInput {
         }
         if !described.is_empty() {
             editor = editor.aria_description(SharedString::from(described.join(" ")));
+        }
+        if !self.aria_controls.is_empty() {
+            editor = editor.aria_controls(self.aria_controls.clone());
         }
         control = control.child(editor);
 
