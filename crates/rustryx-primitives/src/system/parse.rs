@@ -44,6 +44,21 @@ pub(crate) fn portal_uint(output: &str) -> Option<u32> {
     digits.parse().ok()
 }
 
+/// A double as `gsettings get` prints one (`1.25`, `1.0`), also with the `double` type
+/// annotation GVariant's text form may carry; `None` unless it is finite.
+pub(crate) fn gsettings_double(output: &str) -> Option<f64> {
+    let text = output.trim();
+    let text = text.strip_prefix("double").map_or(text, str::trim_start);
+    text.parse::<f64>().ok().filter(|value| value.is_finite())
+}
+
+/// The double a portal setting holds, as `gdbus call` prints a `Settings.ReadOne`
+/// (`(<1.25>,)`) or `Settings.Read` (`(<<1.25>>,)`) reply.
+pub(crate) fn portal_double(output: &str) -> Option<f64> {
+    let inner = output.trim().strip_prefix('(')?.trim_start_matches('<');
+    gsettings_double(&inner[..inner.find('>')?])
+}
+
 /// The value of `key` in `section` of an ini file (GTK's `settings.ini`, KDE's
 /// `kdeglobals`): the last assignment wins, whitespace around it trimmed, comments
 /// (`#` or `;`) skipped.

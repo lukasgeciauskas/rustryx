@@ -46,6 +46,8 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 
+use futures::AsyncReadExt as _;
+use gpui::http_client::{AsyncBody, Response};
 use gpui::{
     App, Context, Entity, EventEmitter, IntoElement, ObjectFit, ParentElement as _, RenderImage,
     SharedString, Size, Styled as _, StyledImage as _, Task, div, img,
@@ -128,7 +130,8 @@ pub enum TextTrackMode {
 pub struct MediaTrackSource {
     /// What the track holds.
     pub kind: TextTrackKind,
-    /// A WebVTT file: a local path, or a `data:text/vtt,` URL.
+    /// A WebVTT file: a local path, a `data:text/vtt,` URL, or an `http` or `https` URL,
+    /// fetched through the app's HTTP client (`App::http_client`).
     pub src: SharedString,
     /// `srclang`.
     pub language: SharedString,
@@ -385,6 +388,8 @@ pub struct MediaElement {
     backend: Box<dyn MediaBackend>,
     source: Option<MediaSource>,
     tracks: Vec<TextTrack>,
+    /// The fetches of the tracks whose `src` is an http(s) URL; a new source drops them.
+    track_fetches: Vec<Task<()>>,
     frame: Option<MediaFrame>,
     _poll: Task<()>,
 }
@@ -420,6 +425,7 @@ impl MediaElement {
             backend,
             source: None,
             tracks: Vec::new(),
+            track_fetches: Vec::new(),
             frame: None,
             _poll: poll,
         }
@@ -464,6 +470,7 @@ impl MediaElement {
             return;
         }
         self.tracks = load_tracks(&source.tracks);
+        self.fetch_remote_tracks(&source.tracks, cx);
         self.backend.load(&source);
         self.source = Some(source);
         if let Some(MediaFrame::Image(old)) = self.frame.take() {
@@ -578,6 +585,39 @@ impl MediaElement {
         &self.tracks
     }
 
+    /// Fetches each track whose `src` is an http(s) URL through the app's HTTP client
+    /// (`App::http_client`, which the app installs, as for remote images; GPUI's default
+    /// client fails every request) and gives the track its cues when the text arrives, as a
+    /// browser loads a `<track>`: the track starts without cues, and a failed fetch leaves
+    /// it without any. Loading another source drops the fetches still running.
+    fn fetch_remote_tracks(&mut self, sources: &[MediaTrackSource], cx: &mut Context<Self>) {
+        let client = cx.http_client();
+        self.track_fetches = sources
+            .iter()
+            .enumerate()
+            .filter(|(_, source)| is_http_url(&source.src))
+            .map(|(index, source)| {
+                let fetch = client.get(&source.src, AsyncBody::empty(), true);
+                cx.spawn(async move |this, cx| {
+                    let Some(text) = fetched_text(fetch).await else {
+                        return;
+                    };
+                    let cues = cx
+                        .background_executor()
+                        .spawn(async move { parse_vtt(&text) })
+                        .await;
+                    let _ = this.update(cx, |element, cx| {
+                        if let Some(track) = element.tracks.get_mut(index) {
+                            track.cues = cues;
+                            cx.emit(MediaElementEvent::TracksChanged);
+                            cx.notify();
+                        }
+                    });
+                })
+            })
+            .collect();
+    }
+
     /// Sets a track's `mode` (the track list fires `change`).
     pub fn set_track_mode(&mut self, index: usize, mode: TextTrackMode, cx: &mut Context<Self>) {
         if let Some(track) = self.tracks.get_mut(index)
@@ -610,8 +650,34 @@ impl MediaElement {
     }
 }
 
-/// A track's WebVTT text: a local file, or a `data:` URL.
+/// Whether a track's `src` is an `http` or `https` URL, which loads through the app's HTTP
+/// client.
+fn is_http_url(src: &str) -> bool {
+    src.split_once("://").is_some_and(|(scheme, _)| {
+        scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https")
+    })
+}
+
+/// A fetched track's text, decoded as UTF-8 as a browser decodes WebVTT (an invalid
+/// sequence becomes U+FFFD); `None` when the request fails or its status is not a success.
+async fn fetched_text(
+    fetch: impl Future<Output = gpui::Result<Response<AsyncBody>>>,
+) -> Option<String> {
+    let mut response = fetch.await.ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let mut body = Vec::new();
+    response.body_mut().read_to_end(&mut body).await.ok()?;
+    Some(String::from_utf8_lossy(&body).into_owned())
+}
+
+/// A track's WebVTT text: a local file, or a `data:` URL. An http(s) URL has none here: it
+/// loads through the app's HTTP client (`MediaElement::fetch_remote_tracks`).
 fn track_text(src: &str) -> Option<String> {
+    if is_http_url(src) {
+        return None;
+    }
     if let Some(rest) = src.strip_prefix("data:") {
         let (meta, data) = rest.split_once(',')?;
         return Some(if meta.ends_with(";base64") {

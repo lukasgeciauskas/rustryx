@@ -40,6 +40,16 @@ const COPY_FEEDBACK: Duration = Duration::from_millis(2000);
 type Action = Rc<dyn Fn(&mut Window, &mut App)>;
 type CopyErrorFn = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
 
+/// FR16: whether a line of code reads right to left, as upstream's `dir="auto"` on each
+/// line's code inside the left-to-right viewport decides: by its first strong character,
+/// and left to right for a line with none (`});`), the viewport's direction, whatever the
+/// page's. A right-to-left line aligns to the right edge; GPUI has no paragraph base
+/// direction, so its runs keep left-to-right order (the shaper reorders a right-to-left
+/// run only within itself).
+pub(crate) fn line_reads_rtl(line: &str) -> bool {
+    rustryx_i18n::first_strong_direction(line).is_some_and(|d| d.is_rtl())
+}
+
 /// Upstream `size`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CodeBlockSize {
@@ -761,16 +771,17 @@ impl RenderOnce for CodeBlock {
                 Some((_, _, content)) if kind != Some(DiffLineKind::Header) => content[i].as_str(),
                 _ => line,
             };
-            let line_dir = rustryx_i18n::first_strong_direction(line_text);
-            let line_rtl = line_dir.is_some_and(|d| d.is_rtl());
-            // A line with a left-to-right strong character starts on the left even right to
-            // left (`dir="auto"`); one with none follows the page.
-            let line_ltr = line_dir.is_some_and(|d| !d.is_rtl());
+            // Each line starts at its own direction's start edge, whatever the page's.
             let content = div()
                 .min_w_0()
                 .when(!self.wrapped, |d| d.whitespace_nowrap())
-                .when(line_rtl, |d| d.text_right())
-                .when(line_ltr, |d| d.text_left())
+                .map(|d| {
+                    if line_reads_rtl(line_text) {
+                        d.text_right()
+                    } else {
+                        d.text_left()
+                    }
+                })
                 .child(content);
             let selector = format!("{}-line-{number}", self.id);
             let mut row = div()

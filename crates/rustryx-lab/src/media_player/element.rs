@@ -24,7 +24,8 @@ pub(crate) struct CueClearance(pub Pixels);
 pub struct MediaTrack {
     /// `kind`: captions or subtitles.
     pub kind: TextTrackKind,
-    /// `src`: a WebVTT file path, or a `data:text/vtt,` URL.
+    /// `src`: a WebVTT file path, a `data:text/vtt,` URL, or an http(s) URL fetched through
+    /// the app's HTTP client (`App::http_client`).
     pub src: SharedString,
     /// `label`: the name shown to people.
     pub label: SharedString,

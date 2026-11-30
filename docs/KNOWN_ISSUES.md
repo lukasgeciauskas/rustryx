@@ -331,10 +331,15 @@
   cutouts, so AppShell's `env(safe-area-inset-*)` padding is zero; and the skip link
   moves focus to the main region directly rather than through its id. (The drawer's
   `mobileNavId` is its `aria_id`, which the toggle's `aria-controls` names.)
-- **CodeBlock's copy cannot fail, and lines keep the viewport's direction (M10).** GPUI's
-  clipboard write reports no failure, so the failed-copy state (FR2) and `on_copy_error`
-  never arise. Each line renders left to right; upstream gives every line `dir="auto"`, so
-  a line that starts with a right-to-left letter reads right to left (FR16). The highlight
+- **CodeBlock's copy cannot fail, and a right-to-left line keeps its runs left to right
+  (M10).** GPUI's clipboard write (`App::write_to_clipboard`) returns nothing and its
+  platforms drop a failure (Windows logs it, the web drops `writeText`'s promise), so the
+  failed-copy state (FR2) and `on_copy_error` never arise; the fork would need a write
+  that reports one, such as a `write_to_clipboard_async` returning
+  `Task<Result<(), ClipboardWriteError>>` as reading does. Each line takes its direction
+  from its first strong character (FR16's `dir="auto"`): a right-to-left line aligns right
+  and every other line left, whatever the page's direction, but GPUI has no paragraph base
+  direction, so the runs of a right-to-left line still sit left to right. The highlight
   modes look alike: GPUI paints every token as a span of styled text.
 - **Markdown's inline code and images are atomic boxes (M10).** A paragraph lays text out
   around them, but a code span never breaks across lines (upstream breaks a long one
@@ -436,10 +441,16 @@
 - **Component icons are the app's (M12).** Upstream scopes a theme's `componentIcons` to
   its `Theme`; here the slots are an app-wide table (`set_component_icon`), and
   `theming::apply_component_icons` copies a defined theme's into it.
-- **Dynamic Type follows the system on Windows only (M12).** The reader's text size
-  category is the app's to set (`set_text_size_category`); Windows also follows the
-  system's text size (`UISettings::TextScaleFactor`). Upstream reads it only in iOS
-  Safari and through `env(preferred-text-scale)`, which GPUI's platforms do not expose.
+- **Dynamic Type follows the system on Windows and Linux, not macOS (M12, M22).** The
+  reader's text size category is the app's to set (`set_text_size_category`); Windows
+  also follows the system's text size (`UISettings::TextScaleFactor`), and Linux GNOME's
+  `text-scaling-factor` (`rustryx_primitives::system::text_scale_factor`, read off the
+  main thread from the desktop portal, else `gsettings`; the theme redraws when it
+  changes; not yet seen on a real Linux desktop, as WSL 1 has none). macOS has
+  no text size setting apps can read: Apple's Human Interface Guidelines say "macOS
+  doesn't support Dynamic Type", and its Accessibility > Display > Text size (macOS 14)
+  sizes Apple's own apps with no public API. Upstream reads it only in iOS Safari and
+  through `env(preferred-text-scale)`, which GPUI's platforms do not expose.
 
 - **Charts draw through GPUI, not SVG or WebGL (M13).** Marks paint paths and quads in
   the plot; the WebGL marks (`dot_gl`, `heatmap_gl`, `stream_gl`, `dot_gl_interactive`)
@@ -533,12 +544,19 @@
   AVFoundation, Linux through GStreamer (`playbin` with an `appsink`; the system's
   GStreamer 1.14 or later with its base, good and libav plugins, linked dynamically under
   the LGPL), and the web through the browser's media element. The macOS (AVFoundation) and
-  web backends have only run in CI's build and tests, not with real media on screen. No
-  hidden cursor while idle, no system media controls for AudioPlayer, captions from local
-  paths or `data:` URLs only, and container queries apply a frame after a resize.
-- **ThreeD (M13).** Touch rotation is not handled (mouse and keyboard are); the GL scatter
-  is GPUI circles over the other marks; auto-rotation steps on a 50 ms timer, at
-  upstream's rate and angle. The 3D examples have their own gallery page, since debug
+  web backends have only run in CI's build and tests, not with real media on screen. The
+  pointer stays visible over a playing, idle video (upstream's `cursor: none`): GPUI's
+  `CursorStyle` has no hidden style, and its platforms' `hide_cursor_until_mouse_moves` is
+  reachable only through `CursorHideMode`'s keyboard input, so the fork would need a
+  `CursorStyle::None` (or a public `App::hide_cursor_until_mouse_moves`). No system media
+  controls for AudioPlayer. A caption track from an http(s) URL loads through the app's
+  HTTP client (`App::set_http_client`); until the app installs one, GPUI's own fails every
+  request, as for remote images. Container queries apply a frame after a resize.
+- **ThreeD (M13).** A finger turns the camera as upstream's touch handlers do, but a
+  touch the system cancels ends the drag (upstream has no `touchcancel` handler), and an
+  interactive chart claims its finger from GPUI only once it moves, so a tap stays a tap;
+  the GL scatter is GPUI circles over the other marks; auto-rotation steps on a 50 ms
+  timer, at upstream's rate and angle. The 3D examples have their own gallery page, since debug
   builds draw their thousands of shapes slowly.
 
 - **Rich text's engine is Lexical's logic without a DOM (M14).** `rustryx_richtext::lexical`

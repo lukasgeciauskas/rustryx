@@ -8,6 +8,7 @@ use gpui::{
     IntoElement, Modifiers, ParentElement, Styled, TestAppContext, VisualTestContext, div, px,
 };
 
+use super::code_block::line_reads_rtl;
 use super::*;
 use crate::segmented::tests::host;
 
@@ -37,6 +38,42 @@ fn click(cx: &mut VisualTestContext, selector: &'static str) {
 }
 
 const TEN: &str = "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n";
+
+#[test]
+fn fr16_each_line_takes_its_direction_from_its_first_strong_character() {
+    // Upstream's `CodeBlock.direction.test.tsx` lines: punctuation only takes the
+    // viewport's left to right, a Latin-first line reads left to right and an Arabic-first
+    // line right to left.
+    assert!(!line_reads_rtl("});"));
+    assert!(!line_reads_rtl("const a = 1;"));
+    assert!(line_reads_rtl("\u{645}\u{631}\u{62d}\u{628}\u{627} = 1;"));
+    // Weak and neutral characters before the first strong one do not decide.
+    assert!(line_reads_rtl("  // \u{5e9}\u{5dc}\u{5d5}\u{5dd}"));
+    assert!(line_reads_rtl("1 + \u{5de}"));
+    assert!(!line_reads_rtl("  run(\u{645});"));
+    assert!(!line_reads_rtl(""));
+}
+
+#[gpui::test]
+fn fr16_lines_lay_out_on_a_right_to_left_page(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        rustryx_i18n::set_i18n(
+            rustryx_i18n::I18n::new("en").dir(rustryx_i18n::Direction::Rtl),
+            cx,
+        )
+    });
+    let cx = page(cx, || {
+        CodeBlock::new(
+            "dir",
+            "});\nconst a = 1;\n\u{645}\u{631}\u{62d}\u{628}\u{627} = 1;",
+        )
+        .language("tsx")
+        .line_numbers(true)
+    });
+    for row in ["dir-line-1", "dir-line-2", "dir-line-3"] {
+        assert!(cx.debug_bounds(row).is_some(), "{row} draws");
+    }
+}
 
 #[gpui::test]
 fn fr1_fr2_copy_writes_the_exact_code_once(cx: &mut TestAppContext) {

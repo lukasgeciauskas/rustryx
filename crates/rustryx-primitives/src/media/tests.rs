@@ -34,6 +34,95 @@ fn reads_track_text_from_data_urls() {
     assert_eq!(track_text("data:text/vtt"), None);
 }
 
+#[test]
+fn http_urls_load_through_the_app_s_client_not_the_file_system() {
+    assert!(is_http_url("https://example.test/en.vtt"));
+    assert!(is_http_url("HTTP://example.test/en.vtt"));
+    assert!(!is_http_url("file:///captions/en.vtt"));
+    assert!(!is_http_url("data:text/vtt,WEBVTT"));
+    assert!(!is_http_url("captions/en.vtt"));
+    assert_eq!(track_text("https://example.test/en.vtt"), None);
+}
+
+/// A source whose one track comes from `src`.
+fn source_with_track(src: &str) -> MediaSource {
+    let mut source = source("movie.mp4");
+    source.tracks[0].src = src.to_string().into();
+    source
+}
+
+/// Serves `en.vtt` and answers anything else with a 404.
+fn serve_captions(cx: &mut TestAppContext) {
+    use gpui::http_client::{AsyncBody, FakeHttpClient, Response};
+    cx.update(|cx| {
+        cx.set_http_client(FakeHttpClient::create(|request| async move {
+            Ok(if request.uri() == "https://example.test/en.vtt" {
+                Response::builder().status(200).body(AsyncBody::from(
+                    "WEBVTT\n\n00:00.000 --> 00:02.000\nFrom the web",
+                ))?
+            } else {
+                Response::builder().status(404).body(AsyncBody::default())?
+            })
+        }))
+    });
+}
+
+#[gpui::test]
+fn loads_a_track_from_an_https_url_through_the_app_s_http_client(cx: &mut TestAppContext) {
+    serve_captions(cx);
+    let (element, _handle) = element(cx);
+    let changes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let _subscription = cx.update(|cx| {
+        let changes = changes.clone();
+        cx.subscribe(&element, move |_, event, _| {
+            if matches!(event, MediaElementEvent::TracksChanged) {
+                changes.set(changes.get() + 1);
+            }
+        })
+    });
+    element.update(cx, |el, cx| {
+        el.set_source(source_with_track("https://example.test/en.vtt"), cx);
+        // The track starts without cues, as a `<track>` does while it loads.
+        assert!(el.text_tracks()[0].cues.is_empty());
+    });
+    cx.run_until_parked();
+    element.read_with(cx, |el, _| {
+        let cues = &el.text_tracks()[0].cues;
+        assert_eq!(cues.len(), 1);
+        assert_eq!(cues[0].text.as_ref(), "From the web");
+        assert_eq!(el.text_tracks()[0].mode, TextTrackMode::Showing);
+    });
+    // The source's load, then the cues' arrival.
+    assert_eq!(changes.get(), 2);
+}
+
+#[gpui::test]
+fn a_track_that_fails_to_fetch_has_no_cues(cx: &mut TestAppContext) {
+    serve_captions(cx);
+    let (element, _handle) = element(cx);
+    element.update(cx, |el, cx| {
+        el.set_source(source_with_track("https://example.test/missing.vtt"), cx)
+    });
+    cx.run_until_parked();
+    element.read_with(cx, |el, _| assert!(el.text_tracks()[0].cues.is_empty()));
+}
+
+#[gpui::test]
+fn a_new_source_drops_the_track_fetches_of_the_last(cx: &mut TestAppContext) {
+    serve_captions(cx);
+    let (element, _handle) = element(cx);
+    element.update(cx, |el, cx| {
+        el.set_source(source_with_track("https://example.test/en.vtt"), cx);
+        el.set_source(source("other.mp4"), cx);
+    });
+    cx.run_until_parked();
+    // The second source's own data: track, untouched by the first one's fetch.
+    element.read_with(cx, |el, _| {
+        assert_eq!(el.text_tracks()[0].cues.len(), 1);
+        assert_eq!(el.text_tracks()[0].cues[0].text.as_ref(), "Hello");
+    });
+}
+
 fn element(cx: &mut TestAppContext) -> (Entity<MediaElement>, FakeMediaHandle) {
     let (backend, handle) = FakeMediaBackend::new();
     let element = cx.update(|cx| cx.new(|cx| MediaElement::new(Box::new(backend), cx)));

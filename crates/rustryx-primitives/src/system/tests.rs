@@ -4,8 +4,8 @@
 use gpui::{Context, Hsla, IntoElement, Render, TestAppContext, Window, div, rgb};
 
 use super::parse::{
-    css_color, gsettings_bool, gsettings_string, ini_bool, ini_value, is_high_contrast_theme,
-    portal_uint,
+    css_color, gsettings_bool, gsettings_double, gsettings_string, ini_bool, ini_value,
+    is_high_contrast_theme, portal_double, portal_uint,
 };
 use super::*;
 
@@ -260,6 +260,51 @@ fn a_forced_background_keeps_its_alpha_on_canvas() {
     let forced = colors.forced_background(tint);
     assert_eq!((forced.h, forced.s, forced.l), (0.0, 0.0, 0.0));
     assert!((forced.a - 0.06).abs() < 1e-6);
+}
+
+#[test]
+fn gnome_s_text_scale_parses_from_gsettings_and_the_portal() {
+    assert_eq!(gsettings_double("1.25\n"), Some(1.25));
+    assert_eq!(gsettings_double("1.0"), Some(1.0));
+    assert_eq!(gsettings_double("double 1.5"), Some(1.5));
+    assert_eq!(
+        gsettings_double("No such key \u{201c}text-scaling-factor\u{201d}"),
+        None
+    );
+    assert_eq!(gsettings_double("nan"), None);
+    assert_eq!(portal_double("(<1.25>,)\n"), Some(1.25));
+    assert_eq!(portal_double("(<<1.5>>,)"), Some(1.5));
+    assert_eq!(portal_double("(<double 2.0>,)"), Some(2.0));
+    assert_eq!(portal_double("(<uint32 1>,)"), None);
+    assert_eq!(
+        portal_double("Error: GDBus.Error:org.freedesktop.portal.Error.NotFound"),
+        None
+    );
+}
+
+#[gpui::test]
+fn a_text_scale_reading_tells_its_listeners_when_it_changes(cx: &mut TestAppContext) {
+    thread_local! {
+        static HEARD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+    fn heard(_: &mut App) {
+        HEARD.with(|heard| heard.set(heard.get() + 1));
+    }
+    cx.update(|cx| {
+        init(cx);
+        // The test platform reads nothing.
+        assert_eq!(text_scale_factor(), None);
+        on_text_scale_change(heard);
+        simulate_text_scale(Some(1.25), cx);
+        assert_eq!(text_scale_factor(), Some(1.25));
+        simulate_text_scale(Some(1.25), cx);
+        assert_eq!(HEARD.with(std::cell::Cell::get), 1);
+        // A scale that is not finite and positive is no reading.
+        simulate_text_scale(Some(f64::NAN), cx);
+        assert_eq!(text_scale_factor(), None);
+        simulate_text_scale(Some(0.0), cx);
+        assert_eq!(HEARD.with(std::cell::Cell::get), 2);
+    });
 }
 
 #[test]

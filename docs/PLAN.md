@@ -1598,7 +1598,10 @@ The remaining primitives:
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
     `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks
-    become doctests wherever possible).
+    become doctests wherever possible). State (2026-11-30): no `todo!`, `dbg!`, TODO or
+    FIXME (the Markdown tests' TODOs are upstream `todoPlugin` data); every library crate
+    denies missing docs; 373 builder structs (`#[derive(IntoElement)]`) with no
+    `#[must_use]` yet; 145 doc examples marked `ignore` or `no_run` beside 153 that run.
   - Stage 2, docs: a getting-started guide (per-OS requirements with Linux's GStreamer and GTK
     packages, init, themes, components, customization, headless testing and automation),
     feature flags, the CLI docs; rustdoc published with the gallery.

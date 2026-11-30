@@ -593,6 +593,10 @@ pub fn init(cx: &mut App) {
         reads_system_text_size,
         active_window: Cell::new(None),
     });
+    // The platform's readings arrive in the background (Linux): the theme follows them.
+    if reads_system_text_size {
+        rustryx_primitives::system::on_text_scale_change(refresh_system_text_size);
+    }
 }
 
 /// Readies a theme to draw: registers its fonts and rewrites its font stacks

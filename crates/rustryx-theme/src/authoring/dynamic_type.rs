@@ -670,8 +670,8 @@ pub fn text_size_category(cx: &App) -> TextSizeCategory {
     crate::theme::text_size(cx)
 }
 
-/// Reads the system's text size again (Windows; elsewhere there is nothing to read)
-/// and redraws when it changed. A window gaining focus reads it too.
+/// Reads the system's text size again (Windows' text scale; GNOME's text scaling factor
+/// on Linux) and redraws when it changed. A window gaining focus reads it too.
 pub fn refresh_text_size_category(cx: &mut App) {
     crate::theme::refresh_system_text_size(cx);
 }
@@ -691,9 +691,12 @@ fn system_text_scale_factor() -> Option<f64> {
     settings.TextScaleFactor().ok()
 }
 
+/// Elsewhere, the system's text scale as `rustryx_primitives::system` reads it: GNOME's
+/// `text-scaling-factor` on Linux (the desktop portal, else `gsettings`); none on macOS,
+/// which gives apps no text size setting.
 #[cfg(not(windows))]
 fn system_text_scale_factor() -> Option<f64> {
-    None
+    rustryx_primitives::system::text_scale_factor()
 }
 
 #[cfg(test)]
@@ -706,6 +709,20 @@ mod tests {
     use super::*;
     use crate::authoring::define::{DefineThemeInput, TokenInput, define_theme};
     use crate::authoring::resolve_values::{TypographyConfig, TypographyScale};
+
+    // Off Windows the system's text size is the scale rustryx_primitives::system reads
+    // (GNOME's text-scaling-factor on Linux).
+    #[cfg(not(windows))]
+    #[gpui::test]
+    fn the_system_text_size_is_the_scale_the_system_module_reads(cx: &mut TestAppContext) {
+        cx.update(|cx| rustryx_primitives::system::simulate_text_scale(Some(1.5), cx));
+        assert_eq!(
+            system_text_size_category(),
+            Some(text_size_category_for_scale(1.5))
+        );
+        cx.update(|cx| rustryx_primitives::system::simulate_text_scale(None, cx));
+        assert_eq!(system_text_size_category(), None);
+    }
 
     fn css_map<const N: usize>(entries: [(&str, &str); N]) -> CssMap {
         entries

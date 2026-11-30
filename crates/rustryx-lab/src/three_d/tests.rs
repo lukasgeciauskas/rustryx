@@ -7,8 +7,8 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, Context, Modifiers, MouseButton, Render, TestAppContext, VisualTestContext, Window,
-    div, point, px,
+    AnyElement, Context, Modifiers, MouseButton, Render, ScrollHandle, TestAppContext, TouchEvent,
+    TouchId, TouchPhase, VisualTestContext, Window, div, point, px,
 };
 
 use super::chart::CHARTS;
@@ -467,6 +467,168 @@ fn dragging_turns_the_camera_half_a_degree_a_pixel(cx: &mut TestAppContext) {
     );
     settle(cx);
     assert_eq!(camera(&seen), Camera::new(45., 45.));
+}
+
+/// One finger's touch at a window position.
+fn finger(cx: &mut VisualTestContext, id: u64, phase: TouchPhase, at: gpui::Point<gpui::Pixels>) {
+    cx.simulate_event(TouchEvent {
+        id: TouchId(id),
+        phase,
+        position: at,
+        ..TouchEvent::default()
+    });
+    settle(cx);
+}
+
+#[gpui::test]
+fn a_finger_drag_turns_the_camera_as_the_mouse_does(cx: &mut TestAppContext) {
+    let seen = Rc::default();
+    let cx = host(cx, chart("finger", &seen, |c| c.interactive(true)));
+    let at = cx.debug_bounds("three-d-plot").unwrap().center();
+    finger(cx, 1, TouchPhase::Started, at);
+    finger(cx, 1, TouchPhase::Moved, at + point(px(10.), px(-20.)));
+    assert_eq!(camera(&seen), Camera::new(40., 35.));
+    finger(cx, 1, TouchPhase::Moved, at + point(px(20.), px(-40.)));
+    finger(cx, 1, TouchPhase::Ended, at + point(px(20.), px(-40.)));
+    assert_eq!(camera(&seen), Camera::new(45., 45.));
+    // A finger that lands off the plot turns nothing.
+    let off = point(px(650.), px(450.));
+    finger(cx, 2, TouchPhase::Started, off);
+    finger(cx, 2, TouchPhase::Moved, off + point(px(-40.), px(0.)));
+    finger(cx, 2, TouchPhase::Ended, off + point(px(-40.), px(0.)));
+    assert_eq!(camera(&seen), Camera::new(45., 45.));
+}
+
+#[gpui::test]
+fn a_finger_turns_nothing_on_a_static_chart(cx: &mut TestAppContext) {
+    let seen = Rc::default();
+    let cx = host(cx, chart("still", &seen, |c| c));
+    let at = cx.debug_bounds("three-d-plot").unwrap().center();
+    finger(cx, 1, TouchPhase::Started, at);
+    finger(cx, 1, TouchPhase::Moved, at + point(px(20.), px(-40.)));
+    finger(cx, 1, TouchPhase::Ended, at + point(px(20.), px(-40.)));
+    assert_eq!(camera(&seen), Camera::new(35., 25.));
+}
+
+#[gpui::test]
+fn the_window_s_first_finger_drives_the_drag(cx: &mut TestAppContext) {
+    let seen = Rc::default();
+    let cx = host(cx, chart("fingers", &seen, |c| c.interactive(true)));
+    let at = cx.debug_bounds("three-d-plot").unwrap().center();
+    finger(cx, 1, TouchPhase::Started, at);
+    finger(cx, 1, TouchPhase::Moved, at + point(px(20.), px(0.)));
+    assert_eq!(camera(&seen), Camera::new(45., 25.));
+    // A second finger restarts the drag from the first one (upstream's `touches[0]`), so its
+    // own moves turn nothing while the first finger rests.
+    finger(cx, 2, TouchPhase::Started, at + point(px(-50.), px(30.)));
+    finger(cx, 2, TouchPhase::Moved, at + point(px(-90.), px(30.)));
+    assert_eq!(camera(&seen), Camera::new(45., 25.));
+    finger(cx, 1, TouchPhase::Moved, at + point(px(30.), px(0.)));
+    assert_eq!(camera(&seen), Camera::new(50., 25.));
+    // Either finger's lift ends the drag.
+    finger(cx, 2, TouchPhase::Ended, at + point(px(-90.), px(30.)));
+    finger(cx, 1, TouchPhase::Moved, at + point(px(60.), px(0.)));
+    assert_eq!(camera(&seen), Camera::new(50., 25.));
+    finger(cx, 1, TouchPhase::Ended, at + point(px(60.), px(0.)));
+}
+
+#[gpui::test]
+fn a_cancelled_touch_ends_the_drag(cx: &mut TestAppContext) {
+    let seen = Rc::default();
+    let cx = host(cx, chart("cancel", &seen, |c| c.interactive(true)));
+    let at = cx.debug_bounds("three-d-plot").unwrap().center();
+    finger(cx, 1, TouchPhase::Started, at);
+    finger(cx, 1, TouchPhase::Moved, at + point(px(20.), px(0.)));
+    finger(cx, 1, TouchPhase::Cancelled, at + point(px(20.), px(0.)));
+    cx.simulate_mouse_move(at + point(px(80.), px(0.)), None, Modifiers::none());
+    settle(cx);
+    assert_eq!(camera(&seen), Camera::new(45., 25.));
+}
+
+#[gpui::test]
+fn a_tap_stays_gpui_s_and_focuses_an_interactive_chart(cx: &mut TestAppContext) {
+    let seen = Rc::default();
+    let cx = host(cx, chart("tap", &seen, |c| c.interactive(true)));
+    let at = cx.debug_bounds("three-d-plot").unwrap().center();
+    finger(cx, 1, TouchPhase::Started, at);
+    finger(cx, 1, TouchPhase::Ended, at);
+    assert!(CHARTS.with(|c| c.borrow().get("tap").unwrap().focused));
+    assert_eq!(camera(&seen), Camera::new(35., 25.));
+}
+
+#[gpui::test]
+fn a_finger_down_pauses_the_rotation(cx: &mut TestAppContext) {
+    let seen = Rc::default();
+    let cx = host(
+        cx,
+        chart("hold", &seen, |c| c.interactive(true).auto_rotate(1.)),
+    );
+    let at = cx.debug_bounds("three-d-plot").unwrap().center();
+    finger(cx, 1, TouchPhase::Started, at);
+    let held = camera(&seen).azimuth;
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(200));
+    settle(cx);
+    assert_eq!(camera(&seen).azimuth, held);
+}
+
+/// A page that scrolls, with a chart at its top.
+struct Page(Build, ScrollHandle);
+
+impl Render for Page {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id("page")
+            .w(px(600.))
+            .h(px(300.))
+            .overflow_y_scroll()
+            .track_scroll(&self.1)
+            .child((self.0)())
+            .child(div().h(px(2000.)))
+    }
+}
+
+/// A finger dragged up the chart on a scrolling page: the page's scroll offset after it.
+fn page_scroll_after_a_drag(
+    cx: &mut TestAppContext,
+    build: impl Fn() -> AnyElement + 'static,
+) -> gpui::Pixels {
+    cx.update(|cx| {
+        rustryx_theme::init(cx);
+        rustryx_primitives::focus::init(cx);
+    });
+    let scroll = ScrollHandle::new();
+    let handle = scroll.clone();
+    let (_, cx) = cx.add_window_view(move |_, _| Page(Rc::new(build), handle.clone()));
+    settle(cx);
+    let at = cx.debug_bounds("three-d-plot").unwrap().origin + point(px(300.), px(200.));
+    finger(cx, 1, TouchPhase::Started, at);
+    for step in 1..=10 {
+        finger(
+            cx,
+            1,
+            TouchPhase::Moved,
+            at - point(px(0.), px(step as f32 * 10.)),
+        );
+    }
+    finger(cx, 1, TouchPhase::Ended, at - point(px(0.), px(100.)));
+    scroll.offset().y
+}
+
+#[gpui::test]
+fn a_finger_on_an_interactive_chart_does_not_pan_the_page(cx: &mut TestAppContext) {
+    let seen = Rc::default();
+    let offset = page_scroll_after_a_drag(cx, chart("pinned", &seen, |c| c.interactive(true)));
+    assert_eq!(offset, px(0.));
+    assert_eq!(camera(&seen), Camera::new(35., 75.));
+}
+
+#[gpui::test]
+fn a_finger_on_a_static_chart_pans_the_page(cx: &mut TestAppContext) {
+    let seen = Rc::default();
+    let offset = page_scroll_after_a_drag(cx, chart("panned", &seen, |c| c));
+    assert!(offset < px(0.), "the page scrolled: {offset:?}");
+    assert_eq!(camera(&seen), Camera::new(35., 25.));
 }
 
 #[test]

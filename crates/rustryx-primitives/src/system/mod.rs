@@ -25,7 +25,9 @@
 //! - **Linux:** the desktop portal's `contrast`, GNOME's settings (`gsettings`), GTK's
 //!   `settings.ini` and KDE's animation speed, read off the main thread at startup and
 //!   again when a window becomes active (no change notification is reachable without a
-//!   D-Bus crate). There is no forced colors mode and no transparency setting.
+//!   D-Bus crate). There is no forced colors mode and no transparency setting. GNOME's
+//!   text size (`text-scaling-factor`) is read alongside, for the theme's Dynamic Type
+//!   ([`text_scale_factor`]).
 //!
 //! Every platform also reads again when one of the app's windows becomes active
 //! ([`note_window_activation`], which the theme's `current` calls), so a setting
@@ -257,15 +259,28 @@ pub fn refresh(cx: &mut App) {
 /// (Linux) runs on the background executor and applies when it ends.
 fn read_platform(cx: &mut App) {
     if platform::READ_BLOCKS {
-        let read = cx.background_executor().spawn(async { platform::read() });
+        let read = cx
+            .background_executor()
+            .spawn(async { (platform::read(), platform::read_text_scale()) });
         cx.spawn(async move |cx| {
-            if let Some(settings) = read.await {
-                cx.update(|cx| set_system(settings, cx));
-            }
+            let (settings, scale) = read.await;
+            cx.update(|cx| {
+                if let Some(settings) = settings {
+                    set_system(settings, cx);
+                }
+                if scale.is_some() {
+                    set_text_scale(scale, cx);
+                }
+            });
         })
         .detach();
-    } else if let Some(settings) = platform::read() {
-        set_system(settings, cx);
+    } else {
+        if let Some(settings) = platform::read() {
+            set_system(settings, cx);
+        }
+        if let Some(scale) = platform::read_text_scale() {
+            set_text_scale(Some(scale), cx);
+        }
     }
 }
 
@@ -459,6 +474,54 @@ fn update(cx: &mut App, change: impl FnOnce(&mut SystemState)) {
     if after != before {
         cx.refresh_windows();
     }
+}
+
+// ---------------------------------------------------------------------------
+// The text scale
+// ---------------------------------------------------------------------------
+
+thread_local! {
+    /// The system's text scale as last read, on the main thread.
+    static TEXT_SCALE: Cell<Option<f64>> = const { Cell::new(None) };
+    /// Who hears the text scale change ([`on_text_scale_change`]).
+    static TEXT_SCALE_LISTENERS: RefCell<Vec<fn(&mut App)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The system's text scale, the factor the reader set for text size, as last read: GNOME's
+/// `text-scaling-factor` on Linux (1 by default, 1.25 under Settings > Accessibility >
+/// Large Text). The theme maps it to a Dynamic Type category
+/// (`rustryx_theme::authoring::dynamic_type::text_size_category_for_scale`). `None` before
+/// the first reading, under GPUI's test platform (unless [`simulate_text_scale`] set one)
+/// and where this layer reads none: Windows' `UISettings::TextScaleFactor` is the theme's
+/// own reading, macOS has no text size setting apps can read (Apple's guidelines: "macOS
+/// doesn't support Dynamic Type"), and a browser exposes none to script.
+pub fn text_scale_factor() -> Option<f64> {
+    TEXT_SCALE.with(Cell::get)
+}
+
+/// Calls `listener` after a reading changes [`text_scale_factor`] (the theme's Dynamic Type
+/// reads it again then). Every window redraws after the listeners run.
+pub fn on_text_scale_change(listener: fn(&mut App)) {
+    TEXT_SCALE_LISTENERS.with(|listeners| listeners.borrow_mut().push(listener));
+}
+
+/// Records `scale` as a reading of the platform would (a test, a simulated system); the
+/// next reading replaces it. A scale that is not finite and positive reads as `None`.
+pub fn simulate_text_scale(scale: Option<f64>, cx: &mut App) {
+    set_text_scale(scale, cx);
+}
+
+/// Records a text scale reading; when it changed, tells the listeners and redraws.
+fn set_text_scale(scale: Option<f64>, cx: &mut App) {
+    let scale = scale.filter(|scale| scale.is_finite() && *scale > 0.0);
+    if TEXT_SCALE.with(|slot| slot.replace(scale)) == scale {
+        return;
+    }
+    let listeners = TEXT_SCALE_LISTENERS.with(|listeners| listeners.borrow().clone());
+    for listener in listeners {
+        listener(cx);
+    }
+    cx.refresh_windows();
 }
 
 // ---------------------------------------------------------------------------

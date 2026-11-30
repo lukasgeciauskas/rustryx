@@ -41,7 +41,8 @@ const COMPACT_PLAYER: f32 = 360.;
 /// Upstream `VideoPlayerCaptionTrack`: one caption or subtitle file.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct VideoPlayerCaptionTrack {
-    /// Upstream `src`: a WebVTT file, a local path or a `data:text/vtt,` URL.
+    /// Upstream `src`: a WebVTT file, a local path, a `data:text/vtt,` URL, or an http(s) URL
+    /// fetched through the app's HTTP client (`App::http_client`).
     pub src: SharedString,
     /// Upstream `label`: the name shown to people, such as "English".
     pub label: SharedString,

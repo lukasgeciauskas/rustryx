@@ -4,14 +4,16 @@
 //! Chromium read GTK's setting), or KDE's animation speed at "instant"
 //! (`AnimationDurationFactor=0`). The contrast preference is `more` under the desktop
 //! portal's high `contrast` (through `gdbus`), GNOME's `high-contrast` setting, or a
-//! high-contrast GTK theme, as Firefox reads them. There is no forced colors mode, and
-//! no change notification is heard: a window becoming active reads again.
+//! high-contrast GTK theme, as Firefox reads them. The text scale is GNOME's
+//! `text-scaling-factor`, through the portal, else `gsettings`. There is no forced colors
+//! mode, and no change notification is heard: a window becoming active reads again.
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use super::super::parse::{
-    gsettings_bool, gsettings_string, ini_bool, ini_value, is_high_contrast_theme, portal_uint,
+    gsettings_bool, gsettings_double, gsettings_string, ini_bool, ini_value,
+    is_high_contrast_theme, portal_double, portal_uint,
 };
 use super::super::{ContrastPreference, SystemSettings};
 
@@ -58,6 +60,18 @@ pub(in crate::system) fn read() -> Option<SystemSettings> {
     })
 }
 
+/// GNOME's text size, `org.gnome.desktop.interface` `text-scaling-factor` (1 by default;
+/// Settings > Accessibility > Large Text sets 1.25): through the desktop portal's settings,
+/// which a sandboxed app reaches too, else `gsettings`.
+pub(in crate::system) fn read_text_scale() -> Option<f64> {
+    const SCHEMA: &str = "org.gnome.desktop.interface";
+    const KEY: &str = "text-scaling-factor";
+    portal_setting(SCHEMA, KEY)
+        .as_deref()
+        .and_then(portal_double)
+        .or_else(|| gsettings(SCHEMA, KEY).as_deref().and_then(gsettings_double))
+}
+
 /// No change notification is reachable: a window becoming active reads again.
 pub(in crate::system) fn watch() {}
 
@@ -82,7 +96,13 @@ fn gsettings(schema: &str, key: &str) -> Option<String> {
 
 /// The desktop portal's `org.freedesktop.appearance` `contrast`: 1 for high contrast.
 fn portal_contrast() -> Option<u32> {
-    let reply = output(
+    portal_uint(&portal_setting("org.freedesktop.appearance", "contrast")?)
+}
+
+/// A desktop portal setting (`org.freedesktop.portal.Settings.ReadOne`), as `gdbus` prints
+/// the reply.
+fn portal_setting(namespace: &str, key: &str) -> Option<String> {
+    output(
         "gdbus",
         &[
             "call",
@@ -95,11 +115,10 @@ fn portal_contrast() -> Option<u32> {
             "/org/freedesktop/portal/desktop",
             "--method",
             "org.freedesktop.portal.Settings.ReadOne",
-            "org.freedesktop.appearance",
-            "contrast",
+            namespace,
+            key,
         ],
-    )?;
-    portal_uint(&reply)
+    )
 }
 
 /// The user's configuration directory (`$XDG_CONFIG_HOME`, else `~/.config`).

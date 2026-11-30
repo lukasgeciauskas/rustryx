@@ -1,7 +1,7 @@
 //! `ThreeDChart` (upstream lab `ThreeDChart.tsx`): the root of a 3D chart. It measures its
 //! width, works out the domains and the camera's projection, and gives them to its marks;
-//! the camera turns by drag, arrow keys and an optional auto-rotation that respects reduced
-//! motion and pauses while hovered or focused.
+//! the camera turns by a mouse or finger drag, arrow keys and an optional auto-rotation that
+//! respects reduced motion and pauses while hovered or focused.
 
 use std::panic::Location;
 use std::rc::Rc;
@@ -10,8 +10,8 @@ use std::time::Duration;
 use gpui::prelude::*;
 use gpui::{
     AnyElement, App, Bounds, CursorStyle, ElementId, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Role, SharedString, StyleRefinement, Task, Window,
-    canvas, div,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, Role, SharedString, StyleRefinement, Task,
+    TouchEvent, TouchId, TouchPhase, Window, canvas, div,
 };
 use rustryx_charts::{ChartValue, Datum};
 use web_time::Instant;
@@ -227,6 +227,71 @@ pub(crate) struct ChartState {
     last_update: Option<Instant>,
     /// The timer for the next rotation step.
     tick: Option<Task<()>>,
+    /// Every finger on the window, oldest first: the DOM's `TouchEvent.touches`.
+    fingers: Vec<Finger>,
+}
+
+/// One finger on the window, and whether it landed on the plot (the DOM's touch target).
+#[derive(Clone, Copy, Debug)]
+struct Finger {
+    id: TouchId,
+    at: Point<Pixels>,
+    on_plot: bool,
+}
+
+impl ChartState {
+    /// Upstream's `onTouchStart`, `onTouchMove` and `onTouchEnd` on the plot: a finger that
+    /// lands on an interactive plot starts a drag from the window's first finger
+    /// (`event.touches[0]`), a move of a finger that landed there turns the camera from that
+    /// first finger, as a mouse drag does, and its lift ends the drag. `on_plot` says whether
+    /// a starting finger landed on the plot. Returns whether the chart claims the touch from
+    /// GPUI (upstream's `touch-action: none` while interactive, so the page does not pan): an
+    /// interactive plot claims its finger once the finger moves, which leaves a tap to GPUI to
+    /// press and focus the chart, as a browser's tap does. A cancelled touch ends the drag as
+    /// a lift does (upstream has no `touchcancel` handler; GPUI asks every consumer to unwind).
+    fn touch(&mut self, e: &TouchEvent, on_plot: bool, interactive: bool) -> bool {
+        match e.phase {
+            TouchPhase::Started => {
+                self.fingers.retain(|f| f.id != e.id);
+                self.fingers.push(Finger {
+                    id: e.id,
+                    at: e.position,
+                    on_plot,
+                });
+                if on_plot && interactive {
+                    self.drag = Some((self.fingers[0].at, self.camera));
+                }
+                false
+            }
+            TouchPhase::Moved => {
+                let Some(finger) = self.fingers.iter_mut().find(|f| f.id == e.id) else {
+                    return false;
+                };
+                let moved = finger.at != e.position;
+                finger.at = e.position;
+                if !finger.on_plot {
+                    return false;
+                }
+                if let Some((start, from)) = self.drag {
+                    let first = self.fingers[0].at;
+                    self.camera = camera_after_drag(
+                        from,
+                        f64::from(first.x - start.x),
+                        f64::from(first.y - start.y),
+                    );
+                }
+                interactive && moved
+            }
+            TouchPhase::Ended | TouchPhase::Cancelled => {
+                if let Some(i) = self.fingers.iter().position(|f| f.id == e.id)
+                    && self.fingers.remove(i).on_plot
+                {
+                    self.drag = None;
+                }
+                false
+            }
+        }
+    }
 }
 
 /// What a chart drew, for tests: its label, whether it is a tab stop, its size, whether it is
@@ -260,6 +325,7 @@ impl RenderOnce for ThreeDChart {
                 hovered: false,
                 last_update: None,
                 tick: None,
+                fingers: Vec::new(),
             },
         );
         let focus = rustryx_primitives::focus::control_focus(&self.id, window, cx);
@@ -360,7 +426,8 @@ impl RenderOnce for ThreeDChart {
                 overlays: Rc::default(),
             };
             let overlays = ctx.overlays.clone();
-            let (down, mv, up, hover, key) = (
+            let (down, mv, up, hover, key, touch) = (
+                state.clone(),
                 state.clone(),
                 state.clone(),
                 state.clone(),
@@ -409,6 +476,20 @@ impl RenderOnce for ThreeDChart {
                             for paint in paints {
                                 paint(bounds.origin, window, cx);
                             }
+                            // Fingers turn the camera as the mouse does (upstream's touch
+                            // handlers on the plot), over the part of the plot that shows.
+                            let shown = bounds.intersect(&window.content_mask().bounds);
+                            window.on_touch_event(move |e, _, cx| {
+                                touch.update(cx, |s, cx| {
+                                    let before = s.camera;
+                                    let on_plot = shown.contains(&e.position);
+                                    let claims = s.touch(e, on_plot, interactive);
+                                    if s.camera != before {
+                                        cx.notify();
+                                    }
+                                    claims
+                                })
+                            });
                         },
                     )
                     .absolute()
