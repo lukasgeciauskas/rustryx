@@ -19,7 +19,8 @@ Don't guess. GPUI changes often, and upstream Astryx is the specification.
   - `conventions`, `customization`, `effects`, `porting`.
   - `headless`: pictures, element trees and scripted input with no window.
   - `live`: the live-data cache (polling, shared requests, unchanged answers that draw
-    nothing) and what an update costs.
+    nothing), the network under it (`net`: JSON over HTTP, WebSockets, native and web),
+    growing and long charts, and what an update costs.
 - `cargo run -q -p rustryx-cli -- component <Name> --dense`: upstream props and guidance,
   plus the Rust API once ported. `component --list` lists everything; `parity` shows what
   is left.
@@ -78,6 +79,11 @@ Measured on the dev machine (Windows, debug): an edit in `rustryx-theme` or
   - `cargo fmt --all`;
   - `cargo clippy --workspace --all-targets -- -D warnings`;
   - `cargo test --workspace`;
+  - the optional features, which neither of those builds: `cargo clippy -p rustryx-primitives
+    -p rustryx-lam-asm-example --features
+    rustryx-primitives/profiler,rustryx-primitives/net,rustryx-lam-asm-example/profiler,rustryx-lam-asm-example/net
+    --all-targets -- -D warnings` and `cargo test -p rustryx-primitives --features net --lib
+    net::`;
   - `cargo xtask codegen --check`;
   - `cargo xtask licenses --check` (after a dependency change, `cargo xtask licenses`
     rewrites `licenses/THIRD_PARTY_LICENSES.md`);

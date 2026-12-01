@@ -11,6 +11,11 @@ publish.workspace = true
 # Frame times by phase (`frame_times`), from GPUI's profiler, which then records every frame:
 # for measuring an app, not for shipping in it.
 profiler = ["gpui/profiler"]
+# The native network clients behind `net`: reqwest on rustls as the app's HTTP client and
+# async-tungstenite for WebSockets, on one tokio runtime (what Zed ships). A browser build
+# uses the browser's fetch and WebSocket with or without it. Off by default: an app that
+# brings its own clients, or talks to nobody, does not link them.
+net = ["dep:reqwest_client", "dep:http_client_tls", "dep:async-tungstenite"]
 
 [dependencies]
 accesskit.workspace = true
@@ -23,12 +28,21 @@ unicode-segmentation.workspace = true
 unicode-linebreak.workspace = true
 spellbook.workspace = true
 serde_json.workspace = true
+# The types `net`'s JSON helpers read and write.
+serde.workspace = true
 image.workspace = true
 # Reads an http(s) caption track's response body (`media`); GPUI already depends on it.
 futures = "0.3"
 
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+reqwest_client = { workspace = true, optional = true }
+http_client_tls = { workspace = true, optional = true }
+async-tungstenite = { version = "0.33", features = ["tokio-runtime", "tokio-rustls-manual-roots"], optional = true }
+
 [target.'cfg(target_family = "wasm")'.dependencies]
-web-sys = { version = "0.3", features = ["Window", "Storage", "Navigator", "MediaQueryList", "VisualViewport", "Document", "Element", "HtmlElement", "Node", "CssStyleDeclaration", "ScrollIntoViewOptions", "ScrollLogicalPosition", "ScrollBehavior", "HtmlMediaElement", "HtmlVideoElement", "HtmlAudioElement", "HtmlCanvasElement", "CanvasRenderingContext2d", "ImageData", "TimeRanges", "MediaError", "Event", "EventTarget", "Blob", "BlobPropertyBag", "Url", "HtmlAnchorElement", "History", "Location", "Notification", "NotificationPermission", "ServiceWorkerContainer", "ServiceWorkerRegistration", "PushManager", "PushSubscription", "PushSubscriptionJson", "PushSubscriptionKeys", "PushSubscriptionOptionsInit"] }
+# The browser's fetch as the app's HTTP client (`net::install_http_client`).
+gpui_web.workspace = true
+web-sys = { version = "0.3", features = ["Window", "Storage", "Navigator", "MediaQueryList", "VisualViewport", "Document", "Element", "HtmlElement", "Node", "CssStyleDeclaration", "ScrollIntoViewOptions", "ScrollLogicalPosition", "ScrollBehavior", "HtmlMediaElement", "HtmlVideoElement", "HtmlAudioElement", "HtmlCanvasElement", "CanvasRenderingContext2d", "ImageData", "TimeRanges", "MediaError", "Event", "EventTarget", "Blob", "BlobPropertyBag", "Url", "HtmlAnchorElement", "History", "Location", "Notification", "NotificationPermission", "ServiceWorkerContainer", "ServiceWorkerRegistration", "PushManager", "PushSubscription", "PushSubscriptionJson", "PushSubscriptionKeys", "PushSubscriptionOptionsInit", "WebSocket", "MessageEvent", "CloseEvent", "BinaryType"] }
 # navigator.vibrate's pattern array (haptics on the web).
 wasm-bindgen.workspace = true
 js-sys = "0.3"

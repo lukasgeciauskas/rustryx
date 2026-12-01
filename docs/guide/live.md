@@ -137,8 +137,51 @@ cost what a thousand do to lay out and paint. `rustryx::charts::downsample` is t
 thing as a function, for data thinned before it reaches a chart (a server can do it too).
 It is for lines and areas over a numeric or time axis; leave bars and categories whole.
 
-## Not here yet
+## The network
 
-The transport: fetches go through GPUI's `cx.http_client()` (the browser's `fetch` on the
-web; natively the app installs a client), and a WebSocket is the app's own until
-`live` grows one that works on both (`docs/PLAN.md`, M22 stage 4).
+`rustryx::primitives::net` is the same API natively and in a browser.
+
+```rust
+use rustryx::primitives::{live, net};
+
+// Once, after the window has drawn (natively it loads certificates: about 15 ms).
+net::install_http_client("lam-asm/2.2", cx);
+
+// A resource's fetch: JSON through the app's HTTP client.
+Resource::new("accounts", |cx| {
+    let client = cx.update(|cx| cx.http_client());
+    async move { net::get_json::<Vec<Account>>(&client, "https://example.com/api/data").await }
+});
+
+// A save.
+let saved: serde_json::Value =
+    net::send_json(&client, Method::PUT, &url, &schedule).await?;
+live::invalidate("ea-scheduler", cx);
+
+// A WebSocket kept open: frames patch the cache, a reconnect refetches.
+let socket = net::listen("wss://example.com/ws", cx, move |event, cx| match event {
+    net::SocketEvent::Frame(net::Frame::Text(text)) => {
+        if let Ok(tick) = serde_json::from_str::<Tick>(text) {
+            live::set_data(&accounts(), |fleet| patched(fleet, &tick), cx);
+        }
+    }
+    net::SocketEvent::Open => live::invalidate("accounts", cx),
+    _ => {}
+});
+// Keep `socket` (a Task) for as long as the connection should live.
+```
+
+- **HTTP** is GPUI's `cx.http_client()`: the browser's `fetch` on the web; natively reqwest
+  on rustls with the system's certificates, in a build with the `net` feature (`rustryx`'s
+  `net`). A status outside 200 to 299 is a `net::HttpError` with the status and the body
+  (`error.downcast_ref::<net::HttpError>()`: a 401 signs out, a 409 shows what the server
+  said).
+- **WebSocket**: `net::Socket` is the browser's on the web and async-tungstenite natively
+  (`net` again), on the HTTP client's threads. `Socket::connect` gives `Open`, frames and a
+  final `Closed` with the reason; `net::listen` keeps one open and connects again after a
+  loss, waiting 1 s, 2 s, 4 s and so on up to 30 s.
+- **Without `net`** a native build has the same functions and no client: the HTTP client
+  stays whatever the app installed, and a socket closes at once saying so. The feature adds
+  about 3.4 MB to a release executable and 1 MB of memory, and nothing at idle.
+- **Building with `net`** compiles aws-lc (rustls' cryptography), which wants CMake and a C
+  compiler on the machine; it built here with CMake 4.4 and clang, without NASM.

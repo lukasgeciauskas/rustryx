@@ -43,6 +43,11 @@ gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "727bf79283532511
 gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "727bf79283532511c7abe04e086cd1e425ce06cb", default-features = false }
 # Browser files (fork patch R8), for wasm builds only.
 gpui_web = { git = "https://github.com/lukasgeciauskas/zed", rev = "727bf79283532511c7abe04e086cd1e425ce06cb", default-features = false }
+# The native network clients of rustryx-primitives' `net` feature (the owner's choice,
+# 2026-12-01: the stack Zed ships): reqwest on rustls behind GPUI's `HttpClient`, and the
+# TLS configuration its WebSocket shares. Both are Apache-2.0 crates of the fork.
+reqwest_client = { git = "https://github.com/lukasgeciauskas/zed", rev = "727bf79283532511c7abe04e086cd1e425ce06cb" }
+http_client_tls = { git = "https://github.com/lukasgeciauskas/zed", rev = "727bf79283532511c7abe04e086cd1e425ce06cb" }
 
 # The media engine on Linux (rustryx-primitives' `media`): GStreamer's bindings. The
 # libraries themselves (1.14 or later, LGPL, linked dynamically) and their plugins come

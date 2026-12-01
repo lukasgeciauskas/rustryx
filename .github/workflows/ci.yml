@@ -41,10 +41,14 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
-      # The measuring build (`profiler`: frame times by phase) is in no default feature set.
-      - name: Clippy, the measuring build
+      # `profiler` (frame times by phase) and `net` (the native HTTP and WebSocket clients)
+      # are in no default feature set.
+      - name: Clippy, the optional features
         if: runner.os == 'Windows'
-        run: cargo clippy -p rustryx-primitives -p rustryx-lam-asm-example --features rustryx-primitives/profiler,rustryx-lam-asm-example/profiler --all-targets -- -D warnings
+        run: cargo clippy -p rustryx-primitives -p rustryx-lam-asm-example --features rustryx-primitives/profiler,rustryx-primitives/net,rustryx-lam-asm-example/profiler,rustryx-lam-asm-example/net --all-targets -- -D warnings
+      - name: Test, the native network clients
+        if: runner.os == 'Windows'
+        run: cargo test -p rustryx-primitives --features net --lib net::
       - name: Test
         run: cargo test --workspace
       - name: Generated code is up to date

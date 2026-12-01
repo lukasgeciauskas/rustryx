@@ -17,6 +17,11 @@ webgl = ["gpui_platform/webgl"]
 # A measuring build: `LAM_ASM_FRAMES=frames.log` then appends what the frames cost, by phase,
 # every five seconds (`rustryx::primitives::frame_times`).
 profiler = ["rustryx/profiler"]
+# The native network clients (`rustryx::primitives::net`: reqwest on rustls, and
+# async-tungstenite), as LAM ASM's desktop app will link them. Off by default: the example's
+# data is simulated, and the measurements in docs/HANDOFF.md are of the app without them
+# unless they say otherwise. A browser build uses the browser's own either way.
+net = ["rustryx/net"]
 
 [lib]
 path = "src/lib.rs"

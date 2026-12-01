@@ -1771,6 +1771,20 @@ The remaining primitives:
     WebSocket, behind an optional feature; a browser uses its own fetch and WebSocket. And
     the order: the rest of this stage (the transport, then the Table's pinned header and
     keyed rows) comes before more cuts to the native tick (M20 stage 2).
+  - Stage 4, the transport: done (2026-12-01). `rustryx::primitives::net`: `get_json` and
+    `send_json` over GPUI's `cx.http_client()` (a status outside 200 to 299 is an
+    `HttpError` with the status and the body), `install_http_client` (the browser's fetch on
+    the web; natively reqwest on rustls, the fork's `reqwest_client`), `Socket` (the
+    browser's WebSocket; natively async-tungstenite on the same threads and the same TLS
+    configuration) and `listen`, which keeps a socket open and connects again after a
+    loss, 1 s to 30 s apart. The native clients are the `net` feature of rustryx-primitives
+    and rustryx, off by default. Tested against servers on the machine (JSON both ways, an
+    error's status and body, a socket's echo, its close reason, a refusal, a drop) and the
+    reconnecting on GPUI's test clock. Measured on the example with `--features net`: the
+    executable 32.6 to 36.0 MB, working set 60.8 to 61.7 MB, idle unchanged, and the window
+    as soon as before when the client is made after the first frame (15 ms later when it is
+    made before). `cargo xtask licenses` now lists the crates of every feature. Left in
+    this stage: the Table's pinned header and keyed rows.
   - Stage 5, what a canvas loses on the web (item 5), which traders need: selecting and
     copying text (table cells, numbers and labels, with Ctrl/Cmd+C and a right-click Copy);
     browser zoom (Ctrl +/-, Ctrl+wheel) and pinch zoom honoured; find in the app where

@@ -79,7 +79,15 @@ fn license_texts(dir: &Path, license_file: Option<&str>) -> Vec<(String, String)
 fn render() -> Result<String> {
     let root = workspace_root();
     let output = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-        .args(["metadata", "--format-version", "1", "--locked"])
+        // Every feature: a crate only an optional feature links (`net`'s clients, the
+        // profiler's histogram) is still one an app can ship.
+        .args([
+            "metadata",
+            "--format-version",
+            "1",
+            "--locked",
+            "--all-features",
+        ])
         .current_dir(&root)
         .output()
         .context("running cargo metadata")?;

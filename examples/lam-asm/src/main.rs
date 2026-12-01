@@ -98,6 +98,19 @@ fn open(cx: &mut App) {
         |window, cx| {
             // In a browser: the page takes its shell away when this frame is drawn.
             rustryx::primitives::web_start::announce_first_frame(window);
+            // The app's HTTP client, for anything fetched (remote images, a backend): the
+            // browser's fetch on the web, reqwest natively in a build with the `net`
+            // feature, else none. Made once the first frame is drawn: natively it loads the
+            // system's certificates and starts its threads, about 15 ms the window need
+            // not wait for.
+            window.on_next_frame(|window, _| {
+                window.on_next_frame(|_, cx| {
+                    rustryx::primitives::net::install_http_client(
+                        concat!("lam-asm-example/", env!("CARGO_PKG_VERSION")),
+                        cx,
+                    );
+                });
+            });
             LamAsm::view(cx)
         },
     )

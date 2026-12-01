@@ -155,8 +155,15 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   `setData`, `fetchNow` and `peek` keep their names in snake case. Two things differ, both
   on purpose: a request starting and ending redraws a reader only when it asks
   (`Poll::watch_loading`), and `live::share_rows` keeps the `Rc` of every row an answer did
-  not change, which is what `replaceEqualDeep` did for React's memos. The transport is the
-  app's for now: `cx.http_client()` for fetches, its own WebSocket.
+  not change, which is what `replaceEqualDeep` did for React's memos.
+- **The network is one API on both platforms** (2026-12-01, the owner's choice of Zed's
+  stack): `rustryx::primitives::net` has `get_json` and `send_json` over the app's HTTP
+  client, and `Socket` and `listen` for WebSockets. In a browser they are the browser's
+  fetch and WebSocket; in the desktop app, built with `rustryx`'s `net` feature, reqwest on
+  rustls and async-tungstenite. It costs the executable about 3.4 MB and nothing at idle;
+  call `net::install_http_client` once the window has drawn. `api.ts`'s functions become
+  `get_json` calls inside resources, and the hub's WebSocket a `net::listen` whose frames
+  go to `live::set_data`.
 - **Equity curves and other long or growing series:** `rustryx::charts::SeriesBuffer` for a
   series that gets a point a tick, and `Chart::max_points` to draw a long one in what its
   plot can show (`rustryx docs live`, "Charts that grow, and long ones"). LAM ASM's

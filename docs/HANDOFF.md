@@ -182,6 +182,11 @@ the page as first ported: the whole window one view, every row built.
   with nothing changed is a mouse move posted to the off-screen window four times a second.
   In the browser: `node tools/web-load.mjs --serve target/web/lam-asm --gpu --no-repeat
   --runs 1 --idle 20 --path '?live=40#/mt-stats'`.
+- **The native network clients** (M22 stage 4; `--features net` on the example): the
+  executable grows from 32.6 to 36.0 MB and the working set from 60.8 to 61.7 MB; idle is
+  unchanged (no thread of the client wakes); the window opens as soon as before (250 ms
+  against 243, medians of five) when `net::install_http_client` runs after the first frame,
+  and about 15 ms later when it runs before the window.
 - **Long charts** (M22 stage 4): a line of fifty thousand rows costs 3.9 ms of layout each
   time its chart is drawn. `Chart::max_points(900)` thins it once, in 1.7 ms, and the
   layout is then 65 µs (`cargo test -p rustryx-charts --release --lib -- --ignored
@@ -730,6 +735,26 @@ time:
   every display, as `GALLERY_HEADLESS=1` does for the gallery; `tools/measure-native.ps1`
   sets both.
 
+## Lessons from the transport (M22 stage 4)
+
+- **Zed's own WebSocket code is in a GPL crate** (`client`). `net` was written from
+  async-tungstenite's API, and shares only what is Apache-2.0: `reqwest_client` (its
+  runtime too: `reqwest_client::runtime()`) and `http_client_tls::tls_config()`.
+- **async-tungstenite 0.33:** the TLS connector's type alias is private, so pass
+  `Some(Arc::new(tls_config()).into())` and let it be inferred; `split()` gives a sender with
+  its own `send` and `close(None)`, not a `Sink`.
+- **Test a reconnecting loop without sockets.** `listen` is `keep_open` over any source of
+  event streams, so its test hands it channels and moves GPUI's test clock; the real
+  sockets are tested apart, blocking, against servers in threads.
+- **`cargo xtask gpui-local on` must patch every fork crate the workspace names**, or the
+  local GPUI and a git `reqwest_client` each bring their own `http_client` and the trait
+  objects no longer match. The block lists `reqwest_client` and `http_client_tls` now.
+- **The license list followed the default features.** `cargo metadata` leaves out crates
+  only an optional feature links, so the profiler's histogram and all of `net`'s stack were
+  missing while `--check` passed. It runs with `--all-features` now.
+- **Make the HTTP client after the first frame.** Building it loads the system's
+  certificates and starts threads: 15 ms the window does not need to wait for.
+
 ## Lessons from the live updates (M20 stage 2, M22 stage 4)
 
 - **Time the suspect before writing its fix.** A tick's cost rose with the number of
@@ -825,8 +850,9 @@ time:
   native transport is Zed's stack (the fork's `reqwest_client` for HTTP, async-tungstenite
   for WebSocket, behind an optional feature; the browser's own fetch and WebSocket on the
   web); and item 4 is finished (the transport, then the Table's pinned header and keyed
-  rows) before the native tick is cut further. The cache, the charts' thinning and growing
-  series, and the fleet's windowed rows are in.
+  rows) before the native tick is cut further. The cache, the transport
+  (`rustryx::primitives::net`), the charts' thinning and growing series, and the fleet's
+  windowed rows are in; the Table's pinned header and keyed rows are what is left of it.
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

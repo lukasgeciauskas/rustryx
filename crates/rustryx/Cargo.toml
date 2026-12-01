@@ -50,6 +50,9 @@ headless = ["dep:rustryx-headless"]
 # Frame times by phase (`rustryx::primitives::frame_times`), from GPUI's profiler: for a
 # build that measures an app, not for one that ships.
 profiler = ["rustryx-primitives/profiler"]
+# The native network clients (`rustryx::primitives::net`): reqwest on rustls as the app's
+# HTTP client and async-tungstenite for WebSockets. A browser build needs no feature.
+net = ["rustryx-primitives/net"]
 
 [dependencies]
 gpui.workspace = true

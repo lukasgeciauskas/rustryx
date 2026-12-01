@@ -28,6 +28,7 @@ pub mod live;
 pub mod media;
 pub mod modality;
 pub mod motion;
+pub mod net;
 pub mod notify;
 pub mod platform;
 pub mod props;
