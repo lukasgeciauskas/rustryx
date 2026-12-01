@@ -31,16 +31,20 @@
     `js_number_to_string` settled rounding ties by writing the number out to 1100
     digits; it now uses exact integer arithmetic.
 
-- **An idle window wakes at every display refresh on Windows.** GPUI's Windows platform runs
-  a `VSyncProvider` thread that waits for each refresh (`DwmFlush`) and invalidates every
-  window, so the main thread takes a `WM_PAINT` per refresh and finds nothing to draw
-  (`gpui_windows/src/platform.rs`, `begin_vsync_thread`).
-  - Measured on the LAM ASM example in release (2026-12-01, a 144 Hz display,
-    `tools/measure-native.ps1`): 3 to 4.5 % of one core at idle, all of it in the `main` and
-    `VSyncProvider` threads. A debug build costs the same (2.9 %).
-  - It scales with the display's rate, not with what the app shows: nothing in the app runs.
-  - Planned in M20 stage 2, as a fork patch: no vsync wake-ups while no window has a frame
-    to draw.
+- **Touchpad gestures on Windows are not checked on hardware since frames come on demand
+  (fork patch R51).** GPUI's Windows platform invalidated every window at every display
+  refresh, and an idle app woke two threads at that rate. Since R51 a window draws when it
+  asks, and the vsync thread sleeps otherwise (measured: HANDOFF, "Performance").
+  - Direct Manipulation, which reports a precision touchpad's pan and pinch, is updated by
+    hand once a frame, so R51 keeps frames coming from the contact until the gesture and its
+    inertia end, as Chromium does. The dev machine has no touchpad: two-finger scrolling and
+    pinching want one look on a laptop (the gallery's Motion and Tables pages) before LAM ASM
+    ships. A gesture that starts and never moves the page is what a miss would look like.
+  - Mouse, wheel, keyboard, timers, animations and a cloaked window are checked
+    (`docs/gpui-fork.md`, R51).
+  - The graphics driver's own threads still wake: 61 times a second in the example on this
+    machine (NVIDIA's `nvwgf2umx.dll`, two threads, 0.025 % of a core together). No app code
+    runs in them.
 
 - **Scrollbars overlay the content (fork patch R17).** Where the platform keeps scrollbars
   (Windows with "Always show scrollbars", for example) a browser gives a scroll container a
@@ -760,9 +764,6 @@
 What misses a budget of the LAM ASM performance program (PLAN, M23), with the reason. The
 measurements are in HANDOFF's "Performance" section.
 
-- **Native, idle CPU: 3 to 4.5 % of one core, against 1 % (the study) and 0.2 % (M20 stage
-  2).** The fork's Windows vsync thread wakes every window at every display refresh (the
-  GPUI entry above). Not fixed by a release build.
 - **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
   stage 4). Measured with the window off-screen and without the tray icon.
 - **Web, the first download: 2.90 MB with brotli, against 2.5 MB** (3.96 MB at the start).

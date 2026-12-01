@@ -141,8 +141,13 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
 - **The native example in release:** its window in 216 ms, 57 to 60 MB of working set, a
   36.8 MB executable. The example links GPUI's `test-support` for its headless mode
   (`rustryx`'s `headless` feature); an app that ships without `--snap` leaves it out.
-- **It does not idle at zero yet:** 3 to 4.5 % of one core on a 144 Hz display, from the
-  fork's vsync thread, whatever the app shows (M20 stage 2 removes it).
+- **It idles at zero** (2026-12-01, fork patch R51). A window draws when something asks:
+  `cx.notify()`, an animation, input, a timer of the app's. With nothing asking, no thread
+  of the app runs natively (0.025 % of a core, which is the graphics driver's own threads)
+  and the browser build runs no animation-frame callback. So what LAM ASM's dashboard costs
+  between updates is what its own timers cost: poll through one shared timer (M22 stage 4's
+  live-data layer), notify only the views whose data changed, and never keep a
+  `request_animation_frame` loop running to "stay fresh".
 - **The browser build is over its budget:** 2.90 MB with brotli to start in a browser with
   WebGPU (3.96 at the start; 3.36 MB in a browser without it), against 2.5 MB. It is
   interactive in 1.1 s on a 50 Mbit/s connection and in 0.12 s on a repeat visit, both
@@ -187,8 +192,10 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   `node tools/web-load.mjs --serve <dist> --network fast4g --cpu 4` says how it loads (first
   paint, the app's first frame, bytes, the repeat visit; `--max-interactive` and the like
   make budgets of them).
+  `node tools/web-load.mjs --serve <dist> --idle 10 --max-idle-frames 0` fails when the page
+  runs animation-frame callbacks with nothing to draw.
   `powershell -File tools/measure-native.ps1 -Exe <exe>` measures a native app (time
-  to the window, idle CPU by thread, memory, size). Give the app an off-screen switch as
+  to the window, idle CPU and wakeups by thread, memory, size). Give the app an off-screen switch as
   the example has (`LAM_ASM_HEADLESS`: `WindowOptions { focus: false, offscreen: true, .. }`,
   no `cx.activate`, no tray), so measuring never puts a window on screen.
 

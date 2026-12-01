@@ -133,6 +133,11 @@ from another version may not exist here.
     components may carry them) and read `cx.debug_bounds("name")`. Astryx's text
     controls carry `<id>-control`, menu rows `<list id>-<row key>` (a DropdownMenu
     `m` has list `m-list`), CommandPalette rows `command-palette-item-<id>`.
+  - Frames come on demand, on every platform (Windows since fork patch R51): a window draws
+    when a view notifies, an animation runs, input arrives or `on_next_frame` /
+    `request_animation_frame` asks. Nothing polls, so a value that changes without a
+    `cx.notify()` is never drawn, and a `request_animation_frame` loop left running is the
+    only thing that keeps an idle app awake.
   - Frames: `window.on_next_frame` never runs in tests. To act after the frame that first
     drew something, paint a `canvas` probe whose paint calls `window.defer(cx, ..)`.
   - Time: `cx.executor().advance_clock(duration)` moves timers and

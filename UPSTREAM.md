@@ -7,7 +7,7 @@ next to this repository at `../Astryx`.
 |---|---|
 | Upstream commit | `5d3a6526840f6dbc99ce97221df7502a26e5dd41` (2026-11-29) |
 | `@astryxdesign/core` | 0.7.18 |
-| GPUI | the fork `lukasgeciauskas/zed` at `f8139a4ac0b4b341dba9183be754438ef0924586`, based on Zed `06e8349f72605d35a4f21557638fe28c657a7e83` (2026-11-29); see `docs/gpui-fork.md` |
+| GPUI | the fork `lukasgeciauskas/zed` at `727bf79283532511c7abe04e086cd1e425ce06cb`, based on Zed `06e8349f72605d35a4f21557638fe28c657a7e83` (2026-11-29); see `docs/gpui-fork.md` |
 | Rust toolchain | 1.100.0 (matches the Zed revision) |
 
 ## Re-sync from upstream

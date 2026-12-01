@@ -1488,6 +1488,18 @@ The remaining primitives:
     Found (2026-12-01): natively the idle cost is the fork's Windows vsync thread, which
     invalidates every window at every display refresh (3 to 4.5 % of a core at 144 Hz; HANDOFF,
     "Performance").
+  - Stage 2, idle: done (2026-12-01; fork patch R51, `727bf79`; [gpui-fork.md](gpui-fork.md)).
+    Windows draws on demand as macOS and the web do: gpui_windows implements `frame_waker`
+    and `schedule_frame`, the vsync thread invalidates only the windows that asked and
+    sleeps when none does. Device loss, cloaking and touchpad gestures, which rode on the
+    per-frame loop, have their own triggers. Measured on the LAM ASM example
+    (`tools/measure-native.ps1`, which now reads the cycle counter and counts wakeups by
+    thread): 0.34 % to 0.025 % of a core with the compositor at 62 Hz, and the app's two
+    threads from 135 wakeups a second to none; the driver's own threads are what is left.
+    The browser build runs no animation-frame callback while idle (`tools/web-load.mjs
+    --idle`, five pages). Both budgets are met. Left in stage 2: what 40 rows updating every
+    second cost, then partial redraw as far as that asks; the battery on phones (M23 stage
+    6's devices); a look at touchpad gestures on a laptop (KNOWN_ISSUES).
   - Stage 3, scrolling: scrollbar gutters where the platform reserves them, wheel-gesture
     latching, a scroll container's content size from its descendants' overflow, sticky
     containment (a viewport that clips only while it scrolls), CSS scroll snap (Carousel),

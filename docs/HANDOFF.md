@@ -20,13 +20,13 @@ _Last updated: 2026-12-01, during M23 stage 5 (the browser build: 3.96 to 2.90 M
   which counts each package).
 - **Last commits on `main`:** M25, LAM ASM readiness (`e801b6d`, `ad8f7d9`); then the
   performance work for LAM ASM (2026-12-01): release builds fixed, built in CI and
-  measured (M23 stage 4), and what the browser build holds (the measuring half of stage 5);
-  "Performance" below.
+  measured (M23 stage 4), the browser build's download and start (stage 5), and an app
+  that idles at zero (M20 stage 2, fork patch R51); "Performance" below.
   CI runs on ubuntu, windows, macos and wasm for each push, with a Windows release build;
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `f8139a4ac0b4b341dba9183be754438ef0924586` (patches R1 to R3 and R5 to R50 on Zed `06e8349`,
+  `727bf79283532511c7abe04e086cd1e425ce06cb` (patches R1 to R3 and R5 to R51 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -75,7 +75,11 @@ MB are MiB.
 `powershell -File tools/measure-native.ps1 -Exe target/release/lam-asm-example.exe` runs the
 app five times with its window off every display (`LAM_ASM_HEADLESS=1`: no focus, no taskbar
 button, no tray icon) and reports the time from starting the process to its visible window,
-then 30 s of idle: CPU, memory and which threads ran.
+then 30 s of idle: CPU, memory, which threads ran and how often each was woken. Idle CPU is
+read from the processor's cycle counter (`cyclePctOfOneCore`): the process's CPU clock only
+sees a thread that is running when the timer ticks, 64 times a second, and reported 0 ms for
+an app that woke 195 times a second. The tool also says what the compositor is doing
+(`display`), because a cost that follows the frame rate can only be compared at one rate.
 
 | Measure | Before (debug, the only build there was) | Now (release) | Budget |
 |---|---|---|---|
@@ -83,7 +87,8 @@ then 30 s of idle: CPU, memory and which threads ran.
 | Time to the window | 597 ms (570 to 650) | 216 ms (200 to 297) | ≤ 200 ms |
 | Idle memory, working set | 71.6 MB | 57 to 60 MB | ≤ 60 MB |
 | Idle memory, private bytes | 76.7 MB | 75 MB | |
-| Idle CPU, share of one core | 2.9 % | 3.0 to 4.5 % | ≤ 1 % (the study); ≤ 0.2 % (M20 stage 2) |
+| Idle CPU, share of one core | 2.9 % | 0.025 % since fork patch R51 (M20 stage 2). Before it, in release: 0.34 % by the same counter in the same session (the compositor at 62 Hz), and 3.0 to 4.5 % by the CPU clock at 144 Hz | ≤ 1 % (the study); ≤ 0.2 % (M20 stage 2) |
+| Idle wakeups of the app's own threads | | none since R51. Before it 135 a second at 62 Hz (`main` 70, `VSyncProvider` 64), following the display's rate. The graphics driver's two threads wake 61 times a second either way | none |
 | The executable | 60.1 MB | 36.8 MB (and an 80 MB `.pdb` beside it) | |
 | `--snap` opens its scene in | 769 ms | 195 ms | |
 
@@ -91,16 +96,48 @@ then 30 s of idle: CPU, memory and which threads ran.
   Its script waited for `Process.MainWindowHandle`, and the example is a console program,
   whose console window is its first window; the app's window took 597 ms. Measure with
   `tools/measure-native.ps1`, which skips console windows.
-- **Idle CPU misses its budget, and release doesn't help.** While the app idles only two
-  threads run: `main` (2.6 % of a core) and GPUI's `VSyncProvider` (0.4 %). The fork's
-  Windows platform waits for every display refresh (`DwmFlush`) and invalidates every window
-  (`RedrawWindow`), so the main thread takes a `WM_PAINT` 144 times a second to find nothing
-  to draw (`gpui_windows/src/platform.rs`, `begin_vsync_thread`). It scales with the
-  display's rate, not with the app. The fix belongs to M20 stage 2: no vsync wake-ups while
-  no window has a frame to draw.
-- **Time to the window misses by 16 ms.** Not profiled yet (M23 stage 4's remainder).
+- **Idle CPU met its budget with fork patch R51 (M20 stage 2), not with the release build.**
+  While the app idled only two threads ran: `main` (2.6 % of a core at 144 Hz) and GPUI's
+  `VSyncProvider` (0.4 %). The fork's Windows platform waited for every display refresh
+  (`DwmFlush`) and invalidated every window (`RedrawWindow`), so the main thread took a
+  `WM_PAINT` at the display's rate to find nothing to draw. Now a window asks for its
+  frames and the vsync thread sleeps otherwise ("Idle and live updates" below).
+- **Time to the window misses by 16 ms.** Not profiled yet (M23 stage 4's remainder). R51
+  did not move it (243 ms after and 245 ms before, medians in one session with a game
+  running in front; 216 ms on a quiet machine).
 - **The release picture is the debug picture:** `--snap --scene stats` writes the same PNG,
   byte for byte, from both builds.
+
+### Idle and live updates (M20 stage 2)
+
+An app with nothing to draw should run nothing. Measured on the LAM ASM example
+(2026-12-01):
+
+| Measure | Before | Now | Budget |
+|---|---|---|---|
+| Native, idle CPU (cycle counter, the compositor at 62 Hz) | 0.34 % of one core | 0.025 % | ≤ 0.2 % |
+| Native, wakeups of `main` and `VSyncProvider` at idle | 70 and 64 a second | 0 and 0 | no timer or vsync wake-ups |
+| Native, the same after a mouse move's frames end | | 0 and 0 (within 5 s; a hover's fade draws about 40 frames first) | |
+| Browser, animation-frame callbacks in 10 s of idle | | 0, on the dashboard, the console, the statistics pages, an account and the scheduler | none |
+| Browser, main thread busy while idle | | 0 % | |
+
+- **Natively:** `powershell -File tools/measure-native.ps1 -Exe target/release/lam-asm-example.exe`.
+  What still wakes in the process is the graphics driver (NVIDIA's `nvwgf2umx.dll`, two
+  threads, 61 times a second, 0.025 % of a core together): the tool names a thread without
+  a name by the module it started in.
+- **In the browser:** `node tools/web-load.mjs --serve target/web/lam-asm --gpu --no-repeat
+  --runs 1 --idle 10 --path '#/console'` counts the page's `requestAnimationFrame`
+  callbacks and its main thread's busy share once the load has settled
+  (`--max-idle-frames 0` makes it a budget). The browser build already drew on demand;
+  this is its first measurement.
+- **The real window, checked without showing it** (the gallery off-screen, a mouse move
+  posted to it, two captures compared, wakeups counted): a static page wakes nothing; a
+  page with a spinner draws once a compositor frame (65 a second at 62 Hz) and no more; the
+  Time page, whose clock ticks, wakes about 5 times a second; a mouse move draws its hover
+  and the window is silent again within seconds.
+- **Not measured yet:** 40 account rows updating every second (≤ 3 % of the main thread in a
+  browser, ≤ 2 ms a tick natively), and the battery on phones. Partial redraw comes after
+  that measurement says what a tick costs today.
 
 ### The browser build (`examples/lam-asm`, M23 stage 5)
 
@@ -639,6 +676,40 @@ time:
   every display, as `GALLERY_HEADLESS=1` does for the gallery; `tools/measure-native.ps1`
   sets both.
 
+## Lessons from frames on demand (M20 stage 2)
+
+- **GPUI already knew when a window wants a frame; Windows didn't listen.** The invalidator
+  calls a platform waker when a window becomes dirty, `on_next_frame` and a deferred frame
+  call it too, and `schedule_frame` covers a frame that only needs presenting. macOS and
+  the web stop their frame sources on that contract and a GPUI test holds every demand
+  source to it. The patch (R51) was mostly the Windows side: a flag a window, an event, a
+  vsync thread that sleeps.
+- **Before removing a loop, list what else rode on it.** The per-frame invalidation also
+  noticed a removed graphics device, a cloaked window (a virtual desktop switch sends no
+  message), updated Direct Manipulation (touchpad gestures, updated by hand), and redrew a
+  frame that was put off because another draw was running. Each got its own trigger: an
+  event from the device, a WinEvent hook, frames while a gesture runs, a second request.
+  Grep the platform for comments that say "every vsync" or "next frame".
+- **Sleep only after an idle frame, wake with the frame.** The thread parks once a vertical
+  blank has passed with no request, and serves the request that wakes it at once. Parking
+  any earlier lets a fast mouse draw more than one frame a refresh; waiting for the next
+  vertical blank after waking adds a frame of latency to every first hover.
+- **The process's CPU clock cannot see short wakeups.** `TotalProcessorTime` reported 0 ms
+  for 195 wakeups a second. Use the cycle counter (`QueryProcessCycleTime`) and count
+  context switches by thread (`Win32_PerfRawData_PerfProc_Thread`); name unnamed threads by
+  the module they started in, which is how the driver's threads were told from ours.
+- **A frame-rate cost can only be compared at one frame rate.** The first numbers (3 to
+  4.5 %) were taken at 144 Hz on a quiet machine; the before and after of this stage with
+  the compositor at 62 Hz behind a full-screen game. `measure-native.ps1` now prints the
+  compositor's rate with every result.
+- **Check a real window without showing it:** the gallery off every display, `PostMessage`
+  of a `WM_MOUSEMOVE`, two `PrintWindow` captures compared by hash, and wakeups counted by
+  thread. Don't minimize it to test restoring: a minimized tool window shows a caption stub
+  on the desktop.
+- **`use super::*` in a gpui_windows test module brings in `gpui::test`**, so `#[test]`
+  expands itself without end ("recursion limit reached"). Write
+  `#[core::prelude::v1::test]` there.
+
 ## Next
 
 - **M25, LAM ASM readiness, is done (2026-11-30).** Rustryx is the UI layer of LAM ASM's Rust
@@ -657,7 +728,9 @@ time:
   in order: the rest of stage 5, which is what the measurements still ask for (the
   download is 2.90 MB against 2.5 MB; PLAN lists the candidates: regex's Unicode tables,
   ICU's calendars, usvg's text support, GPUI's per-view generic functions),
-  partial redraw and no CPU at idle (M20 stage 2), the live-data layer with keyed Table rows
+  the rest of M20 stage 2 (idle is done: fork patch R51; left are the cost of 40 rows
+  updating every second, measured, and partial redraw if that cost asks for it; a touchpad's
+  gestures want a look on a laptop), the live-data layer with keyed Table rows
   and appending charts (M22 stage 4), what a canvas loses on the web (M22 stage 5), phones
   (M23 stage 6), and record and replay of HTTP and WebSocket traffic in headless scripts
   (M23 stage 7). Ask the owner before dropping a font, a locale or a feature from a default

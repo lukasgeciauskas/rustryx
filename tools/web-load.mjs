@@ -23,7 +23,8 @@
 //
 // Options:
 //   --serve DIR        the built app (required)
-//   --path PATH        the page to open (default /)
+//   --path PATH        the page to open (default /); a route can go without its first
+//                      slash (#/console), which Git Bash would rewrite as a file path
 //   --network NAME     fast4g (Chrome's preset: 9 Mbit/s down scaled by 0.9, 165 ms
 //                      latency), slow4g, broadband (50 Mbit/s down, 10 up, 20 ms: a home
 //                      connection), or none (default none: as fast as this machine serves)
@@ -49,6 +50,10 @@
 //   --timeout MS       give up on a load after this long (default 120000)
 //   --max-interactive MS, --max-repeat MS, --max-first-paint MS, --max-transfer BYTES
 //                      fail (exit 1) when a median is over its budget
+//   --idle SECONDS     after the first cold load, leave the app alone for this long and
+//                      report what it did: animation-frame callbacks it ran and the main
+//                      thread's busy share (an app with nothing to draw should run neither);
+//                      --max-idle-frames N and --max-idle-busy PERCENT fail over a budget
 //   --shot-shell PNG   a picture of the page 300 ms after its first paint of the first
 //                      cold run: the shell, while the module still downloads
 //   --json FILE        write the report as JSON
@@ -91,6 +96,9 @@ for (let i = 0; i < argv.length; i++) {
     case '--max-repeat': opts.maxRepeat = Number(next()); break;
     case '--max-first-paint': opts.maxFirstPaint = Number(next()); break;
     case '--max-transfer': opts.maxTransfer = Number(next()); break;
+    case '--idle': opts.idle = Number(next()); break;
+    case '--max-idle-frames': opts.maxIdleFrames = Number(next()); break;
+    case '--max-idle-busy': opts.maxIdleBusy = Number(next()); break;
     case '--shot-shell': opts.shotShell = next(); break;
     case '--json': opts.json = next(); break;
     case '--chrome': opts.chrome = next(); break;
@@ -272,6 +280,13 @@ if (opts.simulate && !(opts.simulate in SIMULATE)) fail('--simulate takes ' + Ob
 const PROBE = '(' + function () {
   const mark = { splash: null, interactive: null, frames: 0 };
   window.__rustryxLoad = mark;
+  // Animation-frame callbacks the page runs, for --idle.
+  window.__rustryxFrames = 0;
+  const request = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback) => request((time) => {
+    window.__rustryxFrames++;
+    return callback(time);
+  });
   // Long tasks on the main thread, for --verbose: [start, duration].
   window.__rustryxLong = [];
   try {
@@ -389,7 +404,7 @@ async function run(shellShot = null, floor = false) {
       cdp.close();
       return { floor: empty.firstPaint };
     }
-    const url = origin + opts.path;
+    const url = origin + (opts.path.startsWith('/') ? '' : '/') + opts.path;
     const cold = await measure(cdp, () => cdp.send('Page.navigate', { url }), shellShot);
     const info = await cdp.send('Runtime.evaluate', {
       // Which renderer the app's canvas took: a canvas gives back its own kind of context
@@ -398,6 +413,28 @@ async function run(shellShot = null, floor = false) {
       returnByValue: true,
     }).catch(() => null);
     const result = { cold, panics, ...(info?.result?.value ? JSON.parse(info.result.value) : {}) };
+    if (opts.idle && !cold.failed) {
+      // Let the load's own work end (fonts that arrive later, the service worker), then watch.
+      await sleep(4000);
+      await cdp.send('Performance.enable');
+      const read = async () => {
+        const { metrics } = await cdp.send('Performance.getMetrics');
+        const value = (name) => metrics.find((m) => m.name === name)?.value ?? 0;
+        const frames = await cdp.send('Runtime.evaluate', { expression: 'window.__rustryxFrames', returnByValue: true });
+        return { task: value('TaskDuration'), script: value('ScriptDuration'), at: Date.now(), frames: frames.result?.value ?? 0 };
+      };
+      const before = await read();
+      await sleep(opts.idle * 1000);
+      const after = await read();
+      const seconds = (after.at - before.at) / 1000;
+      result.idle = {
+        seconds: Math.round(seconds * 10) / 10,
+        frameCallbacks: after.frames - before.frames,
+        framesPerSecond: Math.round(((after.frames - before.frames) / seconds) * 10) / 10,
+        busyPercent: Math.round(((after.task - before.task) / seconds) * 1000) / 10,
+        scriptPercent: Math.round(((after.script - before.script) / seconds) * 1000) / 10,
+      };
+    }
     if (!opts.noRepeat && !cold.failed) {
       // Wait for the service worker to hold the module, as it does a moment after a first visit.
       const held = await cdp.send('Runtime.evaluate', {
@@ -475,6 +512,7 @@ try {
       console.log('  cold ' + JSON.stringify(c.detail));
       if (result.repeat) console.log('  repeat ' + JSON.stringify(result.repeat.detail));
     }
+    if (result.idle) console.log('  idle for ' + result.idle.seconds + ' s: ' + result.idle.frameCallbacks + ' animation-frame callbacks (' + result.idle.framesPerSecond + ' a second), main thread busy ' + result.idle.busyPercent + ' % (script ' + result.idle.scriptPercent + ' %)');
     if (i === 0) console.log('  renderer: ' + (result.renderer ?? 'unknown') + (result.webgpu ? ' (WebGPU available)' : ' (no WebGPU)') + (result.module ? ', module ' + result.module : ''));
     for (const p of result.panics) console.log('  panic: ' + p);
     if (c.failed || result.panics.length) failed = true;
@@ -495,6 +533,7 @@ const summary = {
   webgpu: runs[0]?.webgpu ?? null,
   renderer: runs[0]?.renderer ?? null,
   module: runs[0]?.module ?? null,
+  idle: runs.find((r) => r.idle)?.idle ?? null,
   heap: median(runs.map((r) => r.heap)),
 };
 console.log('median: first paint ' + ms(summary.firstPaint) + ', interactive ' + ms(summary.interactive) + ', ' + kb(summary.transferred) + ' transferred (' + kb(summary.wasm) + ' of wasm)' +
@@ -504,6 +543,8 @@ const budgets = [
   ['interactive', summary.interactive, opts.maxInteractive, ms],
   ['repeat visit interactive', summary.repeatInteractive, opts.maxRepeat, ms],
   ['transferred', summary.transferred, opts.maxTransfer, kb],
+  ['idle animation frames', summary.idle?.frameCallbacks, opts.maxIdleFrames, (n) => n + ' in ' + summary.idle?.seconds + ' s'],
+  ['idle main thread', summary.idle?.busyPercent, opts.maxIdleBusy, (n) => n + ' %'],
 ];
 for (const [name, value, limit, show] of budgets) {
   if (limit === undefined) continue;

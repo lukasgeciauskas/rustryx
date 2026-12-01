@@ -90,6 +90,7 @@ Each patch lands before the components that need it.
 | R48 | Desktop notifications (**landed**, `b2f0ad8`, one commit with R47) | On Zed's system notifications (Windows toasts, macOS `UNUserNotificationCenter`, Linux's `org.freedesktop.Notifications` through notify-rust's zbus): `App::show_notification(title, body, actions, on_response)` gives each notification a tag of its own and calls its callback once with the click (`None` for the body, else the action's id); other responses reach `on_system_notification_response`. `App::request_notification_permission()` resolves to `NotificationPermission` (`Granted`, `Denied`, `Unsupported`): macOS asks once; the browser asks with `Notification.requestPermission`; Windows reads the app's toast setting; Linux looks for a notification server. Windows: a toast carries its tag in its launch and action arguments, and `gpui_windows::register_notification_activation` (re-exported by `gpui_platform`) registers an unpackaged app's COM activator as the Windows App SDK does, so a toast clicked in the notification center or after the app quit reaches it (Windows starts the app with `--gpui-notification-activated`). Linux replaces and dismisses a tag's notification by its server id. The web: the Notification API (no action buttons on a page's notifications) | LAM ASM's alerts: an account that stopped reporting, the connector down or offline, a licence running out, an update; a click opens the window (M25) |
 | R49 | Image formats as a feature (**landed**, `129225e`) | gpui's `image-formats` feature (one of its defaults, and on in the Zed app): every raster format beyond PNG that `img` and the clipboard decode (JPEG, GIF, WebP, BMP, TIFF, ICO, PNM and the rest of Zed's `image` features), and raster images inside SVGs (resvg's `raster-images`). Without it PNG still decodes everywhere, GIF and WebP say the feature is off, and the decoders are not built: 216 KB of the LAM ASM example's compressed browser module | An app that shows no photos (`rustryx`'s `image-formats`, on by default; LAM ASM's builds leave it out: M23 stage 5) |
 | R50 | The browser's WebGL2 fallback as a feature (**landed**, `f8139a4`) | `webgl` on gpui_wgpu, gpui_web and gpui_platform (a default of the last two): wgpu's WebGL2 backend, which brings wgpu-core, wgpu-hal's GLES backend and naga (WGSL in, GLSL out, at run time). Without it a browser build draws with WebGPU only (`gpui_wgpu::WEBGL2_IN_THIS_BUILD` is false, the WebGL2 shader sources are dropped, `WebBackendPreference::WebGl` is refused): 468 KB less of the example's compressed module. When no backend can start, gpui_web dispatches a cancelable `gpui:graphics-unavailable` event on the window before its message, so a page with another build loads that | A WebGPU-only module beside the fallback one, the page loading the one the browser can run (`cargo xtask web`'s `webgpu_module`, `tools/web-template`; M23 stage 5) |
+| R51 | Frames on demand on Windows (**landed**, `727bf79`) | gpui_windows implements `frame_waker` and `schedule_frame`, as macOS and the web do: a window asks for a frame (`FrameDemand`), the vsync thread invalidates only the windows that asked, and once a vertical blank passes with none asking it sleeps until one does and serves that frame at once. Upstream invalidates every window at every vertical blank, so an idle app woke its UI thread and the vsync thread at the display's rate. What the per-frame loop did besides is kept: a removed Direct3D device signals an event, a cloaked window is reported by a WinEvent hook, and Direct Manipulation keeps frames coming while a touchpad gesture runs | An app with nothing to draw runs no thread of its own (LAM ASM's idle budget; M20 stage 2) |
 
 ### How each patch works
 
@@ -1093,6 +1094,53 @@ Each patch lands before the components that need it.
     `u(ia{sv}av)`, `IconPixmap`'s `a(iiay)`, `Event` and `Activate`), and
     `system_notifications::tests::notification_ids_follow_their_tags`; `gpui_web`:
     `notification_map::tests`.
+- **R51 (frames on demand on Windows), as built (M20 stage 2; `727bf79`):**
+  - Why: the LAM ASM example idled at 3 to 4.5 % of a core on a 144 Hz display, and only two
+    threads ran: `VSyncProvider`, which waited for every vertical blank (`DwmFlush`) and
+    invalidated every window (`RedrawWindow`), and `main`, which took the `WM_PAINT` and
+    found nothing to draw. GPUI already says when a window wants a frame (the invalidator's
+    platform waker, `schedule_frame`): macOS and the web stop their frame sources on it, and
+    `test_frame_waker_fires_on_frame_demand` holds GPUI to it. Windows ignored it.
+  - `frame_demand.rs`: `FrameDemand` is one flag a window, shared with the vsync thread;
+    `request` sets it and, on the change, signals `VsyncWake`, an auto-reset event. The
+    window's `frame_waker` and `schedule_frame` call `request`.
+  - The loop (`platform.rs`, `begin_vsync_thread`): wait for a vertical blank; if no window
+    wants a frame, wait on the event, and take the frame that ended the wait at once; then
+    invalidate the windows that asked. A sleep only starts after an idle vertical blank, so
+    frames are never closer than one apart, and a busy window draws as before, once a vertical
+    blank. The first `DwmFlush` after a sleep starts anywhere within a frame, so
+    `wait_for_vsync(resumed)` takes a short one for what it is (upstream reads a wait under
+    1 ms as a display that is asleep and sleeps a whole interval more).
+  - What else rode on the per-frame loop, and what carries it now:
+    - Device loss: the thread looked at the device every frame. `DeviceRemovedEvent` registers
+      an event with `ID3D11Device4` and the sleep waits on it too (without that interface the
+      sleep ends once a second for a look). A failed resize sets `invalidate_devices` and asks
+      for a frame, which wakes the thread.
+    - Visibility: minimizing and hiding arrive as messages, cloaking (a virtual desktop
+      switch) as none, and the thread compared `is_window_presentable` every frame. A WinEvent
+      hook (`EVENT_OBJECT_CLOAKED` to `UNCLOAKED`, out of context, this process only) posts
+      `WM_GPUI_PRESENTABILITY_CHANGED` to a window of ours; the thread still compares when it
+      runs. A window that becomes presentable, or is restored from minimized, asks for a frame.
+    - Direct Manipulation (touchpad pan and pinch) is in manual-update mode: `draw_window`
+      calls `update` and drains its events once a frame. `wants_frames` keeps frames coming
+      for 1 s after a touchpad contact (`DM_POINTERHITTEST`), while the viewport's status is
+      running or inertia, and for 250 ms after any status change (the reset after a gesture is
+      a second short run); a status change asks for a frame itself.
+    - A draw deferred because another was in progress relied on the next vertical blank's
+      invalidation. The platform's coordinator (`draw_window`) and GPUI's own check
+      (`on_request_frame`, where a request arrives during a draw GPUI started) both ask
+      again.
+  - Not a demand source, on purpose: GPUI keeps presenting for a second after rapid input so
+    a display doesn't lower its rate; with no frame requested that stops when the input does,
+    as it does on the web.
+  - Tests: `frame_demand` (a request is taken once and wakes once; a request from another
+    thread ends the wait; the fallback look at the device), `vsync` (a short wait after a
+    sleep is a vertical blank), and `platform::cloak_tests`, which cloaks a real window (off
+    every display, never activated) and waits for the report. Measured in Rustryx
+    (`tools/measure-native.ps1`; HANDOFF, "Performance").
+  - Not checked on hardware: a precision touchpad's gestures (the dev machine has none). The
+    path follows Chromium's (`DirectManipulationHelper`: poll from the contact until the
+    viewport is ready again); KNOWN_ISSUES has the entry.
 - **R49 (image formats) and R50 (the WebGL2 fallback), as built (M23 stage 5; `129225e`, `f8139a4`):**
   - Why: the LAM ASM example's browser module was 3.58 MB with brotli against a budget of 2.5 MB,
     and `tools/wasm-size.mjs` named two parts an app can do without: decoders for formats it

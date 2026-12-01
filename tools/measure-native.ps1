@@ -11,6 +11,15 @@
 #   of one core, and its working set and private bytes at the end (the last run).
 # - idle.threads: the threads that used CPU while idle, by name, busiest first: what wakes
 #   an app that has nothing to do.
+# - idle.cyclePctOfOneCore: the same share from the processor's cycle counter. The clock
+#   behind cpuMs only sees a thread that is running when the timer ticks (64 times a second),
+#   so many short wakeups can read as 0; the cycle counter counts all of them.
+# - display: the compositor's refresh rate and whether it is composing. With the display
+#   asleep or a full-screen game in front, a wait for the next frame returns at once and an
+#   app that draws every frame falls back to a timer; compare runs taken in the same state.
+# - idle.wakeupsPerSecond: how often the process's threads were scheduled while idle (context
+#   switches a second, from Windows' thread counters), and idle.wakeups: the same by thread
+#   name. An app with no frame loop and no timers is near zero.
 
 param(
     [Parameter(Mandatory = $true)][string]$Exe,
@@ -32,6 +41,43 @@ public static class RustryxThreads {
     [DllImport("kernel32.dll")] static extern int GetThreadDescription(IntPtr thread, out IntPtr description);
     [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
     // The name a thread was given (Rust's std names its threads), or "".
+    [DllImport("kernel32.dll")] static extern bool QueryProcessCycleTime(IntPtr process, out ulong cycles);
+    [DllImport("dwmapi.dll")] static extern int DwmFlush();
+    [DllImport("dwmapi.dll")] static extern int DwmGetCompositionTimingInfo(IntPtr hwnd, ref DwmTimingInfo info);
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    public struct DwmTimingInfo {
+        public uint cbSize; public uint rateRefreshNumerator; public uint rateRefreshDenominator;
+        public ulong qpcRefreshPeriod; public uint rateComposeNumerator; public uint rateComposeDenominator;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 264)] public byte[] rest;
+    }
+    // The processor cycles a process has used.
+    public static double Cycles(IntPtr process) {
+        ulong cycles;
+        return QueryProcessCycleTime(process, out cycles) ? (double)cycles : 0;
+    }
+    // The compositor's refresh rate in Hz, or 0.
+    public static double RefreshHz() {
+        DwmTimingInfo info = new DwmTimingInfo();
+        info.cbSize = (uint)Marshal.SizeOf(typeof(DwmTimingInfo));
+        if (DwmGetCompositionTimingInfo(IntPtr.Zero, ref info) != 0 || info.rateRefreshDenominator == 0) return 0;
+        return (double)info.rateRefreshNumerator / info.rateRefreshDenominator;
+    }
+    // The mean time a wait for the compositor's next frame takes, in milliseconds.
+    public static double FlushMs(int count) {
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < count; i++) DwmFlush();
+        return watch.Elapsed.TotalMilliseconds / count;
+    }
+    [DllImport("ntdll.dll")] static extern int NtQueryInformationThread(IntPtr thread, int kind, out IntPtr value, int size, IntPtr returned);
+    // Where a thread started (its Win32 start address), or 0.
+    public static long Start(int id) {
+        IntPtr thread = OpenThread(0x0040, false, (uint)id);
+        if (thread == IntPtr.Zero) return 0;
+        IntPtr address;
+        int status = NtQueryInformationThread(thread, 9, out address, IntPtr.Size, IntPtr.Zero);
+        CloseHandle(thread);
+        return status == 0 ? address.ToInt64() : 0;
+    }
     public static string Name(int id) {
         IntPtr thread = OpenThread(0x0800, false, (uint)id);
         if (thread == IntPtr.Zero) return "";
@@ -56,11 +102,46 @@ function Get-ThreadCpu($process) {
     return $times
 }
 
+# A thread's name, or for one without a name the module it started in, in brackets: the
+# system's own threads (the graphics driver's, the compositor's) have no names.
+function Get-ThreadLabel($process, $id) {
+    $name = [RustryxThreads]::Name($id)
+    if ($name -ne "") { return $name }
+    $start = [RustryxThreads]::Start($id)
+    if ($start -ne 0) {
+        foreach ($module in $process.Modules) {
+            $base = $module.BaseAddress.ToInt64()
+            if ($start -ge $base -and $start -lt ($base + $module.ModuleMemorySize)) { return "(" + $module.ModuleName + ")" }
+        }
+    }
+    return "(unnamed)"
+}
+
+# Each thread's context switches since it started, by thread id (the raw counter is the count).
+function Get-ThreadSwitches($processId) {
+    $counts = @{}
+    try {
+        Get-CimInstance Win32_PerfRawData_PerfProc_Thread -Filter "IDProcess = $processId" -ErrorAction Stop |
+            ForEach-Object { $counts[[int]$_.IDThread] = [double]$_.ContextSwitchesPersec }
+    } catch {}
+    return $counts
+}
+
 if (-not $Visible) {
     [Environment]::SetEnvironmentVariable("LAM_ASM_HEADLESS", "1", "Process")
     [Environment]::SetEnvironmentVariable("GALLERY_HEADLESS", "1", "Process")
 }
 $path = (Resolve-Path -LiteralPath $Exe).Path
+# Cycles a second of one core: the processor's nominal frequency.
+$mhz = (Get-ItemProperty "HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0")."~MHz"
+$refreshHz = [RustryxThreads]::RefreshHz()
+$flushMs = [RustryxThreads]::FlushMs(20)
+$display = [ordered]@{
+    refreshHz = [math]::Round($refreshHz, 1)
+    flushMs   = [math]::Round($flushMs, 2)
+    # A wait that takes about a frame means the compositor is running.
+    composing = ($refreshHz -gt 0 -and $flushMs -gt (500 / $refreshHz))
+}
 $windowMs = @()
 $idle = $null
 for ($run = 1; $run -le $Runs; $run++) {
@@ -87,20 +168,36 @@ for ($run = 1; $run -le $Runs; $run++) {
         $p.Refresh()
         $cpu0 = $p.TotalProcessorTime.TotalMilliseconds
         $threads0 = Get-ThreadCpu $p
+        $switches0 = Get-ThreadSwitches $p.Id
+        $cycles0 = [RustryxThreads]::Cycles($p.Handle)
         $t0 = [System.Diagnostics.Stopwatch]::StartNew()
         Start-Sleep -Seconds $IdleSeconds
         $p.Refresh()
         $cpuMs = $p.TotalProcessorTime.TotalMilliseconds - $cpu0
         $threads1 = Get-ThreadCpu $p
+        $elapsed = $t0.Elapsed.TotalSeconds
+        $cycles = [RustryxThreads]::Cycles($p.Handle) - $cycles0
+        $switches1 = Get-ThreadSwitches $p.Id
+        $woken = @()
+        foreach ($id in $switches1.Keys) {
+            $before = 0
+            if ($switches0.ContainsKey($id)) { $before = $switches0[$id] }
+            $count = $switches1[$id] - $before
+            if ($count -ge 1) {
+                $woken += [pscustomobject]@{ name = (Get-ThreadLabel $p $id); count = $count }
+            }
+        }
+        $wakeups = $woken | Group-Object name | ForEach-Object {
+            [pscustomobject]@{ name = $_.Name; perSecond = [math]::Round(($_.Group | Measure-Object count -Sum).Sum / $elapsed, 1); threads = $_.Count }
+        } | Sort-Object perSecond -Descending
+        $wakeupsPerSecond = [math]::Round((($woken | Measure-Object count -Sum).Sum) / $elapsed, 1)
         $busy = @()
         foreach ($id in $threads1.Keys) {
             $before = 0
             if ($threads0.ContainsKey($id)) { $before = $threads0[$id] }
             $used = $threads1[$id] - $before
             if ($used -ge 1) {
-                $name = [RustryxThreads]::Name($id)
-                if ($name -eq "") { $name = "(unnamed)" }
-                $busy += [pscustomobject]@{ name = $name; cpuMs = [math]::Round($used, 1) }
+                $busy += [pscustomobject]@{ name = (Get-ThreadLabel $p $id); cpuMs = [math]::Round($used, 1) }
             }
         }
         $byName = $busy | Group-Object name | ForEach-Object {
@@ -110,12 +207,15 @@ for ($run = 1; $run -le $Runs; $run++) {
             seconds          = [math]::Round($t0.Elapsed.TotalSeconds, 1)
             cpuMs            = [math]::Round($cpuMs, 1)
             cpuPctOfOneCore  = [math]::Round(100 * $cpuMs / $t0.Elapsed.TotalMilliseconds, 2)
+            cyclePctOfOneCore = [math]::Round(100 * $cycles / ($mhz * 1e6 * $elapsed), 3)
             workingSetMB     = [math]::Round($p.WorkingSet64 / 1MB, 1)
             privateMB        = [math]::Round($p.PrivateMemorySize64 / 1MB, 1)
             peakWorkingSetMB = [math]::Round($p.PeakWorkingSet64 / 1MB, 1)
             threadCount      = $p.Threads.Count
             handles          = $p.HandleCount
             threads          = @($byName)
+            wakeupsPerSecond = $wakeupsPerSecond
+            wakeups          = @($wakeups)
         }
     }
     Stop-Process -Id $p.Id -Confirm:$false -ErrorAction SilentlyContinue
@@ -127,6 +227,7 @@ $result = [ordered]@{
     exe            = $Exe
     exeMB          = [math]::Round((Get-Item -LiteralPath $path).Length / 1MB, 1)
     headless       = (-not $Visible)
+    display        = $display
     windowMs       = $windowMs
     windowMsMedian = $sorted[[int][math]::Floor(($sorted.Count - 1) / 2)]
     idle           = $idle

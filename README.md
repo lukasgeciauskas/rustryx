@@ -48,10 +48,10 @@ revision**, or Cargo builds two copies of GPUI whose types do not mix.
 ```toml
 [dependencies]
 rustryx = { git = "<this repository>", branch = "main" } # or path = "../rustryx/crates/rustryx"
-gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "f8139a4ac0b4b341dba9183be754438ef0924586" }
+gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "727bf79283532511c7abe04e086cd1e425ce06cb" }
 # `default-features = false` leaves out `multithreaded`, which needs nightly Rust for the
 # browser; `webgl` keeps the browser's WebGL2 fallback for browsers without WebGPU.
-gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "f8139a4ac0b4b341dba9183be754438ef0924586", default-features = false, features = ["webgl"] }
+gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "727bf79283532511c7abe04e086cd1e425ce06cb", default-features = false, features = ["webgl"] }
 
 # Zed patches these crates for GPUI. Patches apply only at a workspace root,
 # so your app must repeat them.
