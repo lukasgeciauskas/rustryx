@@ -33,6 +33,9 @@
 //   --wheel              send a wheel and a Ctrl+wheel to the page's middle and fail unless the
 //                        app took the first and left the second to the browser (its zoom,
 //                        which is also how a trackpad's pinch arrives; fork patch R55)
+//   --pinch page|app     as a phone (390x844, touch): pinch the page's middle with two fingers
+//                        and fail unless the page zoomed (page) or did not (app); what an
+//                        app chose with web_start::zoom_page_on_pinch (fork patch R56)
 //   --quiet              print only the summary lines
 
 import { spawn } from 'node:child_process';
@@ -70,6 +73,7 @@ for (let i = 0; i < argv.length; i++) {
     case '--max-p95': opts.maxP95 = Number(next()); break;
     case '--expect': (opts.expect ??= []).push(next()); break;
     case '--wheel': opts.wheel = true; break;
+    case '--pinch': opts.pinch = next(); if (!['page', 'app'].includes(opts.pinch)) fail('--pinch takes page or app'); break;
     case '--quiet': opts.quiet = true; break;
     case '-h': case '--help':
       console.log(readFileSync(new URL(import.meta.url)).toString().split('\n').filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n'));
@@ -218,6 +222,11 @@ async function checkPage(port, url, shot) {
   await cdp.send('Log.enable');
   await cdp.send('Page.enable');
   await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
+  if (opts.pinch) {
+    // A phone: a narrow page that honours its viewport tag, and touches for a pointer.
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  }
   const loaded = new Promise((r) => cdp.on((m) => { if (m.method === 'Page.loadEventFired') r(); }));
   const started = Date.now();
   await cdp.send('Page.navigate', { url });
@@ -268,6 +277,32 @@ async function checkPage(port, url, shot) {
     const prevented = (ctrl) => wheels.find((w) => w[0] === ctrl)?.[1];
     report.wheel = { plainPrevented: prevented(false), ctrlPrevented: prevented(true) };
   }
+  if (opts.pinch) {
+    // Two fingers that start close together and move apart, as touches the browser's own
+    // gesture recognition sees.
+    const fingers = (gap) => [{ x: 195 - gap, y: 420, id: 1 }, { x: 195 + gap, y: 420, id: 2 }];
+    try {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(20) });
+      for (let gap = 30; gap <= 150; gap += 10) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(gap) });
+        await sleep(16);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } catch (e) {
+      report.pinchError = e.message;
+    }
+    await sleep(500);
+    const scale = await cdp.send('Runtime.evaluate', { expression: 'window.visualViewport ? window.visualViewport.scale : 1', returnByValue: true }).catch(() => null);
+    report.pinch = { scale: scale?.result?.value ?? null, viewport: null };
+    const meta = await cdp.send('Runtime.evaluate', { expression: 'document.querySelector("meta[name=viewport]")?.content ?? null', returnByValue: true }).catch(() => null);
+    report.pinch.viewport = meta?.result?.value ?? null;
+    // What the fingers were on, and what it and its ancestors let the browser do.
+    const under = await cdp.send('Runtime.evaluate', {
+      expression: '(() => { const chain = []; for (let e = document.elementFromPoint(195, 420); e; e = e.parentElement) chain.push(e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + ":" + getComputedStyle(e).touchAction); return chain.join(" < "); })()',
+      returnByValue: true,
+    }).catch(() => null);
+    report.pinch.under = under?.result?.value ?? null;
+  }
   if (shot) {
     const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(shot, Buffer.from(data, 'base64'));
@@ -294,7 +329,9 @@ const angle = opts.gpu ? (process.platform === 'win32' ? ['--use-angle=d3d11'] :
 const chrome = spawn(findChrome(), [
   '--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check',
   '--window-size=' + width + ',' + height, '--enable-unsafe-webgpu', '--disable-background-timer-throttling',
-  '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...angle, 'about:blank',
+  '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...angle,
+  // A desktop Chrome zooms the page under a touch pinch only when told to.
+  ...(opts.pinch ? ['--enable-pinch', '--touch-events=enabled', '--enable-viewport'] : []), 'about:blank',
 ], { stdio: 'ignore' });
 
 let failed = false;
@@ -311,7 +348,9 @@ try {
     // A plain wheel is the app's (the page behind the canvas must not scroll); a Ctrl+wheel
     // over a page that does not zoom itself is the browser's.
     const wheelWrong = report.wheel && (report.wheel.plainPrevented !== true || report.wheel.ctrlPrevented !== false);
-    report.ok = !report.panics.length && !report.exceptions.length && !slow && !missing.length && !wheelWrong;
+    const zoomed = report.pinch && report.pinch.scale > 1.2;
+    const pinchWrong = report.pinch && (opts.pinch === 'page') !== zoomed;
+    report.ok = !report.panics.length && !report.exceptions.length && !slow && !missing.length && !wheelWrong && !pinchWrong;
     failed ||= !report.ok;
     reports.push(report);
     console.log((report.ok ? 'ok   ' : 'FAIL ') + url + '  frames ' + (t.frames ?? 0) + ', mean ' + t.mean + ' ms, p95 ' + t.p95 +
@@ -322,6 +361,7 @@ try {
     for (const p of report.panics) log('  panic: ' + p.split('\n')[0]);
     for (const e of report.exceptions.slice(0, 5)) log('  exception: ' + e.split('\n')[0]);
     for (const c of report.console.filter((c) => c.type === 'error' || c.type === 'log-error').slice(0, 5)) log('  ' + c.type + ': ' + c.text.split('\n')[0]);
+    if (report.pinch) log('  ' + (pinchWrong ? 'WRONG ' : '') + 'pinch: the page is at ' + report.pinch.scale + 'x after a two-finger pinch (viewport: ' + report.pinch.viewport + '; under the fingers: ' + report.pinch.under + ')' + (report.pinchError ? ' [' + report.pinchError + ']' : ''));
     if (report.renderer) log('  renderer: ' + report.renderer + (report.webgpu ? ' (WebGPU available)' : ''));
   }
 } finally {

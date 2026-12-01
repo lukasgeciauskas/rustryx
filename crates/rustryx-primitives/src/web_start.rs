@@ -7,6 +7,9 @@
 //! `rustryx:interactive` mark, which `tools/web-load.mjs` measures.
 //!
 //! The page also fetches the app's fonts, so they are files a browser caches apart from
+//! An app also says here what the page should do with a phone's pinch
+//! ([`zoom_page_on_pinch`]).
+//!
 //! the module and not bytes in it (an app built without `bundled-fonts`): the faces the
 //! first screen needs start downloading with the module ([`page_fonts`], which the app
 //! registers before it opens its window), and the rest when the app asks, once it has
@@ -34,6 +37,18 @@ pub fn announce_first_frame(window: &mut Window) {
     });
     #[cfg(not(target_family = "wasm"))]
     let _ = window;
+}
+
+/// Lets a touchscreen's two-finger pinch zoom the page, as on any website, instead of
+/// going to the app's own pinch gestures (GPUI fork patch R56). A browser gives one canvas
+/// one of the two: by default the app gets the fingers, so a lightbox or a chart can be
+/// pinched and the page can never be magnified. An app whose users read dense tables on a
+/// phone calls this before it opens its window; one finger still scrolls and presses in
+/// the app, and zoom from the keyboard, the wheel and a trackpad works either way.
+/// Natively it does nothing.
+pub fn zoom_page_on_pinch() {
+    #[cfg(target_family = "wasm")]
+    gpui_web::set_touch_zoom(gpui_web::TouchZoom::Page);
 }
 
 /// A parameter of the page's address (`live` in `?live=40#/mt-stats`), for a switch a page

@@ -54,9 +54,13 @@
 
 - **Zoom on the web.** Ctrl with plus, minus and zero, Ctrl+wheel and a trackpad's pinch
   zoom the page as in any site (fork patch R55), unless the pointer is over something
-  that zooms itself (a lightbox). On a touchscreen two fingers never zoom the page: the
-  canvas is `touch-action: none` and the page template says `user-scalable=0`, so a pinch
-  goes to the app's own recognizers. A browser cannot give one canvas both.
+  that zooms itself (a lightbox). On a touchscreen an app has one of two (a browser
+  cannot give one canvas both): by default two fingers go to the app's own pinch
+  recognizers and never zoom the page; after
+  `rustryx::primitives::web_start::zoom_page_on_pinch()` (fork patch R56; the LAM ASM
+  example calls it) they zoom the page and in-app pinch gestures get nothing. The canvas
+  is drawn at the screen's resolution, so it is soft while zoomed in. Checked in Chrome's
+  phone emulation only.
 - **Safe areas: AppShell only.** Its header, phone bar and main keep clear of a phone's
   status bar, cutouts and home indicator (upstream FR3, FR4). A fullscreen Dialog's
   padding and a BottomSheet's reserve do not add the insets yet, and as upstream says,

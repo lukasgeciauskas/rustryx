@@ -26,7 +26,7 @@ _Last updated: 2026-12-01, during M23 stage 5 (the browser build: 3.96 to 2.90 M
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `d1eec0419b930023ab2a97061afe2ff108681fc4` (patches R1 to R3 and R5 to R55 on Zed `06e8349`,
+  `669f60b157f97744e4a294f2e6f13a892ebb1547` (patches R1 to R3 and R5 to R56 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -814,6 +814,10 @@ time:
   on` and `cargo xtask web --no-serve`.
 - **Tests' hosts have margins.** The components' test host pads its content by 20 px:
   compare an element with itself before and after, not with the window's edges.
+- **A synthetic pinch that zooms nothing proves nothing.** `Input.synthesizePinchGesture`
+  left even a plain page at 1x in headless Chrome. A control page first: real touch
+  points (`Input.dispatchTouchEvent`) with `--enable-pinch` zoom it, and then the same
+  check means something on the app.
 - **Upstream already says what to do.** The gesture host's comment "a second finger is a
   pinch: zooming the page stays available" and its Ctrl+wheel pinch were the contract;
   the fork only had to stop swallowing what nothing took.
@@ -839,9 +843,14 @@ time:
   and collapsed the word to characters: what a press took (a word, a line) stays selected
   until the pointer has really travelled.
 - **Memory, again.** With a game and the editor's three rust-analyzer processes running
-  (19 GB between them) free commit was 9 GB at rest, and the editor's own `cargo check`
-  starts after every save. Builds ran with `CARGO_BUILD_JOBS=2` after waiting for
-  `rustc` to be gone from the task list; the watchdog stopped two compilers before that.
+  (19 to 20 GB between them) free commit was 8 to 9 GB at rest, and the editor's own
+  `cargo check` starts after every save. What fits then: one compiler at a time
+  (`GATE_JOBS=1` for the scratchpad's gate script, `CARGO_BUILD_JOBS=1`), started after
+  `rustc` is gone from the task list. The release build of `rustryx-components` alone
+  takes about 4.2 GB, the test build about 3.8 GB. A watchdog that stops the compiler
+  below 4 GB of free commit stopped that release build twice; at 2.5 GB it let it
+  through with 4.3 GB still free at its lowest. A failed step is then run again by
+  itself, and the gate counts when every step has passed on the same tree.
 
 ## Lessons from values in boxes (M20 stage 2)
 
@@ -1026,11 +1035,12 @@ time:
   and "Performance" says what is left and why 2 ms is out of reach without several more
   fork patches. The owner chose to leave the tick there. Item 5 (what a canvas loses on
   the web, M22 stage 5) has its first part: text selection and copy (fork patch R54,
-  `SelectableText`), browser zoom on the desktop (R55) and AppShell's safe areas. Left
-  in item 5: a phone's pinch. The owner decided (2026-12-01) that it zooms the page, as
-  a per-app setting (on for LAM ASM; the gallery keeps in-app pinch): the canvas's
-  `touch-action` and the page's viewport are what to change, checked in Chrome's mobile
-  emulation and then on a phone in item 6. Then item 7.
+  `SelectableText`), browser zoom on the desktop (R55) and AppShell's safe areas. A
+  phone's pinch zooms the page where an app asks (the owner's decision, 2026-12-01: on
+  for LAM ASM, the gallery keeps in-app pinch; fork patch R56,
+  `web_start::zoom_page_on_pinch`). Item 5 is done as far as this machine goes; what
+  needs a phone is item 6's (PLAN lists it). Next: item 7, record and replay of HTTP and
+  WebSocket traffic in headless scripts (M23 stage 7).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

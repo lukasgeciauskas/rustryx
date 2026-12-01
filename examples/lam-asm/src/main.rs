@@ -168,6 +168,9 @@ fn main() {
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
 pub fn start() {
     gpui_platform::web_init();
+    // The owner's choice for phones: two fingers zoom the page, as on any website, so a
+    // dense table can be read.
+    rustryx::primitives::web_start::zoom_page_on_pinch();
     run();
 }
 

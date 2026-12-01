@@ -195,7 +195,10 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
 - **Zoom and notches in the web app:** browser zoom works from the keyboard, the wheel and
   a trackpad. In the installed PWA on a phone, `AppShell` keeps its bars and the end of
   the page clear of the status bar and the home indicator. Two-finger zoom of the whole
-  page on a phone is off (the app's own pinch gestures get the fingers); see KNOWN_ISSUES.
+  page on a phone is the owner's choice for LAM ASM: call
+  `rustryx::primitives::web_start::zoom_page_on_pinch()` before the window opens, as the
+  example does (in-app pinch gestures then get nothing in a phone's browser; the picture
+  is soft while zoomed in).
 - **A number that changes in place:** draw it with
   `rustryx::primitives::value_text(text)` in a cell of a column with `fixed_height()`. Its
   box is the column's width and a line high whatever it says, so a new value lays nothing
