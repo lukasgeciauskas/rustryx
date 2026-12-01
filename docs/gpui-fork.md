@@ -94,6 +94,7 @@ Each patch lands before the components that need it.
 | R52 | A cached view its parent calls stale (**landed**, `b6d93e9`) | `ViewElement::stale(bool)`, on what `Entity::cached` and `AnyView::cached` return: the view is drawn again in the frame being rendered although nothing notified it, and is cached again from that frame. A notify from inside a draw comes too late for that frame, whose dirty views are settled when it starts, and asks for no other | Table rows kept as views that are drawn again when the table hands one a new record (`Table::keep_rows`; M22 stage 4) |
 | R53 | A text laid out as a box (**landed**, `f25a116`) | `StyledText::in_box()`: one line in a box as wide as its parent allows and one line high, shaped when layout is requested and placed in the box by the inherited text alignment when painted. An ordinary text is a measured layout node keyed by its string, so a new string invalidates the node and every ancestor up to the window; this one's string reaches no node. It does not wrap and is not truncated | A number that changes in place without its row being laid out again (`rustryx::primitives::value_text`; M20 stage 2) |
 | R54 | Text selection (**landed**, `96f0d80`) | The frame's text record (R41) keeps, for each text a text element paints, an id that lasts across frames, its layout, alignment and clip, and whether selections hold it: a control's text is left out (the roles of buttons, tabs, menu items, options, checkboxes, switches, sliders and text fields), and `user_select(bool)` on any element is CSS's `user-select`. `Window::text_position_at`, `closest_text_position`, `select_text`, `text_selection`, `clear_text_selection`, `text_range`, `compare_text_positions`, `painted_text` and `is_unselectable_at` are what a gesture is built from; each text element paints the selection's color behind its selected part; `Window::selected_text` is what a copy holds (a line break between texts, a tab between a row's cells, a space between two texts of one cell, all of a truncated text whose end is reached) | Selecting and copying an app's text, which a canvas does not give (`rustryx::primitives::selection_area`, `SelectableText`; M22 stage 5) |
+| R55 | Ctrl+wheel is the browser's zoom (**landed**, `d1eec04`) | `Window::ctrl_wheel_zooms()` (true on the web; `set_ctrl_wheel_zooms` for an app or a test): where it holds, the scrollers of `div` and `list` leave a wheel with Ctrl alone. gpui_web prevents a plain wheel's default as before and a Ctrl+wheel's only when the app took it (stopped it or prevented its default) | Browser zoom by Ctrl+wheel and by a trackpad's pinch over a GPUI canvas, while an element that zooms its own content (a lightbox, a pinch recognizer) still can (M22 stage 5) |
 
 ### How each patch works
 
@@ -1105,6 +1106,20 @@ Each patch lands before the components that need it.
   format and the layout object is 0.9 µs of it. It was written to justify a faster shaping
   path and ended the idea (HANDOFF, "Lessons from the live updates"). A test only
   (`b90f977`).
+- **R55 (Ctrl+wheel is the browser's zoom), as built (M22 stage 5; `d1eec04`):**
+  - Why: gpui_web called `preventDefault` on every wheel, so Ctrl+wheel never zoomed the
+    page, and a browser delivers a trackpad's pinch as a Ctrl+wheel too. GPUI's scrollers
+    also scrolled on it, which no page does. Ctrl with plus, minus and zero already
+    worked: keys GPUI does not take keep their browser defaults, and the canvas follows
+    the device pixel ratio.
+  - Rustryx's gesture host already reads a Ctrl+wheel as a pinch (as upstream does) and
+    stops it only when a recognizer takes it, so "the app took it" is exactly
+    `!propagate || default_prevented` of the dispatch.
+  - Checked in Chrome by `tools/browser-check.mjs --wheel`: a listener on the window sees
+    whether the canvas prevented each wheel's default.
+  - Not done: a touchscreen's pinch. The canvas has `touch-action: none` and the page
+    template `user-scalable=0`, so two fingers are the app's (its pinch recognizers) and
+    never zoom the page; which of the two a phone should have is the owner's choice.
 - **R54 (text selection), as built (M22 stage 5; `96f0d80`):**
   - Why here and not in Rustryx: the highlight has to be painted behind each text's
     glyphs, in that text's place in the paint order (a pinned header paints over the rows

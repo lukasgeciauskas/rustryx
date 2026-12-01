@@ -126,6 +126,110 @@ fn fr5_the_skip_link_moves_focus_to_main(cx: &mut TestAppContext) {
     assert!(main.size.height > px(0.));
 }
 
+/// A phone's insets: a status bar, a home indicator, and a cutout on each side.
+fn notched() -> gpui::WindowInsets {
+    gpui::WindowInsets {
+        safe_area: gpui::Edges {
+            top: px(40.),
+            right: px(10.),
+            bottom: px(30.),
+            left: px(20.),
+        },
+        ..Default::default()
+    }
+}
+
+#[gpui::test]
+fn fr3_fr4_the_header_and_main_keep_clear_of_the_devices_safe_area(cx: &mut TestAppContext) {
+    let cx = host(cx, || {
+        AppShell::new("shell")
+            .mobile_nav(wide())
+            .top_nav(|| TopNav::new("top").start_content(TopNavItem::new("docs", "Docs")))
+            .child(
+                div()
+                    .debug_selector(|| "tall".into())
+                    .h(px(3000.))
+                    .child("Content"),
+            )
+            .into_any_element()
+    });
+    settle(cx);
+    let before = cx.debug_bounds("docs").unwrap();
+    let header_before = cx.debug_bounds("shell-header").unwrap();
+
+    cx.simulate_insets_change(notched());
+    settle(cx);
+    // FR3: the header's background still starts at the screen's top and reaches its
+    // sides; its items sit below the status bar and inside the side insets.
+    let header = cx.debug_bounds("shell-header").unwrap();
+    assert_eq!(header.origin, header_before.origin);
+    assert_eq!(header.size.width, header_before.size.width);
+    assert_eq!(header.size.height, header_before.size.height + px(40.));
+    let docs = cx.debug_bounds("docs").unwrap();
+    assert_eq!(docs.top(), before.top() + px(40.));
+    assert_eq!(docs.left(), before.left() + px(20.));
+
+    // FR4: scrolled to its end, the content stops above the home indicator.
+    let at = cx.debug_bounds("shell-main").unwrap().center();
+    for _ in 0..4 {
+        cx.simulate_event(ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Pixels(point(px(0.), px(-2000.))),
+            modifiers: Modifiers::none(),
+            touch_phase: TouchPhase::Moved,
+            ..Default::default()
+        });
+        settle(cx);
+    }
+    let main = cx.debug_bounds("shell-main").unwrap();
+    let tall = cx.debug_bounds("tall").unwrap();
+    assert_eq!(tall.bottom(), main.bottom() - px(30.));
+
+    // Without insets the content reaches the bottom again.
+    cx.simulate_insets_change(gpui::WindowInsets::default());
+    settle(cx);
+    for _ in 0..2 {
+        cx.simulate_event(ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Pixels(point(px(0.), px(-2000.))),
+            modifiers: Modifiers::none(),
+            touch_phase: TouchPhase::Moved,
+            ..Default::default()
+        });
+        settle(cx);
+    }
+    let main = cx.debug_bounds("shell-main").unwrap();
+    assert_eq!(cx.debug_bounds("tall").unwrap().bottom(), main.bottom());
+}
+
+#[gpui::test]
+fn fr3_the_sidenav_only_phone_bar_takes_the_insets(cx: &mut TestAppContext) {
+    let log = Log::default();
+    let cx = host(cx, move || {
+        AppShell::new("shell")
+            .mobile_nav(mobile())
+            .side_nav(side_nav(log.clone()))
+            .child(div().child("Content"))
+            .into_any_element()
+    });
+    phone(cx);
+    let bar = cx.debug_bounds("shell-mobile-bar").unwrap();
+    let toggle = cx.debug_bounds("shell-toggle").unwrap();
+
+    cx.simulate_insets_change(notched());
+    settle(cx);
+    // No header region is above it, so the bar takes the top inset too: it is taller by
+    // it, still starts at the top, and its toggle keeps clear of the status bar and of
+    // the side it is on.
+    let padded = cx.debug_bounds("shell-mobile-bar").unwrap();
+    assert_eq!(padded.origin, bar.origin);
+    assert_eq!(padded.size.width, bar.size.width);
+    assert_eq!(padded.size.height, bar.size.height + px(40.));
+    let moved = cx.debug_bounds("shell-toggle").unwrap();
+    assert_eq!(moved.center().y, toggle.center().y + px(40.));
+    assert_eq!(moved.right(), toggle.right() - px(10.));
+}
+
 #[gpui::test]
 fn fr9_fr10_the_mobile_layout_moves_the_side_nav_into_the_drawer(cx: &mut TestAppContext) {
     let log = Log::default();

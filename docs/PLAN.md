@@ -1837,7 +1837,22 @@ The remaining primitives:
       click's Copy. A copy reads as a browser's: a row is a line with a tab between its
       cells. The gallery's pages and the LAM ASM example have it. Left, in KNOWN_ISSUES:
       touch selection, Shift+arrows, auto-scroll while dragging, layers' own areas.
-    - Next in this stage: browser and pinch zoom, safe areas, what Ctrl+F can be.
+    - Browser zoom: done for the desktop (2026-12-01; fork patch R55, `d1eec04`). Ctrl with
+      plus, minus and zero always worked (the canvas follows the device pixel ratio);
+      Ctrl+wheel and a trackpad's pinch were swallowed and are now the browser's unless an
+      element zooms its own content with them. `tools/browser-check.mjs --wheel` checks it
+      in Chrome. A touchscreen's pinch is still the app's alone (`touch-action: none`,
+      `user-scalable=0`). **The owner's decision (2026-12-01): a phone's pinch zooms the
+      page**, as a per-app setting: on for LAM ASM, while the gallery keeps its in-app
+      pinch. To build next.
+    - Safe areas: AppShell's header region, its sidenav-only phone bar and main now take
+      the device's insets (upstream FR3 and FR4; `window.insets().safe_area`, which the web
+      reads from `env(safe-area-inset-*)` under `viewport-fit=cover`). Left: a fullscreen
+      Dialog's padding and a BottomSheet's reserve (KNOWN_ISSUES).
+    - Ctrl+F: nothing to find in a canvas; an app searches its own data (KNOWN_ISSUES).
+    - Left in this stage: the page-zoom setting for a phone's pinch; then what needs a
+      phone (momentum, the soft keyboard, orientation, the zoom itself on a real device)
+      moves to M23 stage 6.
 - **M23 Verification and performance.**
   - Stage 1, real media on every platform: Windows and Linux headless and in a real window,
     macOS through CI's macOS job and its screenshots, the web in headless Chrome on the GPU.

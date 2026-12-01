@@ -192,6 +192,10 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   spreadsheet as rows. A dialog's or a popover's content needs its own. What it does not
   do (touch, Shift+arrows, more rows than are drawn) is in KNOWN_ISSUES; a table that
   must be copied whole needs its Export.
+- **Zoom and notches in the web app:** browser zoom works from the keyboard, the wheel and
+  a trackpad. In the installed PWA on a phone, `AppShell` keeps its bars and the end of
+  the page clear of the status bar and the home indicator. Two-finger zoom of the whole
+  page on a phone is off (the app's own pinch gestures get the fingers); see KNOWN_ISSUES.
 - **A number that changes in place:** draw it with
   `rustryx::primitives::value_text(text)` in a cell of a column with `fixed_height()`. Its
   box is the column's width and a line high whatever it says, so a new value lays nothing

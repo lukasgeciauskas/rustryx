@@ -52,6 +52,16 @@
   `pin_header_on(surface)` for a table that does not sit on a card) keeps it at the top;
   it is not the default because upstream has no such thing.
 
+- **Zoom on the web.** Ctrl with plus, minus and zero, Ctrl+wheel and a trackpad's pinch
+  zoom the page as in any site (fork patch R55), unless the pointer is over something
+  that zooms itself (a lightbox). On a touchscreen two fingers never zoom the page: the
+  canvas is `touch-action: none` and the page template says `user-scalable=0`, so a pinch
+  goes to the app's own recognizers. A browser cannot give one canvas both.
+- **Safe areas: AppShell only.** Its header, phone bar and main keep clear of a phone's
+  status bar, cutouts and home indicator (upstream FR3, FR4). A fullscreen Dialog's
+  padding and a BottomSheet's reserve do not add the insets yet, and as upstream says,
+  the content's sides and an inline side nav are not inset in landscape.
+
 - **Text selection: what it does not do.** `SelectableText`
   (`rustryx::primitives::selection_area`, fork patch R54) selects with the mouse and
   copies with Ctrl/Cmd+C or a right click. Not there yet:

@@ -30,6 +30,9 @@
 //   --expect SELECTOR    fail a page where no element matches the CSS selector (repeatable;
 //                        each match count is reported): DOM overlays such as a credential
 //                        field's input[autocomplete=username] or a DOM host's [data-gpui-host]
+//   --wheel              send a wheel and a Ctrl+wheel to the page's middle and fail unless the
+//                        app took the first and left the second to the browser (its zoom,
+//                        which is also how a trackpad's pinch arrives; fork patch R55)
 //   --quiet              print only the summary lines
 
 import { spawn } from 'node:child_process';
@@ -66,6 +69,7 @@ for (let i = 0; i < argv.length; i++) {
     case '--json': opts.json = next(); break;
     case '--max-p95': opts.maxP95 = Number(next()); break;
     case '--expect': (opts.expect ??= []).push(next()); break;
+    case '--wheel': opts.wheel = true; break;
     case '--quiet': opts.quiet = true; break;
     case '-h': case '--help':
       console.log(readFileSync(new URL(import.meta.url)).toString().split('\n').filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n'));
@@ -248,6 +252,22 @@ async function checkPage(port, url, shot) {
     }).catch(() => null);
     report.expected.push({ selector, count: found?.result?.value ?? 0 });
   }
+  if (opts.wheel) {
+    // A listener on the window hears each wheel after the canvas's own, and so knows
+    // whether the app prevented the browser's default for it.
+    await cdp.send('Runtime.evaluate', {
+      expression: 'window.__wheels = []; window.addEventListener("wheel", (e) => window.__wheels.push([e.ctrlKey, e.defaultPrevented]))',
+    });
+    const at = { x: Math.round(width / 2), y: Math.round(height / 2) };
+    for (const modifiers of [0, 2]) {
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...at, deltaX: 0, deltaY: 120, modifiers }).catch(() => {});
+      await sleep(300);
+    }
+    const heard = await cdp.send('Runtime.evaluate', { expression: 'JSON.stringify(window.__wheels)', returnByValue: true }).catch(() => null);
+    const wheels = JSON.parse(heard?.result?.value ?? '[]');
+    const prevented = (ctrl) => wheels.find((w) => w[0] === ctrl)?.[1];
+    report.wheel = { plainPrevented: prevented(false), ctrlPrevented: prevented(true) };
+  }
   if (shot) {
     const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(shot, Buffer.from(data, 'base64'));
@@ -288,13 +308,17 @@ try {
     const t = report.frameTiming;
     const slow = opts.maxP95 !== undefined && t.frames && t.p95 > opts.maxP95;
     const missing = report.expected.filter((e) => !e.count);
-    report.ok = !report.panics.length && !report.exceptions.length && !slow && !missing.length;
+    // A plain wheel is the app's (the page behind the canvas must not scroll); a Ctrl+wheel
+    // over a page that does not zoom itself is the browser's.
+    const wheelWrong = report.wheel && (report.wheel.plainPrevented !== true || report.wheel.ctrlPrevented !== false);
+    report.ok = !report.panics.length && !report.exceptions.length && !slow && !missing.length && !wheelWrong;
     failed ||= !report.ok;
     reports.push(report);
     console.log((report.ok ? 'ok   ' : 'FAIL ') + url + '  frames ' + (t.frames ?? 0) + ', mean ' + t.mean + ' ms, p95 ' + t.p95 +
       ' ms, max ' + t.max + ' ms' + (report.panics.length ? ', PANIC' : '') + (report.exceptions.length ? ', ' + report.exceptions.length + ' exceptions' : '') +
       (slow ? ', slow' : ''));
     for (const e of report.expected) log('  ' + (e.count ? 'found ' : 'MISSING ') + e.count + ' x ' + e.selector);
+    if (report.wheel) log('  ' + (wheelWrong ? 'WRONG ' : '') + 'wheel: the app ' + (report.wheel.plainPrevented ? 'took' : 'left') + ' a plain wheel and ' + (report.wheel.ctrlPrevented ? 'took' : 'left') + ' a Ctrl+wheel');
     for (const p of report.panics) log('  panic: ' + p.split('\n')[0]);
     for (const e of report.exceptions.slice(0, 5)) log('  exception: ' + e.split('\n')[0]);
     for (const c of report.console.filter((c) => c.type === 'error' || c.type === 'log-error').slice(0, 5)) log('  ' + c.type + ': ' + c.text.split('\n')[0]);

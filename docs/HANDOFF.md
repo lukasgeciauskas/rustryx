@@ -26,7 +26,7 @@ _Last updated: 2026-12-01, during M23 stage 5 (the browser build: 3.96 to 2.90 M
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `96f0d80b97f980fec50231271876adcf806212f2` (patches R1 to R3 and R5 to R54 on Zed `06e8349`,
+  `d1eec0419b930023ab2a97061afe2ff108681fc4` (patches R1 to R3 and R5 to R55 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -804,6 +804,20 @@ time:
   touching `target`. A few proc-macro DLLs stay locked while the editor's rust-analyzer
   has them open, which does no harm.
 
+## Lessons from zoom and safe areas (M22 stage 5)
+
+- **Ask the browser what it was told.** Whether the app left a wheel to the browser is one
+  listener on `window` reading `defaultPrevented` after the canvas's own: `tools/
+  browser-check.mjs --wheel`. No zoom has to be observed.
+- **The fork's own workspace cannot check gpui_web for wasm on stable** (a dependency's
+  default feature wants nightly). Check it through Rustryx with `cargo xtask gpui-local
+  on` and `cargo xtask web --no-serve`.
+- **Tests' hosts have margins.** The components' test host pads its content by 20 px:
+  compare an element with itself before and after, not with the window's edges.
+- **Upstream already says what to do.** The gesture host's comment "a second finger is a
+  pinch: zooming the page stays available" and its Ctrl+wheel pinch were the contract;
+  the fork only had to stop swallowing what nothing took.
+
 ## Lessons from text selection (M22 stage 5)
 
 - **Paint order is the document.** The frame's text record (R41) was made for
@@ -1012,9 +1026,11 @@ time:
   and "Performance" says what is left and why 2 ms is out of reach without several more
   fork patches. The owner chose to leave the tick there. Item 5 (what a canvas loses on
   the web, M22 stage 5) has its first part: text selection and copy (fork patch R54,
-  `SelectableText`). Next in item 5: browser and pinch zoom (the web template's viewport
-  has `user-scalable=0`), safe areas in the installed PWA, and what Ctrl+F can be; then
-  items 6 and 7.
+  `SelectableText`), browser zoom on the desktop (R55) and AppShell's safe areas. Left
+  in item 5: a phone's pinch. The owner decided (2026-12-01) that it zooms the page, as
+  a per-app setting (on for LAM ASM; the gallery keeps in-app pinch): the canvas's
+  `touch-action` and the page's viewport are what to change, checked in Chrome's mobile
+  emulation and then on a phone in item 6. Then item 7.
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

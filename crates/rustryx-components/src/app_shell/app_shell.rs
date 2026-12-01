@@ -349,6 +349,10 @@ impl RenderOnce for AppShell {
                 top()
             }
         });
+        // FR3, FR4: the device's safe-area insets: a phone's status bar, cutouts and home
+        // indicator (on the web, where the page covers the screen: `viewport-fit=cover`).
+        // They are physical sides, so right to left changes nothing here.
+        let safe = window.insets().safe_area;
         let header_height = state.read(cx).header_height.clone();
         let header = (has_top || has_banner).then(|| {
             let probe = {
@@ -372,6 +376,11 @@ impl RenderOnce for AppShell {
                 .flex_none()
                 .role(Role::Banner)
                 .when_some(header_bg, |el, bg| el.bg(bg))
+                // FR3: its items keep clear of the insets; its background reaches under
+                // the status bar and to the screen's sides.
+                .pt(safe.top)
+                .pl(safe.left)
+                .pr(safe.right)
                 .child(
                     LayoutHeader::new()
                         .padding(SpacingStep::S0)
@@ -396,13 +405,22 @@ impl RenderOnce for AppShell {
         // FR9: the side-nav-only phone bar, beside its toggle.
         let side_bar = (is_mobile && has_side && !has_top && !disabled && has_toggle).then(|| {
             let side = self.side_nav.clone().unwrap();
+            // FR3: the bar takes the side insets, and the top one when no header region
+            // (a banner's) is above it to take it.
+            let top = if has_banner { px(0.) } else { safe.top };
             let mut el = div()
                 .id(ElementId::Name(format!("{}-mobile-bar", self.id).into()))
+                .debug_selector({
+                    let s = format!("{}-mobile-bar", self.id);
+                    move || s
+                })
                 .flex_row_logical(dir)
                 .flex_none()
                 .items_center()
-                .h(t.spacing.s12)
-                .px(t.spacing.s2)
+                .h(t.spacing.s12.to_pixels(rem) + top)
+                .pt(top)
+                .pl(t.spacing.s2.to_pixels(rem) + safe.left)
+                .pr(t.spacing.s2.to_pixels(rem) + safe.right)
                 .when_some(nav_bg.or(Some(surface)), |el, bg| el.bg(bg))
                 .when(!has_top && !has_banner, |el| el.role(Role::Banner))
                 .child(
@@ -497,6 +515,9 @@ impl RenderOnce for AppShell {
                 .relative()
                 .flex_1()
                 .p(padding)
+                // FR4: the block end adds the bottom inset; what main publishes to its
+                // descendants stays `contentPadding` alone.
+                .pb(padding + safe.bottom)
                 .child(children);
             (el, focus)
         } else {
@@ -515,7 +536,13 @@ impl RenderOnce for AppShell {
             let focus = area.focus_handle().clone();
             let root = rustryx_primitives::anchor::ScrollRoot(area.scroll_handle().clone());
             let el = area
-                .viewport(div().relative().size_full().p(padding))
+                .viewport(
+                    div()
+                        .relative()
+                        .size_full()
+                        .p(padding)
+                        .pb(padding + safe.bottom),
+                )
                 .child(crate::gestures::scroller::scroll_begin(
                     "app-shell-main",
                     Some(area.scroll_handle()),
