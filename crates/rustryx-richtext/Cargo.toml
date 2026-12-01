@@ -28,5 +28,7 @@ web-time.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+# The tests draw in the bundled fallback faces, whatever features the test run unifies.
+rustryx-theme = { workspace = true, features = ["bundled-fonts"] }
 gpui = { workspace = true, features = ["test-support"] }
 rustryx-themes = { workspace = true, features = ["neutral"] }

@@ -1811,6 +1811,30 @@ The remaining primitives:
     fallback module is 3.37 MB. Found: the WebGL2 path starts slowly, 2.5 s on that CPU after
     the last byte and 0.9 s from the cache, because naga translates the shaders and the
     browser compiles them at every start (KNOWN_ISSUES).
+  - Stage 5, fonts as files (2026-12-01). `rustryx`'s `bundled-fonts` (on by default) is
+    `rustryx-theme`'s fallback faces and `rustryx-themes`' `fonts` (each theme's own files;
+    the generated `FONTS` is empty without it). An app without it registers its fonts
+    (`fonts::add_fonts`, at any time: text is laid out again), names the families every
+    stack ends in (`fonts::set_fallback_families`), and can draw a shipped theme in its own
+    typefaces (`fonts::map_stacks`). `tools/fetch-fonts.mjs` fetches a family from Google
+    Fonts with Latin, Greek and Cyrillic and nothing else, one file a weight. The page
+    fetches an app's `fonts` beside the module and its `fonts_later` when asked
+    (`web_start::page_fonts`, `later_fonts`; `cargo xtask web` copies them). The example
+    draws in Inter and JetBrains Mono: in the binary natively, fetched in a browser. The
+    module is 2.77 MB and the first download 2.90 MB (2.93 before): the gain is small,
+    because Inter with three scripts is twice Figtree's size; the reasons are the
+    typefaces, the scripts, and caching.
+  - Stage 5, what is left (2026-12-01): 2.90 MB against 2.5 MB, and 4.35 s on "Fast 4G"
+    against 3 s. By `tools/wasm-size.mjs` on the WebGPU module, each part compressed alone:
+    the components 680 KB, GPUI 487 KB, text shaping 456 KB, ICU 257 KB (its date tables are
+    675 KB raw, for every calendar), the SVG renderer 252 KB, regex 234 KB (332 KB of
+    Unicode tables, which GPUI's SVG renderer turns on for everyone), primitives 162 KB,
+    i18n 140 KB. Candidates, none tried yet: regex without the tables it does not use (a
+    fork patch for GPUI's own use, and the Markdown parser's needs checked); a `calendars`
+    feature in rustryx-i18n so only the Gregorian tables are linked; usvg without text
+    (icons have none); GPUI's per-view and per-element generic functions with their common
+    parts moved out (47 % of the code is generic instances). Together they could reach
+    2.5 MB; 3 s on "Fast 4G" needs about 2 MB and would take splitting the module.
   - Stage 5, decided by the owner (2026-12-01) for LAM ASM's web build, which
     `examples/lam-asm` mirrors. Rustryx's own defaults stay complete; each of these is
     something an app turns off or picks. (1) English text with regional formats: the 30

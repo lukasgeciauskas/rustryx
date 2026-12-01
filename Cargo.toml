@@ -53,7 +53,7 @@ gstreamer-app = "0.25"
 gstreamer-video = "0.25"
 
 rustryx = { path = "crates/rustryx" }
-rustryx-theme = { path = "crates/rustryx-theme" }
+rustryx-theme = { path = "crates/rustryx-theme", default-features = false }
 rustryx-primitives = { path = "crates/rustryx-primitives" }
 rustryx-i18n = { path = "crates/rustryx-i18n", default-features = false }
 rustryx-effects = { path = "crates/rustryx-effects" }

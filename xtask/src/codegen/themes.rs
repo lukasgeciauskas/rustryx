@@ -329,7 +329,7 @@ pub fn render_theme(
     }
     writeln!(
         out,
-        "/// The font files this theme draws with.\npub const FONTS: &[&[u8]] = &[{}];\n",
+        "/// The font files this theme draws with: none without the `fonts` feature, when the\n/// app registers them itself.\n#[cfg(feature = \"fonts\")]\npub const FONTS: &[&[u8]] = &[{}];\n\n/// The font files this theme draws with: none without the `fonts` feature, when the\n/// app registers them itself.\n#[cfg(not(feature = \"fonts\"))]\npub const FONTS: &[&[u8]] = &[];\n",
         fonts.join(",\n")
     )?;
 

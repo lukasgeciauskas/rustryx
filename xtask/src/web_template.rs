@@ -3,6 +3,11 @@
 //! name, description, language, colors and module) written into their `{{...}}` fields.
 //! An app's own `web/icons` replaces the template's, and its `web/shell.html` (the app's
 //! frame as plain HTML and CSS, painted while the module downloads) the template's shell.
+//!
+//! `web/app.json` can list font files, as paths from the app's folder: `fonts`, which the
+//! page fetches beside the module (the faces the first screen draws with), and
+//! `fonts_later`, which it fetches when the app asks, once it has drawn
+//! (`rustryx_primitives::web_start`). They are copied to the page's `fonts/`.
 
 use std::fs;
 use std::path::Path;
@@ -69,6 +74,30 @@ pub fn assemble(
         ("WASM_BYTES_WEBGPU", webgpu_wasm.len().to_string()),
         ("VERSION", version),
     ];
+    // The app's fonts, copied beside the page; the page's script gets their addresses.
+    let app_dir = web.parent().unwrap_or(web);
+    let mut font_lists = Vec::new();
+    for key in ["fonts", "fonts_later"] {
+        let mut urls = Vec::new();
+        for path in config[key].as_array().into_iter().flatten() {
+            let path = path
+                .as_str()
+                .with_context(|| format!("`{key}` in app.json lists paths"))?;
+            let source = app_dir.join(path);
+            let name = source
+                .file_name()
+                .and_then(|name| name.to_str())
+                .with_context(|| format!("`{key}` in app.json: {path} names no file"))?;
+            let fonts = dist.join("fonts");
+            fs::create_dir_all(&fonts)?;
+            fs::copy(&source, fonts.join(name))
+                .with_context(|| format!("copying the font {}", source.display()))?;
+            urls.push(format!("./fonts/{name}"));
+        }
+        // JSON is JavaScript; a less-than sign is escaped so no name can close the script.
+        font_lists.push(serde_json::to_string(&urls)?.replace('<', "\\u003c"));
+    }
+
     // The shell is HTML of the app's own (or the template's): it goes in as written, before
     // the fields, so it can use them too.
     let shell = [web.join("shell.html"), template.join("shell.html")]
@@ -85,7 +114,10 @@ pub fn assemble(
         let mut page = fs::read_to_string(template.join(file))
             .with_context(|| format!("the template's {file}"))?;
         if file == "index.html" {
-            page = page.replace("{{SHELL}}", shell.trim_end());
+            page = page
+                .replace("{{SHELL}}", shell.trim_end())
+                .replace("{{FONTS}}", &font_lists[0])
+                .replace("{{FONTS_LATER}}", &font_lists[1]);
         }
         for (key, value) in &fields {
             page = page.replace(&format!("{{{{{key}}}}}"), &escape(value));
@@ -191,6 +223,22 @@ mod tests {
             let text = fs::read_to_string(dist.join(file)).unwrap();
             assert_eq!(unfilled(&text), None, "{file}");
         }
+
+        // Fonts: copied beside the page, and their addresses in its script.
+        fs::create_dir_all(dir.join("fonts")).unwrap();
+        fs::write(dir.join("fonts/First.ttf"), b"first").unwrap();
+        fs::write(dir.join("fonts/Later.ttf"), b"later").unwrap();
+        let with_fonts = serde_json::json!({
+            "name": "Test & App",
+            "fonts": ["fonts/First.ttf"],
+            "fonts_later": ["fonts/Later.ttf"],
+        });
+        assemble(&root, &web, &with_fonts, "app", None, &dist).unwrap();
+        let page = fs::read_to_string(dist.join("index.html")).unwrap();
+        assert!(page.contains("const first = [\"./fonts/First.ttf\"];"));
+        assert!(page.contains("const later = [\"./fonts/Later.ttf\"];"));
+        assert_eq!(fs::read(dist.join("fonts/Later.ttf")).unwrap(), b"later");
+        assert_eq!(unfilled(&page), None);
 
         // Two modules: the page knows both, and the size of each for its bar.
         fs::write(dist.join("app-webgpu_bg.wasm"), b"\0asm\x01").unwrap();

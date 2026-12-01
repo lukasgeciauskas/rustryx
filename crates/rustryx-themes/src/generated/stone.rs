@@ -3680,7 +3680,9 @@ pub const ICONS: &[(Cow<'static, str>, Cow<'static, str>)] = &[
     ),
 ];
 
-/// The font files this theme draws with.
+/// The font files this theme draws with: none without the `fonts` feature, when the
+/// app registers them itself.
+#[cfg(feature = "fonts")]
 pub const FONTS: &[&[u8]] = &[
     include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -3731,6 +3733,11 @@ pub const FONTS: &[&[u8]] = &[
         "/fonts/montserrat/Montserrat-700.ttf"
     )),
 ];
+
+/// The font files this theme draws with: none without the `fonts` feature, when the
+/// app registers them itself.
+#[cfg(not(feature = "fonts"))]
+pub const FONTS: &[&[u8]] = &[];
 
 /// The stone theme.
 pub fn theme() -> Theme {

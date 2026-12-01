@@ -1,10 +1,16 @@
-//! A browser app's start: telling the page it runs in when it has drawn.
+//! A browser app's start: what it takes from the page it runs in, and what it tells it.
 //!
 //! The page an app is served from (`tools/web-template`) paints a shell at once, plain HTML
 //! and CSS, and shows the download's progress in it. It takes the shell away when the app
 //! has drawn its first frame, which only the app knows: [`announce_first_frame`] says so
 //! with an event on the browser's `window`. The same moment is the page's
 //! `rustryx:interactive` mark, which `tools/web-load.mjs` measures.
+//!
+//! The page also fetches the app's fonts, so they are files a browser caches apart from
+//! the module and not bytes in it (an app built without `bundled-fonts`): the faces the
+//! first screen needs start downloading with the module ([`page_fonts`], which the app
+//! registers before it opens its window), and the rest when the app asks, once it has
+//! drawn ([`later_fonts`]). `web/app.json` lists both (`fonts`, `fonts_later`).
 
 use gpui::Window;
 
@@ -28,4 +34,64 @@ pub fn announce_first_frame(window: &mut Window) {
     });
     #[cfg(not(target_family = "wasm"))]
     let _ = window;
+}
+
+/// The font files the page fetched beside the module (`web/app.json`'s `fonts`): the
+/// faces the first screen draws with. Register them
+/// (`rustryx_theme::fonts::add_fonts`) before opening the window. Empty natively, on a
+/// page that lists none, and for a file that failed to download.
+pub async fn page_fonts() -> Vec<Vec<u8>> {
+    #[cfg(target_family = "wasm")]
+    {
+        fonts_from("__rustryxFonts").await
+    }
+    #[cfg(not(target_family = "wasm"))]
+    {
+        Vec::new()
+    }
+}
+
+/// The font files the first screen can draw without (`web/app.json`'s `fonts_later`:
+/// other scripts, other weights, the code font), fetched now. Call it once the app has
+/// drawn, and register what arrives: text that waited for a face is laid out again.
+pub async fn later_fonts() -> Vec<Vec<u8>> {
+    #[cfg(target_family = "wasm")]
+    {
+        fonts_from("__rustryxFontsLater").await
+    }
+    #[cfg(not(target_family = "wasm"))]
+    {
+        Vec::new()
+    }
+}
+
+/// The byte arrays of a promise the page keeps on `window` under `name` (or of the
+/// promise a function there returns).
+#[cfg(target_family = "wasm")]
+async fn fonts_from(name: &str) -> Vec<Vec<u8>> {
+    use wasm_bindgen::JsCast as _;
+
+    let Some(page) = web_sys::window() else {
+        return Vec::new();
+    };
+    let Ok(mut value) = js_sys::Reflect::get(&page, &name.into()) else {
+        return Vec::new();
+    };
+    if let Some(start) = value.dyn_ref::<js_sys::Function>() {
+        match start.call0(&page) {
+            Ok(started) => value = started,
+            Err(_) => return Vec::new(),
+        }
+    }
+    let Ok(promise) = value.dyn_into::<js_sys::Promise>() else {
+        return Vec::new();
+    };
+    let Ok(files) = wasm_bindgen_futures::JsFuture::from(promise).await else {
+        return Vec::new();
+    };
+    js_sys::Array::from(&files)
+        .iter()
+        .filter(|file| file.is_instance_of::<js_sys::ArrayBuffer>())
+        .map(|file| js_sys::Uint8Array::new(&file).to_vec())
+        .collect()
 }

@@ -31,5 +31,7 @@ writeable.workspace = true
 serde_json.workspace = true
 # The tests sort as a browser does, whatever features the test run unifies.
 rustryx-i18n = { workspace = true, features = ["collation"] }
+# And they draw in the bundled fallback faces.
+rustryx-theme = { workspace = true, features = ["bundled-fonts"] }
 gpui = { workspace = true, features = ["test-support"] }
 rustryx-themes = { workspace = true, features = ["neutral"] }

@@ -8,7 +8,10 @@ rust-version.workspace = true
 publish.workspace = true
 
 [features]
-default = ["all"]
+default = ["all", "fonts"]
+# Each enabled theme's font files, in the binary. Without it a theme's `FONTS` is empty
+# and the app registers the faces itself.
+fonts = []
 all = ["butter", "chocolate", "gothic", "matcha", "neutral", "stone", "y2k"]
 butter = []
 chocolate = []
@@ -22,6 +25,6 @@ y2k = []
 rustryx-theme.workspace = true
 
 [dev-dependencies]
-rustryx-theme = { workspace = true, features = ["json"] }
+rustryx-theme = { workspace = true, features = ["json", "bundled-fonts"] }
 gpui.workspace = true
 serde_json.workspace = true

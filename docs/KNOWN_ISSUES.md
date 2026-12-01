@@ -765,18 +765,19 @@ measurements are in HANDOFF's "Performance" section.
   GPUI entry above). Not fixed by a release build.
 - **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
   stage 4). Measured with the window off-screen and without the tray icon.
-- **Web, the first download: 2.93 MB with brotli, against 2.5 MB** (3.96 MB at the start).
+- **Web, the first download: 2.90 MB with brotli, against 2.5 MB** (3.96 MB at the start).
   Measured on the LAM ASM example in a browser with WebGPU (`tools/wasm-size.mjs`,
-  `tools/web-load.mjs`; the tables are in HANDOFF); a browser without it downloads 3.39 MB.
-  What is left is the platform under every screen (the renderer, text shaping, the SVG
-  renderer, GPUI), the components, ICU's date tables, regex's Unicode tables and the two
-  bundled font families. The remaining cuts are M23 stage 5.
-- **Web, interactive on "Fast 4G" with a 4x slower CPU: 4.41 s, against 3 s** (5.9 s at the
-  start). The download is 3.7 s of it: that link carries about 1 MB a second. The budget
+  `tools/web-load.mjs`; the tables are in HANDOFF); a browser without it downloads 3.36 MB.
+  The owner's four choices are in. What is left is the components (680 KB compressed
+  alone), GPUI (487 KB), text shaping (456 KB), ICU's date tables for every calendar, the
+  SVG renderer, regex's Unicode tables, and 113 KB of fonts. PLAN (M23 stage 5) lists the
+  candidates.
+- **Web, interactive on "Fast 4G" with a 4x slower CPU: 4.35 s, against 3 s** (5.9 s at the
+  start). The download is 3.6 s of it: that link carries about 1 MB a second. The budget
   needs a module near 2 MB; the page's own part (preloads, streaming compile, the worker
   registered late) is done.
 - **Web, a browser without WebGPU starts slowly.** The WebGL2 module is interactive in
-  6.62 s on that link and CPU, and in 0.87 s on a repeat visit, at the edge of its 1 s
+  6.61 s on that link and CPU, and in 0.92 s on a repeat visit, at the edge of its 1 s
   budget: before the app runs, naga translates GPUI's shaders from WGSL to GLSL and the
   browser compiles them, on the main thread, at every start (2.5 s on the 4x slower CPU
   after a download, 0.9 s from the cache; the WebGPU module takes 0.13 s). Translating at
@@ -787,3 +788,9 @@ measurements are in HANDOFF's "Performance" section.
 - **Web, a repeat visit within a second of the first load is slow** (about 0.7 s before the
   page is parsed): Chrome is caching the compiled module on the main thread. A later visit
   is interactive in 0.15 s.
+- **Web, a font's first screen waits for whole weights.** The example's Inter holds Latin,
+  Greek and Cyrillic in one file a weight (39 KB compressed each, three before the first
+  frame). A Latin core first and the rest later would save about 50 KB there, but GPUI
+  takes two files of one family, weight and style for one font and draws the wrong glyphs;
+  the second part would need a family name of its own. Text in a face that arrives after
+  the first frame (bold, the code font) draws in the nearest face for a moment.

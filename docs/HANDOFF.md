@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-12-01, during M23 stage 5 (the browser build: 3.96 to 2.93 MB; GPUI at R50)._
+_Last updated: 2026-12-01, during M23 stage 5 (the browser build: 3.96 to 2.90 MB; the owner's four choices are in; GPUI at R50)._
 
 ## State
 
@@ -123,16 +123,16 @@ machine's GPU (the app picks WebGPU there).
 
 | Measure | The React PWA today | Before | Now, a browser with WebGPU | Budget |
 |---|---|---|---|---|
-| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 2.93 MB (the module 2.91 MB, 11.62 MB raw; its JavaScript 16 KB; the page 3 KB) | ≤ 2.5 MB |
+| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 2.90 MB (the module 2.77 MB, 11.06 MB raw; three weights of Inter 113 KB; its JavaScript 16 KB; the page 3 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB |
 | First paint of the shell | 616 ms cold, 60 to 212 ms warm | 400 ms | 380 to 480 ms, where an empty page paints at 304 to 396 ms in the same browser | ≤ 300 ms |
-| Interactive, a 50 Mbit/s connection | | | 1.09 s | ≤ 1.5 s |
+| Interactive, a 50 Mbit/s connection | | | 1.07 s | ≤ 1.5 s |
 | Interactive, no network limit | | 0.63 s | 0.54 s | |
-| Interactive, "Fast 4G" with a 4x slower CPU | | about 5.9 s | 4.41 s | ≤ 3 s |
-| Interactive, repeat visit | | 0.16 s (0.54 s with the 4x slower CPU) | 0.12 s (0.40 s) | ≤ 1 s |
+| Interactive, "Fast 4G" with a 4x slower CPU | | about 5.9 s | 4.35 s | ≤ 3 s |
+| Interactive, repeat visit | | 0.16 s (0.54 s with the 4x slower CPU) | 0.12 s (0.39 s) | ≤ 1 s |
 
-A browser without WebGPU loads the other module, which keeps the WebGL2 fallback: 3.39 MB to
-download (the module 3.37 MB, 13.40 MB raw), interactive in 6.62 s on "Fast 4G" with the
-slower CPU and in 0.87 s on a repeat visit there. Its start is the slow part: after
+A browser without WebGPU loads the other module, which keeps the WebGL2 fallback: 3.36 MB to
+download (the module 3.22 MB, 12.84 MB raw), interactive in 6.61 s on "Fast 4G" with the
+slower CPU and in 0.92 s on a repeat visit there. Its start is the slow part: after
 the last byte it takes 2.5 s on that CPU (0.9 s from the cache) before the app runs, where
 the WebGPU module takes 0.13 s, because naga translates the shaders to GLSL and the browser
 compiles them, on the main thread, at every start.
@@ -146,6 +146,7 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
 | The page: preloads, the response straight to the compiler, the worker registered late | 3.58 MB | 5.24 s |
 | PNG as the only image decoder (fork patch R49, `image-formats` off) | 3.37 MB | |
 | A WebGPU-only module, picked by the page (fork patch R50, `webgl` off) | 2.91 MB | 4.41 s |
+| The fonts as files the page fetches (`bundled-fonts` off; Inter and JetBrains Mono) | 2.77 MB, and 113 KB of fonts beside it | 4.35 s |
 
 - **Before's times are for the same moment as now's.** The page of that commit took its
   splash away when the module's `init` returned, which is 0.2 s (0.7 s on the slow CPU)
@@ -157,6 +158,18 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
   (`collation`, new; tables sort by `rustryx::i18n::plain_compare`), together 387 KB of
   brotli; no image decoder but PNG (`image-formats`, fork patch R49), 216 KB; and, in the
   module a browser with WebGPU loads, no WebGL2 path (`webgl`, fork patch R50), 468 KB.
+- **Fonts are files, not bytes in the module.** The example builds without
+  `bundled-fonts` (new: `rustryx-theme`'s fallback faces and each theme's own) and brings
+  LAM ASM's typefaces, Inter and JetBrains Mono, one file a weight holding Latin, Greek and
+  Cyrillic (`tools/fetch-fonts.mjs`: 94 and 70 KB, 39 and 31 KB with brotli, a third of the
+  full fonts). Natively they are in the binary. In a browser the page fetches them
+  (`web/app.json`'s `fonts` and `fonts_later`): Inter's three weights of the first screen
+  beside the module, Inter's bold and JetBrains Mono once the app has drawn
+  (`web_start::page_fonts`, `later_fonts`). The first download barely moved (31 KB less):
+  Inter with three scripts is twice the Latin-only Figtree it replaces. What it buys is
+  the right typefaces, Greek and Cyrillic that draw at all (Figtree has neither, and a
+  canvas has no system fonts to fall back to), and fonts a browser caches apart from the
+  app.
 - **Two modules.** `cargo xtask web --app lam-asm --release` builds the example twice
   (`web/app.json`'s `webgpu_module`): with its default features and with none, as
   `lam-asm-example-webgpu`. The page starts downloading the WebGPU one where the browser has
@@ -591,6 +604,15 @@ time:
   they share the link, which is why the worker now registers after the app runs and
   revalidates the module from the browser's cache.
 
+- **GPUI knows a font by its family, weight and style.** Two files that agree on all three
+  are one font to it: a Latin core and an extension of the same face, split as a web page
+  splits a font with `unicode-range`, drew the extension's glyphs from the core's outlines
+  (wrong letters, not boxes) on DirectWrite. One file a weight; a second part would need a
+  family name of its own, as a fallback in the stack.
+- **A script variable can outlive its script.** A `let root = ...` in one REPL script
+  replaced the session's `root` path with a file's text; every later command that used it
+  failed with "name too long". Name scratch values for what they hold.
+
 ## Lessons from the release build (M23 stage 4)
 
 - **Only a release build tests the optimizer.** Every check ran in debug, and the browser
@@ -629,13 +651,12 @@ time:
 - **The performance work for LAM ASM comes first now** (the owner's order, 2026-12-01; the
   numbers and budgets are in "Performance" above, the stages in `docs/PLAN.md`). Done:
   release builds (M23 stage 4); in stage 5, the report of what the browser build holds, the
-  load-time harness, the page's startup path with its HTML shell, and three of the owner's
-  four cuts (no catalogs or collation tables; PNG only, fork patch R49; a WebGPU-only module
-  beside the fallback one, R50). Then, in order: the rest of stage 5 (fonts as separate
-  files, with Inter and JetBrains Mono covering Latin, Greek and Cyrillic: the embedded
-  Figtree and JetBrains Mono are 254 KB of the compressed module, 183 KB of it JetBrains
-  Mono, which the first screen hardly uses; then what the measurements still ask for: the
-  download is 2.93 MB against 2.5 MB),
+  load-time harness, the page's startup path with its HTML shell, and the owner's four
+  choices (no catalogs or collation tables; PNG only, fork patch R49; a WebGPU-only module
+  beside the fallback one, R50; Inter and JetBrains Mono as files the page fetches). Then,
+  in order: the rest of stage 5, which is what the measurements still ask for (the
+  download is 2.90 MB against 2.5 MB; PLAN lists the candidates: regex's Unicode tables,
+  ICU's calendars, usvg's text support, GPUI's per-view generic functions),
   partial redraw and no CPU at idle (M20 stage 2), the live-data layer with keyed Table rows
   and appending charts (M22 stage 4), what a canvas loses on the web (M22 stage 5), phones
   (M23 stage 6), and record and replay of HTTP and WebSocket traffic in headless scripts

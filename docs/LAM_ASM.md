@@ -32,7 +32,7 @@ what is left for later. Keep it current as M25 lands.
 | Recharts line, bar, area, scatter and composed charts, brush, reference lines; the SVG candlestick chart | rustryx-charts (line, bar, area, dot, candlestick, reference line, tooltip, legend); the lab chart's brush and range |
 | The console's live logs; AI Review's text | LogStream; Markdown |
 | Sidebar, top bar, page header | AppShell, SideNav, TopNav, Layout |
-| Lucide icons; Inter and JetBrains Mono | rustryx-icons (Lucide); themes register fonts (Inter would be registered by LAM ASM's theme) |
+| Lucide icons; Inter and JetBrains Mono | rustryx-icons (Lucide); the example draws in Inter and JetBrains Mono, its own files with Latin, Greek and Cyrillic (M23 stage 5, "Performance" below) |
 | Accent and LIVE colour customization | Themes built at run time (`define_theme`); the ColorPicker comes in M25 |
 | Local storage, clipboard, time zones, `Intl` dates and numbers | `rustryx_primitives::storage`, GPUI's clipboard, jiff, rustryx-i18n |
 
@@ -143,10 +143,10 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   (`rustryx`'s `headless` feature); an app that ships without `--snap` leaves it out.
 - **It does not idle at zero yet:** 3 to 4.5 % of one core on a 144 Hz display, from the
   fork's vsync thread, whatever the app shows (M20 stage 2 removes it).
-- **The browser build is over its budget:** 2.93 MB with brotli to start in a browser with
-  WebGPU (3.96 at the start; 3.39 MB in a browser without it), against 2.5 MB. It is
+- **The browser build is over its budget:** 2.90 MB with brotli to start in a browser with
+  WebGPU (3.96 at the start; 3.36 MB in a browser without it), against 2.5 MB. It is
   interactive in 1.1 s on a 50 Mbit/s connection and in 0.12 s on a repeat visit, both
-  within budget, and in 4.4 s on Chrome's "Fast 4G" with a 4x slower CPU, against 3 s: that
+  within budget, and in 4.35 s on Chrome's "Fast 4G" with a 4x slower CPU, against 3 s: that
   link carries about 1 MB a second, so the budget needs a module near 2 MB.
 - **Build as the example does** (`examples/lam-asm/Cargo.toml`): `rustryx` with
   `default-features = false` and the one theme, without `locales` (the 30 translated
@@ -154,6 +154,15 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   `rustryx::i18n::plain_compare`, letters with accents and case set aside, the same in every
   locale), and without `image-formats` (only PNG decodes). Dates and numbers still follow
   the reader's region.
+- **Bring LAM ASM's fonts** as the example does (`examples/lam-asm/src/fonts.rs`): build
+  without `bundled-fonts`, fetch Inter and JetBrains Mono with Latin, Greek and Cyrillic
+  (`node tools/fetch-fonts.mjs --family Inter --weights 400,500,600,700 --out <dir>`; 39
+  and 31 KB a weight with brotli), name them as the fallback families before
+  `rustryx::init`, register them (`include_bytes!` natively), and lead the theme's stacks
+  with them (`fonts::map_stacks`). For the browser list them in `web/app.json`: `fonts` for
+  the weights the first screen draws with, `fonts_later` for the rest; the app registers
+  `web_start::page_fonts().await` before it opens its window and
+  `web_start::later_fonts().await` after.
 - **Two modules for the browser:** give the app a `webgl` feature of its own that turns on
   `gpui_platform/webgl`, make it a default, and set `"webgpu_module": true` in
   `web/app.json`. `cargo xtask web --app <name> --release` then builds the app with its

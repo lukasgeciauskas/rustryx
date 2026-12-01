@@ -38,4 +38,6 @@ web-sys = { version = "0.3", features = ["Window", "MediaQueryList", "Document",
 gpui = { workspace = true, features = ["test-support"] }
 # The tests sort as a browser does, whatever features the test run unifies.
 rustryx-i18n = { workspace = true, features = ["collation"] }
+# And they draw in the bundled fallback faces.
+rustryx-theme = { workspace = true, features = ["bundled-fonts"] }
 rustryx-themes = { workspace = true, features = ["neutral"] }

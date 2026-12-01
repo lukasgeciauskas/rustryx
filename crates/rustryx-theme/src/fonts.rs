@@ -6,6 +6,12 @@
 //! families the text system has and appends a bundled face of the stack's
 //! kind, so text always draws.
 //!
+//! The bundled faces are the `bundled-fonts` feature. An app without it brings
+//! its own: it registers them ([`add_fonts`]) and names the families its stacks
+//! end in ([`set_fallback_families`]) before it draws. Fonts can keep arriving
+//! after that (a browser app fetches the faces its first screen doesn't need
+//! once it has drawn): each [`add_fonts`] lays the windows' text out again.
+//!
 //! On macOS and iOS the generic system families a browser there resolves to
 //! San Francisco (`-apple-system`, `BlinkMacSystemFont`, `system-ui`) become
 //! GPUI's system UI font (`.SystemUIFont`), so a stack that starts with them
@@ -13,12 +19,14 @@
 
 use std::borrow::Cow;
 use std::collections::HashSet;
+use std::sync::RwLock;
 
 use gpui::App;
 
 use crate::types::{FontStack, StyleProp, TokenValue};
 use crate::{Declaration, Theme, Tokens};
 
+#[cfg(feature = "bundled-fonts")]
 macro_rules! font {
     ($path:literal) => {
         include_bytes!(concat!(
@@ -34,7 +42,9 @@ pub const FALLBACK_SANS: &str = "Figtree";
 /// The bundled monospace fallback family.
 pub const FALLBACK_MONO: &str = "JetBrains Mono";
 
-/// The fallback faces, registered by `rustryx_theme::init`.
+/// The fallback faces, registered by `rustryx_theme::init`: none without the
+/// `bundled-fonts` feature.
+#[cfg(feature = "bundled-fonts")]
 pub const FALLBACK_FONTS: &[&[u8]] = &[
     font!("figtree/Figtree-400.ttf"),
     font!("figtree/Figtree-500.ttf"),
@@ -45,6 +55,51 @@ pub const FALLBACK_FONTS: &[&[u8]] = &[
     font!("jetbrains-mono/JetBrainsMono-600.ttf"),
     font!("jetbrains-mono/JetBrainsMono-700.ttf"),
 ];
+
+/// The fallback faces, registered by `rustryx_theme::init`: none without the
+/// `bundled-fonts` feature.
+#[cfg(not(feature = "bundled-fonts"))]
+pub const FALLBACK_FONTS: &[&[u8]] = &[];
+
+/// The families a stack ends in, sans-serif then monospace: the bundled ones
+/// until an app names its own.
+static FALLBACK_FAMILIES: RwLock<(Cow<'static, str>, Cow<'static, str>)> =
+    RwLock::new((Cow::Borrowed(FALLBACK_SANS), Cow::Borrowed(FALLBACK_MONO)));
+
+/// Names the families every font stack ends in: `sans` for text, `mono` for
+/// code. An app that brings its own fonts (no `bundled-fonts`) calls this
+/// before `rustryx::init`, with families it registers; a stack whose own
+/// families are all missing then draws in these.
+pub fn set_fallback_families(
+    sans: impl Into<Cow<'static, str>>,
+    mono: impl Into<Cow<'static, str>>,
+) {
+    *FALLBACK_FAMILIES
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = (sans.into(), mono.into());
+}
+
+/// The families every font stack ends in, sans-serif then monospace
+/// ([`set_fallback_families`]).
+pub fn fallback_families() -> (Cow<'static, str>, Cow<'static, str>) {
+    FALLBACK_FAMILIES
+        .read()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone()
+}
+
+/// Registers font files with the text system and lays every window's text
+/// out again, so text that waited for a face (a weight, a script, the code
+/// font) draws in it. For fonts an app brings itself, at any time.
+pub fn add_fonts(fonts: Vec<Cow<'static, [u8]>>, cx: &mut App) {
+    if fonts.is_empty() {
+        return;
+    }
+    if let Err(error) = cx.text_system().add_fonts(fonts) {
+        eprintln!("rustryx: failed to load fonts: {error:#}");
+    }
+    cx.refresh_windows();
+}
 
 /// The families the text system can draw, lowercased.
 pub fn available_families(cx: &App) -> HashSet<String> {
@@ -74,11 +129,8 @@ pub fn resolve_stack(stack: &FontStack, available: &HashSet<String>) -> FontStac
 
 /// [`resolve_stack`] on Apple's text system (`apple`) or another.
 pub fn resolve_stack_on(stack: &FontStack, available: &HashSet<String>, apple: bool) -> FontStack {
-    let fallback = if stack.is_monospace() {
-        FALLBACK_MONO
-    } else {
-        FALLBACK_SANS
-    };
+    let (sans, mono) = fallback_families();
+    let fallback = if stack.is_monospace() { mono } else { sans };
     let mut families: Vec<Cow<'static, str>> = Vec::new();
     for family in stack.0.iter().map(|f| f.as_ref()) {
         let resolved = if apple && APPLE_SYSTEM_FAMILIES.contains(&family) {
@@ -94,38 +146,52 @@ pub fn resolve_stack_on(stack: &FontStack, available: &HashSet<String>, apple: b
             families.push(Cow::Owned(resolved.to_string()));
         }
     }
-    if !families.iter().any(|f| f.eq_ignore_ascii_case(fallback)) {
-        families.push(Cow::Borrowed(fallback));
+    if !families.iter().any(|f| f.eq_ignore_ascii_case(&fallback)) {
+        families.push(fallback);
     }
     FontStack(Cow::Owned(families))
 }
 
-fn resolve_tokens(tokens: &mut Tokens, available: &HashSet<String>) {
+fn map_tokens(tokens: &mut Tokens, map: &mut dyn FnMut(&FontStack) -> FontStack) {
     for name in Tokens::NAMES {
         if let Some(TokenValue::Families(stack)) = tokens.get(name) {
-            let _ = tokens.set(name, TokenValue::Families(resolve_stack(&stack, available)));
+            let _ = tokens.set(name, TokenValue::Families(map(&stack)));
         }
     }
 }
 
-fn resolve_value(value: &mut TokenValue, available: &HashSet<String>) {
+fn map_value(value: &mut TokenValue, map: &mut dyn FnMut(&FontStack) -> FontStack) {
     if let TokenValue::Families(stack) = value {
-        *stack = resolve_stack(stack, available);
+        *stack = map(stack);
     }
 }
 
-/// Rewrites every font stack in `theme` to one that resolves.
-pub fn prepare_stacks(theme: &mut Theme, available: &HashSet<String>) {
-    resolve_tokens(&mut theme.light, available);
-    resolve_tokens(&mut theme.dark, available);
+/// Rewrites every font stack in `theme` with `map`: its tokens', its component
+/// rules', its adaptations' and its surfaces'. An app that draws a shipped
+/// theme in its own typefaces leads every stack with them:
+///
+/// ```
+/// # use std::borrow::Cow;
+/// # use rustryx_theme::{Theme, fonts, types::FontStack};
+/// # let mut theme = Theme::default();
+/// fonts::map_stacks(&mut theme, |stack| {
+///     let face = if stack.is_monospace() { "JetBrains Mono" } else { "Inter" };
+///     let rest = stack.0.iter().filter(|family| family.as_ref() != face).cloned();
+///     FontStack(Cow::Owned(std::iter::once(Cow::Borrowed(face)).chain(rest).collect()))
+/// });
+/// ```
+pub fn map_stacks(theme: &mut Theme, mut map: impl FnMut(&FontStack) -> FontStack) {
+    let map: &mut dyn FnMut(&FontStack) -> FontStack = &mut map;
+    map_tokens(&mut theme.light, map);
+    map_tokens(&mut theme.dark, map);
     for rule in theme.components.to_mut() {
         for declarations in [rule.light.to_mut(), rule.dark.to_mut()] {
             for declaration in declarations {
                 match declaration {
                     Declaration::Style(StyleProp::FontFamily(stack)) => {
-                        *stack = resolve_stack(stack, available);
+                        *stack = map(stack);
                     }
-                    Declaration::Token(_, value) => resolve_value(value, available),
+                    Declaration::Token(_, value) => map_value(value, map),
                     Declaration::Style(_) => {}
                 }
             }
@@ -138,7 +204,7 @@ pub fn prepare_stacks(theme: &mut Theme, available: &HashSet<String>) {
             .iter_mut()
             .chain(adaptation.dark.to_mut())
         {
-            resolve_value(value, available);
+            map_value(value, map);
         }
     }
     for surface in [&mut theme.on_dark, &mut theme.on_light]
@@ -146,9 +212,14 @@ pub fn prepare_stacks(theme: &mut Theme, available: &HashSet<String>) {
         .flatten()
     {
         for (_, value) in surface.tokens.to_mut() {
-            resolve_value(value, available);
+            map_value(value, map);
         }
     }
+}
+
+/// Rewrites every font stack in `theme` to one that resolves.
+pub fn prepare_stacks(theme: &mut Theme, available: &HashSet<String>) {
+    map_stacks(theme, |stack| resolve_stack(stack, available));
 }
 
 #[cfg(test)]
@@ -205,6 +276,31 @@ mod tests {
             names(&resolve_stack_on(&serif, &available, true)),
             ["Figtree"]
         );
+    }
+
+    #[test]
+    fn an_apps_own_faces_lead_every_stack_of_a_theme() {
+        let mut theme = Theme::default();
+        map_stacks(&mut theme, |stack| {
+            let face = if stack.is_monospace() {
+                "JetBrains Mono"
+            } else {
+                "Inter"
+            };
+            let rest = stack.0.iter().filter(|f| f.as_ref() != face).cloned();
+            FontStack(Cow::Owned(
+                std::iter::once(Cow::Borrowed(face)).chain(rest).collect(),
+            ))
+        });
+        for tokens in [&theme.light, &theme.dark] {
+            assert_eq!(names(&tokens.font.family.body)[0], "Inter");
+            assert_eq!(names(&tokens.font.family.code)[0], "JetBrains Mono");
+        }
+        // With those faces registered, a stack keeps them first and ends in the fallback.
+        let available = HashSet::from(["inter".to_string(), "jetbrains mono".to_string()]);
+        prepare_stacks(&mut theme, &available);
+        assert_eq!(names(&theme.light.font.family.body)[0], "Inter");
+        assert_eq!(names(&theme.light.font.family.code)[0], "JetBrains Mono");
     }
 
     #[test]

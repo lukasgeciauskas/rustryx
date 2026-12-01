@@ -25,6 +25,8 @@ web-sys = { version = "0.3", features = ["Window", "Storage", "Navigator", "Medi
 # navigator.vibrate's pattern array (haptics on the web).
 wasm-bindgen.workspace = true
 js-sys = "0.3"
+# The page's font files, which arrive as promises (`web_start`); GPUI's version.
+wasm-bindgen-futures = "0.4"
 
 [target.'cfg(windows)'.dependencies]
 # The system's accessibility settings (`system`): SystemParametersInfoW's contrast

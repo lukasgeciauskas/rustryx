@@ -8,7 +8,13 @@ rust-version.workspace = true
 publish.workspace = true
 
 [features]
-default = ["themes", "locales", "collation", "image-formats"]
+default = ["themes", "locales", "collation", "image-formats", "bundled-fonts"]
+# The font files in the binary: the fallback faces every font stack ends in (Figtree and
+# JetBrains Mono) and each enabled theme's own. Without it an app brings its fonts
+# (`rustryx::theme::fonts::add_fonts`, `set_fallback_families`): a browser build fetches them
+# beside its module (`rustryx::primitives::web_start::page_fonts`), where they are cached
+# apart from the app and only the first screen's faces are waited for.
+bundled-fonts = ["rustryx-theme/bundled-fonts", "rustryx-themes?/fonts"]
 # Every raster format GPUI decodes beyond PNG (JPEG, GIF, WebP, BMP, TIFF and the rest), and
 # raster images inside SVGs: fork patch R49. Without it `img` and the clipboard decode PNG
 # only, and a browser build is about 0.2 MB smaller compressed.

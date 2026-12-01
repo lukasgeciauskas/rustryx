@@ -27,6 +27,17 @@
       // the other. The preload's attributes match the script's fetch below, so each module
       // is one download.
       (() => {
+        // The app's fonts are files of their own (web/app.json): the faces its first screen
+        // draws with start downloading here, beside the module, and the app registers them
+        // before it opens its window; the rest are fetched when it asks, once it has drawn
+        // (rustryx_primitives::web_start). A file that fails is left out.
+        const first = {{FONTS}};
+        const later = {{FONTS_LATER}};
+        const bytes = (url) => fetch(url).then((response) => (response.ok ? response.arrayBuffer() : null)).catch(() => null);
+        window.__rustryxFonts = Promise.all(first.map(bytes));
+        window.__rustryxFontsLater = () => Promise.all(later.map(bytes));
+        window.__rustryxFontFiles = first.concat(later);
+
         const fallback = '{{MODULE}}';
         const webgpu = '{{MODULE_WEBGPU}}';
         const preload = (name) => {
@@ -170,8 +181,8 @@
       }
 
       // The service worker, once the app runs, so its install competes with nothing. It
-      // keeps the page's small files; the module this browser loaded and its script are
-      // added here, since only the page knows which of the two it was. By now both are in
+      // keeps the page's small files; the module this browser loaded, its script and the
+      // fonts are added here, since only the page knows which of the two modules it was. By now both are in
       // the browser's own cache, so on a host that lets them be revalidated (an ETag or
       // Last-Modified, as static hosts send) installing the app downloads nothing twice.
       // The app then starts offline, takes a new version on the next load, and shows Web
@@ -181,7 +192,8 @@
           console.warn('The service worker did not register:', error);
         });
         if ('caches' in window && !navigator.serviceWorker.controller) {
-          caches.open(CACHE).then((cache) => cache.addAll([MODULE, './' + NAME + '.js'])).catch(() => {});
+          const files = [MODULE, './' + NAME + '.js'].concat(window.__rustryxFontFiles);
+          caches.open(CACHE).then((cache) => cache.addAll(files)).catch(() => {});
         }
       }
     </script>

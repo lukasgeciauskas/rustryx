@@ -8,8 +8,14 @@ rust-version.workspace = true
 publish.workspace = true
 
 [features]
+default = ["bundled-fonts"]
 # Load themes from their typed JSON at run time (live theme reload).
 json = ["dep:serde_json"]
+# The fallback faces every font stack ends in (Figtree and JetBrains Mono, four weights
+# each: 590 KB of a binary). Without them an app registers its own fonts before it draws
+# and names its fallback families (`fonts::set_fallback_families`): a browser build then
+# fetches its fonts beside the module, and none are bytes in it.
+bundled-fonts = []
 
 [dependencies]
 anyhow.workspace = true

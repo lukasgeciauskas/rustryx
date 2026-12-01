@@ -10,36 +10,60 @@ use rustryx_lam_asm_example::{LamAsm, assets, init};
 fn run() {
     application().with_assets(assets()).run(|cx: &mut App| {
         init(cx);
-        // LAM_ASM_HEADLESS=1, for measurements and captures (tools/measure-native.ps1): the
-        // window never takes focus, on Windows it opens off every display and out of the
-        // taskbar (GPUI's `offscreen`), and the app adds no tray icon and registers nothing,
-        // so nothing appears on screen.
-        let headless = offscreen();
-        // Natively, before the window opens: the app's identity, the tray and the alerts
-        // (closing the window hides the app in the tray).
+        // Natively the fonts are in the binary and the window opens at once.
         #[cfg(not(target_family = "wasm"))]
-        if !headless {
-            rustryx_lam_asm_example::desktop::start(cx);
-        }
-        let bounds = Bounds::centered(None, size(px(1400.), px(900.)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                focus: !headless,
-                offscreen: headless,
-                ..Default::default()
-            },
-            |window, cx| {
-                // In a browser: the page takes its shell away when this frame is drawn.
-                rustryx::primitives::web_start::announce_first_frame(window);
-                LamAsm::view(cx)
-            },
-        )
-        .expect("failed to open the window");
-        if !headless {
-            cx.activate(true);
-        }
+        open(cx);
+        // In a browser the page fetched the first screen's fonts beside the module: the
+        // window opens when they are registered (they are a thirtieth of the module, so
+        // they are there first), and the rest are fetched once it has.
+        #[cfg(target_family = "wasm")]
+        cx.spawn(async move |cx| {
+            use rustryx::primitives::web_start;
+            use rustryx_lam_asm_example::fonts;
+
+            let first = web_start::page_fonts().await;
+            cx.update(|cx| {
+                fonts::add(first, cx);
+                open(cx);
+            });
+            let rest = web_start::later_fonts().await;
+            cx.update(|cx| fonts::add(rest, cx));
+        })
+        .detach();
     });
+}
+
+/// Opens the app's window.
+fn open(cx: &mut App) {
+    // LAM_ASM_HEADLESS=1, for measurements and captures (tools/measure-native.ps1): the
+    // window never takes focus, on Windows it opens off every display and out of the
+    // taskbar (GPUI's `offscreen`), and the app adds no tray icon and registers nothing,
+    // so nothing appears on screen.
+    let headless = offscreen();
+    // Natively, before the window opens: the app's identity, the tray and the alerts
+    // (closing the window hides the app in the tray).
+    #[cfg(not(target_family = "wasm"))]
+    if !headless {
+        rustryx_lam_asm_example::desktop::start(cx);
+    }
+    let bounds = Bounds::centered(None, size(px(1400.), px(900.)), cx);
+    cx.open_window(
+        WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            focus: !headless,
+            offscreen: headless,
+            ..Default::default()
+        },
+        |window, cx| {
+            // In a browser: the page takes its shell away when this frame is drawn.
+            rustryx::primitives::web_start::announce_first_frame(window);
+            LamAsm::view(cx)
+        },
+    )
+    .expect("failed to open the window");
+    if !headless {
+        cx.activate(true);
+    }
 }
 
 /// Whether `LAM_ASM_HEADLESS` asks for a window nobody sees (never in a browser).

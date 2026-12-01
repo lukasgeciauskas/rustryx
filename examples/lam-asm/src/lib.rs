@@ -26,6 +26,7 @@ pub mod data;
 /// The tray and the alerts, natively (`rustryx docs desktop`).
 #[cfg(not(target_family = "wasm"))]
 pub mod desktop;
+pub mod fonts;
 pub mod icons;
 
 mod console;
@@ -322,14 +323,19 @@ pub fn href(path: &str) -> SharedString {
     format!("#{}", Route::parse(path).href()).into()
 }
 
-/// Sets up the app: Rustryx, the neutral theme in dark mode (LAM ASM is dark), the router
-/// (hash routes, so any static host serves the web build) and the link handler that sends
-/// app hrefs through it. Call once, before opening the window.
+/// Sets up the app: Rustryx, LAM ASM's typefaces ([`fonts`]), the neutral theme in them and
+/// in dark mode (LAM ASM is dark), the router (hash routes, so any static host serves the
+/// web build) and the link handler that sends app hrefs through it. Call once, before
+/// opening the window; in a browser, register the page's fonts ([`fonts::add`]) before
+/// the window too.
 pub fn init(cx: &mut App) {
+    fonts::declare();
     rustryx::init(cx);
-    let theme = rustryx::themes::neutral::theme();
-    rustryx::theme::register_fonts(&theme, cx);
-    rustryx::theme::set_theme(theme, cx);
+    fonts::register(cx);
+    rustryx::theme::set_theme(
+        fonts::in_lam_asm_faces(rustryx::themes::neutral::theme()),
+        cx,
+    );
     rustryx::theme::set_mode(ThemeMode::Dark, cx);
     route::init_router(RouteStyle::Hash, Route::default(), cx);
     rustryx::primitives::set_link_handler(route::link_handler(), cx);

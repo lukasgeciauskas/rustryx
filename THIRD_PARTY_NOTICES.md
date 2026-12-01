@@ -60,6 +60,12 @@ family is licensed under the SIL Open Font License 1.1; its license text
 The files are redistributed unmodified, as the OFL permits; the Reserved Font
 Names restrict only modified versions.
 
+The LAM ASM example (`examples/lam-asm/fonts/`) has its own Inter and JetBrains Mono:
+static TTF files as Google Fonts serves them for the Latin, Greek and Cyrillic characters
+`tools/fetch-fonts.mjs` asks for, so subsets of the originals. Both families are under the
+SIL Open Font License 1.1 (`OFL.txt` beside the files) and reserve no font name, so the
+subsets keep the names.
+
 ## V8
 
 `crates/rustryx-lab/src/three_d/sort.rs` follows V8's TimSort
