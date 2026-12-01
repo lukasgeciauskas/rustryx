@@ -1756,6 +1756,21 @@ The remaining primitives:
     app installs a client, and which one Rustryx brings is the owner's choice), Table's
     keyed rows and its windowing over thousands of rows, and the charts' appending and
     downsampling.
+  - Stage 4, the charts: done (2026-12-01). `rustryx::charts::downsample` thins a long
+    series by Largest-Triangle-Three-Buckets (`lttb`), which keeps the peaks and troughs an
+    average loses; gaps stay gaps, several series keep the rows any of them needs, rows
+    are shared and not copied. `Chart::max_points(n)` does it inside the chart, once for
+    each change of the data, and keeps the result so the layout made from it is kept too.
+    `SeriesBuffer` is a series that grows (`push`, `replace_last` for a bucket still
+    filling, a capacity that drops the oldest) and hands the chart the same `Rc` until it
+    changes. Measured: fifty thousand rows cost 3.9 ms to lay out every time the chart is
+    drawn; thinned to nine hundred, 1.7 ms once and 65 µs after. The gallery's Charts page
+    ends with twenty thousand points drawn that way.
+  - Stage 4, decided by the owner (2026-12-01): the native transport is Zed's stack, the
+    fork's `reqwest_client` (reqwest on rustls) for HTTP and async-tungstenite for
+    WebSocket, behind an optional feature; a browser uses its own fetch and WebSocket. And
+    the order: the rest of this stage (the transport, then the Table's pinned header and
+    keyed rows) comes before more cuts to the native tick (M20 stage 2).
   - Stage 5, what a canvas loses on the web (item 5), which traders need: selecting and
     copying text (table cells, numbers and labels, with Ctrl/Cmd+C and a right-click Copy);
     browser zoom (Ctrl +/-, Ctrl+wheel) and pinch zoom honoured; find in the app where

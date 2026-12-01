@@ -157,6 +157,11 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   (`Poll::watch_loading`), and `live::share_rows` keeps the `Rc` of every row an answer did
   not change, which is what `replaceEqualDeep` did for React's memos. The transport is the
   app's for now: `cx.http_client()` for fetches, its own WebSocket.
+- **Equity curves and other long or growing series:** `rustryx::charts::SeriesBuffer` for a
+  series that gets a point a tick, and `Chart::max_points` to draw a long one in what its
+  plot can show (`rustryx docs live`, "Charts that grow, and long ones"). LAM ASM's
+  `equity(account, from, to, points)` endpoint already thins on the server; the chart's
+  own thinning is for what arrives whole or grows in place.
 - **What an update costs today:** forty accounts changing every second take 9.7 ms of CPU
   a tick natively (the budget is 2 ms) and 2.0 % of a browser's main thread (the budget is
   3 %, which is also what the React dashboard takes for one poll every 2 s). Three things

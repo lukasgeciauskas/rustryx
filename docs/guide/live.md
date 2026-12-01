@@ -115,6 +115,28 @@ shaping it, is most of what a changed number costs. The numbers for the LAM ASM 
 `--features profiler` and `LAM_ASM_FRAMES=frames.log` to see what each frame took, by phase
 (`rustryx::primitives::frame_times`).
 
+## Charts that grow, and long ones
+
+```rust
+use rustryx::charts::{Chart, SeriesBuffer, LineOptions, datum, line};
+
+// In the view: a series that grows a point at a time.
+let mut equity = SeriesBuffer::with_capacity(50_000);   // or SeriesBuffer::new()
+equity.push(datum! { "t" => time_ms, "equity" => value });  // a tick, a WebSocket frame
+equity.replace_last(datum! { "t" => time_ms, "equity" => value });  // a bucket still filling
+
+// In render: the same Rc until the series changes, so an unchanged chart keeps its layout.
+Chart::new("equity", equity.rows(), "t")
+    .series([line("equity", LineOptions::new())])
+    .max_points(1200)   // about what the plot's width can show
+```
+
+`max_points` thins the rows by Largest-Triangle-Three-Buckets inside the chart, once for
+each change of the data: peaks and troughs survive, gaps stay gaps, and fifty thousand rows
+cost what a thousand do to lay out and paint. `rustryx::charts::downsample` is the same
+thing as a function, for data thinned before it reaches a chart (a server can do it too).
+It is for lines and areas over a numeric or time axis; leave bars and categories whole.
+
 ## Not here yet
 
 The transport: fetches go through GPUI's `cx.http_client()` (the browser's `fetch` on the

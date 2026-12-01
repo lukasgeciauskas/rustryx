@@ -182,6 +182,10 @@ the page as first ported: the whole window one view, every row built.
   with nothing changed is a mouse move posted to the off-screen window four times a second.
   In the browser: `node tools/web-load.mjs --serve target/web/lam-asm --gpu --no-repeat
   --runs 1 --idle 20 --path '?live=40#/mt-stats'`.
+- **Long charts** (M22 stage 4): a line of fifty thousand rows costs 3.9 ms of layout each
+  time its chart is drawn. `Chart::max_points(900)` thins it once, in 1.7 ms, and the
+  layout is then 65 µs (`cargo test -p rustryx-charts --release --lib -- --ignored
+  thinning_cost --nocapture`).
 - **Next for the native budget, largest first:** text sized by its box in the fork's text
   element (about 3 ms of a tick here); the shell as views GPUI keeps between frames (about
   1.5 ms); what a row costs to build and lay out (about 45 µs and 180 µs today); and rows
@@ -817,6 +821,12 @@ time:
   (M23 stage 6), and record and replay of HTTP and WebSocket traffic in headless scripts
   (M23 stage 7). Ask the owner before dropping a font, a locale or a feature from a default
   build.
+- **Decided by the owner for the live-data layer (2026-12-01; PLAN, M22 stage 4):** the
+  native transport is Zed's stack (the fork's `reqwest_client` for HTTP, async-tungstenite
+  for WebSocket, behind an optional feature; the browser's own fetch and WebSocket on the
+  web); and item 4 is finished (the transport, then the Table's pinned header and keyed
+  rows) before the native tick is cut further. The cache, the charts' thinning and growing
+  series, and the fleet's windowed rows are in.
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

@@ -305,6 +305,27 @@ pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
         .axes(axes())
         .height(220.);
 
+    // A long series: built once and kept, and thinned by the chart to what its plot shows
+    // (`max_points`), so twenty thousand rows cost a thousand to lay out and paint.
+    let ticks = window.use_keyed_state("chart-long-rows", cx, |_, _| {
+        let mut random = seeded_random(7);
+        let mut equity = 10_000.;
+        let rows: Rc<[Datum]> = (0..20_000)
+            .map(|tick| {
+                equity += (random() - 0.48) * 12.;
+                datum! { "tick" => tick, "equity" => (equity * 100.).round() / 100. }
+            })
+            .collect();
+        rows
+    });
+    let long = Chart::new("chart-long", ticks.read(cx).clone(), "tick")
+        .series([line("equity", LineOptions::new().label("Equity"))])
+        .max_points(1200)
+        .grid(ChartGrid::new())
+        .axes(axes())
+        .tooltip(true)
+        .height(260.);
+
     Stack::vertical()
         .gap(SpacingStep::S8)
         .child(example("Monthly revenue", showcase))
@@ -320,5 +341,6 @@ pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
         .child(example("WebGL scatter with hover", scatter_gl_hover))
         .child(example("WebGL heatmap", heat))
         .child(example("WebGL stream", stream))
+        .child(example("Twenty thousand points, thinned to the plot", long))
         .into_any_element()
 }

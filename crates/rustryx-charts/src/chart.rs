@@ -62,6 +62,7 @@ pub struct Chart {
     y_baseline: Option<YBaseline>,
     y_domain: Option<[f64; 2]>,
     x_domain: Option<[f64; 2]>,
+    max_points: Option<usize>,
     grid: Vec<AnyElement>,
     axes: Vec<AnyElement>,
     legend: Option<ChartLegend>,
@@ -94,6 +95,7 @@ impl Chart {
             y_baseline: None,
             y_domain: None,
             x_domain: None,
+            max_points: None,
             grid: Vec::new(),
             axes: Vec::new(),
             legend: None,
@@ -113,6 +115,18 @@ impl Chart {
     /// a group should hold the same rows, as recharts syncs on the index).
     pub fn sync_id(mut self, id: impl Into<SharedString>) -> Self {
         self.sync_id = Some(id.into());
+        self
+    }
+
+    /// Draws at most about this many rows for each series, however many the data holds
+    /// (not upstream, whose chart draws every row): a long series is thinned by
+    /// [`crate::downsample`], which keeps its peaks and troughs, once for each change of
+    /// the data. Give it what the plot can show, a point or two for each pixel of its
+    /// width; the tooltip and the hidden data table then read the rows that are drawn.
+    /// For lines and areas over a numeric or time x axis: bars and categories should
+    /// stay as they are.
+    pub fn max_points(mut self, max_points: usize) -> Self {
+        self.max_points = Some(max_points);
         self
     }
 
@@ -235,6 +249,52 @@ impl Styled for Chart {
 #[derive(Default)]
 struct ChartState {
     layout: Option<(LayoutKey, Rc<LayoutResult>)>,
+    /// The rows [`Chart::max_points`] left, and what they were thinned from.
+    drawn: Option<(DrawnKey, Rc<[Datum]>)>,
+}
+
+/// What the thinned rows depend on: the data by identity, the keys read and the limit.
+#[derive(Clone, PartialEq)]
+struct DrawnKey {
+    data: usize,
+    len: usize,
+    x_key: SharedString,
+    keys: Vec<SharedString>,
+    max_points: usize,
+}
+
+impl ChartState {
+    /// `data` thinned to about `max_points` rows for the series' keys: computed when the
+    /// data, the keys or the limit change, and the same `Rc` otherwise, so the layout
+    /// made from it is kept too.
+    fn drawn(
+        &mut self,
+        data: &Rc<[Datum]>,
+        x_key: &SharedString,
+        series: &[SeriesDef],
+        max_points: usize,
+    ) -> Rc<[Datum]> {
+        let mut keys: Vec<SharedString> = Vec::new();
+        for key in series.iter().flat_map(|s| s.data_keys()) {
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+        let key = DrawnKey {
+            data: Rc::as_ptr(data) as *const () as usize,
+            len: data.len(),
+            x_key: x_key.clone(),
+            keys,
+            max_points,
+        };
+        if let Some((_, drawn)) = self.drawn.as_ref().filter(|(k, _)| *k == key) {
+            return drawn.clone();
+        }
+        let y_keys: Vec<&str> = key.keys.iter().map(|k| k.as_ref()).collect();
+        let drawn = crate::downsample(data, x_key, &y_keys, max_points);
+        self.drawn = Some((key, drawn.clone()));
+        drawn
+    }
 }
 
 /// What a layout depends on: the data and series by identity, and the plot's size and
@@ -337,16 +397,22 @@ impl RenderOnce for Chart {
         let state = window.use_keyed_state(self.id.clone(), cx, |_, _| ChartState::default());
         let margin = self.margin.over(ChartMargin::default());
         let safe_height = non_negative(self.height);
+        let data = match self.max_points {
+            Some(max_points) => state.update(cx, |state, _| {
+                state.drawn(&self.data, &self.x_key, &self.series, max_points)
+            }),
+            None => self.data.clone(),
+        };
 
         let colors = crate::colors::use_chart_colors(window, cx);
         let palette_colors = palette_colors(&self.series, |n| colors.categorical(n));
         let accessible_label =
             accessible_label(self.title.as_ref(), &self.series, &self.x_key, &i18n);
         let table_keys = table_keys(&self.series);
-        let show_data_table = shows_data_table(self.data.len(), table_keys.len());
+        let show_data_table = shows_data_table(data.len(), table_keys.len());
         let data_table = show_data_table.then(|| {
             data_table(
-                &self.data,
+                &data,
                 &self.x_key,
                 &table_keys,
                 i18n.format(
@@ -384,7 +450,7 @@ impl RenderOnce for Chart {
         let plot_id: ElementId = (self.id.clone(), "plot").into();
         let input = PlotInput {
             id: self.id.clone(),
-            data: self.data.clone(),
+            data,
             x_key: self.x_key.clone(),
             series: self.series,
             palette_colors,
@@ -850,4 +916,86 @@ fn build_plot(
             )
         });
     rustryx_primitives::provide(chart, plot).into_any_element()
+}
+
+#[cfg(test)]
+mod drawn_tests {
+    use super::*;
+    use crate::{LineOptions, datum, line};
+
+    fn series_of(len: usize) -> Rc<[Datum]> {
+        (0..len)
+            .map(|i| datum! { "t" => i as f64, "v" => (i as f64 / 50.).sin() * 100. })
+            .collect()
+    }
+
+    #[test]
+    fn a_chart_thins_its_rows_once_for_each_change_of_them() {
+        let data = series_of(10_000);
+        let series = vec![line("v", LineOptions::new())];
+        let x_key = SharedString::from("t");
+        let mut state = ChartState::default();
+
+        let first = state.drawn(&data, &x_key, &series, 500);
+        assert!((490..=510).contains(&first.len()), "{}", first.len());
+        // The same data again: the same rows, so the layout made from them is kept.
+        let again = state.drawn(&data, &x_key, &series, 500);
+        assert!(Rc::ptr_eq(&first, &again));
+
+        // A point appended, or another limit: thinned again.
+        let grown: Rc<[Datum]> = data
+            .iter()
+            .cloned()
+            .chain([datum! { "t" => 10_000., "v" => 0. }])
+            .collect();
+        let next = state.drawn(&grown, &x_key, &series, 500);
+        assert!(!Rc::ptr_eq(&first, &next));
+        assert_eq!(next[next.len() - 1].finite("t"), Some(10_000.));
+        let finer = state.drawn(&grown, &x_key, &series, 1000);
+        assert!(finer.len() > next.len());
+
+        // Data already short enough is drawn as it is.
+        let short = series_of(300);
+        assert!(Rc::ptr_eq(
+            &short,
+            &state.drawn(&short, &x_key, &series, 500)
+        ));
+    }
+
+    /// Not a check: prints what laying out a long line costs with and without thinning.
+    /// `cargo test -p rustryx-charts --release --lib -- --ignored thinning_cost --nocapture`
+    #[test]
+    #[ignore = "prints timings; run by hand"]
+    fn thinning_cost() {
+        use crate::layout::{LayoutInput, compute_layout};
+        use web_time::Instant;
+
+        let series = vec![line("v", LineOptions::new())];
+        let x_key = SharedString::from("t");
+        for len in [5_000usize, 50_000] {
+            let data = series_of(len);
+            let layout = |data: &Rc<[Datum]>| {
+                let start = Instant::now();
+                let result = compute_layout(LayoutInput {
+                    data,
+                    x_key: &x_key,
+                    series: &series,
+                    width: 900.,
+                    height: 300.,
+                    y_baseline: None,
+                    y_domain: None,
+                    x_domain: None,
+                });
+                (start.elapsed(), result.resolved[0].1.len())
+            };
+            let (whole, points) = layout(&data);
+            let start = Instant::now();
+            let thinned = crate::downsample(&data, "t", &["v"], 900);
+            let thinning = start.elapsed();
+            let (short, kept) = layout(&thinned);
+            eprintln!(
+                "{len} rows: layout {whole:?} for {points} points; thinned to {kept} in {thinning:?}, layout {short:?}"
+            );
+        }
+    }
 }
