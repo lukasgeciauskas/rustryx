@@ -6,7 +6,10 @@
 const VERSION = '{{VERSION}}';
 const PREFIX = '{{CACHE_PREFIX}}-';
 const CACHE = PREFIX + VERSION;
-// The app shell: what the app needs to start.
+// The app shell: what the app needs to start. The page registers this worker once the app
+// runs, so the module is already in the browser's own cache and is revalidated here, not
+// downloaded again; anything else the app asks for joins the cache the first time it is
+// served (the fetch handler below).
 const SHELL = [
   './',
   './index.html',
@@ -49,8 +52,17 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fetch(request).catch(() => caches.match('./index.html')));
     return;
   }
-  // The app's files: this version's from the cache, anything else from the network.
-  event.respondWith(caches.match(request).then((hit) => hit || fetch(request)));
+  // The app's files: this version's from the cache; anything else from the network, kept
+  // for the next time (fonts and other files an app loads after it starts).
+  event.respondWith(
+    caches.open(CACHE).then(async (cache) => {
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      const response = await fetch(request);
+      if (response.ok && response.type === 'basic') cache.put(request, response.clone()).catch(() => {});
+      return response;
+    }),
+  );
 });
 
 // A push from the app's server: JSON with a title, a body, a tag (a newer push with the same

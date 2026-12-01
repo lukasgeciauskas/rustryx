@@ -12,6 +12,7 @@
 #![deny(missing_docs)]
 
 mod catalog;
+mod collate;
 pub mod date;
 pub mod datetime;
 mod first_strong;
@@ -28,6 +29,7 @@ use std::rc::Rc;
 use gpui::{App, Global, IntoElement, SharedString};
 use rustryx_primitives::{Provider, provide, use_context};
 
+pub use collate::plain_compare;
 pub use datetime::{InstantFormat, TimeZoneChoice};
 pub use first_strong::first_strong_direction;
 pub use locale::{Direction, DurationUnit, LocaleInfo, locale_chain, locale_direction};
@@ -106,8 +108,8 @@ struct Inner {
     messages: HashMap<SharedString, HashMap<SharedString, SharedString>>,
     overrides: HashMap<SharedString, HashMap<SharedString, SharedString>>,
     info: Rc<LocaleInfo>,
-    /// The locale's numeric collator, made on first use.
-    collator: Rc<OnceCell<Option<icu_collator::CollatorBorrowed<'static>>>>,
+    /// The locale's collators, each made on first use.
+    collators: Rc<collate::Collators>,
 }
 
 /// A locale with its direction, calendar and messages: upstream's
@@ -127,7 +129,7 @@ impl I18n {
             messages: HashMap::new(),
             overrides: HashMap::new(),
             info: Rc::new(LocaleInfo::new(&locale)),
-            collator: Rc::default(),
+            collators: Rc::default(),
             locale,
         }))
     }
@@ -296,19 +298,16 @@ impl I18n {
 
     /// Two strings in the order the locale sorts them, runs of digits by their
     /// value ("a2" before "a10"): upstream `useCollator({numeric: true})`,
-    /// which a table's sort uses.
+    /// which a table's sort uses. Without the `collation` feature the order is
+    /// [`plain_compare`]'s, the same for every locale.
     pub fn compare(&self, a: &str, b: &str) -> std::cmp::Ordering {
-        let collator = self.0.collator.get_or_init(|| {
-            let locale = locale::parse_locale(&self.0.locale);
-            let mut prefs = icu_collator::CollatorPreferences::from(&locale);
-            prefs.numeric_ordering =
-                Some(icu_collator::preferences::CollationNumericOrdering::True);
-            icu_collator::Collator::try_new(prefs, Default::default()).ok()
-        });
-        match collator {
-            Some(c) => c.compare(a, b),
-            None => a.cmp(b),
-        }
+        self.0.collators.compare(&self.0.locale, a, b, true)
+    }
+
+    /// Two strings in the order the locale sorts them, digits one by one ("10 run"
+    /// before "9 run"): upstream's `a.localeCompare(b)` with no options.
+    pub fn compare_plain(&self, a: &str, b: &str) -> std::cmp::Ordering {
+        self.0.collators.compare(&self.0.locale, a, b, false)
     }
 
     /// Items joined as a narrow "and" list in the locale: "a, b, and c".

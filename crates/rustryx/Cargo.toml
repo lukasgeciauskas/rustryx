@@ -8,9 +8,13 @@ rust-version.workspace = true
 publish.workspace = true
 
 [features]
-default = ["themes", "locales"]
+default = ["themes", "locales", "collation"]
 # The 30 translated catalogs Astryx ships (English is always included).
 locales = ["rustryx-i18n/locales"]
+# Each locale's own sort order, from ICU's collation tables (about 1 MB of a binary's data).
+# Without it tables and lists sort by letters with accents and case set aside, the same in
+# every locale (`rustryx::i18n::plain_compare`): enough for an app in one language.
+collation = ["rustryx-i18n/collation"]
 # Every published theme. Turn off default features and pick `theme-*`
 # features to ship only the themes (and fonts) an app uses.
 themes = ["theme-butter", "theme-chocolate", "theme-gothic", "theme-matcha", "theme-neutral", "theme-stone", "theme-y2k"]

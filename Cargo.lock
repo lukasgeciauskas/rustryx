@@ -5667,7 +5667,6 @@ version = "0.1.0"
 dependencies = [
  "fancy-regex",
  "gpui",
- "icu_collator",
  "icu_datetime",
  "icu_decimal",
  "icu_experimental",

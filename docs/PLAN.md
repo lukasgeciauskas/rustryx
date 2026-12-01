@@ -1778,6 +1778,23 @@ The remaining primitives:
     Its first step: a load-time harness (first paint, interactive, throttled network and
     CPU, a server that sends brotli), since only the size is measured so far. The page today
     downloads the whole module before compiling it and has no preload hints.
+  - Stage 5, the page and the first cuts (2026-12-01). `tools/web-load.mjs` measures a
+    load in headless Chrome (a static host's brotli and caching, cold profiles, Chrome's
+    "Fast 4G" and CPU throttle, the repeat visit from the service worker): first paint,
+    bytes, and interactive, which is the app's own first frame
+    (`rustryx_primitives::web_start::announce_first_frame`, an event the page marks). The
+    template's page (`tools/web-template`) preloads the module and its script, hands the
+    response straight to `instantiateStreaming`, registers the service worker after the app
+    runs, and shows a shell until the first frame: the app's `web/shell.html` (LAM ASM's
+    frame as HTML and CSS) or the template's. `rustryx-i18n` has a `collation` feature
+    (default on; `rustryx`'s `collation`): without it text sorts by
+    `plain_compare` (letters with accents and case set aside, digits by value when asked;
+    it agrees with ICU's English order in the tests), and ICU's megabyte of tables is not
+    linked. The example builds as LAM ASM will: one theme, no `locales`, no `collation`.
+    Measured: the download 3.96 to 3.60 MB; "Fast 4G" with a 4x slower CPU about 5.9 to
+    5.24 s; a 50 Mbit/s connection 1.31 s; a repeat visit 0.15 s (HANDOFF has the table).
+    Learned: compiling is not the cost (V8 compiles a function when it is first called), so
+    on a slow link the bytes are nearly everything, and 3 s there needs a module near 2 MB.
   - Stage 5, decided by the owner (2026-12-01) for LAM ASM's web build, which
     `examples/lam-asm` mirrors. Rustryx's own defaults stay complete; each of these is
     something an app turns off or picks. (1) English text with regional formats: the 30

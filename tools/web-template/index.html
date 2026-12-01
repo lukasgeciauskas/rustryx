@@ -4,13 +4,20 @@
     <!-- The host page of an app built with Rustryx, from tools/web-template (cargo xtask web
          --app <name> fills the {{...}} fields from the app's web/app.json): the web app
          manifest and icons, so browsers offer to install it, the service worker (sw.js) for
-         an offline start and Web Push, and a splash that shows the download's progress. -->
+         an offline start and Web Push, and a shell that paints at once and shows the
+         download's progress until the app has drawn its first frame. The shell is the
+         app's own web/shell.html (its frame as plain HTML and CSS), or the template's
+         shell.html (an icon, the name and a bar). -->
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=0, viewport-fit=cover" />
     <title>{{NAME}}</title>
     <meta name="description" content="{{DESCRIPTION}}" />
     <meta name="theme-color" content="{{THEME_COLOR}}" />
     <meta name="color-scheme" content="{{COLOR_SCHEME}}" />
+    <!-- Both downloads start while the page is still being read, before any script runs. The
+         module's attributes match the script's fetch below, so it is one download. -->
+    <link rel="preload" href="./{{MODULE}}_bg.wasm" as="fetch" type="application/wasm" crossorigin />
+    <link rel="modulepreload" href="./{{MODULE}}.js" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png" />
@@ -20,67 +27,97 @@
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: {{BACKGROUND_COLOR}}; }
       #splash {
-        position: fixed; inset: 0; display: flex; flex-direction: column; gap: 12px;
-        align-items: center; justify-content: center; color: {{SPLASH_TEXT}};
-        font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; padding: 24px;
+        position: fixed; inset: 0; color: {{SPLASH_TEXT}}; background: {{BACKGROUND_COLOR}};
+        font: 14px/20px system-ui, -apple-system, "Segoe UI", sans-serif;
       }
-      #splash img { width: 64px; height: 64px; }
-      #splash h1 { margin: 0; font-size: 20px; font-weight: 600; }
-      #bar { width: 220px; height: 4px; border-radius: 2px; background: rgba(127, 127, 127, 0.3); overflow: hidden; }
+      #bar { height: 4px; border-radius: 2px; background: rgba(127, 127, 127, 0.3); overflow: hidden; }
       #fill { width: 0; height: 100%; background: {{THEME_ACCENT}}; transition: width 0.2s; }
       #status { margin: 0; opacity: 0.7; }
       @media (prefers-reduced-motion: reduce) { #fill { transition: none; } }
     </style>
   </head>
   <body>
+    <!-- The shell: it holds #fill (the bar's width follows the download) and #status (its
+         text), and goes when the app has drawn. -->
     <div id="splash" role="status" aria-live="polite">
-      <img src="./icons/icon.svg" alt="" />
-      <h1>{{NAME}}</h1>
-      <div id="bar"><div id="fill"></div></div>
-      <p id="status">Loading…</p>
+{{SHELL}}
     </div>
     <script type="module">
       import init from './{{MODULE}}.js';
 
-      // The service worker: the app starts offline from its cache, takes a new version on the
-      // next load, and shows Web Push messages (rustryx_primitives::web_push subscribes).
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js', {scope: './'}).catch((error) => {
-          console.warn('The service worker did not register:', error);
-        });
-      }
-
+      const MODULE = './{{MODULE}}_bg.wasm';
       // The module's size, written in when the page was assembled.
       const EXPECTED = {{WASM_BYTES}};
       const fill = document.getElementById('fill');
       const status = document.getElementById('status');
-      // Streams the module so the bar shows real progress (a cached one arrives at once).
-      async function fetchWithProgress(url) {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(response.status + ' ' + response.statusText);
-        if (!response.body) return response;
-        const reader = response.body.getReader();
-        const chunks = [];
+
+      // The bar follows the download on a copy of the response, which only counts bytes.
+      // The response itself goes to the compiler untouched: a script in its path slows it
+      // (a repeat visit from the cache took 0.6 s longer through a TransformStream).
+      async function follow(copy) {
+        const reader = copy.body.getReader();
         let received = 0;
+        let pending = 0;
+        const show = () => {
+          pending = 0;
+          if (fill) fill.style.width = Math.min(100, Math.round((received / EXPECTED) * 100)) + '%';
+          if (status && !started) status.textContent = 'Loading… ' + (received / 1048576).toFixed(1) + ' MB';
+        };
         for (;;) {
           const {done, value} = await reader.read();
           if (done) break;
-          chunks.push(value);
-          received += value.length;
-          // A compressed response is smaller than the module: show the share, capped.
-          fill.style.width = Math.min(100, Math.round((received / EXPECTED) * 100)) + '%';
-          status.textContent = 'Loading… ' + (received / 1048576).toFixed(1) + ' MB';
+          received += value.byteLength;
+          if (!pending) pending = requestAnimationFrame(show);
         }
-        return new Response(new Blob(chunks), {headers: {'content-type': 'application/wasm'}});
       }
+      let started = false;
+
+      // The app says when its first frame is drawn (an event on the window, from
+      // rustryx_primitives::web_start::announce_first_frame); an app that doesn't gets a
+      // moment instead. The mark is what tools/web-load.mjs reads as "interactive".
+      let marked = false;
+      const interactive = () => {
+        if (!marked) performance.mark('rustryx:interactive');
+        marked = true;
+      };
+      const drawn = new Promise((resolve) => {
+        window.addEventListener('rustryx:first-frame', () => { interactive(); resolve(); }, {once: true});
+      });
+      const frames = (n) => new Promise((resolve) => {
+        const tick = () => (n-- > 0 ? requestAnimationFrame(tick) : resolve());
+        tick();
+      });
+
       try {
-        const module = await fetchWithProgress('./{{MODULE}}_bg.wasm');
-        status.textContent = 'Starting…';
-        await init({module_or_path: module});
+        const response = await fetch(MODULE);
+        if (!response.ok) throw new Error(response.status + ' ' + response.statusText);
+        // Marks for tools/web-load.mjs: the module's response began, the app started, it drew.
+        performance.mark('rustryx:module');
+        // With a service worker in charge the module came from its cache: nothing to follow.
+        const cached = Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
+        if (!cached && response.body) follow(response.clone()).catch(() => {});
+        await init({module_or_path: response});
+        performance.mark('rustryx:started');
+        started = true;
+        if (status) status.textContent = 'Starting…';
+        await Promise.race([drawn, frames(2).then(() => new Promise((resolve) => setTimeout(resolve, 1000)))]);
+        interactive();
         document.getElementById('splash').remove();
       } catch (error) {
-        status.textContent = '{{NAME}} could not start: ' + error;
+        if (status) status.textContent = '{{NAME}} could not start: ' + error;
         console.error(error);
+      }
+
+      // The service worker, once the app runs, so its install competes with nothing. It
+      // keeps the app's files, the module among them: by now that is in the browser's own
+      // cache, so on a host that lets it be revalidated (an ETag or Last-Modified, as static
+      // hosts send) installing the app does not download it again. The app then starts
+      // offline, takes a new version on the next load, and shows Web Push messages
+      // (rustryx_primitives::web_push subscribes).
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js', {scope: './'}).catch((error) => {
+          console.warn('The service worker did not register:', error);
+        });
       }
     </script>
   </body>

@@ -161,6 +161,10 @@ gpui_platform::register_notification_activation(&gpui_platform::NotificationActi
   - The app sends the subscription's JSON to its server, which pushes to the endpoint.
   - The service worker shows each push as a notification, and a click focuses the app.
   - LAM ASM's server would push the same alerts its Windows app raises.
+- **The page shows a shell until the app has drawn.** The template's page paints plain HTML and CSS at once, with the download's progress, and takes it away at the app's first frame.
+  - Call `rustryx::primitives::web_start::announce_first_frame(window)` in `open_window`'s build closure. It is the event the page waits for, and it does nothing natively.
+  - Give the app its own frame as `web/shell.html` (`examples/lam-asm/web/shell.html`), with elements `#fill` (the bar) and `#status` (the text); without one the page shows the icon, the name and a bar.
+  - `node tools/web-load.mjs --serve target/web/<app> --network fast4g --cpu 4` measures the load: first paint, interactive (that first frame), bytes, and the repeat visit.
 ## What Rustryx leaves to the app
 
 - **Starting at sign-in.** On Windows, LAM ASM's installer adds a `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value (or a Startup shortcut). macOS uses a login item (`SMAppService`), and Linux uses `~/.config/autostart/<app>.desktop`. Start into the tray with no window through an argument of the app's own (LAM ASM's `--tray`).

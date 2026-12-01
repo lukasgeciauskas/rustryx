@@ -17,7 +17,6 @@ rustryx-primitives.workspace = true
 rustryx-syntax.workspace = true
 rustryx-theme.workspace = true
 gpui.workspace = true
-icu_collator.workspace = true
 icu_datetime.workspace = true
 icu_decimal.workspace = true
 icu_experimental.workspace = true
@@ -30,5 +29,7 @@ writeable.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
+# The tests sort as a browser does, whatever features the test run unifies.
+rustryx-i18n = { workspace = true, features = ["collation"] }
 gpui = { workspace = true, features = ["test-support"] }
 rustryx-themes = { workspace = true, features = ["neutral"] }

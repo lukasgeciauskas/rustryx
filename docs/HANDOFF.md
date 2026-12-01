@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-12-01, after M23 stage 4 (release builds work, built in CI and measured) and the size report of stage 5._
+_Last updated: 2026-12-01, during M23 stage 5 (the browser build: measured, a faster page with an HTML shell, the first cuts)._
 
 ## State
 
@@ -105,18 +105,54 @@ then 30 s of idle: CPU, memory and which threads ran.
 ### The browser build (`examples/lam-asm`, M23 stage 5)
 
 `cargo xtask web --app lam-asm --release --no-serve` builds it and writes the linker's map
-beside cargo's module. `node tools/wasm-size.mjs
-target/wasm32-unknown-unknown/wasm-release/lam-asm-example.wasm --map
-target/wasm32-unknown-unknown/wasm-release/lam-asm-example.map --compressed` says what is in
-it (`--max-brotli <bytes>` fails over a budget; Node's built-ins only).
+beside cargo's module. Two tools read the result, both with Node's built-ins only:
 
-| Measure | The React PWA today | Rustryx now | Budget |
-|---|---|---|---|
-| First download, brotli | 291 KB | 3.96 MB: the module 3.94 MB (15.84 MB raw, 5.69 MB gzip), its JavaScript 21 KB, the page 1.5 KB | ≤ 2.5 MB |
-| First paint of the shell | 616 ms cold, 60 to 212 ms warm | not measured yet | ≤ 300 ms |
-| Interactive, desktop broadband | | not measured yet | ≤ 1.5 s |
-| Interactive, "Fast 4G" with a 4x slower CPU | | not measured yet | ≤ 3 s |
-| Interactive, repeat visit | | not measured yet | ≤ 1 s |
+- `node tools/wasm-size.mjs target/wasm32-unknown-unknown/wasm-release/lam-asm-example.wasm
+  --map target/wasm32-unknown-unknown/wasm-release/lam-asm-example.map --compressed` says
+  what is in the module (`--max-brotli <bytes>` fails over a budget).
+- `node tools/web-load.mjs --serve target/web/lam-asm --gpu --network fast4g --cpu 4 --floor`
+  says how it loads, in headless Chrome: the directory served as a static host serves it
+  (brotli, revalidated caching), a fresh browser profile for each cold load, then reloads
+  from the service worker's cache. "Interactive" is the moment the app says its first
+  frame is drawn (`rustryx_primitives::web_start::announce_first_frame`, the page's
+  `rustryx:interactive` mark). `--max-interactive`, `--max-repeat` and `--max-transfer`
+  fail over a budget.
+
+"Before" is commit `614a8e1` (the morning of 2026-12-01); medians of three runs on the dev
+machine's GPU (the app picks WebGPU there).
+
+| Measure | The React PWA today | Before | Now | Budget |
+|---|---|---|---|---|
+| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 3.60 MB (the module 3.58 MB, 14.40 MB raw; its JavaScript 21 KB; the page 2 KB) | ≤ 2.5 MB |
+| First paint of the shell | 616 ms cold, 60 to 212 ms warm | 400 ms | 348 to 412 ms, where an empty page paints at 304 to 380 ms in the same browser | ≤ 300 ms |
+| Interactive, a 50 Mbit/s connection | | | 1.31 s | ≤ 1.5 s |
+| Interactive, no network limit | | 0.63 s | 0.58 s | |
+| Interactive, "Fast 4G" with a 4x slower CPU | | about 5.9 s | 5.24 s | ≤ 3 s |
+| Interactive, repeat visit | | 0.16 s (0.54 s with the 4x slower CPU) | 0.15 s (0.51 s) | ≤ 1 s |
+
+- **Before's times are for the same moment as now's.** The page of that commit took its
+  splash away when the module's `init` returned, which is 0.2 s (0.7 s on the slow CPU)
+  before the app's first frame: WebGPU's device and pipelines come first. Measured with
+  today's module, which is 374 KB smaller, that page was interactive in 5.50 s on "Fast
+  4G"; the 374 KB add 0.4 s there.
+- **What moved the download:** the example builds without `rustryx`'s default features
+  now (the owner's choices): no translated catalogs (`locales`) and no ICU collation tables
+  (`collation`, new; tables sort by `rustryx::i18n::plain_compare`). Together 387 KB of
+  brotli.
+- **What moved the time:** the page (`tools/web-template`). The module and its script are
+  preloaded, so both downloads start with the page instead of after the script ran; the
+  response goes straight to `WebAssembly.instantiateStreaming`; the service worker
+  registers once the app runs. With the same module that is 0.25 s on "Fast 4G".
+- **The shell** is the app's frame as plain HTML and CSS (`examples/lam-asm/web/shell.html`:
+  the header, the side navigation, the content panel and its cards, measured from
+  `--tree`), with the download's bar in it. It paints with the page. The 300 ms budget
+  cannot be read off this harness: a cold navigation in headless Chrome paints even an
+  empty page at about 350 ms (`--floor`), and the shell is within 50 ms of that.
+- **On a slow link the bytes are nearly all of it.** After the last byte the app starts in
+  0.16 s and draws in another 0.7 s on the 4x slower CPU (0.03 s and 0.19 s at full speed).
+  Compiling is not the cost: V8 compiles each function when it is first called. So 3 s on
+  "Fast 4G" (about 1 MB a second, 165 ms a round trip) needs a module near 2 MB, whatever
+  the page does.
 
 What the module holds (2026-12-01): 11.41 MB of code in 41,033 functions and 5.33 MB of
 data. A generic function counts for the crate that instantiated it. The last columns are a
@@ -169,6 +205,8 @@ borrow from its neighbours).
 - **The two web budgets pull against each other.** Chrome's "Fast 4G" delivers about 1 MB a
   second, so 2.5 MB takes about 2.5 s to arrive, before any start-up work on a 4x slower
   CPU. Interactive within 3 s there needs less than 2.5 MB on the path to the first screen.
+- **The table above is the module of `614a8e1`,** before the first cuts; run the tool again
+  for today's.
 
 ## The owner's standing instructions
 
@@ -500,6 +538,32 @@ time:
   sample text from Node, turn each run of one end's fields into a CLDR pattern, and let
   ICU4X write it.
 
+## Lessons from the browser start (M23 stage 5)
+
+- **Time the app's first frame, not the module's `init`.** `init` returns when the app has
+  started, and GPUI's start is asynchronous: the WebGPU adapter, device and pipelines come
+  before the window. A page that hides its splash at `init` shows an empty canvas for
+  0.2 s (0.7 s on a slow CPU), and a number taken there flatters it. The app announces
+  its first frame (`web_start::announce_first_frame`), and the page marks it.
+- **Compare two pages at the same moment.** A mark set inside the event's listener and one
+  set after an `await` on it are a whole frame of the app's work apart (the awaiting code
+  runs when the frame's callback returns): 0.15 s on the slow CPU, which read as a
+  regression for an hour.
+- **Nothing scripted goes in the module's path.** Counting bytes in a `TransformStream`
+  before `instantiateStreaming` cost 0.6 s on a repeat visit: every chunk crossed the
+  main thread, and the page could not paint until the last. The bar reads a
+  `response.clone()` instead, and only on a first visit.
+- **A first load isn't over when the app draws.** For about 0.7 s afterwards Chrome's main
+  thread is busy with the module it just compiled (its code cache), and a reload in that
+  window stalls before the page is even parsed. `web-load` waits 3 s before its repeat
+  visits, as a person does.
+- **Headless Chrome's own start is in every cold first paint:** about 350 ms for an empty
+  page on this machine (a new renderer process). `--floor` measures it beside the page.
+- **Chrome's CPU throttle slows the main thread only,** and its network throttle the page
+  only: the service worker's own fetches run at full speed in the harness. On a real phone
+  they share the link, which is why the worker now registers after the app runs and
+  revalidates the module from the browser's cache.
+
 ## Lessons from the release build (M23 stage 4)
 
 - **Only a release build tests the optimizer.** Every check ran in debug, and the browser
@@ -537,9 +601,11 @@ time:
   kind of screen LAM ASM has, native and web, tested headless in CI.
 - **The performance work for LAM ASM comes first now** (the owner's order, 2026-12-01; the
   numbers and budgets are in "Performance" above, the stages in `docs/PLAN.md`). Done:
-  release builds (M23 stage 4) and the report of what the browser build holds (the measuring
-  half of stage 5). Then, in order: the cuts to the download and the startup path (M23
-  stage 5; its first step is a load-time harness, since only the size is measured so far),
+  release builds (M23 stage 4); in stage 5, the report of what the browser build holds, the
+  load-time harness, the page's startup path with its HTML shell, and the first cuts
+  (catalogs and collation tables out of the example). Then, in order: the rest of stage 5
+  (the fork's image formats and WebGL2 as features, with a WebGPU-only module beside the
+  fallback one; fonts as separate files; then what the measurements still ask for),
   partial redraw and no CPU at idle (M20 stage 2), the live-data layer with keyed Table rows
   and appending charts (M22 stage 4), what a canvas loses on the web (M22 stage 5), phones
   (M23 stage 6), and record and replay of HTTP and WebSocket traffic in headless scripts

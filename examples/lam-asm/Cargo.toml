@@ -18,7 +18,11 @@ path = "src/main.rs"
 anyhow.workspace = true
 # `headless` gives the binary `--snap`, `--tree` and `--script` natively (as the gallery's);
 # it builds nothing on wasm.
-rustryx = { workspace = true, features = ["charts", "lab", "headless"] }
+# No default features, as LAM ASM builds (the owner's choices, 2026-12-01; docs/LAM_ASM.md):
+# one theme, so only its fonts and tables are linked; no `locales`, since the app's text is
+# English (dates and numbers still follow the reader's region); no `collation`, so tables
+# sort by `rustryx::i18n::plain_compare` and ICU's megabyte of sort tables stays out.
+rustryx = { workspace = true, default-features = false, features = ["theme-neutral", "charts", "lab", "headless"] }
 gpui.workspace = true
 web-time.workspace = true
 

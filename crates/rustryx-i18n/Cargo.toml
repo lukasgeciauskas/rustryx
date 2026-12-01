@@ -8,15 +8,20 @@ rust-version.workspace = true
 publish.workspace = true
 
 [features]
-default = ["locales"]
+default = ["locales", "collation"]
 # The 30 translated catalogs Astryx ships. English is always included.
 locales = []
+# Each locale's own sort order, from ICU's collation tables (about 1 MB of data in a
+# binary). Without it `I18n::compare` orders text by its letters with accents and case set
+# aside (`collate`): right for English, close for other alphabets, and not a language's
+# own order (Swedish "ö" after "z", Chinese by pinyin).
+collation = ["dep:icu_collator"]
 
 [dependencies]
 rustryx-primitives.workspace = true
 gpui.workspace = true
 icu_calendar.workspace = true
-icu_collator.workspace = true
+icu_collator = { workspace = true, optional = true }
 icu_datetime.workspace = true
 icu_decimal.workspace = true
 icu_experimental.workspace = true

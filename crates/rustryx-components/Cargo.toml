@@ -36,4 +36,6 @@ web-sys = { version = "0.3", features = ["Window", "MediaQueryList", "Document",
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
+# The tests sort as a browser does, whatever features the test run unifies.
+rustryx-i18n = { workspace = true, features = ["collation"] }
 rustryx-themes = { workspace = true, features = ["neutral"] }

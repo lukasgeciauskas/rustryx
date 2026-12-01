@@ -29,7 +29,11 @@ fn run() {
                 offscreen: headless,
                 ..Default::default()
             },
-            |_, cx| LamAsm::view(cx),
+            |window, cx| {
+                // In a browser: the page takes its shell away when this frame is drawn.
+                rustryx::primitives::web_start::announce_first_frame(window);
+                LamAsm::view(cx)
+            },
         )
         .expect("failed to open the window");
         if !headless {

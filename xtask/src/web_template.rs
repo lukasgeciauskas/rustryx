@@ -1,7 +1,8 @@
 //! Assembles an app's web page from the template (`tools/web-template`): the host page, the
 //! web app manifest, the service worker and the icons, with the app's `web/app.json` (its
 //! name, description, language, colors and module) written into their `{{...}}` fields.
-//! An app's own `web/icons` replaces the template's.
+//! An app's own `web/icons` replaces the template's, and its `web/shell.html` (the app's
+//! frame as plain HTML and CSS, painted while the module downloads) the template's shell.
 
 use std::fs;
 use std::path::Path;
@@ -47,6 +48,14 @@ pub fn assemble(root: &Path, web: &Path, config: &Value, module: &str, dist: &Pa
         ("WASM_BYTES", wasm.len().to_string()),
         ("VERSION", version),
     ];
+    // The shell is HTML of the app's own (or the template's): it goes in as written, before
+    // the fields, so it can use them too.
+    let shell = [web.join("shell.html"), template.join("shell.html")]
+        .into_iter()
+        .find(|path| path.is_file())
+        .context("the template's shell.html")?;
+    let shell =
+        fs::read_to_string(&shell).with_context(|| format!("reading {}", shell.display()))?;
     for (file, escape) in [
         ("index.html", html as fn(&str) -> String),
         ("manifest.webmanifest", json),
@@ -54,6 +63,9 @@ pub fn assemble(root: &Path, web: &Path, config: &Value, module: &str, dist: &Pa
     ] {
         let mut page = fs::read_to_string(template.join(file))
             .with_context(|| format!("the template's {file}"))?;
+        if file == "index.html" {
+            page = page.replace("{{SHELL}}", shell.trim_end());
+        }
         for (key, value) in &fields {
             page = page.replace(&format!("{{{{{key}}}}}"), &escape(value));
         }
@@ -115,6 +127,56 @@ mod tests {
         assert_eq!(html("A & <B> \"c\""), "A &amp; &lt;B&gt; &quot;c&quot;");
         assert_eq!(json("say \"hi\"\n"), "say \\\"hi\\\"\\n");
         assert_eq!(js_string("it's"), "it\\'s");
+    }
+
+    /// A `{{FIELD}}` nothing filled (the files' own comments write `{{...}}`).
+    fn unfilled(text: &str) -> Option<&str> {
+        let mut rest = text;
+        while let Some(at) = rest.find("{{") {
+            let after = &rest[at + 2..];
+            let end = after.find("}}")?;
+            let name = &after[..end];
+            if !name.is_empty() && name.chars().all(|c| c.is_ascii_uppercase() || c == '_') {
+                return Some(&rest[at..at + end + 4]);
+            }
+            rest = after;
+        }
+        None
+    }
+
+    #[test]
+    fn the_page_takes_the_apps_shell_and_fills_every_field() {
+        let root = crate::workspace_root();
+        let dir = std::env::temp_dir().join(format!("rustryx-web-template-{}", std::process::id()));
+        let (web, dist) = (dir.join("web"), dir.join("dist"));
+        fs::create_dir_all(&web).unwrap();
+        fs::create_dir_all(&dist).unwrap();
+        fs::write(dist.join("app_bg.wasm"), b"\0asm").unwrap();
+        fs::write(dist.join("app.js"), b"export default function init() {}").unwrap();
+        let config = serde_json::json!({"name": "Test & App"});
+
+        // The app's own shell goes in as written, and its fields are filled too.
+        fs::write(
+            web.join("shell.html"),
+            "<p id=\"status\">{{NAME}} is loading</p>",
+        )
+        .unwrap();
+        assemble(&root, &web, &config, "app", &dist).unwrap();
+        let page = fs::read_to_string(dist.join("index.html")).unwrap();
+        assert!(page.contains("<p id=\"status\">Test &amp; App is loading</p>"));
+        assert!(page.contains("href=\"./app_bg.wasm\" as=\"fetch\""));
+        for file in ["index.html", "sw.js", "manifest.webmanifest"] {
+            let text = fs::read_to_string(dist.join(file)).unwrap();
+            assert_eq!(unfilled(&text), None, "{file}");
+        }
+
+        // An app without one gets the template's: the bar and the status line.
+        fs::remove_file(web.join("shell.html")).unwrap();
+        assemble(&root, &web, &config, "app", &dist).unwrap();
+        let page = fs::read_to_string(dist.join("index.html")).unwrap();
+        assert!(page.contains("id=\"fill\"") && page.contains("id=\"status\""));
+        assert_eq!(unfilled(&page), None);
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

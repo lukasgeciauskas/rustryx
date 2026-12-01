@@ -2,11 +2,8 @@
 //! `formatCalendarInstantRange`): dates in the provider's calendar through rustryx-i18n,
 //! times in the schedule's zone, and the ranges that write shared fields once.
 
-use std::cell::OnceCell;
 use std::cmp::Ordering;
-use std::rc::Rc;
 
-use icu_collator::{Collator, CollatorBorrowed, CollatorPreferences};
 use icu_datetime::fieldsets::zone::SpecificShort;
 use icu_datetime::fieldsets::{MD, T};
 use icu_datetime::input::{Date, DateTime, Time, TimeZone, UtcOffset};
@@ -38,7 +35,6 @@ pub struct ScheduleFormat {
     pub locale: String,
     /// Its calendar, which writes the labels (the grids stay Gregorian).
     pub calendar: CalendarSystem,
-    collator: Rc<OnceCell<Option<CollatorBorrowed<'static>>>>,
 }
 
 impl ScheduleFormat {
@@ -50,7 +46,6 @@ impl ScheduleFormat {
             i18n,
             locale,
             calendar,
-            collator: Rc::default(),
         }
     }
 
@@ -58,14 +53,7 @@ impl ScheduleFormat {
     /// digits compared one by one, so "10 run" sorts before "9 run"). Upstream compares
     /// in the runtime's default locale; here, in the provider's.
     pub fn compare(&self, a: &str, b: &str) -> Ordering {
-        let collator = self.collator.get_or_init(|| {
-            let locale = parse_locale(&self.locale);
-            Collator::try_new(CollatorPreferences::from(&locale), Default::default()).ok()
-        });
-        match collator {
-            Some(collator) => collator.compare(a, b),
-            None => a.cmp(b),
-        }
+        self.i18n.compare_plain(a, b)
     }
 
     /// Upstream `formatWithPlainDate`: Core's calendar label, which names the month and

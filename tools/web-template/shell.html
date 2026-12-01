@@ -1,0 +1,12 @@
+      <!-- The template's shell: the app's icon and name over the download's bar. An app
+           replaces it with its own web/shell.html. -->
+      <style>
+        #splash { display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; text-align: center; padding: 24px; box-sizing: border-box; font-size: 15px; line-height: 1.5; }
+        #splash img { width: 64px; height: 64px; }
+        #splash h1 { margin: 0; font-size: 20px; font-weight: 600; }
+        #bar { width: 220px; }
+      </style>
+      <img src="./icons/icon.svg" alt="" />
+      <h1>{{NAME}}</h1>
+      <div id="bar"><div id="fill"></div></div>
+      <p id="status">Loading…</p>
