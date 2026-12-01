@@ -48,7 +48,8 @@ jobs:
         run: cargo clippy -p rustryx-primitives -p rustryx-lam-asm-example --features rustryx-primitives/profiler,rustryx-primitives/net,rustryx-lam-asm-example/profiler,rustryx-lam-asm-example/net --all-targets -- -D warnings
       - name: Test, the native network clients
         if: runner.os == 'Windows'
-        run: cargo test -p rustryx-primitives --features net --lib net::
+        # Quoted: a plain YAML value cannot end in a colon.
+        run: "cargo test -p rustryx-primitives --features net --lib net::"
       - name: Test
         run: cargo test --workspace
       - name: Generated code is up to date

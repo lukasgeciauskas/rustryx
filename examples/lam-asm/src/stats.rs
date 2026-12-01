@@ -291,7 +291,9 @@ fn fleet(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) -> Any
         .plugin("sort", sorted.plugin.clone())
         .plugin("activation", open)
         // Only the rows in view are built: a fleet of forty costs what the screen shows.
-        .virtualization(use_table_rows_virtualization(FLEET_ROW_HEIGHT, 560.));
+        .virtualization(use_table_rows_virtualization(FLEET_ROW_HEIGHT, 560.))
+        // The column names stay while the rows scroll, on the page's own surface.
+        .pin_header_on(current(window, cx).tokens().color.background_surface);
     let top = Stack::vertical().gap(SpacingStep::S6).child(tiles(vec![
         tile(
             "Daily P/L",
@@ -330,7 +332,7 @@ fn fleet(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) -> Any
 
 /// What the window shows above the fleet's table and below it: the top bar, the page's
 /// header, the tiles and the page's padding.
-const FLEET_ABOVE_TABLE: f32 = 264.;
+const FLEET_ABOVE_TABLE: f32 = 300.;
 
 /// A fleet row's height: the name's badge in a row of the default density.
 const FLEET_ROW_HEIGHT: f32 = 37.;
@@ -345,12 +347,14 @@ fn account_page(
     let tabs = TabList::new("account-tabs", tab.to_string())
         .tab(Tab::new("overview", "Overview"))
         .tab(Tab::new("trades", "Trades"))
+        .tab(Tab::new("history", "History"))
         .tab(Tab::new("calendar", "Profit calendar"))
         .on_change(move |tab, _, cx| {
             route::navigate(Route::from_segments(["mt-stats", name, tab.as_ref()]), cx)
         });
     let body = match tab {
         "trades" => trades_tab(account, window, cx),
+        "history" => history_tab(account, window, cx),
         "calendar" => calendar_tab(account, window, cx),
         _ => overview_tab(account, window, cx),
     };
@@ -559,6 +563,81 @@ fn trades_tab(_account: &Account, window: &mut Window, cx: &mut Context<LamAsm>)
         .child(chart_card("Closed today", table))
         .into_any_element()
 }
+
+impl TableRecord for data::HistoryTrade {
+    fn value(&self, key: &str) -> TableValue {
+        match key {
+            "id" => self.id.into(),
+            "symbol" => self.symbol.into(),
+            "side" => self.side.into(),
+            "lots" => self.lots.into(),
+            "opened" => self.opened.as_str().into(),
+            "closed" => self.closed.as_str().into(),
+            "profit" => self.profit.into(),
+            _ => TableValue::Null,
+        }
+    }
+}
+
+/// The trade history: every closed trade, five thousand rows of which the table builds
+/// the screenful in view. Its header stays put while they scroll.
+fn history_tab(account: &Account, window: &mut Window, cx: &mut Context<LamAsm>) -> AnyElement {
+    // Built once for the account and kept while the tab is shown.
+    let trades = window.use_keyed_state(
+        ElementId::Name(format!("history-{}", account.name).into()),
+        cx,
+        |_, _| data::history(account),
+    );
+    let trades = trades.read(cx).clone();
+    let net: f64 = trades.iter().map(|trade| trade.profit).sum();
+    let surface = current(window, cx).tokens().color.background_surface;
+    let table = Table::new("history")
+        .label("Trade history")
+        .data(trades.clone())
+        .columns(vec![
+            TableColumn::new("id").header("Ticket").width(pixel(120.)),
+            TableColumn::new("symbol").header("Symbol"),
+            TableColumn::new("side").header("Side").width(pixel(80.)),
+            TableColumn::new("lots")
+                .header("Lots")
+                .width(pixel(80.))
+                .align(TableColumnAlign::End),
+            TableColumn::new("opened")
+                .header("Opened")
+                .width(pixel(150.)),
+            TableColumn::new("closed")
+                .header("Closed")
+                .width(pixel(150.)),
+            TableColumn::new("profit")
+                .header("Profit")
+                .width(pixel(130.))
+                .align(TableColumnAlign::End)
+                .fixed_height()
+                .render_cell(|trade: &data::HistoryTrade, window, cx| {
+                    pnl_text(trade.profit, window, cx)
+                }),
+        ])
+        .id_key("id")
+        .hover(true)
+        .virtualization(use_table_rows_virtualization(HISTORY_ROW_HEIGHT, 520.))
+        .pin_header_on(surface);
+    let table_height = (window.viewport_size().height - px(HISTORY_ABOVE_TABLE)).max(px(240.));
+    // The count with its thousands grouped, as the amounts are.
+    let count = money(data::HISTORY_TRADES as f64, false);
+    let count = count.trim_end_matches(".00");
+    Stack::vertical()
+        .gap(SpacingStep::S6)
+        .child(
+            Text::new(format!("{count} closed trades · net {}", money(net, true)))
+                .text_type(TextType::Supporting),
+        )
+        .child(div().h(table_height).child(table))
+        .into_any_element()
+}
+
+/// A history row's height, and what the window shows above and below the table.
+const HISTORY_ROW_HEIGHT: f32 = 37.;
+const HISTORY_ABOVE_TABLE: f32 = 300.;
 
 /// The profit calendar: November as a month heatmap, a cell's fill as strong as its day's
 /// result, green for a profit and red for a loss, with the amount and sign in the cell.

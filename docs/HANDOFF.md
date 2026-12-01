@@ -182,6 +182,13 @@ the page as first ported: the whole window one view, every row built.
   with nothing changed is a mouse move posted to the off-screen window four times a second.
   In the browser: `node tools/web-load.mjs --serve target/web/lam-asm --gpu --no-repeat
   --runs 1 --idle 20 --path '?live=40#/mt-stats'`.
+- **Scrolling five thousand rows** (M22 stage 4; the example's History tab,
+  `LAM_ASM_ROUTE=mt-stats/FTMO-01/history`, a wheel notch posted sixty times a second to
+  the off-screen window, release with `--features profiler`): 5.7 ms a frame (render 3.05,
+  layout 0.9, paint 1.37), worst 10 ms, so every frame fits a 60 Hz display and most a
+  144 Hz one. It was 7.4 ms (render 4.45) while the table keyed all five thousand rows
+  again on every frame; their identities are kept now for data that is the same `Rc`.
+  What is left of a frame is the whole window drawn again (the shell is about 1.6 ms).
 - **The native network clients** (M22 stage 4; `--features net` on the example): the
   executable grows from 32.6 to 36.0 MB and the working set from 60.8 to 61.7 MB; idle is
   unchanged (no thread of the client wakes); the window opens as soon as before (250 ms
@@ -735,6 +742,25 @@ time:
   every display, as `GALLERY_HEADLESS=1` does for the gallery; `tools/measure-native.ps1`
   sets both.
 
+## Lessons from the long table (M22 stage 4)
+
+- **Look for work that grows with the data, not the screen.** A windowed table built
+  seventeen rows and still spent 1.4 ms a frame resolving five thousand identities
+  (`resolve_identity`: a key string for every row, then a count of duplicates). Anything a
+  component computes from all its data belongs in keyed state, keyed by the data's pointer;
+  hold the `Rc` in the cache, so the same pointer is the same rows.
+- **An app that makes its `Rc<[T]>` again on every render defeats that cache.** Keep long
+  data in a field or in `window.use_keyed_state`, as the example's History tab does.
+- **A headless test that captures the frame in a loop is the slow part.** `h.elements()`
+  for each of five thousand trades took seven minutes; one capture, searched, takes
+  seconds.
+- **A wheel for the off-screen window:** `WM_MOUSEWHEEL` (0x020A) wants the pointer in
+  screen coordinates in its `lParam` (`ClientToScreen`) and the notch in the high word of
+  its `wParam`; send a `WM_MOUSEMOVE` first so the pointer is over the table.
+- **`sticky_top` already draws above its siblings**, so a pinned header is the style and a
+  fill to cover the rows; the fill has to be the surface the table sits on, which only the
+  app knows (`pin_header_on`).
+
 ## Lessons from the transport (M22 stage 4)
 
 - **Zed's own WebSocket code is in a GPL crate** (`client`). `net` was written from
@@ -752,6 +778,10 @@ time:
 - **The license list followed the default features.** `cargo metadata` leaves out crates
   only an optional feature links, so the profiler's histogram and all of `net`'s stack were
   missing while `--check` passed. It runs with `--all-features` now.
+- **Parse the workflow file after editing it.** A step's `run:` that ended in `net::` was
+  a mapping to YAML, and GitHub failed the whole run in zero seconds with no job to read.
+  `python -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml', encoding='utf-8'))"`
+  says so locally; quote a command that ends in a colon.
 - **Make the HTTP client after the first frame.** Building it loads the system's
   certificates and starts threads: 15 ms the window does not need to wait for.
 
@@ -851,8 +881,9 @@ time:
   for WebSocket, behind an optional feature; the browser's own fetch and WebSocket on the
   web); and item 4 is finished (the transport, then the Table's pinned header and keyed
   rows) before the native tick is cut further. The cache, the transport
-  (`rustryx::primitives::net`), the charts' thinning and growing series, and the fleet's
-  windowed rows are in; the Table's pinned header and keyed rows are what is left of it.
+  (`rustryx::primitives::net`), the charts' thinning and growing series, the fleet's
+  windowed rows, and the Table's pinned header and kept identities (a five-thousand-row
+  History tab in the example) are in; rows as kept views are what is left of it.
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

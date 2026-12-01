@@ -295,6 +295,7 @@ pub const SCENES: &[(&str, &str)] = &[
     ("stats", "/mt-stats"),
     ("account", "/mt-stats/FTMO-01"),
     ("trades", "/mt-stats/FTMO-01/trades"),
+    ("history", "/mt-stats/FTMO-01/history"),
     ("calendar", "/mt-stats/FTMO-01/calendar"),
     ("live-account", "/mt-stats/IC-Live"),
     ("scheduler", "/scheduler"),

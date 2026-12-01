@@ -1785,6 +1785,19 @@ The remaining primitives:
     as soon as before when the client is made after the first frame (15 ms later when it is
     made before). `cargo xtask licenses` now lists the crates of every feature. Left in
     this stage: the Table's pinned header and keyed rows.
+  - Stage 4, the Table over thousands of rows: done but for kept rows (2026-12-01).
+    `Table::pin_header` and `pin_header_on(surface)` keep the header at the top of a
+    windowed table's own viewport (the fork's `sticky_top`; not upstream, whose header
+    scrolls away, so it is opt-in). `TableColumn::fixed_height()` lets columns with their
+    own cells window. And the rows' identities are kept between frames for data that is
+    the same `Rc`: the table keyed every row again on every frame it drew, which grew
+    with the data and not with what is shown. The example's account page has a History
+    tab, five thousand closed trades in a windowed table with a pinned header, and a
+    headless test holds that a screenful is built, the last row is reached and the header
+    stays. Measured natively in release, a wheel notch sixty times a second: 7.4 ms a
+    frame before the identities were kept, 5.7 ms after (render 4.45 to 3.05 ms), worst
+    10 ms. Left of item 4: rows as kept views, redrawn when their record's pointer changes
+    (for feeds where few rows change; the design is in HANDOFF's "Performance").
   - Stage 5, what a canvas loses on the web (item 5), which traders need: selecting and
     copying text (table cells, numbers and labels, with Ctrl/Cmd+C and a right-click Copy);
     browser zoom (Ctrl +/-, Ctrl+wheel) and pinch zoom honoured; find in the app where

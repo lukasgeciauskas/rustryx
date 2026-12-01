@@ -98,6 +98,108 @@ fn fr14_custom_cells_and_wrapping_render_every_row(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_custom_cell_that_promises_its_height_keeps_the_rows_windowed(cx: &mut TestAppContext) {
+    // Not upstream, which keeps the promise to its own plugins: an app's colored number or
+    // badge is as fixed as theirs.
+    let cx = host(
+        cx,
+        600.,
+        windowed(120, 40., |t| {
+            t.columns([TableColumn::new("name")
+                .fixed_height()
+                .render_cell(|r: &Record, _, _| {
+                    div()
+                        .child(r.value("name").display_text())
+                        .into_any_element()
+                })])
+        }),
+    );
+    assert!(shown(cx, "t-row-sr0"));
+    assert!(
+        !shown(cx, "t-row-sr119"),
+        "the rows out of view are not built"
+    );
+}
+
+#[gpui::test]
+fn a_pinned_header_stays_while_the_rows_scroll_under_it(cx: &mut TestAppContext) {
+    let cx = host(cx, 600., windowed(1000, 40., |t| t.pin_header(true)));
+    let header = bounds(cx, "t-header-name");
+    wheel(cx, "t-row-sr3", 0., -4000.);
+    assert!(shown(cx, "t-row-sr100"), "the rows scrolled");
+    assert_eq!(
+        bounds(cx, "t-header-name").top(),
+        header.top(),
+        "the header did not"
+    );
+}
+
+#[gpui::test]
+fn a_header_that_is_not_pinned_scrolls_away_as_upstreams_does(cx: &mut TestAppContext) {
+    let cx = host(cx, 600., windowed(1000, 40., |t| t));
+    let header = bounds(cx, "t-header-name");
+    wheel(cx, "t-row-sr3", 0., -400.);
+    let top = cx.debug_bounds("t-header-name").map(|b| b.top());
+    assert!(top.is_none_or(|top| top < header.top()), "{top:?}");
+}
+
+/// A row that counts how often its key is read.
+#[derive(Clone)]
+struct Counted {
+    id: usize,
+    reads: std::rc::Rc<std::cell::Cell<usize>>,
+}
+
+impl TableRecord for Counted {
+    fn value(&self, key: &str) -> TableValue {
+        if key == "id" {
+            self.reads.set(self.reads.get() + 1);
+            return format!("c{}", self.id).into();
+        }
+        format!("Row {}", self.id).into()
+    }
+}
+
+#[gpui::test]
+fn the_same_rows_are_keyed_once_however_often_the_table_draws(cx: &mut TestAppContext) {
+    let reads = std::rc::Rc::new(std::cell::Cell::new(0));
+    let rows: std::rc::Rc<[Counted]> = (0..2000)
+        .map(|id| Counted {
+            id,
+            reads: reads.clone(),
+        })
+        .collect();
+    let cx = host(cx, 600., {
+        let rows = rows.clone();
+        move |_, _| {
+            div()
+                .h(px(400.))
+                .child(
+                    Table::new("t")
+                        .data(rows.clone())
+                        .columns([TableColumn::new("name")])
+                        .id_key("id")
+                        .virtualization(use_table_rows_virtualization(40., 400.)),
+                )
+                .into_any_element()
+        }
+    });
+    assert!(shown(cx, "t-row-sc0"));
+    let after_first = reads.get();
+    assert!(after_first >= 2000, "every row keyed: {after_first}");
+    // Scrolling draws again and again; the two thousand keys are not read again for it.
+    wheel(cx, "t-row-sc3", 0., -4000.);
+    wheel(cx, "t-row-sc103", 0., -4000.);
+    assert!(shown(cx, "t-row-sc200"));
+    assert!(
+        reads.get() < after_first + 2000,
+        "keys read again for the same rows: {} then {}",
+        after_first,
+        reads.get()
+    );
+}
+
+#[gpui::test]
 fn fr14_explicit_wrap_falls_back(cx: &mut TestAppContext) {
     let cx = host(
         cx,

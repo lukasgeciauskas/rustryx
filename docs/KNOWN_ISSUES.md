@@ -46,10 +46,11 @@
     machine (NVIDIA's `nvwgf2umx.dll`, two threads, 0.025 % of a core together). No app code
     runs in them.
 
-- **A windowed table's header scrolls away.** With `use_table_rows_virtualization` the
-  table scrolls inside its own viewport, and its header row is part of what scrolls: nothing
-  pins it (the LAM ASM example's fleet shows it). Pinned columns exist
-  (`TableStickyColumns`); a pinned header does not, here or in upstream's Table.
+- **A windowed table's header scrolls away unless the app pins it.** With
+  `use_table_rows_virtualization` the table scrolls inside its own viewport, and its header
+  row is part of what scrolls, as upstream's is. `Table::pin_header(true)` (or
+  `pin_header_on(surface)` for a table that does not sit on a card) keeps it at the top;
+  it is not the default because upstream has no such thing.
 
 - **Scrollbars overlay the content (fork patch R17).** Where the platform keeps scrollbars
   (Windows with "Always show scrollbars", for example) a browser gives a scroll container a

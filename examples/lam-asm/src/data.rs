@@ -286,6 +286,55 @@ pub fn trades() -> Vec<Trade> {
     ]
 }
 
+/// A closed trade in an account's history.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HistoryTrade {
+    pub id: u32,
+    pub symbol: &'static str,
+    pub side: &'static str,
+    pub lots: f64,
+    /// When it opened and closed, "Nov 30 14:05".
+    pub opened: String,
+    pub closed: String,
+    pub profit: f64,
+}
+
+/// How many trades [`history`] holds: what a busy account closes in a year.
+pub const HISTORY_TRADES: usize = 5000;
+
+/// An account's closed trades, newest first.
+pub fn history(account: &Account) -> Rc<[HistoryTrade]> {
+    const SYMBOLS: [&str; 8] = [
+        "EURUSD", "GBPUSD", "USDJPY", "XAUUSD", "US30", "NAS100", "GER40", "AUDUSD",
+    ];
+    let mut random = seeded(seed_of(account.name) ^ 0x7ade);
+    (0..HISTORY_TRADES)
+        .map(|index| {
+            // About fourteen trades a day, going back.
+            let day = (index / 14) as u32;
+            let minute = 23 * 60 - (index % 14) * 95 - (random() * 40.) as usize;
+            let held = 5 + (random() * 180.) as usize;
+            let stamp = |minute: usize| {
+                format!(
+                    "{} {:02}:{:02}",
+                    day_label(day),
+                    minute / 60 % 24,
+                    minute % 60
+                )
+            };
+            HistoryTrade {
+                id: 88_412_633 - index as u32 * 37,
+                symbol: SYMBOLS[(random() * SYMBOLS.len() as f64) as usize % SYMBOLS.len()],
+                side: if random() < 0.5 { "Buy" } else { "Sell" },
+                lots: ((0.1 + random() * 1.9) * 100.).round() / 100.,
+                opened: stamp(minute.saturating_sub(held)),
+                closed: stamp(minute),
+                profit: round2((random() - 0.46) * account.balance * 0.004),
+            }
+        })
+        .collect()
+}
+
 /// November 2026's daily P/L by day of the month (no trading at weekends).
 pub fn november(account: &Account) -> Vec<(u32, Option<f64>)> {
     let mut random = seeded(seed_of(account.name) ^ 0x51ed);

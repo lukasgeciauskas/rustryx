@@ -164,6 +164,13 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   call `net::install_http_client` once the window has drawn. `api.ts`'s functions become
   `get_json` calls inside resources, and the hub's WebSocket a `net::listen` whose frames
   go to `live::set_data`.
+- **Trade history and other tables of thousands of rows:** window the rows
+  (`use_table_rows_virtualization(row_height, viewport_height)`), put `.fixed_height()` on
+  every column that has its own `render_cell`, pin the header (`pin_header_on(surface)`),
+  give the table a parent with a definite height, and keep the rows in one `Rc<[T]>` (a
+  field, or `window.use_keyed_state`) instead of building them on each render. The
+  example's History tab is five thousand trades done that way: 5.7 ms a frame while
+  scrolling, natively in release.
 - **Equity curves and other long or growing series:** `rustryx::charts::SeriesBuffer` for a
   series that gets a point a tick, and `Chart::max_points` to draw a long one in what its
   plot can show (`rustryx docs live`, "Charts that grow, and long ones"). LAM ASM's

@@ -542,15 +542,87 @@ fn a_live_fleet_shows_its_accounts_and_follows_the_feed() {
     assert_ne!(before, after, "the page follows the feed");
     snapshot(&mut h, "live-fleet");
 
+    let header_before = h
+        .elements()
+        .with_text("Daily P/L")
+        .filter(|element| element.text.as_deref() == Some("Daily P/L"))
+        .map(|element| f32::from(element.bounds.origin.y))
+        .fold(f32::MIN, f32::max);
     // The table scrolls inside the page: its last row comes into view.
     h.wheel(richest, 0., 2000.).unwrap();
     h.advance(0.5, 30.);
     h.settle(10);
     assert!(shows(&mut h, poorest), "scrolled to {poorest}");
+    // The header stayed where it was: its names are still at the top of the table.
+    let header_y = |h: &mut Headless| {
+        h.elements()
+            .with_text("Daily P/L")
+            .filter(|element| element.text.as_deref() == Some("Daily P/L"))
+            .map(|element| f32::from(element.bounds.origin.y))
+            .fold(f32::MIN, f32::max)
+    };
+    assert!(
+        (header_y(&mut h) - header_before).abs() < 1.,
+        "the header is pinned: {} then {}",
+        header_before,
+        header_y(&mut h)
+    );
     assert_eq!(
         h.elements().with_text(richest).count(),
         0,
         "{richest} left the view, and is no longer built"
     );
     snapshot(&mut h, "live-fleet-end");
+}
+
+#[test]
+fn the_trade_history_builds_the_rows_in_view_and_keeps_its_header() {
+    use rustryx_lam_asm_example::data;
+
+    let _turn = turn();
+    let mut h = open("history");
+    assert!(
+        h.elements().with_text("5,000 closed trades").count() > 0,
+        "the summary"
+    );
+    let trades = data::history(&data::accounts()[0]);
+    let (first, last) = (trades[0].id.to_string(), trades[4999].id.to_string());
+    assert!(shows(&mut h, &first), "the newest trade");
+    // One capture of the frame, searched for each trade's ticket.
+    let painted: std::collections::HashSet<String> = h
+        .elements()
+        .elements
+        .iter()
+        .filter_map(|element| element.text.clone())
+        .collect();
+    let built = trades
+        .iter()
+        .filter(|trade| painted.contains(&trade.id.to_string()))
+        .count();
+    assert!(
+        (10..40).contains(&built),
+        "a screenful of five thousand: {built}"
+    );
+
+    let header = |h: &mut Headless| {
+        h.elements()
+            .with_text("Ticket")
+            .map(|element| f32::from(element.bounds.origin.y))
+            .fold(f32::MIN, f32::max)
+    };
+    let header_before = header(&mut h);
+    // To the end: five thousand rows of 37 px.
+    h.wheel(first.as_str(), 0., 200_000.).unwrap();
+    h.advance(0.5, 30.);
+    h.settle(10);
+    assert!(shows(&mut h, &last), "the oldest trade");
+    assert!(
+        h.elements().with_text(&first).count() == 0,
+        "the newest left"
+    );
+    assert!(
+        (header(&mut h) - header_before).abs() < 1.,
+        "the header stayed"
+    );
+    snapshot(&mut h, "history-end");
 }

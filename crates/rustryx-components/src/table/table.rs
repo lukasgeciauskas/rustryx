@@ -63,6 +63,8 @@ pub struct Table<T: TableRecord> {
     /// `text_overflow` was given (windowed rows default to truncation).
     text_overflow_set: bool,
     virtualization: Option<super::virtualization::TableVirtualization>,
+    /// The header stays at the top of the table's own viewport, on this fill.
+    pinned_header: Option<Option<gpui::Hsla>>,
     plugins: Vec<(SharedString, Rc<dyn TablePlugin<T>>)>,
     row_index_start: Option<usize>,
     row_count: Option<usize>,
@@ -100,6 +102,7 @@ impl<T: TableRecord> Table<T> {
             text_overflow: TableTextOverflow::Wrap,
             text_overflow_set: false,
             virtualization: None,
+            pinned_header: None,
             plugins: Vec::new(),
             row_index_start: None,
             row_count: None,
@@ -112,6 +115,24 @@ impl<T: TableRecord> Table<T> {
             children: SmallVec::new(),
             style: StyleRefinement::default(),
         }
+    }
+
+    /// Keeps the header row at the top while the rows scroll under it, in a table that
+    /// windows its rows and so scrolls in its own viewport ([`Self::virtualization`] with
+    /// `use_table_rows_virtualization`). Not upstream, whose header scrolls away with the
+    /// rows; a table of thousands of rows wants its column names kept. The header is
+    /// painted on the card's background, to cover the rows passing under it: give
+    /// [`Self::pin_header_on`] the surface's color when the table sits on another.
+    pub fn pin_header(mut self, pin: bool) -> Self {
+        self.pinned_header = pin.then_some(None);
+        self
+    }
+
+    /// [`Self::pin_header`] with the color of the surface the table sits on, which the
+    /// pinned header is filled with.
+    pub fn pin_header_on(mut self, surface: gpui::Hsla) -> Self {
+        self.pinned_header = Some(Some(surface));
+        self
     }
 
     /// Upstream `data`: one row per item.
@@ -954,8 +975,46 @@ fn render_data<T: TableRecord>(
     // missing, invalid and duplicate keys marked.
     let virt = this.virtualization.unwrap_or_default();
     let canonical = virt.rows.is_some() || plugins.iter().any(|p| p.needs_canonical_identity());
-    let identity: Rc<[super::model::RowIdentity]> =
-        resolve_identity(data, this.id_key.as_ref(), canonical).into();
+    // The same rows have the same identities: kept from frame to frame for data that is
+    // the same `Rc`, so a table of thousands of rows does not key every one of them again
+    // each time it draws (a scroll, a hover). A key function can change with the same
+    // data, so only a field's keys are kept.
+    let identity_cache = window.use_keyed_state(
+        ElementId::Name(format!("{name}-identity").into()),
+        cx,
+        |_, _| IdentityCache::<T>::default(),
+    );
+    let key_field = match this.id_key.as_ref() {
+        Some(super::model::IdKey::Field(field)) => Some(Some(field.clone())),
+        None => Some(None),
+        Some(super::model::IdKey::Fn(_)) => None,
+    };
+    let kept = key_field.as_ref().and_then(|field| {
+        identity_cache
+            .read(cx)
+            .of(data, field, canonical)
+            .map(|(identity, keys)| (identity.clone(), keys.clone()))
+    });
+    let (identity, row_keys) = match kept {
+        Some(kept) => kept,
+        None => {
+            let identity: Rc<[super::model::RowIdentity]> =
+                resolve_identity(data, this.id_key.as_ref(), canonical).into();
+            let keys: Rc<[RowKey]> = identity.iter().filter_map(|id| id.key.clone()).collect();
+            if let Some(field) = key_field {
+                identity_cache.update(cx, |cache, _| {
+                    *cache = IdentityCache {
+                        data: Some(data.clone()),
+                        field,
+                        canonical,
+                        identity: identity.clone(),
+                        keys: keys.clone(),
+                    };
+                });
+            }
+            (identity, keys)
+        }
+    };
     let header_rows = usize::from(count > 0);
     let row_plan = plugins.iter().find_map(|p| p.row_plan());
     // Rows window only where every row keeps the fixed pitch: flat rows
@@ -1180,7 +1239,7 @@ fn render_data<T: TableRecord>(
     });
     match &pitch {
         Some((v, pitch, _)) => {
-            let keys: Rc<[RowKey]> = identity.iter().filter_map(|id| id.key.clone()).collect();
+            let keys = row_keys.clone();
             let rows = builder.clone();
             body.push(
                 WindowedList::new(
@@ -1273,6 +1332,13 @@ fn render_data<T: TableRecord>(
         .w_full()
         .role(Role::RowGroup);
     theme.refine(header.style(), "table-header", &[], None);
+    // Pinned: it sticks to the top of the table's own viewport and covers the rows that
+    // pass under it (the fork's `position: sticky`, which also draws above its siblings).
+    if let Some(fill) = this.pinned_header.filter(|_| virtual_rows.is_some()) {
+        header = header
+            .sticky_top(px(0.))
+            .bg(fill.unwrap_or(t.color.background_card));
+    }
     let mut body_el = div()
         .id(ElementId::Name(format!("{name}-body").into()))
         .flex()
@@ -1301,6 +1367,47 @@ fn render_data<T: TableRecord>(
         })
         .child(body_el);
     (table.into_any_element(), context)
+}
+
+/// The identities of a table's rows and what they were resolved from, kept between frames.
+struct IdentityCache<T> {
+    /// The rows, held so the same pointer is the same rows.
+    data: Option<Rc<[T]>>,
+    field: Option<SharedString>,
+    canonical: bool,
+    identity: Rc<[super::model::RowIdentity]>,
+    keys: Rc<[RowKey]>,
+}
+
+impl<T> Default for IdentityCache<T> {
+    fn default() -> Self {
+        Self {
+            data: None,
+            field: None,
+            canonical: false,
+            identity: Rc::from([]),
+            keys: Rc::from([]),
+        }
+    }
+}
+
+impl<T> IdentityCache<T> {
+    /// The kept identities, when they were resolved from these rows in this way.
+    #[allow(clippy::type_complexity)]
+    fn of(
+        &self,
+        data: &Rc<[T]>,
+        field: &Option<SharedString>,
+        canonical: bool,
+    ) -> Option<(&Rc<[super::model::RowIdentity]>, &Rc<[RowKey]>)> {
+        let same = self
+            .data
+            .as_ref()
+            .is_some_and(|kept| Rc::ptr_eq(kept, data))
+            && self.field == *field
+            && self.canonical == canonical;
+        same.then_some((&self.identity, &self.keys))
+    }
 }
 
 /// A header cell from its props' slots: `before`, the label row (the
