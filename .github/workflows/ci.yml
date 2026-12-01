@@ -109,6 +109,13 @@ jobs:
       # whose pictures land in target/headless/lam-asm and upload with the gallery's.
       - name: Build the LAM ASM example for the browser
         run: cargo build -p rustryx-lam-asm-example --target wasm32-unknown-unknown
+      # Its second module (fork patch R50): no WebGL2 fallback, so no wgpu-core and no naga.
+      - name: Check the example's WebGPU-only module
+        run: |
+          cargo check -p rustryx-lam-asm-example --target wasm32-unknown-unknown --no-default-features
+          if cargo tree -p rustryx-lam-asm-example --target wasm32-unknown-unknown --no-default-features -e normal | grep -E "naga v|wgpu-core v|wgpu-hal v"; then
+            echo "the WebGPU-only module links the WebGL2 path" && exit 1
+          fi
 
   # macOS: the same checks, then the platform's own proof. The gallery and the
   # GPUI fork's astryx_* examples run and are captured (tools/ci-macos.sh), and

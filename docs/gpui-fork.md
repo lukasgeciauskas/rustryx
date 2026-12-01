@@ -88,6 +88,8 @@ Each patch lands before the components that need it.
 | R46 | A DOM element at an element's bounds (**landed**, `66deab3`, one commit with R44-R46) | `dom_host(name)`, a styled box without children: on the web the DOM element registered with `gpui_web::dom_host::register(name, element)` shows at its bounds, moved and clipped with it, cut away (`clip-path`) wherever the frame paints over it after it (a popover, a dialog's backdrop), hidden but kept in the page while the box isn't painted; focus both ways (`track_focus`), Tab and Shift-Tab in it to GPUI, the wheel over it to GPUI's scrollers, and in the accessibility tree under the box's node (`aria-owns`). `Window::supports_dom_overlays` says where it works; elsewhere the box draws only its style | Cloudflare Turnstile on LAM ASM's sign-in, the browser's colour picker (M25 stage 3) |
 | R47 | A system tray icon (**landed**, `b2f0ad8`, one commit with R48) | `App::set_tray_icon(TrayIcon)`: a picture (`TrayIconImage`, straight RGBA or a decoded PNG, ICO or other image file), a tooltip and a menu of `TrayMenuItem`s (actions with an id, enabled or greyed, with or without a check mark; separators; submenus); setting it again changes only what changed (the status colour, say), as does `update_tray_icon`; `remove_tray_icon`, `tray_icon_supported`. `App::on_tray_event` hears `TrayEvent::Click`, `DoubleClick` and `MenuItem(id)` on the main thread. Windows: `Shell_NotifyIconW` (version 4) from a hidden window of its own, the menu a `TrackPopupMenuEx` on right click or the menu key, re-added after Explorer restarts and retried while the taskbar isn't up yet at sign-in. macOS: an `NSStatusItem` (right click or Control-click opens its menu). Linux: a StatusNotifierItem with a `com.canonical.dbusmenu` menu over zbus, registered with the desktop's watcher (nothing without a session bus; it waits for a watcher). The web has none. While an icon shows, `QuitMode::Default` keeps the app running with no window (hide to tray); quitting removes the icon | LAM ASM's Windows app: its green, amber or red tray icon and tooltip, the menu (Open LAM ASM, Open dashboard, Close the window), a click that opens the window, the window closing to the tray (M25) |
 | R48 | Desktop notifications (**landed**, `b2f0ad8`, one commit with R47) | On Zed's system notifications (Windows toasts, macOS `UNUserNotificationCenter`, Linux's `org.freedesktop.Notifications` through notify-rust's zbus): `App::show_notification(title, body, actions, on_response)` gives each notification a tag of its own and calls its callback once with the click (`None` for the body, else the action's id); other responses reach `on_system_notification_response`. `App::request_notification_permission()` resolves to `NotificationPermission` (`Granted`, `Denied`, `Unsupported`): macOS asks once; the browser asks with `Notification.requestPermission`; Windows reads the app's toast setting; Linux looks for a notification server. Windows: a toast carries its tag in its launch and action arguments, and `gpui_windows::register_notification_activation` (re-exported by `gpui_platform`) registers an unpackaged app's COM activator as the Windows App SDK does, so a toast clicked in the notification center or after the app quit reaches it (Windows starts the app with `--gpui-notification-activated`). Linux replaces and dismisses a tag's notification by its server id. The web: the Notification API (no action buttons on a page's notifications) | LAM ASM's alerts: an account that stopped reporting, the connector down or offline, a licence running out, an update; a click opens the window (M25) |
+| R49 | Image formats as a feature (**landed**, `129225e`) | gpui's `image-formats` feature (one of its defaults, and on in the Zed app): every raster format beyond PNG that `img` and the clipboard decode (JPEG, GIF, WebP, BMP, TIFF, ICO, PNM and the rest of Zed's `image` features), and raster images inside SVGs (resvg's `raster-images`). Without it PNG still decodes everywhere, GIF and WebP say the feature is off, and the decoders are not built: 216 KB of the LAM ASM example's compressed browser module | An app that shows no photos (`rustryx`'s `image-formats`, on by default; LAM ASM's builds leave it out: M23 stage 5) |
+| R50 | The browser's WebGL2 fallback as a feature (**landed**, `f8139a4`) | `webgl` on gpui_wgpu, gpui_web and gpui_platform (a default of the last two): wgpu's WebGL2 backend, which brings wgpu-core, wgpu-hal's GLES backend and naga (WGSL in, GLSL out, at run time). Without it a browser build draws with WebGPU only (`gpui_wgpu::WEBGL2_IN_THIS_BUILD` is false, the WebGL2 shader sources are dropped, `WebBackendPreference::WebGl` is refused): 468 KB less of the example's compressed module. When no backend can start, gpui_web dispatches a cancelable `gpui:graphics-unavailable` event on the window before its message, so a page with another build loads that | A WebGPU-only module beside the fallback one, the page loading the one the browser can run (`cargo xtask web`'s `webgpu_module`, `tools/web-template`; M23 stage 5) |
 
 ### How each patch works
 
@@ -1091,3 +1093,37 @@ Each patch lands before the components that need it.
     `u(ia{sv}av)`, `IconPixmap`'s `a(iiay)`, `Event` and `Activate`), and
     `system_notifications::tests::notification_ids_follow_their_tags`; `gpui_web`:
     `notification_map::tests`.
+- **R49 (image formats) and R50 (the WebGL2 fallback), as built (M23 stage 5; `129225e`, `f8139a4`):**
+  - Why: the LAM ASM example's browser module was 3.58 MB with brotli against a budget of 2.5 MB,
+    and `tools/wasm-size.mjs` named two parts an app can do without: decoders for formats it
+    never shows (zune-jpeg alone was 267 KB of code, most of it through resvg), and the WebGL2
+    path's shader compiler (naga 570 KB of code, wgpu-core 318 KB, wgpu-hal 131 KB).
+  - R49: gpui names `image` itself with `png` only, where it inherited the workspace's list,
+    and `image-formats` adds the list back with resvg's `raster-images` (the workspace's
+    `resvg` loses that feature; the Zed app enables `image-formats`). `decode_gif_image` and
+    `decode_webp_image` have a second body without the feature, an error that names it; the
+    static formats go to `image`, which reports an unsupported format. gpui_windows keeps
+    `bmp` and gpui_macos `tiff`, what their clipboards hand over, so pasting a picture works
+    in every build.
+  - R50: gpui_wgpu's wasm dependency on wgpu no longer names `webgl`; the feature does. wgpu
+    then builds without wgpu-core, wgpu-hal and naga (its `gles` and `wgsl` features only
+    reach them when another feature brought them in). `WEBGL2_IN_THIS_BUILD` is a constant:
+    the renderer's shader choice tests it first, so a WebGPU-only build keeps two of the four
+    shader sources, and `requires_texture_instance_data` is false without asking the adapter.
+    `new_web` refuses `WebGl` outright and asks only for `BROWSER_WEBGPU` under `Auto`;
+    gpui_web's `Auto` does not make a second canvas.
+  - The event: `gpui_web::GRAPHICS_UNAVAILABLE_EVENT`, dispatched from `WebPlatform::run` when
+    `initialize_graphics` fails; a listener that calls `preventDefault` keeps the
+    "graphics unavailable" message away. Rustryx's page cancels it for its WebGPU-only module,
+    remembers the failure for that version and reloads onto the other module.
+  - Limits: `cargo test -p gpui_wgpu` does not build in the fork as it stands (its
+    dev-dependency turns on gpui's `bench-support` without `test-support`, and the test
+    platform's prompts and native pickers of earlier patches need the second): run it with
+    `--features test-support`. Found here, not caused here.
+  - Tests: gpui's `image_tests::test_png_decodes_with_or_without_image_formats`, run with the
+    feature (with the JPEG and animated WebP tests) and without (`--no-default-features
+    --features windows-manifest`: GIF, WebP and JPEG are errors); gpui_wgpu's four shader
+    validation tests. In Rustryx: the example's browser build checked with `webgl` and
+    without, where `cargo tree` shows no naga, wgpu-core or wgpu-hal; and both modules run in
+    headless Chrome (`tools/web-load.mjs`, with `--simulate no-webgpu` and `webgpu-fails`
+    for the page's two other paths).

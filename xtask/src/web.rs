@@ -9,6 +9,14 @@
 //! writes the linker's map beside cargo's module (`<bin>.map`), which
 //! `tools/wasm-size.mjs --map` reads to say what the module's data is.
 //!
+//! An app whose `web/app.json` sets `"webgpu_module": true` is built twice in release: with
+//! its default features (the module with the WebGL2 fallback) and with none (its
+//! `<module>-webgpu` module, which draws with WebGPU only and is smaller: fork patch R50).
+//! The template's page loads the second where the browser has a WebGPU adapter.
+//!
+//! `--page-only` assembles the page again around the modules the last build left in the
+//! dist, without building: for work on the template or an app's shell.
+//!
 //! The build is single-threaded (`gpui_platform` without `multithreaded`), so it runs on
 //! stable Rust and needs no cross-origin isolation headers.
 
@@ -33,6 +41,8 @@ struct App {
     dist: PathBuf,
     /// The app's web template settings (`web/app.json`); the gallery has its own page.
     pwa: Option<(PathBuf, serde_json::Value)>,
+    /// Whether a release build also makes the WebGPU-only module (`"webgpu_module": true`).
+    webgpu_module: bool,
 }
 
 impl App {
@@ -42,6 +52,7 @@ impl App {
             bin: "rustryx-gallery".into(),
             dist: root.join("apps/gallery/dist"),
             pwa: None,
+            webgpu_module: false,
         }
     }
 
@@ -67,6 +78,7 @@ impl App {
             package: field("package")?,
             bin: field("bin")?,
             dist: root.join("target/web").join(name),
+            webgpu_module: config["webgpu_module"].as_bool().unwrap_or(false),
             pwa: Some((web, config)),
         })
     }
@@ -102,8 +114,76 @@ pub fn run(args: &[String]) -> Result<()> {
         .join(profile)
         .join(format!("{}.wasm", app.bin));
 
+    fs::create_dir_all(&app.dist)?;
+    // The WebGPU-only module first, so cargo's own output (`<bin>.wasm`, `<bin>.map`) ends
+    // as the default build's, which is what CI and `tools/wasm-size.mjs` read.
+    let webgpu = release && app.webgpu_module;
+    let page_only = args.iter().any(|a| a == "--page-only");
+    let mut modules = Vec::new();
+    if page_only {
+        if webgpu {
+            modules.push(format!("{}{WEBGPU_SUFFIX}", app.bin));
+        }
+        modules.push(app.bin.clone());
+    } else {
+        if webgpu {
+            let name = format!("{}{WEBGPU_SUFFIX}", app.bin);
+            build_module(&root, &app, &wasm, release, false, &name)?;
+            // Kept beside cargo's output for the size report.
+            fs::copy(&wasm, wasm.with_file_name(format!("{name}.wasm")))?;
+            modules.push(name);
+        }
+        build_module(&root, &app, &wasm, release, true, &app.bin)?;
+        modules.push(app.bin.clone());
+    }
+    match &app.pwa {
+        Some((web, config)) => crate::web_template::assemble(
+            &root,
+            web,
+            config,
+            &app.bin,
+            webgpu
+                .then(|| format!("{}{WEBGPU_SUFFIX}", app.bin))
+                .as_deref(),
+            &app.dist,
+        )?,
+        None => {
+            fs::copy(
+                root.join("apps/gallery/web/index.html"),
+                app.dist.join("index.html"),
+            )?;
+        }
+    }
+    for name in &modules {
+        let bytes = fs::metadata(app.dist.join(format!("{name}_bg.wasm")))?.len();
+        println!(
+            "built {}: {name}_bg.wasm, {:.2} MB uncompressed",
+            app.dist.display(),
+            bytes as f64 / 1_048_576.
+        );
+    }
+
+    if serve {
+        serve_dir(&app.dist, port)?;
+    }
+    Ok(())
+}
+
+/// What the WebGPU-only module's files are called after the app's: `<bin>-webgpu.js`.
+const WEBGPU_SUFFIX: &str = "-webgpu";
+
+/// Builds the app (with its default features, or with none) and writes wasm-bindgen's
+/// `<name>.js` and `<name>_bg.wasm` into its dist.
+fn build_module(
+    root: &Path,
+    app: &App,
+    wasm: &Path,
+    release: bool,
+    default_features: bool,
+    name: &str,
+) -> Result<()> {
     let mut build = Command::new(env_or("CARGO", "cargo"));
-    build.current_dir(&root).args([
+    build.current_dir(root).args([
         // `rustc`, not `build`: a release build passes the linker a flag of its own.
         "rustc",
         "-p",
@@ -113,59 +193,41 @@ pub fn run(args: &[String]) -> Result<()> {
         "--target",
         TARGET,
     ]);
+    if !default_features {
+        build.arg("--no-default-features");
+    }
     if release {
         build.args(["--profile", RELEASE_PROFILE]);
         // The link map: every piece of the module's data with its size and symbol, for
         // `tools/wasm-size.mjs --map`. Always written, so asking for a size report never
         // changes the build's flags (and so never links the module again).
         let mut map = std::ffi::OsString::from("link-arg=--Map=");
-        map.push(wasm.with_extension("map"));
+        map.push(wasm.with_file_name(format!("{name}.map")));
         build.arg("--").arg("-C").arg(map);
     }
     status(&mut build, "cargo rustc")?;
 
-    fs::create_dir_all(&app.dist)?;
     let mut bindgen = Command::new("wasm-bindgen");
     bindgen
         .arg("--target")
         .arg("web")
         .arg("--no-typescript")
         .arg("--out-dir")
-        .arg(&app.dist);
+        .arg(&app.dist)
+        .arg("--out-name")
+        .arg(name);
     if release {
         // The function names and the producers: what `strip` would take, once wasm-bindgen
         // has read the module's features.
         bindgen.args(["--remove-name-section", "--remove-producers-section"]);
     }
-    bindgen.arg(&wasm);
+    bindgen.arg(wasm);
     status(
         &mut bindgen,
         "wasm-bindgen (install: cargo install wasm-bindgen-cli --version <Cargo.lock version>)",
     )?;
-    let module = app.dist.join(format!("{}_bg.wasm", app.bin));
     if release {
-        optimize(&module)?;
-    }
-    match &app.pwa {
-        Some((web, config)) => {
-            crate::web_template::assemble(&root, web, config, &app.bin, &app.dist)?
-        }
-        None => {
-            fs::copy(
-                root.join("apps/gallery/web/index.html"),
-                app.dist.join("index.html"),
-            )?;
-        }
-    }
-    let bytes = fs::metadata(&module)?.len();
-    println!(
-        "built {} ({:.2} MB of wasm, uncompressed)",
-        app.dist.display(),
-        bytes as f64 / 1_048_576.
-    );
-
-    if serve {
-        serve_dir(&app.dist, port)?;
+        optimize(&app.dist.join(format!("{name}_bg.wasm")))?;
     }
     Ok(())
 }

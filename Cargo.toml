@@ -34,11 +34,15 @@ publish = false
 # docs/gpui-fork.md), pinned to one revision. Every app that uses Astryx must
 # resolve GPUI to this same revision, or Cargo builds two incompatible copies.
 # Bump it only with `cargo xtask bump-gpui <rev>` followed by a full test run.
-gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "b2f0ad87310dfe6eef6c8260b4c03a1d2806f2d3" }
-# `multithreaded` (the default) needs nightly Rust for wasm; we stay on stable.
-gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "b2f0ad87310dfe6eef6c8260b4c03a1d2806f2d3", default-features = false }
+# GPUI's own default features are named here, all but `image-formats` (fork patch R49: every
+# raster format beyond PNG), which is `rustryx`'s feature of the same name: on by default,
+# and an app that shows no photos leaves the decoders out of its binary.
+gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "f8139a4ac0b4b341dba9183be754438ef0924586", default-features = false, features = ["font-kit", "wayland", "x11", "windows-manifest"] }
+# `multithreaded` (the default) needs nightly Rust for wasm; we stay on stable. Its other
+# default, `webgl` (fork patch R50: the browser's WebGL2 fallback), is each app's to turn on.
+gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "f8139a4ac0b4b341dba9183be754438ef0924586", default-features = false }
 # Browser files (fork patch R8), for wasm builds only.
-gpui_web = { git = "https://github.com/lukasgeciauskas/zed", rev = "b2f0ad87310dfe6eef6c8260b4c03a1d2806f2d3", default-features = false }
+gpui_web = { git = "https://github.com/lukasgeciauskas/zed", rev = "f8139a4ac0b4b341dba9183be754438ef0924586", default-features = false }
 
 # The media engine on Linux (rustryx-primitives' `media`): GStreamer's bindings. The
 # libraries themselves (1.14 or later, LGPL, linked dynamically) and their plugins come

@@ -37,8 +37,9 @@ gpui_platform = { workspace = true, features = ["wayland", "x11", "gtk-pickers"]
 [target.'cfg(target_os = "macos")'.dependencies]
 gpui_platform = { workspace = true, features = ["font-kit"] }
 
+# `webgl`: in a browser, the WebGL2 fallback where there is no WebGPU (fork patch R50).
 [target.'cfg(not(any(target_os = "linux", target_os = "macos")))'.dependencies]
-gpui_platform.workspace = true
+gpui_platform = { workspace = true, features = ["webgl"] }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 wasm-bindgen.workspace = true

@@ -6,15 +6,14 @@
 const VERSION = '{{VERSION}}';
 const PREFIX = '{{CACHE_PREFIX}}-';
 const CACHE = PREFIX + VERSION;
-// The app shell: what the app needs to start. The page registers this worker once the app
-// runs, so the module is already in the browser's own cache and is revalidated here, not
-// downloaded again; anything else the app asks for joins the cache the first time it is
-// served (the fetch handler below).
+// The app shell: what the app needs to start, but for its module and the module's script.
+// An app can have two modules (one draws with WebGPU only), and the page knows which this
+// browser runs: it adds that one to this cache when it registers the worker (index.html).
+// Anything else the app asks for joins the cache the first time it is served (the fetch
+// handler below).
 const SHELL = [
   './',
   './index.html',
-  './{{MODULE}}.js',
-  './{{MODULE}}_bg.wasm',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',

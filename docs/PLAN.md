@@ -1795,6 +1795,22 @@ The remaining primitives:
     5.24 s; a 50 Mbit/s connection 1.31 s; a repeat visit 0.15 s (HANDOFF has the table).
     Learned: compiling is not the cost (V8 compiles a function when it is first called), so
     on a slow link the bytes are nearly everything, and 3 s there needs a module near 2 MB.
+  - Stage 5, image formats and the WebGL2 fallback as features (2026-12-01; fork patches R49
+    and R50, pinned at `f8139a4`; [gpui-fork.md](gpui-fork.md)). `rustryx`'s `image-formats`
+    (on by default) is gpui's: without it only PNG decodes. gpui_platform's `webgl` is each
+    app's to turn on (the gallery and `examples/consumer` do; the README's lines do); the
+    LAM ASM example has it as a default feature of its own, and `cargo xtask web --release`
+    builds an app whose `web/app.json` sets `webgpu_module` twice, with it and without. The
+    page starts on the WebGPU-only module where the browser has `navigator.gpu`, confirms an
+    adapter beside the download, and falls back to the other module where there is none or
+    where WebGPU then fails to start (GPUI's cancelable `gpui:graphics-unavailable` event).
+    The service worker keeps the module the page loaded. `cargo xtask web --page-only`
+    assembles the page again without building. Measured: the module a browser with WebGPU
+    loads is 2.91 MB with brotli (2.93 MB to download, from 3.60), interactive in 4.41 s on
+    "Fast 4G" with a 4x slower CPU (from 5.24) and 1.09 s on a 50 Mbit/s connection; the
+    fallback module is 3.37 MB. Found: the WebGL2 path starts slowly, 2.5 s on that CPU after
+    the last byte and 0.9 s from the cache, because naga translates the shaders and the
+    browser compiles them at every start (KNOWN_ISSUES).
   - Stage 5, decided by the owner (2026-12-01) for LAM ASM's web build, which
     `examples/lam-asm` mirrors. Rustryx's own defaults stay complete; each of these is
     something an app turns off or picks. (1) English text with regional formats: the 30

@@ -7,6 +7,14 @@ license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+default = ["webgl"]
+# The browser build's WebGL2 fallback (fork patch R50), for browsers without WebGPU. `cargo
+# xtask web --app lam-asm` builds the app with it and without it (`web/app.json`'s
+# `webgpu_module`), and the page loads the WebGPU-only module where the browser has an
+# adapter: it is about 0.3 MB smaller compressed. Natively the feature changes nothing.
+webgl = ["gpui_platform/webgl"]
+
 [lib]
 path = "src/lib.rs"
 
@@ -21,7 +29,8 @@ anyhow.workspace = true
 # No default features, as LAM ASM builds (the owner's choices, 2026-12-01; docs/LAM_ASM.md):
 # one theme, so only its fonts and tables are linked; no `locales`, since the app's text is
 # English (dates and numbers still follow the reader's region); no `collation`, so tables
-# sort by `rustryx::i18n::plain_compare` and ICU's megabyte of sort tables stays out.
+# sort by `rustryx::i18n::plain_compare` and ICU's megabyte of sort tables stays out; no
+# `image-formats`, since the one image LAM ASM shows is a PNG.
 rustryx = { workspace = true, default-features = false, features = ["theme-neutral", "charts", "lab", "headless"] }
 gpui.workspace = true
 web-time.workspace = true

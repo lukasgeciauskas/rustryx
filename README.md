@@ -48,8 +48,10 @@ revision**, or Cargo builds two copies of GPUI whose types do not mix.
 ```toml
 [dependencies]
 rustryx = { git = "<this repository>", branch = "main" } # or path = "../rustryx/crates/rustryx"
-gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "b2f0ad87310dfe6eef6c8260b4c03a1d2806f2d3" }
-gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "b2f0ad87310dfe6eef6c8260b4c03a1d2806f2d3", default-features = false }
+gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "f8139a4ac0b4b341dba9183be754438ef0924586" }
+# `default-features = false` leaves out `multithreaded`, which needs nightly Rust for the
+# browser; `webgl` keeps the browser's WebGL2 fallback for browsers without WebGPU.
+gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "f8139a4ac0b4b341dba9183be754438ef0924586", default-features = false, features = ["webgl"] }
 
 # Zed patches these crates for GPUI. Patches apply only at a workspace root,
 # so your app must repeat them.
@@ -57,6 +59,11 @@ gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "b2f0ad8
 async-task = { git = "https://github.com/smol-rs/async-task", rev = "41fd3359c75e221bd8b187a8ee361aa309c1714c" }
 calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee14c40066d64777e2a36b6ffcc22590" }
 ```
+
+A browser build can be made smaller by leaving parts out (`docs/LAM_ASM.md`, "Performance",
+and `examples/lam-asm/Cargo.toml`): `rustryx` without its default features (the translated
+catalogs, ICU's sort tables, every image format beyond PNG, the themes you don't use), and a
+second module without `webgl` for browsers that have WebGPU.
 
 Then set up Rustryx when the app starts:
 

@@ -143,16 +143,23 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   (`rustryx`'s `headless` feature); an app that ships without `--snap` leaves it out.
 - **It does not idle at zero yet:** 3 to 4.5 % of one core on a 144 Hz display, from the
   fork's vsync thread, whatever the app shows (M20 stage 2 removes it).
-- **The browser build is over its budget:** 3.60 MB with brotli to start (3.96 before the
-  first cuts), against 2.5 MB. It is interactive in 1.3 s on a 50 Mbit/s connection and in
-  0.15 s on a repeat visit, both within budget, and in 5.2 s on Chrome's "Fast 4G" with a
-  4x slower CPU, against 3 s: that link carries about 1 MB a second, so the budget needs a
-  module near 2 MB.
+- **The browser build is over its budget:** 2.93 MB with brotli to start in a browser with
+  WebGPU (3.96 at the start; 3.39 MB in a browser without it), against 2.5 MB. It is
+  interactive in 1.1 s on a 50 Mbit/s connection and in 0.12 s on a repeat visit, both
+  within budget, and in 4.4 s on Chrome's "Fast 4G" with a 4x slower CPU, against 3 s: that
+  link carries about 1 MB a second, so the budget needs a module near 2 MB.
 - **Build as the example does** (`examples/lam-asm/Cargo.toml`): `rustryx` with
   `default-features = false` and the one theme, without `locales` (the 30 translated
   catalogs) and without `collation` (ICU's sort tables, 1 MB of data: tables then sort by
   `rustryx::i18n::plain_compare`, letters with accents and case set aside, the same in every
-  locale). Dates and numbers still follow the reader's region.
+  locale), and without `image-formats` (only PNG decodes). Dates and numbers still follow
+  the reader's region.
+- **Two modules for the browser:** give the app a `webgl` feature of its own that turns on
+  `gpui_platform/webgl`, make it a default, and set `"webgpu_module": true` in
+  `web/app.json`. `cargo xtask web --app <name> --release` then builds the app with its
+  default features and with none; the page loads the smaller, WebGPU-only module where the
+  browser has an adapter and the other where it has not (or where WebGPU failed to start
+  once). The fallback module costs 0.46 MB more and starts more slowly (KNOWN_ISSUES).
 - **The page** (`tools/web-template`, `cargo xtask web --app <name>`): put the app's frame in
   `web/shell.html` as plain HTML and CSS (the example's mirrors its header, side navigation
   and cards), and call `rustryx::primitives::web_start::announce_first_frame(window)` when

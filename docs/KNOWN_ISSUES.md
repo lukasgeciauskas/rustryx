@@ -765,16 +765,23 @@ measurements are in HANDOFF's "Performance" section.
   GPUI entry above). Not fixed by a release build.
 - **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
   stage 4). Measured with the window off-screen and without the tray icon.
-- **Web, the first download: 3.60 MB with brotli, against 2.5 MB** (3.96 MB before the
-  first cuts). Measured on the LAM ASM example (`tools/wasm-size.mjs`, `tools/web-load.mjs`;
-  the tables are in HANDOFF). No single part explains it: the renderer and its shader
-  compiler, text shaping, the SVG renderer, image decoders and GPUI are over 40 %, locale
-  data and the components most of the rest. The remaining cuts are M23 stage 5.
-- **Web, interactive on "Fast 4G" with a 4x slower CPU: 5.24 s, against 3 s.** The download
-  is 4.4 s of it: that link carries about 1 MB a second. The budget needs a module near
-  2 MB; the page's own part (preloads, streaming compile, the worker registered late) is
-  done.
-- **Web, first paint: 348 to 412 ms, against 300 ms.** The shell paints with the page; a
+- **Web, the first download: 2.93 MB with brotli, against 2.5 MB** (3.96 MB at the start).
+  Measured on the LAM ASM example in a browser with WebGPU (`tools/wasm-size.mjs`,
+  `tools/web-load.mjs`; the tables are in HANDOFF); a browser without it downloads 3.39 MB.
+  What is left is the platform under every screen (the renderer, text shaping, the SVG
+  renderer, GPUI), the components, ICU's date tables, regex's Unicode tables and the two
+  bundled font families. The remaining cuts are M23 stage 5.
+- **Web, interactive on "Fast 4G" with a 4x slower CPU: 4.41 s, against 3 s** (5.9 s at the
+  start). The download is 3.7 s of it: that link carries about 1 MB a second. The budget
+  needs a module near 2 MB; the page's own part (preloads, streaming compile, the worker
+  registered late) is done.
+- **Web, a browser without WebGPU starts slowly.** The WebGL2 module is interactive in
+  6.62 s on that link and CPU, and in 0.87 s on a repeat visit, at the edge of its 1 s
+  budget: before the app runs, naga translates GPUI's shaders from WGSL to GLSL and the
+  browser compiles them, on the main thread, at every start (2.5 s on the 4x slower CPU
+  after a download, 0.9 s from the cache; the WebGPU module takes 0.13 s). Translating at
+  build time, or keeping the translated shaders between visits, would remove it; not done.
+- **Web, first paint: 380 to 480 ms, against 300 ms.** The shell paints with the page; a
   cold navigation in headless Chrome takes about 350 ms to paint even an empty page
   (`web-load --floor`), so the budget can't be judged there. It needs a real device.
 - **Web, a repeat visit within a second of the first load is slow** (about 0.7 s before the

@@ -40,6 +40,10 @@
 //   --mark-only        wait for the page's own mark, however early its splash goes
 //   --verbose          each load's marks, resource timings and long tasks, as JSON lines
 //   --gpu              the real GPU; otherwise SwiftShader, Chrome's software renderer
+//   --simulate WHAT    no-webgpu: the browser has no `navigator.gpu`, so a page with two
+//                      modules loads the one with the WebGL2 fallback. webgpu-fails: the
+//                      page finds an adapter and the app then finds none, so the
+//                      WebGPU-only module cannot start and the page must retreat
 //   --port N           the server's port (default 8090)
 //   --quality N        brotli quality for the served files (default 11)
 //   --timeout MS       give up on a load after this long (default 120000)
@@ -79,6 +83,7 @@ for (let i = 0; i < argv.length; i++) {
     case '--repeats': opts.repeats = Number(next()); break;
     case '--repeat-delay': opts.repeatDelay = Number(next()); break;
     case '--gpu': opts.gpu = true; break;
+    case '--simulate': opts.simulate = next(); break;
     case '--port': opts.port = Number(next()); break;
     case '--quality': opts.quality = Number(next()); break;
     case '--timeout': opts.timeout = Number(next()); break;
@@ -254,6 +259,14 @@ async function devtoolsPort(profile, child) {
   fail('Chrome did not open its DevTools port');
 }
 
+// --simulate, in the page before any of its scripts.
+const SIMULATE = {
+  'no-webgpu': 'Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined, configurable: true });',
+  // The first request (the page's own check) finds the real adapter; later ones find none.
+  'webgpu-fails': '(() => { if (!navigator.gpu) return; const real = GPU.prototype.requestAdapter; let asked = 0; GPU.prototype.requestAdapter = function (...args) { return asked++ === 0 ? real.apply(this, args) : Promise.resolve(null); }; })();',
+};
+if (opts.simulate && !(opts.simulate in SIMULATE)) fail('--simulate takes ' + Object.keys(SIMULATE).join(' or '));
+
 // Runs in the page before any of its scripts: notes when the splash goes (or, with no
 // splash, when the first canvas arrives) and the second animation frame after it.
 const PROBE = '(' + function () {
@@ -360,6 +373,7 @@ async function run(shellShot = null, floor = false) {
     await cdp.send('Runtime.enable');
     await cdp.send('Page.enable');
     await cdp.send('Network.enable');
+    if (opts.simulate) await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: SIMULATE[opts.simulate] });
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: PROBE });
     const network = NETWORKS[opts.network];
     if (network) await cdp.send('Network.emulateNetworkConditions', { offline: false, ...network });
@@ -380,7 +394,7 @@ async function run(shellShot = null, floor = false) {
     const info = await cdp.send('Runtime.evaluate', {
       // Which renderer the app's canvas took: a canvas gives back its own kind of context
       // and null for any other.
-      expression: 'JSON.stringify({webgpu: !!navigator.gpu, renderer: (() => { for (const c of document.querySelectorAll("canvas")) { for (const kind of ["webgpu", "webgl2", "webgl", "2d"]) { try { if (c.getContext(kind)) return kind; } catch {} } } return null; })(), heap: performance.memory ? performance.memory.usedJSHeapSize : null, canvases: document.querySelectorAll("canvas").length})',
+      expression: 'JSON.stringify({webgpu: !!navigator.gpu, module: (performance.getEntriesByType("resource").find((r) => r.name.endsWith(".wasm")) || {name: ""}).name.split("/").pop(), renderer: (() => { for (const c of document.querySelectorAll("canvas")) { for (const kind of ["webgpu", "webgl2", "webgl", "2d"]) { try { if (c.getContext(kind)) return kind; } catch {} } } return null; })(), heap: performance.memory ? performance.memory.usedJSHeapSize : null, canvases: document.querySelectorAll("canvas").length})',
       returnByValue: true,
     }).catch(() => null);
     const result = { cold, panics, ...(info?.result?.value ? JSON.parse(info.result.value) : {}) };
@@ -461,7 +475,7 @@ try {
       console.log('  cold ' + JSON.stringify(c.detail));
       if (result.repeat) console.log('  repeat ' + JSON.stringify(result.repeat.detail));
     }
-    if (i === 0) console.log('  renderer: ' + (result.renderer ?? 'unknown') + (result.webgpu ? ' (WebGPU available)' : ' (no WebGPU)'));
+    if (i === 0) console.log('  renderer: ' + (result.renderer ?? 'unknown') + (result.webgpu ? ' (WebGPU available)' : ' (no WebGPU)') + (result.module ? ', module ' + result.module : ''));
     for (const p of result.panics) console.log('  panic: ' + p);
     if (c.failed || result.panics.length) failed = true;
   }
@@ -480,6 +494,7 @@ const summary = {
   repeatTransferred: median(runs.map((r) => r.repeat?.transferred)),
   webgpu: runs[0]?.webgpu ?? null,
   renderer: runs[0]?.renderer ?? null,
+  module: runs[0]?.module ?? null,
   heap: median(runs.map((r) => r.heap)),
 };
 console.log('median: first paint ' + ms(summary.firstPaint) + ', interactive ' + ms(summary.interactive) + ', ' + kb(summary.transferred) + ' transferred (' + kb(summary.wasm) + ' of wasm)' +

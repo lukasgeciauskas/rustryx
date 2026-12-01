@@ -10,8 +10,17 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use serde_json::Value;
 
-/// Writes the page around the module `<module>.js` / `<module>_bg.wasm` in `dist`.
-pub fn assemble(root: &Path, web: &Path, config: &Value, module: &str, dist: &Path) -> Result<()> {
+/// Writes the page around the module `<module>.js` / `<module>_bg.wasm` in `dist`, and
+/// around `webgpu_module` beside it when there is one: the same app drawing with WebGPU
+/// only, which the page loads where the browser has an adapter.
+pub fn assemble(
+    root: &Path,
+    web: &Path,
+    config: &Value,
+    module: &str,
+    webgpu_module: Option<&str>,
+    dist: &Path,
+) -> Result<()> {
     let template = root.join("tools/web-template");
     let text = |key: &str, fallback: &str| -> String {
         config[key].as_str().unwrap_or(fallback).to_string()
@@ -21,8 +30,15 @@ pub fn assemble(root: &Path, web: &Path, config: &Value, module: &str, dist: &Pa
     let wasm = fs::read(dist.join(format!("{module}_bg.wasm")))
         .context("the module to assemble the page around")?;
     let js = fs::read(dist.join(format!("{module}.js")))?;
+    let (webgpu_wasm, webgpu_js) = match webgpu_module {
+        Some(name) => (
+            fs::read(dist.join(format!("{name}_bg.wasm"))).context("the WebGPU-only module")?,
+            fs::read(dist.join(format!("{name}.js")))?,
+        ),
+        None => Default::default(),
+    };
     // The service worker's cache follows the build: a new module is a new version.
-    let version = format!("{:016x}", fnv1a(&[&wasm, &js]));
+    let version = format!("{:016x}", fnv1a(&[&wasm, &js, &webgpu_wasm, &webgpu_js]));
     let fields: Vec<(&str, String)> = vec![
         ("NAME", name.clone()),
         ("SHORT_NAME", text("short_name", &name)),
@@ -44,8 +60,13 @@ pub fn assemble(root: &Path, web: &Path, config: &Value, module: &str, dist: &Pa
             },
         ),
         ("MODULE", module.to_string()),
+        (
+            "MODULE_WEBGPU",
+            webgpu_module.unwrap_or_default().to_string(),
+        ),
         ("CACHE_PREFIX", module.to_string()),
         ("WASM_BYTES", wasm.len().to_string()),
+        ("WASM_BYTES_WEBGPU", webgpu_wasm.len().to_string()),
         ("VERSION", version),
     ];
     // The shell is HTML of the app's own (or the template's): it goes in as written, before
@@ -161,18 +182,32 @@ mod tests {
             "<p id=\"status\">{{NAME}} is loading</p>",
         )
         .unwrap();
-        assemble(&root, &web, &config, "app", &dist).unwrap();
+        assemble(&root, &web, &config, "app", None, &dist).unwrap();
         let page = fs::read_to_string(dist.join("index.html")).unwrap();
         assert!(page.contains("<p id=\"status\">Test &amp; App is loading</p>"));
-        assert!(page.contains("href=\"./app_bg.wasm\" as=\"fetch\""));
+        // One module: the page's script has no second to choose.
+        assert!(page.contains("const fallback = 'app';") && page.contains("const webgpu = '';"));
         for file in ["index.html", "sw.js", "manifest.webmanifest"] {
             let text = fs::read_to_string(dist.join(file)).unwrap();
             assert_eq!(unfilled(&text), None, "{file}");
         }
 
+        // Two modules: the page knows both, and the size of each for its bar.
+        fs::write(dist.join("app-webgpu_bg.wasm"), b"\0asm\x01").unwrap();
+        fs::write(
+            dist.join("app-webgpu.js"),
+            b"export default function init() {}",
+        )
+        .unwrap();
+        assemble(&root, &web, &config, "app", Some("app-webgpu"), &dist).unwrap();
+        let page = fs::read_to_string(dist.join("index.html")).unwrap();
+        assert!(page.contains("const webgpu = 'app-webgpu';"));
+        assert!(page.contains("const EXPECTED = WEBGPU_ONLY ? 5 : 4;"));
+        assert_eq!(unfilled(&page), None);
+
         // An app without one gets the template's: the bar and the status line.
         fs::remove_file(web.join("shell.html")).unwrap();
-        assemble(&root, &web, &config, "app", &dist).unwrap();
+        assemble(&root, &web, &config, "app", None, &dist).unwrap();
         let page = fs::read_to_string(dist.join("index.html")).unwrap();
         assert!(page.contains("id=\"fill\"") && page.contains("id=\"status\""));
         assert_eq!(unfilled(&page), None);

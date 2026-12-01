@@ -8,7 +8,11 @@ rust-version.workspace = true
 publish.workspace = true
 
 [features]
-default = ["themes", "locales", "collation"]
+default = ["themes", "locales", "collation", "image-formats"]
+# Every raster format GPUI decodes beyond PNG (JPEG, GIF, WebP, BMP, TIFF and the rest), and
+# raster images inside SVGs: fork patch R49. Without it `img` and the clipboard decode PNG
+# only, and a browser build is about 0.2 MB smaller compressed.
+image-formats = ["gpui/image-formats"]
 # The 30 translated catalogs Astryx ships (English is always included).
 locales = ["rustryx-i18n/locales"]
 # Each locale's own sort order, from ICU's collation tables (about 1 MB of a binary's data).

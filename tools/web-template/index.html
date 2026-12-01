@@ -14,10 +14,52 @@
     <meta name="description" content="{{DESCRIPTION}}" />
     <meta name="theme-color" content="{{THEME_COLOR}}" />
     <meta name="color-scheme" content="{{COLOR_SCHEME}}" />
-    <!-- Both downloads start while the page is still being read, before any script runs. The
-         module's attributes match the script's fetch below, so it is one download. -->
-    <link rel="preload" href="./{{MODULE}}_bg.wasm" as="fetch" type="application/wasm" crossorigin />
-    <link rel="modulepreload" href="./{{MODULE}}.js" />
+    <script>
+      // Which module, and its download started while the page is still being read. An app
+      // built twice has a second, smaller module that draws with WebGPU only
+      // (`"webgpu_module": true` in its web/app.json): it is the one for a browser with a
+      // WebGPU adapter, and the module with the WebGL2 fallback is for every other, or for
+      // this one after the first failed to start in it once.
+      //
+      // Asking for an adapter takes a few hundred milliseconds in a cold browser, so the
+      // download does not wait for the answer: it starts on the likely module (the browser
+      // has `navigator.gpu`), and the rare browser that then has no adapter starts over on
+      // the other. The preload's attributes match the script's fetch below, so each module
+      // is one download.
+      (() => {
+        const fallback = '{{MODULE}}';
+        const webgpu = '{{MODULE_WEBGPU}}';
+        const preload = (name) => {
+          const module = document.createElement('link');
+          module.rel = 'preload';
+          module.as = 'fetch';
+          module.type = 'application/wasm';
+          module.crossOrigin = 'anonymous';
+          module.href = './' + name + '_bg.wasm';
+          const script = document.createElement('link');
+          script.rel = 'modulepreload';
+          script.href = './' + name + '.js';
+          document.head.append(module, script);
+          return [module, script];
+        };
+        let refused = false;
+        try {
+          refused = localStorage.getItem('rustryx:webgpu-failed') === '{{VERSION}}';
+        } catch {}
+        if (!webgpu || refused || !navigator.gpu) {
+          preload(fallback);
+          window.__rustryxModule = Promise.resolve(fallback);
+          return;
+        }
+        const started = preload(webgpu);
+        window.__rustryxModule = navigator.gpu.requestAdapter().catch(() => null).then((adapter) => {
+          if (adapter) return webgpu;
+          for (const link of started) link.remove();
+          preload(fallback);
+          return fallback;
+        });
+      })();
+    </script>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png" />
@@ -43,11 +85,13 @@
 {{SHELL}}
     </div>
     <script type="module">
-      import init from './{{MODULE}}.js';
-
-      const MODULE = './{{MODULE}}_bg.wasm';
+      const NAME = await window.__rustryxModule;
+      const WEBGPU_ONLY = NAME !== '{{MODULE}}';
+      const MODULE = './' + NAME + '_bg.wasm';
       // The module's size, written in when the page was assembled.
-      const EXPECTED = {{WASM_BYTES}};
+      const EXPECTED = WEBGPU_ONLY ? {{WASM_BYTES_WEBGPU}} : {{WASM_BYTES}};
+      // The cache the service worker serves this version from (sw.js).
+      const CACHE = '{{CACHE_PREFIX}}-{{VERSION}}';
       const fill = document.getElementById('fill');
       const status = document.getElementById('status');
 
@@ -88,8 +132,25 @@
         tick();
       });
 
+      // The WebGPU-only module could not start after all (GPUI's event, which this cancels
+      // so its own message stays away): remember it for this version and load the other.
+      const retreat = () => {
+        try {
+          localStorage.setItem('rustryx:webgpu-failed', '{{VERSION}}');
+        } catch {
+          return false;
+        }
+        location.reload();
+        return true;
+      };
+      if (WEBGPU_ONLY) {
+        window.addEventListener('gpui:graphics-unavailable', (event) => {
+          if (retreat()) event.preventDefault();
+        }, {once: true});
+      }
+
       try {
-        const response = await fetch(MODULE);
+        const [{default: init}, response] = await Promise.all([import('./' + NAME + '.js'), fetch(MODULE)]);
         if (!response.ok) throw new Error(response.status + ' ' + response.statusText);
         // Marks for tools/web-load.mjs: the module's response began, the app started, it drew.
         performance.mark('rustryx:module');
@@ -104,20 +165,24 @@
         interactive();
         document.getElementById('splash').remove();
       } catch (error) {
-        if (status) status.textContent = '{{NAME}} could not start: ' + error;
         console.error(error);
+        if (!(WEBGPU_ONLY && retreat()) && status) status.textContent = '{{NAME}} could not start: ' + error;
       }
 
       // The service worker, once the app runs, so its install competes with nothing. It
-      // keeps the app's files, the module among them: by now that is in the browser's own
-      // cache, so on a host that lets it be revalidated (an ETag or Last-Modified, as static
-      // hosts send) installing the app does not download it again. The app then starts
-      // offline, takes a new version on the next load, and shows Web Push messages
-      // (rustryx_primitives::web_push subscribes).
+      // keeps the page's small files; the module this browser loaded and its script are
+      // added here, since only the page knows which of the two it was. By now both are in
+      // the browser's own cache, so on a host that lets them be revalidated (an ETag or
+      // Last-Modified, as static hosts send) installing the app downloads nothing twice.
+      // The app then starts offline, takes a new version on the next load, and shows Web
+      // Push messages (rustryx_primitives::web_push subscribes).
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js', {scope: './'}).catch((error) => {
           console.warn('The service worker did not register:', error);
         });
+        if ('caches' in window && !navigator.serviceWorker.controller) {
+          caches.open(CACHE).then((cache) => cache.addAll([MODULE, './' + NAME + '.js'])).catch(() => {});
+        }
       }
     </script>
   </body>

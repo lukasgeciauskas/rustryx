@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-12-01, during M23 stage 5 (the browser build: measured, a faster page with an HTML shell, the first cuts)._
+_Last updated: 2026-12-01, during M23 stage 5 (the browser build: 3.96 to 2.93 MB; GPUI at R50)._
 
 ## State
 
@@ -26,7 +26,7 @@ _Last updated: 2026-12-01, during M23 stage 5 (the browser build: measured, a fa
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `b2f0ad87310dfe6eef6c8260b4c03a1d2806f2d3` (patches R1 to R3 and R5 to R48 on Zed `06e8349`,
+  `f8139a4ac0b4b341dba9183be754438ef0924586` (patches R1 to R3 and R5 to R50 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -121,14 +121,31 @@ beside cargo's module. Two tools read the result, both with Node's built-ins onl
 "Before" is commit `614a8e1` (the morning of 2026-12-01); medians of three runs on the dev
 machine's GPU (the app picks WebGPU there).
 
-| Measure | The React PWA today | Before | Now | Budget |
+| Measure | The React PWA today | Before | Now, a browser with WebGPU | Budget |
 |---|---|---|---|---|
-| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 3.60 MB (the module 3.58 MB, 14.40 MB raw; its JavaScript 21 KB; the page 2 KB) | ≤ 2.5 MB |
-| First paint of the shell | 616 ms cold, 60 to 212 ms warm | 400 ms | 348 to 412 ms, where an empty page paints at 304 to 380 ms in the same browser | ≤ 300 ms |
-| Interactive, a 50 Mbit/s connection | | | 1.31 s | ≤ 1.5 s |
-| Interactive, no network limit | | 0.63 s | 0.58 s | |
-| Interactive, "Fast 4G" with a 4x slower CPU | | about 5.9 s | 5.24 s | ≤ 3 s |
-| Interactive, repeat visit | | 0.16 s (0.54 s with the 4x slower CPU) | 0.15 s (0.51 s) | ≤ 1 s |
+| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 2.93 MB (the module 2.91 MB, 11.62 MB raw; its JavaScript 16 KB; the page 3 KB) | ≤ 2.5 MB |
+| First paint of the shell | 616 ms cold, 60 to 212 ms warm | 400 ms | 380 to 480 ms, where an empty page paints at 304 to 396 ms in the same browser | ≤ 300 ms |
+| Interactive, a 50 Mbit/s connection | | | 1.09 s | ≤ 1.5 s |
+| Interactive, no network limit | | 0.63 s | 0.54 s | |
+| Interactive, "Fast 4G" with a 4x slower CPU | | about 5.9 s | 4.41 s | ≤ 3 s |
+| Interactive, repeat visit | | 0.16 s (0.54 s with the 4x slower CPU) | 0.12 s (0.40 s) | ≤ 1 s |
+
+A browser without WebGPU loads the other module, which keeps the WebGL2 fallback: 3.39 MB to
+download (the module 3.37 MB, 13.40 MB raw), interactive in 6.62 s on "Fast 4G" with the
+slower CPU and in 0.87 s on a repeat visit there. Its start is the slow part: after
+the last byte it takes 2.5 s on that CPU (0.9 s from the cache) before the app runs, where
+the WebGPU module takes 0.13 s, because naga translates the shaders to GLSL and the browser
+compiles them, on the main thread, at every start.
+
+The steps, each measured (the module's brotli size, and "Fast 4G" with the slower CPU):
+
+| Step | Module | Interactive |
+|---|---|---|
+| `614a8e1`, the start | 3.94 MB | about 5.9 s |
+| No translated catalogs, no collation tables (`locales`, `collation`) | 3.58 MB | 5.50 s |
+| The page: preloads, the response straight to the compiler, the worker registered late | 3.58 MB | 5.24 s |
+| PNG as the only image decoder (fork patch R49, `image-formats` off) | 3.37 MB | |
+| A WebGPU-only module, picked by the page (fork patch R50, `webgl` off) | 2.91 MB | 4.41 s |
 
 - **Before's times are for the same moment as now's.** The page of that commit took its
   splash away when the module's `init` returned, which is 0.2 s (0.7 s on the slow CPU)
@@ -137,8 +154,18 @@ machine's GPU (the app picks WebGPU there).
   4G"; the 374 KB add 0.4 s there.
 - **What moved the download:** the example builds without `rustryx`'s default features
   now (the owner's choices): no translated catalogs (`locales`) and no ICU collation tables
-  (`collation`, new; tables sort by `rustryx::i18n::plain_compare`). Together 387 KB of
-  brotli.
+  (`collation`, new; tables sort by `rustryx::i18n::plain_compare`), together 387 KB of
+  brotli; no image decoder but PNG (`image-formats`, fork patch R49), 216 KB; and, in the
+  module a browser with WebGPU loads, no WebGL2 path (`webgl`, fork patch R50), 468 KB.
+- **Two modules.** `cargo xtask web --app lam-asm --release` builds the example twice
+  (`web/app.json`'s `webgpu_module`): with its default features and with none, as
+  `lam-asm-example-webgpu`. The page starts downloading the WebGPU one where the browser has
+  `navigator.gpu`, asks for an adapter beside it (the answer takes 0.2 to 0.4 s in a cold
+  browser, so the download doesn't wait for it), and starts over on the other module where
+  there is none. If the WebGPU module cannot start after all, GPUI's
+  `gpui:graphics-unavailable` event makes the page remember that for the version and reload
+  onto the other. `web-load --simulate no-webgpu` and `--simulate webgpu-fails` run both
+  paths.
 - **What moved the time:** the page (`tools/web-template`). The module and its script are
   preloaded, so both downloads start with the page instead of after the script ran; the
   response goes straight to `WebAssembly.instantiateStreaming`; the service worker
@@ -149,7 +176,7 @@ machine's GPU (the app picks WebGPU there).
   cannot be read off this harness: a cold navigation in headless Chrome paints even an
   empty page at about 350 ms (`--floor`), and the shell is within 50 ms of that.
 - **On a slow link the bytes are nearly all of it.** After the last byte the app starts in
-  0.16 s and draws in another 0.7 s on the 4x slower CPU (0.03 s and 0.19 s at full speed).
+  0.12 s and draws in another 0.6 s on the 4x slower CPU (0.03 s and 0.12 s at full speed).
   Compiling is not the cost: V8 compiles each function when it is first called. So 3 s on
   "Fast 4G" (about 1 MB a second, 165 ms a round trip) needs a module near 2 MB, whatever
   the page does.
@@ -602,10 +629,13 @@ time:
 - **The performance work for LAM ASM comes first now** (the owner's order, 2026-12-01; the
   numbers and budgets are in "Performance" above, the stages in `docs/PLAN.md`). Done:
   release builds (M23 stage 4); in stage 5, the report of what the browser build holds, the
-  load-time harness, the page's startup path with its HTML shell, and the first cuts
-  (catalogs and collation tables out of the example). Then, in order: the rest of stage 5
-  (the fork's image formats and WebGL2 as features, with a WebGPU-only module beside the
-  fallback one; fonts as separate files; then what the measurements still ask for),
+  load-time harness, the page's startup path with its HTML shell, and three of the owner's
+  four cuts (no catalogs or collation tables; PNG only, fork patch R49; a WebGPU-only module
+  beside the fallback one, R50). Then, in order: the rest of stage 5 (fonts as separate
+  files, with Inter and JetBrains Mono covering Latin, Greek and Cyrillic: the embedded
+  Figtree and JetBrains Mono are 254 KB of the compressed module, 183 KB of it JetBrains
+  Mono, which the first screen hardly uses; then what the measurements still ask for: the
+  download is 2.93 MB against 2.5 MB),
   partial redraw and no CPU at idle (M20 stage 2), the live-data layer with keyed Table rows
   and appending charts (M22 stage 4), what a canvas loses on the web (M22 stage 5), phones
   (M23 stage 6), and record and replay of HTTP and WebSocket traffic in headless scripts
