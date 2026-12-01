@@ -1478,7 +1478,16 @@ The remaining primitives:
     for the lab TabBar), on DirectX, Metal and wgpu.
   - Stage 2, redraw cost: an animating element no longer redraws the whole window (an
     animation frame re-renders only the views that asked), with a measurement on the gallery's
-    pages.
+    pages. For LAM ASM (the performance program in M23), whose dashboard changes every 1 to
+    2 s: a value tick repaints only its region (damage regions or kept layers), and an app
+    with nothing to draw runs nothing: no `requestAnimationFrame` loop on the web, no timer
+    or vsync wake-ups natively. Budgets: idle at most 0.2 % of one core natively and no
+    animation-frame callbacks on the web; 40 account rows updating every second at most 3 %
+    of the main thread on desktop web (the React dashboard's own figure) and 2 ms a tick
+    natively; battery checked on an Android phone and an iPhone with the PWA installed.
+    Found (2026-12-01): natively the idle cost is the fork's Windows vsync thread, which
+    invalidates every window at every display refresh (3 to 4.5 % of a core at 144 Hz; HANDOFF,
+    "Performance").
   - Stage 3, scrolling: scrollbar gutters where the platform reserves them, wheel-gesture
     latching, a scroll container's content size from its descendants' overflow, sticky
     containment (a viewport that clips only while it scrolls), CSS scroll snap (Carousel),
@@ -1691,6 +1700,23 @@ The remaining primitives:
   - Stage 3, the rest: Dynamic Type on macOS and Linux, ThreeD touch rotation, CodeBlock copy
     failure reporting, a Markdown plugin error boundary, and every other "not supported",
     "isn't drawn" or "has no" item KNOWN_ISSUES lists.
+  - Stage 4, live data (the performance program in M23, item 4): a live-data layer in
+    `rustryx-primitives`, so no app hand-builds one, porting the behaviour of LAM ASM's
+    polling store (`../../LAM ASM/frontend/src/info/store.ts`). Each resource is polled at
+    the fastest interval any reader asks for, on timers aligned to a shared grid; requests in
+    flight are shared, and a tick is skipped when a fetch happened within half an interval;
+    answers share structure with the last one, so unchanged rows don't render again; an
+    entry goes 10 minutes after its last reader; WebSocket frames patch the same store; one
+    fetch and WebSocket abstraction serves native and web. Its users: Table (keyed row
+    updates without a rebuild, and virtualization that stays smooth over thousands of trade
+    rows) and the charts (points appended to a series, long equity series downsampled
+    inside the chart, LTTB or similar).
+  - Stage 5, what a canvas loses on the web (item 5), which traders need: selecting and
+    copying text (table cells, numbers and labels, with Ctrl/Cmd+C and a right-click Copy);
+    browser zoom (Ctrl +/-, Ctrl+wheel) and pinch zoom honoured; find in the app where
+    Ctrl+F can't work; touch scrolling with momentum and the soft keyboard with TextInput on
+    Android and iOS; safe-area insets and orientation changes in the installed PWA. What
+    can't be done is documented with its reason.
 - **M23 Verification and performance.**
   - Stage 1, real media on every platform: Windows and Linux headless and in a real window,
     macOS through CI's macOS job and its screenshots, the web in headless Chrome on the GPU.
@@ -1700,6 +1726,53 @@ The remaining primitives:
   - Stage 3, Metal's blur and every renderer-specific feature in CI's macOS screenshots.
   - Stage 4, profiling in release builds (native and web): frame times per gallery page,
     startup, memory, wasm and binary size; what is slow is fixed and the numbers go in HANDOFF.
+  - **The LAM ASM performance program (2026-12-01).** A study of LAM ASM
+    (`../lamasm-perf-study`: its `PLAN.md` and `results/`) measured Rustryx against today's
+    React frontend and set budgets. Real users run at most about 40 MT5 accounts, trade
+    history runs to thousands of rows, and the dashboard updates every 1 to 2 s; there is no
+    native mobile app and no offline mode. The baseline to beat: a 291 KB cold load painting
+    in 616 ms; a 23-account dashboard painting in 304 ms with a 13.4 MB heap, 3 % of the main
+    thread busy while polling. Its seven items live where they belong: (1) release builds on
+    Windows, stage 4 here; (2) the PWA's download and first load, stage 5; (3) partial redraw
+    and no CPU at idle, M20 stage 2; (4) a live-data layer, M22 stage 4; (5) what a canvas
+    loses on the web, M22 stage 5; (6) phones, stage 6; (7) record and replay for headless
+    scripts, stage 7. Each lands as its own stage through the gate, measured before and
+    after, with the numbers in HANDOFF's "Performance" section.
+  - Stage 4, done for the native example (2026-12-01): `cargo build --release` works.
+    rustc died (`rustc-LLVM ERROR: out of memory`, exit 0xc0000409) compiling
+    `rustryx-theme`, alone and with few jobs, so not for lack of memory: at `opt-level = 3`
+    LLVM's inliner followed a recursion it could not see
+    (`authoring/merge_components.rs`: `without_undefined` passes itself to `read_map` as a
+    `&dyn Fn`), 2,461 frames deep past 14 GB when a watchdog stopped it. `#[inline(never)]`
+    on that function ends it (19 s, 0.5 GB). The generated theme and token tables were not
+    the cause: they are `const` data. A release build of the example and the gallery is a
+    CI job (`release`, Windows, each binary drawing a frame headless) and the example's is
+    in the gate. `tools/measure-native.ps1` measures a native app off-screen
+    (`LAM_ASM_HEADLESS=1`): the window in 216 ms (debug 597), 57 to 60 MB, a 36.8 MB
+    executable, and 3 to 4.5 % of a core at idle, which is the fork's vsync thread (M20
+    stage 2). Left in this stage: what the 216 ms are spent on, and frame times per page.
+  - Stage 5, the browser build's download and first load, mainly for phones. Budgets for the
+    LAM ASM example: at most 2.5 MB of brotli to start; the shell painted within 300 ms;
+    interactive within 3 s on Chrome's "Fast 4G" with a 4x slower CPU, and 1.5 s on desktop
+    broadband; a repeat visit interactive within 1 s. First measure what the module holds,
+    then cut: assets as data, not code (fonts as separate cached woff2 files,
+    subset to what an app uses; icons on demand; locale data for the locales shipped; themes
+    as data); feature gates, so an app links only the components it uses; `Box` or `dyn` at
+    the generic boundaries where monomorphization dominates; heavy features (charts, lab,
+    rich text, the code editor) in separately loaded modules if the toolchain allows it, and
+    what is possible written down if it does not. The startup path: a plain HTML and CSS
+    shell (the app frame and a skeleton) that paints before the module arrives;
+    `WebAssembly.compileStreaming` with the right MIME type, and preload hints; the service
+    worker's versioned cache checked on Android Chrome and iOS Safari.
+  - Stage 6, phones (KNOWN_ISSUES lists frame rate and memory there as unchecked): on a real
+    mid-range Android and an iPhone, the renderer chosen (WebGPU, WebGL2 or the Canvas2D
+    fallback), frame time while a long table scrolls, memory after 10 minutes of live
+    updates, and the time from launching the installed app to interactive; what misses a
+    budget is fixed.
+  - Stage 7, test support for apps: record and replay of HTTP and WebSocket traffic in the
+    headless `--script` runner, so a screen is tested against recorded API responses with no
+    backend (LAM ASM's frontend has no unit tests, and its plan writes one scripted test per
+    app before porting it).
 - **M24 1.0 as a library.**
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,

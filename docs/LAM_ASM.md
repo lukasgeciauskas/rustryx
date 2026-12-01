@@ -120,6 +120,29 @@ a server, and are worth doing once before LAM ASM ships:
   and memory of the release build (the gallery's and the example's pages draw in about 5 ms
   at rest in headless Chrome on SwiftShader).
 
+## Performance: what LAM ASM can rely on
+
+A study of LAM ASM (`../lamasm-perf-study`, 2026-12-01) measured Rustryx against today's
+React frontend and set budgets for the Windows app and the PWA. The work is planned in
+[PLAN.md](PLAN.md) (M20 stage 2, M22 stages 4 and 5, M23 stages 4 to 7); the numbers,
+before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds today:
+
+- **Release builds work on Windows** (2026-12-01). `cargo build --release` of the example
+  takes about 7½ minutes from clean with 8 jobs (1 min 41 s after an edit to the app) and at
+  most 3.6 GB per rustc, so it fits the 32 GB dev machine and a 16 GB CI runner. CI builds
+  the example and the gallery in release on Windows for every push, and each binary draws a
+  frame headless. LAM ASM's own workspace needs nothing special: the crash the study met was
+  one function in `rustryx-theme`, fixed there (KNOWN_ISSUES, Tooling).
+- **The native example in release:** its window in 216 ms, 57 to 60 MB of working set, a
+  36.8 MB executable. The example links GPUI's `test-support` for its headless mode
+  (`rustryx`'s `headless` feature); an app that ships without `--snap` leaves it out.
+- **It does not idle at zero yet:** 3 to 4.5 % of one core on a 144 Hz display, from the
+  fork's vsync thread, whatever the app shows (M20 stage 2 removes it).
+- **Measuring your own app:** `powershell -File tools/measure-native.ps1 -Exe <exe>` (time
+  to the window, idle CPU by thread, memory, size). Give the app an off-screen switch as
+  the example has (`LAM_ASM_HEADLESS`: `WindowOptions { focus: false, offscreen: true, .. }`,
+  no `cx.activate`, no tray), so measuring never puts a window on screen.
+
 ## Later (planned, documented, not needed for LAM ASM)
 
 M25 went first; these stay planned in [PLAN.md](PLAN.md) and follow it. None of them blocks
@@ -136,7 +159,7 @@ LAM ASM.
   forced-colours borders; letter spacing beyond LogStream and Sankey.
 - **M19 stage 3:** hot-patching on Linux (needs a display in WSL).
 - **M22:** system media controls and native dictation.
-- **M23:** profiling and performance budgets (phones first, for LAM ASM's PWA).
+- **M23:** the performance program above (the download, phones, record and replay).
 - **M24:** the renames and the 1.0 release.
 - **Smaller items found during M25:** a `Layout` set to fill inside AppShell's scroller grows
   with its content; headless `--tree` doesn't list a text field's text; the touch keyboard's

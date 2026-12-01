@@ -31,6 +31,17 @@
     `js_number_to_string` settled rounding ties by writing the number out to 1100
     digits; it now uses exact integer arithmetic.
 
+- **An idle window wakes at every display refresh on Windows.** GPUI's Windows platform runs
+  a `VSyncProvider` thread that waits for each refresh (`DwmFlush`) and invalidates every
+  window, so the main thread takes a `WM_PAINT` per refresh and finds nothing to draw
+  (`gpui_windows/src/platform.rs`, `begin_vsync_thread`).
+  - Measured on the LAM ASM example in release (2026-12-01, a 144 Hz display,
+    `tools/measure-native.ps1`): 3 to 4.5 % of one core at idle, all of it in the `main` and
+    `VSyncProvider` threads. A debug build costs the same (2.9 %).
+  - It scales with the display's rate, not with what the app shows: nothing in the app runs.
+  - Planned in M20 stage 2, as a fork patch: no vsync wake-ups while no window has a frame
+    to draw.
+
 - **Scrollbars overlay the content (fork patch R17).** Where the platform keeps scrollbars
   (Windows with "Always show scrollbars", for example) a browser gives a scroll container a
   gutter; here the bar always draws over the content's end edge, so a layout never
@@ -668,6 +679,20 @@
 
 ## Tooling
 
+- **A release build can run rustc out of memory where a debug build takes seconds.** LLVM's
+  inliner follows a recursion it cannot see: a function that hands itself to a helper as a
+  callback (`&dyn Fn`), which calls it back. No call graph edge marks it recursive, so each
+  inlining of the helper turns the callback into a direct call that is inlined again.
+  - It happened in `rustryx-theme` (`authoring/merge_components.rs`, found 2026-12-01):
+    at `opt-level = 3` for x86-64 a single rustc grew past 14 GB and died with `rustc-LLVM
+    ERROR: out of memory`, exit 0xc0000409 on Windows. `#[inline(never)]` on
+    `without_undefined` ends the chain; the crate builds in 19 s.
+  - Debug builds and the browser's size build (`opt-level = "z"`) never showed it, and
+    nothing else built at level 3. CI's `release` job and the gate's release build of
+    `examples/lam-asm` do now.
+  - If rustc dies this way again, read HANDOFF's "Lessons from the release build" for how
+    to find the function. Don't raise `RUST_MIN_STACK`: it isn't the stack.
+
 - **Mesa's software Vulkan crashes on WSL 1.** Mesa 25.2's lavapipe segfaults while
   creating a device under WSL 1 (which lacks `memfd_create` and other calls it uses), so
   headless pictures (`--snap`, `--video`) can't be drawn there; `--tree`, `--a11y` and
@@ -729,3 +754,14 @@
   - The page itself is fine.
   - Bring the window to the foreground first. With Claude in Chrome, a `resize_window`
     call does it. Screenshots then work, and theme switching was verified this way.
+
+## Performance budgets (LAM ASM)
+
+What misses a budget of the LAM ASM performance program (PLAN, M23), with the reason. The
+measurements are in HANDOFF's "Performance" section.
+
+- **Native, idle CPU: 3 to 4.5 % of one core, against 1 % (the study) and 0.2 % (M20 stage
+  2).** The fork's Windows vsync thread wakes every window at every display refresh (the
+  GPUI entry above). Not fixed by a release build.
+- **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
+  stage 4). Measured with the window off-screen and without the tray icon.

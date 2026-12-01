@@ -64,6 +64,35 @@ jobs:
           path: target/headless
           if-no-files-found: warn
 
+  # Release builds on Windows (M23 stage 4): the LAM ASM example and the gallery, built as an
+  # app ships (`[profile.release]`: opt-level 3, thin LTO, one codegen unit). Only a release
+  # build shows what the optimizer does with the code: `rustryx-theme` once sent LLVM's
+  # inliner down a recursion without end, and rustc ran out of memory (KNOWN_ISSUES,
+  # Tooling). Each binary then draws a frame headless, so the optimized code also runs.
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+      - name: Build the LAM ASM example and the gallery in release
+        run: cargo build --release -p rustryx-lam-asm-example -p rustryx-gallery
+      - name: The release binaries draw a frame
+        shell: bash
+        run: |
+          mkdir -p target/headless/release
+          target/release/lam-asm-example.exe --snap target/headless/release/lam-asm-stats.png --scene stats
+          target/release/rustryx-gallery.exe --snap target/headless/release/gallery-buttons.png --scene Buttons
+          ls -l target/release/lam-asm-example.exe target/release/rustryx-gallery.exe
+      - name: Upload the release pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: headless-release-Windows
+          path: target/headless/release
+          if-no-files-found: warn
+
   web:
     runs-on: ubuntu-latest
     steps:

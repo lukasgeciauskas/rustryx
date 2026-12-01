@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned milestone is done._
+_Last updated: 2026-12-01, after M23 stage 4 (release builds work, built in CI and measured)._
 
 ## State
 
@@ -16,12 +16,13 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
   2026-11-30, ahead of M19 to M24, which are in progress). Details and dates are in
   [`PLAN.md`](PLAN.md); each milestone's notes list what was pulled forward,
   invented or carried.
-- **Parity:** core 110/110, charts 6/6, lab 47/47,- **Last commits on `main`:** M25, LAM ASM readiness: stage 1 (`2a3b497`), the pins of
-  R42/R43, R44 to R46 and R47/R48, and stages 2 and 3 (`e801b6d`). CI runs on ubuntu,
-  windows, macos and wasm for each push; check it with `gh run list`.
-
-  headless runs). CI runs on
-  ubuntu, windows, macos and wasm for each push; check it with `gh run list`.
+- **Parity:** core 110/110, charts 6/6, lab 47/47, richtext 4/4, page templates 58/58 (`cargo run -q -p rustryx-cli -- parity`,
+  which counts each package).
+- **Last commits on `main`:** M25, LAM ASM readiness (`e801b6d`, `ad8f7d9`); then the
+  performance work for LAM ASM (2026-12-01): release builds fixed, built in CI and
+  measured (M23 stage 4; "Performance" below).
+  CI runs on ubuntu, windows, macos and wasm for each push, with a Windows release build;
+  check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
   `b2f0ad87310dfe6eef6c8260b4c03a1d2806f2d3` (patches R1 to R3 and R5 to R48 on Zed `06e8349`,
@@ -56,6 +57,49 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
 | What | Waits for |
 |---|---|
 | The GTK picker on a Linux desktop: X11 placement, Wayland parenting, focus as it opens | A desktop session (WSL 1 opens no windows); its tests ran without a display |
+
+## Performance: LAM ASM's budgets
+
+Rustryx is LAM ASM's UI layer, and a study of LAM ASM (`../lamasm-perf-study`: `PLAN.md`,
+`results/`; read only) measured it against today's React frontend and set budgets. The work
+is planned in [`PLAN.md`](PLAN.md) (M20 stage 2, M22 stages 4 and 5, M23 stages 4 to 7).
+This section holds the numbers, before and after, against those budgets; add a row when a
+stage moves one.
+
+Measured on the dev machine (Windows 10, 16 threads, 32 GB, RTX 3060, a 144 Hz display).
+MB are MiB.
+
+### The native app (`examples/lam-asm`, M23 stage 4)
+
+`powershell -File tools/measure-native.ps1 -Exe target/release/lam-asm-example.exe` runs the
+app five times with its window off every display (`LAM_ASM_HEADLESS=1`: no focus, no taskbar
+button, no tray icon) and reports the time from starting the process to its visible window,
+then 30 s of idle: CPU, memory and which threads ran.
+
+| Measure | Before (debug, the only build there was) | Now (release) | Budget |
+|---|---|---|---|
+| `cargo build --release` | rustc ran out of memory in `rustryx-theme` and died (0xc0000409) | builds: about 7½ min from clean with 8 jobs (2 min 10 s for the dependencies, 5 min 13 s for the workspace's crates and the link), 1 min 41 s after an edit to the app, at most 3.6 GB per rustc (the gallery: 7 min more, 6.3 GB) | builds |
+| Time to the window | 597 ms (570 to 650) | 216 ms (200 to 297) | ≤ 200 ms |
+| Idle memory, working set | 71.6 MB | 57 to 60 MB | ≤ 60 MB |
+| Idle memory, private bytes | 76.7 MB | 75 MB | |
+| Idle CPU, share of one core | 2.9 % | 3.0 to 4.5 % | ≤ 1 % (the study); ≤ 0.2 % (M20 stage 2) |
+| The executable | 60.1 MB | 36.8 MB (and an 80 MB `.pdb` beside it) | |
+| `--snap` opens its scene in | 769 ms | 195 ms | |
+
+- **The study's own numbers for the debug build** were a window in 128 ms, 77 MB and 1.7 %.
+  Its script waited for `Process.MainWindowHandle`, and the example is a console program,
+  whose console window is its first window; the app's window took 597 ms. Measure with
+  `tools/measure-native.ps1`, which skips console windows.
+- **Idle CPU misses its budget, and release doesn't help.** While the app idles only two
+  threads run: `main` (2.6 % of a core) and GPUI's `VSyncProvider` (0.4 %). The fork's
+  Windows platform waits for every display refresh (`DwmFlush`) and invalidates every window
+  (`RedrawWindow`), so the main thread takes a `WM_PAINT` 144 times a second to find nothing
+  to draw (`gpui_windows/src/platform.rs`, `begin_vsync_thread`). It scales with the
+  display's rate, not with the app. The fix belongs to M20 stage 2: no vsync wake-ups while
+  no window has a frame to draw.
+- **Time to the window misses by 16 ms.** Not profiled yet (M23 stage 4's remainder).
+- **The release picture is the debug picture:** `--snap --scene stats` writes the same PNG,
+  byte for byte, from both builds.
 
 ## The owner's standing instructions
 
@@ -106,6 +150,8 @@ _Last updated: 2026-11-29, after M15 (RTL, high contrast, polish): every planned
    - `cargo test --workspace`
    - `cargo xtask codegen --check`
    - `cargo build -p rustryx-gallery --target wasm32-unknown-unknown`
+   - `cargo build --release -p rustryx-lam-asm-example` (2 to 6 minutes once its
+     dependencies are built; the gallery's release build is CI's)
    - `cargo fmt --all -- --check`
 7. Commit, push, and watch CI: `gh run list --limit 3`, `gh run watch <id>`.
 
@@ -385,6 +431,32 @@ time:
   sample text from Node, turn each run of one end's fields into a CLDR pattern, and let
   ICU4X write it.
 
+## Lessons from the release build (M23 stage 4)
+
+- **Only a release build tests the optimizer.** Every check ran in debug, and the browser
+  build is sized (`opt-level = "z"`), so nothing had compiled the workspace at `opt-level = 3`
+  for x86-64 until the LAM ASM study did. The gate and CI's `release` job now do.
+- **One rustc that grows without end is the compiler, not the machine.** M18's crashes were
+  several builds at once. This one was a single process: `rustryx-theme` alone grew by
+  100 MB a second past 14 GB. Watch each process: a script that samples every `rustc`'s
+  private bytes with its `--crate-name`, and kills one over a cap, turns a crashed PC into
+  a log line. Never raise `RUST_MIN_STACK` to "fix" 0xc0000409: the exit code was LLVM's
+  out-of-memory abort, and a 256 MB stack per thread only spent the memory faster.
+- **Finding the function.** `cargo rustc --release -p <crate> --lib -- -C
+  llvm-args=-opt-bisect-limit=-1` prints every pass LLVM runs and the function it runs on;
+  the last line before the growth names both (here `inline` on `deep_merge_components`).
+  `-C remark=inline` then prints each inlining with its call chain: 2,461 frames deep, the
+  same four functions over and over.
+- **The cause: a recursion LLVM cannot see.** `without_undefined` handed itself to
+  `read_map` as a `&dyn Fn`. No call graph edge says it recurses, so once `read_map` was
+  inlined and the callback became a direct call, LLVM inlined that too, which exposed the
+  next one, without end. `#[inline(never)]` on the function that passes itself ends the
+  chain. When a function recurses through a callback it passes, mark it so. The generated
+  theme and token tables were never involved: they are `const` data and compile in seconds.
+- **Don't open the example's window to measure it.** `LAM_ASM_HEADLESS=1` opens it off
+  every display, as `GALLERY_HEADLESS=1` does for the gallery; `tools/measure-native.ps1`
+  sets both.
+
 ## Next
 
 - **M25, LAM ASM readiness, is done (2026-11-30).** Rustryx is the UI layer of LAM ASM's Rust
@@ -394,7 +466,16 @@ time:
   `wasm-release` profile, label presses) and the fork patches under them (R44 to R48), and
   what needs a real machine before LAM ASM ships. `examples/lam-asm` is the proof: every
   kind of screen LAM ASM has, native and web, tested headless in CI.
-- Next, in order, all planned in `docs/PLAN.md` and none blocking LAM ASM: Rustryx adopting
+- **The performance work for LAM ASM comes first now** (the owner's order, 2026-12-01; the
+  numbers and budgets are in "Performance" above, the stages in `docs/PLAN.md`). Done:
+  release builds (M23 stage 4). Then, in order: the browser build's download and startup
+  path (M23 stage 5: first what the module holds, then the cuts),
+  partial redraw and no CPU at idle (M20 stage 2), the live-data layer with keyed Table rows
+  and appending charts (M22 stage 4), what a canvas loses on the web (M22 stage 5), phones
+  (M23 stage 6), and record and replay of HTTP and WebSocket traffic in headless scripts
+  (M23 stage 7). Ask the owner before dropping a font, a locale or a feature from a default
+  build.
+- After that, all planned in `docs/PLAN.md` and none blocking LAM ASM: Rustryx adopting
   R42 and R43 (snapping in Carousel and TabList, ScrollableArea's keys); M21's Storybook
   comparison (the captures exist) and audits; the rest of M20 (gutters, `position: fixed`,
   partial redraw, paragraph bidi); M23's phone-first performance budgets for LAM ASM's PWA;

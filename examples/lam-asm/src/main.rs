@@ -10,21 +10,44 @@ use rustryx_lam_asm_example::{LamAsm, assets, init};
 fn run() {
     application().with_assets(assets()).run(|cx: &mut App| {
         init(cx);
+        // LAM_ASM_HEADLESS=1, for measurements and captures (tools/measure-native.ps1): the
+        // window never takes focus, on Windows it opens off every display and out of the
+        // taskbar (GPUI's `offscreen`), and the app adds no tray icon and registers nothing,
+        // so nothing appears on screen.
+        let headless = offscreen();
         // Natively, before the window opens: the app's identity, the tray and the alerts
         // (closing the window hides the app in the tray).
         #[cfg(not(target_family = "wasm"))]
-        rustryx_lam_asm_example::desktop::start(cx);
+        if !headless {
+            rustryx_lam_asm_example::desktop::start(cx);
+        }
         let bounds = Bounds::centered(None, size(px(1400.), px(900.)), cx);
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
+                focus: !headless,
+                offscreen: headless,
                 ..Default::default()
             },
             |_, cx| LamAsm::view(cx),
         )
         .expect("failed to open the window");
-        cx.activate(true);
+        if !headless {
+            cx.activate(true);
+        }
     });
+}
+
+/// Whether `LAM_ASM_HEADLESS` asks for a window nobody sees (never in a browser).
+fn offscreen() -> bool {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        std::env::var("LAM_ASM_HEADLESS").is_ok_and(|v| v != "0" && !v.is_empty())
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        false
+    }
 }
 
 #[cfg(not(target_family = "wasm"))]

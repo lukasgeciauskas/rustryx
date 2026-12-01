@@ -115,6 +115,16 @@ fn read_value(
 /// depth. A pseudo-class block that empties stays, empty, since a restated
 /// pseudo-class block still replaces the base's; a color-mode block that
 /// empties is not set, as a property is not. Upstream `withoutUndefined`.
+///
+/// Never inlined, and that is load-bearing: the function hands itself to
+/// [`read_map`] as a `&dyn Fn`, so its recursion is invisible in LLVM's call
+/// graph. Once `read_map` is inlined into a caller, the callback becomes a
+/// direct call that LLVM inlines again, which exposes the next one, without
+/// end: at `opt-level = 3` on x86-64 rustc grew past 14 GB compiling
+/// [`deep_merge_components`] and died (`rustc-LLVM ERROR: out of memory`,
+/// exit 0xc0000409 on Windows). Keeping this call a call ends the chain at
+/// its first step; CI's `release` job, which builds at that level, guards it.
+#[inline(never)]
 fn without_undefined(value: &StyleValue, key: &str) -> Option<StyleValue> {
     let set = read_value(value, &without_undefined);
     if set.is_none() && !COLOR_MODE_KEYS.contains(&key) {
