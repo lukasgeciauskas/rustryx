@@ -1501,16 +1501,23 @@ The remaining primitives:
     second cost, then partial redraw as far as that asks; the battery on phones (M23 stage
     6's devices); a look at touchpad gestures on a laptop (KNOWN_ISSUES).
   - Stage 2, live updates measured (2026-12-01): the example's fleet page with forty accounts
-    changing every second costs 12.7 ms of CPU a tick natively (budget 2 ms) and 2.8 % of
+    changing every second cost 12.7 ms of CPU a tick natively (budget 2 ms) and 2.8 % of
     the main thread in a browser (budget 3 %; the React dashboard's own 3 % is one poll
     every 2 s for 23 accounts). `rustryx::primitives::frame_times` (the `profiler` feature,
-    from GPUI's profiler) splits a frame: 11.5 ms of drawing, of which 6.2 ms is layout, and
-    nearly all of that is shaping about 115 changed numbers at 48 µs each in the fork's
-    DirectWrite path; the same page redrawn with nothing changed takes 4.7 ms. What follows
-    from it, in order: short text shaped without a layout object (a fork patch); the shell
-    as views GPUI keeps; the fleet's rows windowed; rows as kept views that redraw when
-    their record's pointer changes. Damage regions are not on the list: the GPU's part of a
-    frame is the smallest (present 0.15 ms).
+    from GPUI's profiler) splits a frame: 11.5 ms of drawing, 6.2 ms of it layout. The cause
+    is that a changed number is a measured layout node: GPUI keeps the layout tree between
+    frames, and a text whose string changed dirties its row, which lays its grid out again
+    (about 180 µs a row). It is not shaping, which was the first guess: a benchmark in the
+    fork puts a short line at 11 to 14 µs. With the numbers painted in boxes sized by their
+    style the layout fell to 1.25 ms (an experiment: such text is in no accessibility or
+    element tree, so it is not shipped).
+  - Stage 2, the fleet's rows windowed (2026-12-01): `TableColumn::fixed_height()` is
+    public, so a column with its own renderer can keep a table windowing, and the example's
+    fleet builds the rows in view: 9.7 ms a tick natively, 2.0 % in a browser. Left for the
+    native budget, largest first: a text sized by its box in the fork's text element; the
+    shell as views GPUI keeps; a row's own cost; rows as kept views for feeds where few
+    change. That points at 3 to 4 ms a tick, not 2. Damage regions are not on the list: the
+    GPU's part of a frame is the smallest (present 0.15 ms).
   - Stage 3, scrolling: scrollbar gutters where the platform reserves them, wheel-gesture
     latching, a scroll container's content size from its descendants' overflow, sticky
     containment (a viewport that clips only while it scrolls), CSS scroll snap (Carousel),

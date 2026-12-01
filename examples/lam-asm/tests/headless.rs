@@ -505,11 +505,33 @@ fn a_live_fleet_shows_its_accounts_and_follows_the_feed() {
         .expect("the window opens");
     h.advance(0.5, 30.);
     h.settle(10);
-    assert!(shows(&mut h, "ACC-01"), "the first simulated account");
-    assert!(shows(&mut h, "ACC-40"), "the fortieth");
+
+    // The table is sorted by balance, largest first, and only the rows in view are built.
+    let names: Vec<&'static str> = (1..=40).map(|n| &*format!("ACC-{n:02}").leak()).collect();
+    let mut by_balance = live::accounts_at(&names, 1);
+    by_balance.sort_by(|a, b| b.balance.total_cmp(&a.balance));
+    let (richest, poorest) = (by_balance[0].name, by_balance[39].name);
+    // Rows are named by their cells; the account switcher's button names one account too.
+    let rows = |h: &mut Headless| {
+        let elements = h.elements();
+        names
+            .iter()
+            .filter(|name| elements.with_text(name).count() > 0)
+            .count()
+    };
+    assert!(shows(&mut h, richest), "the first row: {richest}");
     assert!(
         !shows(&mut h, "FTMO-01"),
         "the fixed fleet gave way to the feed"
+    );
+    let built = rows(&mut h);
+    assert!(
+        (10..30).contains(&built),
+        "the rows in view are built, not all forty: {built}"
+    );
+    assert!(
+        h.elements().with_text(poorest).count() == 0,
+        "{poorest} is below the fold"
     );
 
     // A second later the backend has answered again and the numbers have moved.
@@ -518,6 +540,17 @@ fn a_live_fleet_shows_its_accounts_and_follows_the_feed() {
     h.settle(10);
     let after = h.elements().to_json().to_string();
     assert_ne!(before, after, "the page follows the feed");
-    assert!(shows(&mut h, "ACC-40"));
     snapshot(&mut h, "live-fleet");
+
+    // The table scrolls inside the page: its last row comes into view.
+    h.wheel(richest, 0., 2000.).unwrap();
+    h.advance(0.5, 30.);
+    h.settle(10);
+    assert!(shows(&mut h, poorest), "scrolled to {poorest}");
+    assert_eq!(
+        h.elements().with_text(richest).count(),
+        0,
+        "{richest} left the view, and is no longer built"
+    );
+    snapshot(&mut h, "live-fleet-end");
 }

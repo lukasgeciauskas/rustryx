@@ -1094,6 +1094,14 @@ Each patch lands before the components that need it.
     `u(ia{sv}av)`, `IconPixmap`'s `a(iiay)`, `Event` and `Activate`), and
     `system_notifications::tests::notification_ids_follow_their_tags`; `gpui_web`:
     `notification_map::tests`.
+- **What shaping costs on Windows (a benchmark, not a patch):**
+  `direct_write::tests::shaping_cost` (`cargo test -p gpui_windows --features test-support
+  --release -- --ignored shaping_cost --nocapture`; `SHAPING_FONT_FILE` and
+  `SHAPING_FONT_FAMILY` add a face from a file) shapes four thousand different numbers and
+  times the steps: 11 µs a line in Segoe UI, 10 in Consolas, 14 in Inter; making the text
+  format and the layout object is 0.9 µs of it. It is on the branch after the pinned
+  revision, a test only, and the pin moves with the next patch. It was written to justify a
+  faster shaping path and ended the idea (HANDOFF, "Lessons from the live updates").
 - **R51 (frames on demand on Windows), as built (M20 stage 2; `727bf79`):**
   - Why: the LAM ASM example idled at 3 to 4.5 % of a core on a 144 Hz display, and only two
     threads ran: `VSyncProvider`, which waited for every vertical blank (`DwmFlush`) and

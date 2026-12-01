@@ -157,11 +157,15 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   (`Poll::watch_loading`), and `live::share_rows` keeps the `Rc` of every row an answer did
   not change, which is what `replaceEqualDeep` did for React's memos. The transport is the
   app's for now: `cx.http_client()` for fetches, its own WebSocket.
-- **What an update costs today:** forty accounts changing every second take 12.7 ms of CPU
-  a tick natively (the budget is 2 ms) and 2.8 % of a browser's main thread (the budget is
-  3 %, which is also what the React dashboard takes for one poll every 2 s). The example
-  draws its whole window as one view, as a first port would; HANDOFF's "Performance" has
-  where the time goes and what comes next.
+- **What an update costs today:** forty accounts changing every second take 9.7 ms of CPU
+  a tick natively (the budget is 2 ms) and 2.0 % of a browser's main thread (the budget is
+  3 %, which is also what the React dashboard takes for one poll every 2 s). Three things
+  an app does about it, all in the example's fleet page: window a long table
+  (`use_table_rows_virtualization`, with `fixed_height()` on every column that has its own
+  `render_cell`, inside a parent with a definite height), read a resource in the smallest
+  view that shows it, and keep rows as `Rc`s through `live::share_rows`. What is left is
+  Rustryx's and the fork's (HANDOFF, "Performance"): a number that changes is laid out
+  again, and the example still draws its whole window as one view.
 - **The browser build is over its budget:** 2.90 MB with brotli to start in a browser with
   WebGPU (3.96 at the start; 3.36 MB in a browser without it), against 2.5 MB. It is
   interactive in 1.1 s on a 50 Mbit/s connection and in 0.12 s on a repeat visit, both

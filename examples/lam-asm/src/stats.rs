@@ -22,7 +22,8 @@ use rustryx::components::metadata::{MetadataList, MetadataListItem};
 use rustryx::components::status::{Badge, BadgeVariant, StatusDot, StatusDotVariant};
 use rustryx::components::table::{
     RowKey, SortEntry, SortableStateConfig, Table, TableActivation, TableColumn, TableColumnAlign,
-    TableRecord, TableValue, pixel, proportional, use_table_sortable_state,
+    TableRecord, TableValue, pixel, proportional, use_table_rows_virtualization,
+    use_table_sortable_state,
 };
 use rustryx::components::tabs::{Tab, TabList};
 use rustryx::components::text::{Heading, HeadingLevel, Text, TextType};
@@ -223,6 +224,7 @@ fn fleet(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) -> Any
             .width(pixel(130.))
             .align(TableColumnAlign::End)
             .sortable(true)
+            .fixed_height()
             .render_cell(move |a: &Account, window, cx| {
                 let v = match key {
                     "balance" => a.balance,
@@ -245,6 +247,7 @@ fn fleet(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) -> Any
                 .header("Account")
                 .width(proportional(2.))
                 .sortable(true)
+                .fixed_height()
                 .render_cell(|a: &Account, _, _| {
                     Stack::horizontal()
                         .gap(SpacingStep::S2)
@@ -261,6 +264,7 @@ fn fleet(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) -> Any
                 .header("Status")
                 .width(pixel(110.))
                 .sortable(true)
+                .fixed_height()
                 .render_cell(|a: &Account, _, _| {
                     Stack::horizontal()
                         .gap(SpacingStep::S2)
@@ -285,24 +289,30 @@ fn fleet(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) -> Any
         .id_key("name")
         .hover(true)
         .plugin("sort", sorted.plugin.clone())
-        .plugin("activation", open);
+        .plugin("activation", open)
+        // Only the rows in view are built: a fleet of forty costs what the screen shows.
+        .virtualization(use_table_rows_virtualization(FLEET_ROW_HEIGHT, 560.));
+    let top = Stack::vertical().gap(SpacingStep::S6).child(tiles(vec![
+        tile(
+            "Daily P/L",
+            money(today, true),
+            Some((format!("{:+.2}%", today / balance * 100.), today)),
+        ),
+        tile(
+            "Live P/L",
+            money(live, true),
+            Some((String::from("floating"), live)),
+        ),
+        tile("Balance", money(balance, false), None),
+        tile("Accounts", accounts.len().to_string(), None),
+    ]));
+    // The table scrolls inside the page, in the height the window leaves under the tiles:
+    // a windowed table takes its height from its parent.
+    let table_height = (window.viewport_size().height - px(FLEET_ABOVE_TABLE)).max(px(240.));
     let body = Stack::vertical()
         .gap(SpacingStep::S6)
-        .child(tiles(vec![
-            tile(
-                "Daily P/L",
-                money(today, true),
-                Some((format!("{:+.2}%", today / balance * 100.), today)),
-            ),
-            tile(
-                "Live P/L",
-                money(live, true),
-                Some((String::from("floating"), live)),
-            ),
-            tile("Balance", money(balance, false), None),
-            tile("Accounts", accounts.len().to_string(), None),
-        ]))
-        .child(table);
+        .child(top)
+        .child(div().h(table_height).child(table));
     screen(
         "fleet",
         page_header(
@@ -317,6 +327,13 @@ fn fleet(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) -> Any
         body,
     )
 }
+
+/// What the window shows above the fleet's table and below it: the top bar, the page's
+/// header, the tiles and the page's padding.
+const FLEET_ABOVE_TABLE: f32 = 264.;
+
+/// A fleet row's height: the name's badge in a row of the default density.
+const FLEET_ROW_HEIGHT: f32 = 37.;
 
 fn account_page(
     account: &Account,

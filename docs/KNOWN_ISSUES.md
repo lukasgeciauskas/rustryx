@@ -46,6 +46,11 @@
     machine (NVIDIA's `nvwgf2umx.dll`, two threads, 0.025 % of a core together). No app code
     runs in them.
 
+- **A windowed table's header scrolls away.** With `use_table_rows_virtualization` the
+  table scrolls inside its own viewport, and its header row is part of what scrolls: nothing
+  pins it (the LAM ASM example's fleet shows it). Pinned columns exist
+  (`TableStickyColumns`); a pinned header does not, here or in upstream's Table.
+
 - **Scrollbars overlay the content (fork patch R17).** Where the platform keeps scrollbars
   (Windows with "Always show scrollbars", for example) a browser gives a scroll container a
   gutter; here the bar always draws over the content's end edge, so a layout never
@@ -764,12 +769,13 @@
 What misses a budget of the LAM ASM performance program (PLAN, M23), with the reason. The
 measurements are in HANDOFF's "Performance" section.
 
-- **Native, forty rows updating every second: 12.7 ms of CPU a tick, against 2 ms** (M20
-  stage 2; HANDOFF has the split). Shaping the changed numbers is the largest part (about
-  48 µs a string: the fork's DirectWrite text system builds a layout object for every
-  line), then the whole window being one view that is drawn again. In a browser the same
-  page is 2.8 % of the main thread against 3 %: within budget on a desktop, 14 % with a 4x
-  slower CPU.
+- **Native, forty rows updating every second: 9.7 ms of CPU a tick, against 2 ms** (12.7 ms
+  before the rows were windowed; M20 stage 2; HANDOFF has the split). A number that
+  changes is laid out again: GPUI keeps its layout between frames, a text whose string
+  changed dirties its row, and the row's grid is computed again (about 180 µs a row; shaping
+  the text is 14 µs of it). Then the whole window is one view that is drawn again. What is
+  planned points at 3 to 4 ms, not 2. In a browser the same page is 2.0 % of the main thread
+  against 3 %: within budget on a desktop, 10 % with a 4x slower CPU.
 - **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
   stage 4). Measured with the window off-screen and without the tray icon.
 - **Web, the first download: 2.90 MB with brotli, against 2.5 MB** (3.96 MB at the start).

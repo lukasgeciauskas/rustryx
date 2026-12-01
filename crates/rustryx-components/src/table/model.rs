@@ -482,8 +482,15 @@ impl<T> TableColumn<T> {
         self
     }
 
-    /// Marks its renderer as keeping the row's fixed pitch.
-    pub(crate) fn fixed_height(mut self) -> Self {
+    /// Promises that this column's `render_cell` keeps a row at the table's fixed pitch: one
+    /// line, no taller than the row (a colored number, a badge, a status dot with its
+    /// label). Rows window only when every column has the default renderer or makes this
+    /// promise (`use_table_rows_virtualization`), so a table of thousands of rows with
+    /// custom cells needs it on each of them. Upstream keeps the same switch
+    /// (`registerFixedHeightColumn`) to its own plugins; a cell that breaks the promise is
+    /// clipped to the pitch.
+    #[must_use]
+    pub fn fixed_height(mut self) -> Self {
         self.fixed_height = true;
         self
     }

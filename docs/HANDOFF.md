@@ -139,27 +139,42 @@ An app with nothing to draw should run nothing. Measured on the LAM ASM example
 
 **Forty account rows that change every second** (the example's fleet page with
 `LAM_ASM_LIVE=40`, `?live=40` in the browser: a simulated backend read through the
-live-data cache, every online account's equity and P/L moving on every answer). This is
-where the work starts: the whole window is one view, so a tick redraws all of it.
+live-data cache, every online account's equity and P/L moving on every answer). "Before" is
+the page as first ported: the whole window one view, every row built.
 
-| Measure | The React dashboard | Now | Budget |
-|---|---|---|---|
-| Native, CPU a tick (all threads, cycle counter) | | 12.7 ms (1.30 % of one core at one tick a second) | ≤ 2 ms |
-| Native, the frame a tick draws | | 11.5 ms: render 3.6, layout 6.2, paint 1.5; present 0.15 | |
-| Native, the same page redrawn with nothing changed (a hover) | | 4.7 ms: render 2.6, layout 0.7, paint 1.3 | |
-| Native, Home with the same feed (four tiles change) | | 2.6 ms a frame: render 1.2, layout 0.85, paint 0.5 | |
-| Browser, main thread busy at one tick a second | 3 % at one poll every 2 s, 23 accounts | 2.8 % (28 ms a tick; one animation frame a tick) | ≤ 3 % |
-| Browser, the same with a 4x slower CPU | | 14.4 % | |
+| Measure | The React dashboard | Before | Now (rows windowed) | Budget |
+|---|---|---|---|---|
+| Native, CPU a tick (all threads, cycle counter) | | 12.7 ms | 9.7 ms (1.0 % of one core at one tick a second) | ≤ 2 ms |
+| Native, the frame a tick draws | | 11.5 ms: render 3.6, layout 6.2, paint 1.5 | 8.9 ms: render 3.0, layout 4.3, paint 1.35; present 0.15 | |
+| Native, the page redrawn with nothing changed (a hover) | | 4.7 ms: render 2.6, layout 0.7, paint 1.3 | | |
+| Native, Home with the same feed (four tiles change) | | 2.6 ms a frame | | |
+| Browser, main thread busy at one tick a second | 3 % at one poll every 2 s, 23 accounts | 2.8 % | 2.0 % (20 ms a tick; one animation frame a tick) | ≤ 3 % |
+| Browser, the same with a 4x slower CPU | | 14.4 % | 10 % | |
 
-- **Where a native tick goes:** shaping the numbers that changed. With the text unchanged
-  the page redraws in 4.7 ms; with about 115 changed strings in 11.5 ms, and nearly all of
-  the difference is in layout, where text is measured: about 48 µs a string. GPUI's
-  DirectWrite text system builds a text format and a text layout object for every line it
-  shapes (`gpui_windows/src/direct_write.rs`, `layout_line_without_separators`), and a
-  line cache hides that only while text repeats from frame to frame.
+- **Where a native tick goes: layout, because a number that changes is laid out again.**
+  GPUI keeps its layout tree between frames (a page redrawn with nothing changed spends
+  0.7 ms there). A text is a measured node, and one whose string changed is dirty together
+  with every ancestor, so each row with a changed number lays its grid out again: about
+  180 µs a row.
+- **It is not text shaping.** That was the first guess (and what commit `366514f`'s notes
+  say): GPUI's DirectWrite path builds a text format and a layout object for every line.
+  A benchmark in the fork (`direct_write::tests::shaping_cost`, run by hand) says a short
+  line costs 11 µs in Segoe UI, 10 in Consolas and 14 in Inter, of which the two objects
+  are 0.9 µs. Shaping the 115 numbers of a tick is 1.6 ms of the 11.5.
+- **Proved by taking the numbers out of the layout:** with each number painted in a box
+  sized by its style (a `canvas` that shapes the line when it paints) the same tick's
+  layout fell from 6.2 to 1.25 ms and the frame from 11.5 to 8.7 ms, with the same picture.
+  It is not in the example: text drawn that way is missing from the accessibility tree and
+  from the headless element tree, and could never be selected. The form to build is in
+  GPUI's text element: a text sized by its box and aligned when painted, so its string is
+  no part of the layout.
+- **Windowing the rows** (now in the example) builds the 22 rows the window shows instead
+  of forty. A column with its own `render_cell` must promise it keeps the row's height
+  (`TableColumn::fixed_height()`, public since this stage; upstream keeps that switch to
+  its plugins), and the table needs a parent with a definite height. The table's header is
+  not pinned: it scrolls away with the rows (KNOWN_ISSUES).
 - **The rest is the whole window drawn again:** the shell (sidebar, top bar, the palette's
-  and dialogs' closed states) is 1.6 ms of every frame, and the table builds all forty rows
-  although seventeen are in view.
+  and dialogs' closed states) is about 1.6 ms of every frame.
 - **How it was measured:** `LAM_ASM_LIVE=40 LAM_ASM_ROUTE=mt-stats` with
   `tools/measure-native.ps1` for the CPU a tick (the share of a core, times ten, at one
   tick a second), and a build with `--features profiler` and `LAM_ASM_FRAMES=frames.log`
@@ -167,10 +182,12 @@ where the work starts: the whole window is one view, so a tick redraws all of it
   with nothing changed is a mouse move posted to the off-screen window four times a second.
   In the browser: `node tools/web-load.mjs --serve target/web/lam-asm --gpu --no-repeat
   --runs 1 --idle 20 --path '?live=40#/mt-stats'`.
-- **Next for this budget, in the order of what each should save:** shape short text without
-  a layout object in the fork's DirectWrite path; draw the shell as views GPUI keeps between
-  frames; window the fleet's rows; and rows as kept views, redrawn when their record's
-  pointer changes (`live::share_rows` already keeps the pointers).
+- **Next for the native budget, largest first:** text sized by its box in the fork's text
+  element (about 3 ms of a tick here); the shell as views GPUI keeps between frames (about
+  1.5 ms); what a row costs to build and lay out (about 45 µs and 180 µs today); and rows
+  as kept views that redraw when their record's pointer changes, for feeds where few rows
+  change at once (`live::share_rows` already keeps the pointers). Together they point at
+  3 to 4 ms a tick for forty rows that all change, not 2: say so if that is where it lands.
 
 ### The browser build (`examples/lam-asm`, M23 stage 5)
 
@@ -709,6 +726,35 @@ time:
   every display, as `GALLERY_HEADLESS=1` does for the gallery; `tools/measure-native.ps1`
   sets both.
 
+## Lessons from the live updates (M20 stage 2, M22 stage 4)
+
+- **Time the suspect before writing its fix.** A tick's cost rose with the number of
+  changed strings, at about 48 µs each, and GPUI's DirectWrite path does build two objects
+  a line: the obvious culprit. A twenty-line benchmark in the fork said the platform shapes
+  a line in 11 to 14 µs and the objects are under 1 µs. The fix that was being designed (a
+  faster shaping path) would have bought nothing.
+- **Then move the suspect, and see whether the cost moves.** Painting the numbers in boxes
+  that do not depend on them took 5 ms out of layout and put 2 ms of shaping into paint:
+  the cost was the layout a changed measured node causes, not the measuring.
+- **GPUI's phases, by frame:** `rustryx::primitives::frame_times` (the `profiler`
+  feature) logs render, layout, paint and present medians. A hover posted to the off-screen
+  window gives the same page with nothing changed, which is the baseline every "what does
+  a change cost" needs.
+- **A windowed table needs two things the first attempt lacked:** every column with its own
+  renderer must promise its height (`fixed_height()`), and the table's parent must have a
+  definite height. `size_full()` inside `LayoutContent` is not one: its children are
+  hosted as the content's own, and the page scrolled instead of the table. Without both the
+  table quietly builds every row; assert the row count in a headless test.
+- **Git Bash rewrites an environment value that starts with a slash** into a Windows path:
+  `LAM_ASM_ROUTE=/mt-stats` arrived as `C:/Program Files/Git/mt-stats`. Pass
+  `mt-stats`.
+- **A listener can run while its view is being built.** `live::subscribe` starts a
+  request, which tells listeners, inside the view's own constructor: updating the view there
+  panics ("already being updated"). Listeners notify by entity id.
+- **A handle dropped has no context.** A reader's `Drop` must stop timers and may have to
+  start one (the readers left poll more slowly), so the cache keeps an `AsyncApp` and the
+  executors, and never needs a `cx` to reschedule.
+
 ## Lessons from frames on demand (M20 stage 2)
 
 - **GPUI already knew when a window wants a frame; Windows didn't listen.** The invalidator
@@ -762,9 +808,9 @@ time:
   download is 2.90 MB against 2.5 MB; PLAN lists the candidates: regex's Unicode tables,
   ICU's calendars, usvg's text support, GPUI's per-view generic functions),
   the rest of M20 stage 2 (idle is done: fork patch R51; forty rows updating every second
-  are measured, 12.7 ms a tick natively against 2 ms and 2.8 % in a browser against 3 %,
-  and "Performance" lists what to do about it in order; a touchpad's gestures want a look on
-  a laptop), the rest of the live-data layer (the cache is in: `rustryx::primitives::live`,
+  cost 9.7 ms a tick natively against 2 ms and 2.0 % in a browser against 3 %, and
+  "Performance" says where the time goes and what to do about it, largest first; a
+  touchpad's gestures want a look on a laptop), the rest of the live-data layer (the cache is in: `rustryx::primitives::live`,
   `rustryx docs live`; left are a fetch and WebSocket transport for native and web, which
   needs the owner's choice of native client, keyed Table rows and appending charts; M22
   stage 4), what a canvas loses on the web (M22 stage 5), phones
