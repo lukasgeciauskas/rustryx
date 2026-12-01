@@ -44,6 +44,7 @@ Don't guess. GPUI changes often, and upstream Astryx is the specification.
 | Screenshot of the real window (Windows) | `powershell -File tools/capture-window.ps1 -Exe target/debug/rustryx-gallery.exe -Out shot.png`: the window opens off-screen, unfocused and out of the taskbar (`GALLERY_HEADLESS=1`); `-Visible` opens it normally; for a running window, `tools/capture-running.ps1 -Name rustryx-gallery -Out shot.png` |
 | Screenshots (macOS) | CI's `macos` job runs `tools/ci-macos.sh gallery|fork`; `gh run download <id> -n macos-screenshots`, then read the PNGs |
 | Type-check for macOS | `cargo check --target aarch64-apple-darwin` (see HANDOFF's macOS lessons for the Metal placeholder) |
+| What is in the browser build | `cargo xtask web --app lam-asm --release --no-serve`, then `node tools/wasm-size.mjs target/wasm32-unknown-unknown/wasm-release/lam-asm-example.wasm --map target/wasm32-unknown-unknown/wasm-release/lam-asm-example.map --compressed`: code and data by crate, generic instances, each group's size on the wire; `--max-brotli BYTES` fails over a budget |
 | Measure a native app (Windows) | `powershell -File tools/measure-native.ps1 -Exe target/release/lam-asm-example.exe`: time to the window, idle CPU by thread, memory and size, with the window off-screen (`LAM_ASM_HEADLESS=1`, `GALLERY_HEADLESS=1`); the numbers and budgets are in HANDOFF's "Performance" |
 | Tests | `cargo test --workspace` |
 | Regenerate from upstream | `node tools/export/export-all.mjs ../Astryx`, then `cargo xtask codegen` (see `UPSTREAM.md`) |

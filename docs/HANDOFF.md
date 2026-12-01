@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-12-01, after M23 stage 4 (release builds work, built in CI and measured)._
+_Last updated: 2026-12-01, after M23 stage 4 (release builds work, built in CI and measured) and the size report of stage 5._
 
 ## State
 
@@ -20,7 +20,8 @@ _Last updated: 2026-12-01, after M23 stage 4 (release builds work, built in CI a
   which counts each package).
 - **Last commits on `main`:** M25, LAM ASM readiness (`e801b6d`, `ad8f7d9`); then the
   performance work for LAM ASM (2026-12-01): release builds fixed, built in CI and
-  measured (M23 stage 4; "Performance" below).
+  measured (M23 stage 4), and what the browser build holds (the measuring half of stage 5);
+  "Performance" below.
   CI runs on ubuntu, windows, macos and wasm for each push, with a Windows release build;
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
@@ -100,6 +101,71 @@ then 30 s of idle: CPU, memory and which threads ran.
 - **Time to the window misses by 16 ms.** Not profiled yet (M23 stage 4's remainder).
 - **The release picture is the debug picture:** `--snap --scene stats` writes the same PNG,
   byte for byte, from both builds.
+
+### The browser build (`examples/lam-asm`, M23 stage 5)
+
+`cargo xtask web --app lam-asm --release --no-serve` builds it and writes the linker's map
+beside cargo's module. `node tools/wasm-size.mjs
+target/wasm32-unknown-unknown/wasm-release/lam-asm-example.wasm --map
+target/wasm32-unknown-unknown/wasm-release/lam-asm-example.map --compressed` says what is in
+it (`--max-brotli <bytes>` fails over a budget; Node's built-ins only).
+
+| Measure | The React PWA today | Rustryx now | Budget |
+|---|---|---|---|
+| First download, brotli | 291 KB | 3.96 MB: the module 3.94 MB (15.84 MB raw, 5.69 MB gzip), its JavaScript 21 KB, the page 1.5 KB | ≤ 2.5 MB |
+| First paint of the shell | 616 ms cold, 60 to 212 ms warm | not measured yet | ≤ 300 ms |
+| Interactive, desktop broadband | | not measured yet | ≤ 1.5 s |
+| Interactive, "Fast 4G" with a 4x slower CPU | | not measured yet | ≤ 3 s |
+| Interactive, repeat visit | | not measured yet | ≤ 1 s |
+
+What the module holds (2026-12-01): 11.41 MB of code in 41,033 functions and 5.33 MB of
+data. A generic function counts for the crate that instantiated it. The last columns are a
+group's code and data compressed on their own, and its share of the 4.71 MB those parts sum
+to (a little more than the module's own 3.94 MB, since a group compressed alone cannot
+borrow from its neighbours).
+
+| Group | Code, KB | Data, KB | Brotli alone, KB | Share |
+|---|---|---|---|---|
+| rustryx-components | 2,299 | 158 | 680 | 14.1 % |
+| ICU4X (dates, numbers, plurals, collation) | 220 | 1,874 | 602 | 12.5 % |
+| wgpu, naga, glow (the renderer and its shader compiler) | 1,525 | 173 | 521 | 10.8 % |
+| gpui | 1,379 | 340 | 489 | 10.1 % |
+| Text shaping and font reading (cosmic-text, harfrust, swash, skrifa, Unicode tables) | 1,469 | 337 | 459 | 9.5 % |
+| SVG and paths (resvg, usvg, tiny-skia, lyon) | 1,007 | 45 | 295 | 6.1 % |
+| Image decoding (`image`: PNG, JPEG, GIF, WebP, TIFF, OpenEXR, QOI) | 806 | 201 | 266 | 5.5 % |
+| rustryx-i18n (CLDR tables, 30 translated catalogs) | 268 | 666 | 251 | 5.2 % |
+| regex, fancy-regex | 580 | 331 | 234 | 4.8 % |
+| rustryx-theme (579 KB of its data are two font families) | 97 | 607 | 192 | 4.0 % |
+| rustryx-primitives | 469 | 1 | 161 | 3.4 % |
+| The app itself | 338 | 69 | 115 | 2.4 % |
+| std, core, alloc | 196 | 42 | 87 | 1.8 % |
+| jiff (the time zone database) | 44 | 241 | 76 | 1.6 % |
+| rustryx-markdown, -lab, -charts, -syntax | 435 | 83 | 194 | 4.0 % |
+| Everything else | 502 | 289 | 195 | 4.1 % |
+
+- **Fonts are 4 %, not the bulk.** The example sets one theme, so link-time optimization
+  already drops the other six themes' tables and fonts; what is left are Figtree and
+  JetBrains Mono at four weights each (579 KB raw; fonts barely compress).
+- **Locale data is the largest data:** ICU's collation tables 1,031 KB, its date and time
+  patterns 675 KB, rustryx-i18n's CLDR tables and catalogs 666 KB, the time zone database
+  221 KB. LAM ASM's UI is English only today.
+- **Icons are 15 KB** (61 SVGs). The SVG renderer that draws them is 295 KB compressed.
+- **Themes as data would save little here:** rustryx-theme without its fonts is 28 KB of
+  data and 97 KB of code (`Tokens::set`, one match over every token name, is 39 KB).
+- **Charts, lab, Markdown and syntax together are 4 %**, and rich text isn't linked at all.
+  Loading them later moves little; the weight is the platform under every screen (renderer,
+  text, SVG, images, GPUI: 42 %), locale data (19 %) and the components (14 %).
+- **Generic instances are 47 % of the code** (5.37 of 11.41 MB): GPUI's `render_view` (118
+  copies, 319 KB), `Drawable`'s four methods (201 copies each, 366 KB), `App::update_entity`'s
+  closure (571 copies, 192 KB), `Window::use_keyed_state` (109, 90 KB), drop glue (3,572,
+  226 KB), slice sorts (97 each, 291 KB), hashbrown's rehash (197, 123 KB).
+- **The renderer carries a shader compiler:** naga reads WGSL and writes GLSL at run time
+  for the WebGL2 fallback, and gpui_wgpu holds its shader source four times (296 KB).
+- **Decoders nobody uses:** OpenEXR, TIFF, WebP, GIF, JPEG and QOI come with GPUI's `image`
+  features; LAM ASM shows no raster images.
+- **The two web budgets pull against each other.** Chrome's "Fast 4G" delivers about 1 MB a
+  second, so 2.5 MB takes about 2.5 s to arrive, before any start-up work on a 4x slower
+  CPU. Interactive within 3 s there needs less than 2.5 MB on the path to the first screen.
 
 ## The owner's standing instructions
 
@@ -468,8 +534,9 @@ time:
   kind of screen LAM ASM has, native and web, tested headless in CI.
 - **The performance work for LAM ASM comes first now** (the owner's order, 2026-12-01; the
   numbers and budgets are in "Performance" above, the stages in `docs/PLAN.md`). Done:
-  release builds (M23 stage 4). Then, in order: the browser build's download and startup
-  path (M23 stage 5: first what the module holds, then the cuts),
+  release builds (M23 stage 4) and the report of what the browser build holds (the measuring
+  half of stage 5). Then, in order: the cuts to the download and the startup path (M23
+  stage 5; its first step is a load-time harness, since only the size is measured so far),
   partial redraw and no CPU at idle (M20 stage 2), the live-data layer with keyed Table rows
   and appending charts (M22 stage 4), what a canvas loses on the web (M22 stage 5), phones
   (M23 stage 6), and record and replay of HTTP and WebSocket traffic in headless scripts

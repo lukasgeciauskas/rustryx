@@ -94,6 +94,11 @@ Debug builds are 127 MB (the example) and 206 MB (the gallery).
   memory, but the compressed download 0.2 to 2 % larger, so it buys nothing on the wire.
 - Serve the module compressed (brotli where the host offers it): 3.9 MB for the example,
   7.5 MB for the gallery; the template's service worker keeps it after the first visit.
+- What the module holds, measured 2026-12-01 (`tools/wasm-size.mjs`; the table is in
+  [HANDOFF.md](HANDOFF.md), "Performance"): the platform under every screen (renderer, text
+  shaping, SVG, image decoders, GPUI) is 42 % of the download, locale data 19 %, the
+  components 14 %, fonts 4 %. The budget for LAM ASM's PWA is 2.5 MB; the cuts are M23
+  stage 5.
 
 Not Rustryx's job (LAM ASM's Rust code, with ordinary crates): start at sign-in, a single
 instance, WebSockets, Stripe (server-side; the app links out with `open_url`, as the Excel
@@ -138,7 +143,12 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   (`rustryx`'s `headless` feature); an app that ships without `--snap` leaves it out.
 - **It does not idle at zero yet:** 3 to 4.5 % of one core on a 144 Hz display, from the
   fork's vsync thread, whatever the app shows (M20 stage 2 removes it).
-- **Measuring your own app:** `powershell -File tools/measure-native.ps1 -Exe <exe>` (time
+- **The browser build is over its budget:** 3.96 MB with brotli to start, against 2.5 MB;
+  its load times are not measured yet.
+- **Measuring your own app:** `node tools/wasm-size.mjs <module.wasm> --map <link.map>
+  --compressed` says what a browser build holds, by crate, code and data, raw and on the
+  wire (`cargo xtask web --release` writes the map; `--max-brotli` makes it a CI budget).
+  `powershell -File tools/measure-native.ps1 -Exe <exe>` measures a native app (time
   to the window, idle CPU by thread, memory, size). Give the app an off-screen switch as
   the example has (`LAM_ASM_HEADLESS`: `WindowOptions { focus: false, offscreen: true, .. }`,
   no `cx.activate`, no tray), so measuring never puts a window on screen.

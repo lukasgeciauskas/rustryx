@@ -765,3 +765,12 @@ measurements are in HANDOFF's "Performance" section.
   GPUI entry above). Not fixed by a release build.
 - **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
   stage 4). Measured with the window off-screen and without the tray icon.
+- **Web, the first download: 3.96 MB with brotli, against 2.5 MB.** Measured on the LAM ASM
+  example (`tools/wasm-size.mjs`; the table is in HANDOFF). No single part explains it: the
+  renderer and its shader compiler, text shaping, the SVG renderer, image decoders and GPUI
+  are 42 %, locale data 19 %, the components 14 %, fonts 4 %. The cuts are M23 stage 5.
+- **Web, load times: not measured yet.** First paint, time to interactive (desktop, and
+  "Fast 4G" with a 4x slower CPU) and the repeat visit have budgets and no numbers; the
+  harness is the first step of M23 stage 5. The page downloads the whole module before it
+  compiles it, and "Fast 4G" delivers about 1 MB a second, so the 3 s budget there cannot be
+  met by a 2.5 MB download alone.

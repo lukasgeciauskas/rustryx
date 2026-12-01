@@ -1754,8 +1754,8 @@ The remaining primitives:
   - Stage 5, the browser build's download and first load, mainly for phones. Budgets for the
     LAM ASM example: at most 2.5 MB of brotli to start; the shell painted within 300 ms;
     interactive within 3 s on Chrome's "Fast 4G" with a 4x slower CPU, and 1.5 s on desktop
-    broadband; a repeat visit interactive within 1 s. First measure what the module holds,
-    then cut: assets as data, not code (fonts as separate cached woff2 files,
+    broadband; a repeat visit interactive within 1 s. First measure what the module holds
+    (done, below), then cut: assets as data, not code (fonts as separate cached woff2 files,
     subset to what an app uses; icons on demand; locale data for the locales shipped; themes
     as data); feature gates, so an app links only the components it uses; `Box` or `dyn` at
     the generic boundaries where monomorphization dominates; heavy features (charts, lab,
@@ -1764,6 +1764,20 @@ The remaining primitives:
     shell (the app frame and a skeleton) that paints before the module arrives;
     `WebAssembly.compileStreaming` with the right MIME type, and preload hints; the service
     worker's versioned cache checked on Android Chrome and iOS Safari.
+  - Stage 5, measured (2026-12-01): the example's first download is 3.96 MB with brotli
+    against 2.5 MB. `tools/wasm-size.mjs` (no installs: twiggy and cargo-bloat name functions
+    but not data) reads cargo's module and the linker's map, which `cargo xtask web
+    --release` now writes: code by crate from the v0 symbols, data by crate from which
+    functions load each constant, each group's size on the wire. The table is in HANDOFF.
+    What it says for the cuts: the weight is the platform under every screen (the renderer
+    with naga's shader compiler, text shaping, the SVG renderer, image decoders, GPUI: 42 %),
+    locale data (ICU's collation and date tables, CLDR, the catalogs, time zones: 19 %) and
+    the components (14 %); fonts are 4 % (one theme's two families), icons 15 KB, and charts,
+    lab, Markdown and syntax 4 % together, so splitting those out moves little; generic
+    instances are 47 % of the code, most of them GPUI's per-view and per-element functions.
+    Its first step: a load-time harness (first paint, interactive, throttled network and
+    CPU, a server that sends brotli), since only the size is measured so far. The page today
+    downloads the whole module before compiling it and has no preload hints.
   - Stage 6, phones (KNOWN_ISSUES lists frame rate and memory there as unchecked): on a real
     mid-range Android and an iPhone, the renderer chosen (WebGPU, WebGL2 or the Canvas2D
     fallback), frame time while a long table scrolls, memory after 10 minutes of live

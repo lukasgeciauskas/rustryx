@@ -5,7 +5,9 @@
 //!
 //! `--release` builds with the `wasm-release` profile (sized for phones: see the workspace's
 //! `Cargo.toml`), then runs `wasm-opt -Oz` over the module when Binaryen's `wasm-opt` is
-//! installed (on `PATH`, or named by `WASM_OPT`); it isn't required.
+//! installed (on `PATH`, or named by `WASM_OPT`); it isn't required. A release build also
+//! writes the linker's map beside cargo's module (`<bin>.map`), which
+//! `tools/wasm-size.mjs --map` reads to say what the module's data is.
 //!
 //! The build is single-threaded (`gpui_platform` without `multithreaded`), so it runs on
 //! stable Rust and needs no cross-origin isolation headers.
@@ -84,21 +86,6 @@ pub fn run(args: &[String]) -> Result<()> {
         Some(name) => App::example(&root, name)?,
     };
 
-    let mut build = Command::new(env_or("CARGO", "cargo"));
-    build.current_dir(&root).args([
-        "build",
-        "-p",
-        &app.package,
-        "--bin",
-        &app.bin,
-        "--target",
-        TARGET,
-    ]);
-    if release {
-        build.args(["--profile", RELEASE_PROFILE]);
-    }
-    status(&mut build, "cargo build")?;
-
     let profile = if release { RELEASE_PROFILE } else { "debug" };
     let target_dir = std::env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
@@ -114,6 +101,29 @@ pub fn run(args: &[String]) -> Result<()> {
         .join(TARGET)
         .join(profile)
         .join(format!("{}.wasm", app.bin));
+
+    let mut build = Command::new(env_or("CARGO", "cargo"));
+    build.current_dir(&root).args([
+        // `rustc`, not `build`: a release build passes the linker a flag of its own.
+        "rustc",
+        "-p",
+        &app.package,
+        "--bin",
+        &app.bin,
+        "--target",
+        TARGET,
+    ]);
+    if release {
+        build.args(["--profile", RELEASE_PROFILE]);
+        // The link map: every piece of the module's data with its size and symbol, for
+        // `tools/wasm-size.mjs --map`. Always written, so asking for a size report never
+        // changes the build's flags (and so never links the module again).
+        let mut map = std::ffi::OsString::from("link-arg=--Map=");
+        map.push(wasm.with_extension("map"));
+        build.arg("--").arg("-C").arg(map);
+    }
+    status(&mut build, "cargo rustc")?;
+
     fs::create_dir_all(&app.dist)?;
     let mut bindgen = Command::new("wasm-bindgen");
     bindgen
