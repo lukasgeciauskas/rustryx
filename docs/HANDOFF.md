@@ -159,10 +159,13 @@ borrow from its neighbours).
   copies, 319 KB), `Drawable`'s four methods (201 copies each, 366 KB), `App::update_entity`'s
   closure (571 copies, 192 KB), `Window::use_keyed_state` (109, 90 KB), drop glue (3,572,
   226 KB), slice sorts (97 each, 291 KB), hashbrown's rehash (197, 123 KB).
-- **The renderer carries a shader compiler:** naga reads WGSL and writes GLSL at run time
-  for the WebGL2 fallback, and gpui_wgpu holds its shader source four times (296 KB).
-- **Decoders nobody uses:** OpenEXR, TIFF, WebP, GIF, JPEG and QOI come with GPUI's `image`
-  features; LAM ASM shows no raster images.
+- **The renderer carries a shader compiler for WebGL2:** naga (570 KB of code) reads WGSL
+  and writes GLSL at run time, under wgpu-core (318 KB) and wgpu-hal's GLES backend
+  (131 KB); the WebGPU path needs none of the three. gpui_wgpu also holds four variants of
+  its shader source (296 KB of data).
+- **Decoders LAM ASM doesn't need:** JPEG (267 KB of code), WebP (124), OpenEXR (94), TIFF
+  (59), GIF and QOI come with GPUI's `image` features. LAM ASM shows one kind of image, a
+  backtest's graph, a PNG (47 KB).
 - **The two web budgets pull against each other.** Chrome's "Fast 4G" delivers about 1 MB a
   second, so 2.5 MB takes about 2.5 s to arrive, before any start-up work on a 4x slower
   CPU. Interactive within 3 s there needs less than 2.5 MB on the path to the first screen.
@@ -542,6 +545,11 @@ time:
   (M23 stage 6), and record and replay of HTTP and WebSocket traffic in headless scripts
   (M23 stage 7). Ask the owner before dropping a font, a locale or a feature from a default
   build.
+- **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
+  text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
+  as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only
+  and with the WebGL2 fallback, of which the page loads the one the browser can run.
+  Rustryx's defaults stay complete: these are an app's choices, made in `examples/lam-asm`.
 - After that, all planned in `docs/PLAN.md` and none blocking LAM ASM: Rustryx adopting
   R42 and R43 (snapping in Carousel and TabList, ScrollableArea's keys); M21's Storybook
   comparison (the captures exist) and audits; the rest of M20 (gutters, `position: fixed`,

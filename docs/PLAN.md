@@ -1778,6 +1778,21 @@ The remaining primitives:
     Its first step: a load-time harness (first paint, interactive, throttled network and
     CPU, a server that sends brotli), since only the size is measured so far. The page today
     downloads the whole module before compiling it and has no preload hints.
+  - Stage 5, decided by the owner (2026-12-01) for LAM ASM's web build, which
+    `examples/lam-asm` mirrors. Rustryx's own defaults stay complete; each of these is
+    something an app turns off or picks. (1) English text with regional formats: the 30
+    translated catalogs and the collation tailorings go, dates and numbers still follow the
+    user's region. (2) Fonts cover Latin, Greek and Cyrillic (Inter and JetBrains Mono), as
+    separately cached files, not bytes in the module; a canvas draws only the characters
+    its own fonts hold, and only emoji fall back to the browser. (3) PNG is the only image
+    decoder (LAM ASM's one image is a backtest's graph). (4) Two modules, one WebGPU-only
+    and one with the WebGL2 fallback, and the page loads the one the browser can run;
+    `gpui_wgpu` turns wgpu's `webgl` on for every wasm build today, so the fork makes it a
+    feature. Estimates until built: about 0.8 MB off the WebGPU module (0.3 locale data,
+    0.2 decoders, 0.3 the fallback's shader compiler), and the fonts leave it (0.19 MB out,
+    about 0.4 MB of font files beside it). That is not the whole 1.46 MB: the rest has to
+    come from feature gates on the components, the regex Unicode tables, the generic
+    instances and the shader variants.
   - Stage 6, phones (KNOWN_ISSUES lists frame rate and memory there as unchecked): on a real
     mid-range Android and an iPhone, the renderer chosen (WebGPU, WebGL2 or the Canvas2D
     fallback), frame time while a long table scrolls, memory after 10 minutes of live

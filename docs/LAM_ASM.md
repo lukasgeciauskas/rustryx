@@ -145,6 +145,11 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   fork's vsync thread, whatever the app shows (M20 stage 2 removes it).
 - **The browser build is over its budget:** 3.96 MB with brotli to start, against 2.5 MB;
   its load times are not measured yet.
+- **Decided for LAM ASM's web build (the owner, 2026-12-01):** English text with regional
+  date and number formats (no translated catalogs); Inter and JetBrains Mono covering
+  Latin, Greek and Cyrillic, as separately cached font files; PNG as the only image decoder;
+  two modules, WebGPU-only and with the WebGL2 fallback, the page loading the one the
+  browser can run. Each is a choice the app makes; Rustryx's defaults keep everything.
 - **Measuring your own app:** `node tools/wasm-size.mjs <module.wasm> --map <link.map>
   --compressed` says what a browser build holds, by crate, code and data, raw and on the
   wire (`cargo xtask web --release` writes the map; `--max-brotli` makes it a CI budget).
