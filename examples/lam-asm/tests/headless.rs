@@ -590,6 +590,127 @@ fn a_live_fleet_shows_its_accounts_and_follows_the_feed() {
 }
 
 #[test]
+fn the_fleets_text_is_selected_by_dragging_and_copied() {
+    use gpui::{MouseButton, point};
+    use rustryx_lam_asm_example::data::money;
+    use rustryx_lam_asm_example::live::{self, Feed};
+
+    let _turn = turn();
+    let mut h = Headless::new(assets());
+    h.update(|cx| {
+        init(cx);
+        rustryx::primitives::set_dom_overlays_supported(Some(false), cx);
+        // A fleet that stands still: an hour between answers.
+        live::start(Feed::new(40, Some(3_600_000)), cx);
+        route::navigate(Route::parse("/mt-stats"), cx);
+    });
+    h.open(size(px(1400.), px(900.)), 1.0, |_, cx| LamAsm::view(cx))
+        .expect("the window opens");
+    h.advance(0.5, 30.);
+    h.settle(10);
+    let names: Vec<&'static str> = (1..=40).map(|n| &*format!("ACC-{n:02}").leak()).collect();
+    let mut rows = live::accounts_at(&names, 1);
+    rows.sort_by(|a, b| b.balance.total_cmp(&a.balance));
+    let (first, second) = (rows[0].clone(), rows[1].clone());
+    let selected = |h: &mut Headless| {
+        h.update_window(|window, _| window.selected_text())
+            .expect("the window")
+    };
+    let clipboard =
+        |h: &mut Headless| h.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    let bounds_of = |h: &mut Headless, text: &str| {
+        h.elements()
+            .with_text(text)
+            .find(|element| element.text.as_deref() == Some(text))
+            .unwrap_or_else(|| panic!("{text} is drawn"))
+            .bounds
+    };
+
+    // A double click takes a word and Ctrl+C copies it; a third click takes the whole text.
+    let title = bounds_of(&mut h, "MT5 Account Stats");
+    h.double_click(title.center()).unwrap();
+    h.settle(4);
+    assert_eq!(selected(&mut h).as_deref(), Some("Account"));
+    h.keys("secondary-c");
+    assert_eq!(clipboard(&mut h).as_deref(), Some("Account"));
+    h.mouse_down(title.center(), MouseButton::Left, 3).unwrap();
+    h.mouse_up(title.center(), MouseButton::Left, 3).unwrap();
+    h.settle(4);
+    assert_eq!(selected(&mut h).as_deref(), Some("MT5 Account Stats"));
+    let balance = money(first.balance, false);
+
+    // A drag from one row's name to the next row's balance: each row one line, a tab
+    // between its cells, as a spreadsheet wants them.
+    let from = bounds_of(&mut h, first.name);
+    let to = bounds_of(&mut h, &money(second.balance, false));
+    h.drag(
+        point(from.left() + px(1.), from.center().y),
+        point(to.right() - px(1.), to.center().y),
+        6,
+        1. / 60.,
+    )
+    .unwrap();
+    h.settle(4);
+    let copied = selected(&mut h).expect("the drag selected text");
+    let lines: Vec<&str> = copied.split('\n').collect();
+    assert_eq!(lines.len(), 2, "{copied:?}");
+    let cells: Vec<&str> = lines[0].split('\t').collect();
+    assert_eq!(cells.len(), 7, "{copied:?}");
+    assert!(cells[0].starts_with(first.name), "{copied:?}");
+    assert_eq!(cells[2], balance, "{copied:?}");
+    assert_eq!(cells[3], money(first.equity, false), "{copied:?}");
+    let next: Vec<&str> = lines[1].split('\t').collect();
+    assert!(next[0].starts_with(second.name), "{copied:?}");
+    assert_eq!(
+        next.last().copied(),
+        Some(money(second.balance, false).as_str())
+    );
+    // The drag ended on a row and opened none.
+    assert_eq!(route_of(&mut h), "/mt-stats");
+    snapshot(&mut h, "fleet-selection");
+    // A right click on what is selected offers Copy.
+    h.right_click(point(from.left() + px(4.), from.center().y))
+        .unwrap();
+    h.advance(0.4, 30.);
+    h.settle(6);
+    h.click("Copy").expect("the selection's menu has Copy");
+    h.advance(0.4, 30.);
+    h.settle(6);
+    assert_eq!(clipboard(&mut h).as_deref(), Some(copied.as_str()));
+    assert_eq!(selected(&mut h).as_deref(), Some(copied.as_str()));
+
+    // Ctrl+A takes the page's text; a press beside text lets the selection go.
+    h.keys("secondary-a");
+    h.settle(4);
+    let all = selected(&mut h).expect("everything");
+    assert!(
+        all.contains("MT5 Account Stats") && all.contains(first.name),
+        "{all:?}"
+    );
+    assert!(!all.contains("Export Excel"), "a button's text is left out");
+    // A press on a button leaves it (the button could act on it)...
+    let export = h.locate("Export Excel").unwrap();
+    h.mouse_down(export, MouseButton::Left, 1).unwrap();
+    h.mouse_up(export, MouseButton::Left, 1).unwrap();
+    h.settle(4);
+    assert!(
+        selected(&mut h).is_some(),
+        "a button's press keeps the selection"
+    );
+    h.mouse_down(point(px(700.), px(60.)), MouseButton::Left, 1)
+        .unwrap();
+    h.mouse_up(point(px(700.), px(60.)), MouseButton::Left, 1)
+        .unwrap();
+    h.settle(4);
+    assert_eq!(selected(&mut h), None);
+
+    // A plain click on a row still opens it.
+    h.click(first.name).unwrap();
+    h.settle(6);
+    assert_eq!(route_of(&mut h), format!("/mt-stats/{}", first.name));
+}
+
+#[test]
 fn the_trade_history_builds_the_rows_in_view_and_keeps_its_header() {
     use rustryx_lam_asm_example::data;
 

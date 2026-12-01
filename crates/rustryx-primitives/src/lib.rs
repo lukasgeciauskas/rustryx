@@ -35,6 +35,7 @@ pub mod props;
 pub mod route;
 pub mod save_file;
 pub mod scroll_area;
+pub mod selection;
 pub mod size;
 pub mod spell;
 pub mod storage;
@@ -78,6 +79,7 @@ pub use platform::{
     dom_overlays_supported, is_apple_platform, is_context_click, is_primary_click,
     set_dom_overlays_supported,
 };
+pub use selection::{SelectionArea, selection_area};
 pub use size::{ElementSize, resolve_size};
 pub use system::{ContrastPreference, SystemColor, SystemColors, forced_colors, prefers_contrast};
 pub use typeahead::Typeahead;

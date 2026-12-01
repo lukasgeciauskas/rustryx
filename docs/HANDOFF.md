@@ -26,7 +26,7 @@ _Last updated: 2026-12-01, during M23 stage 5 (the browser build: 3.96 to 2.90 M
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `f25a116ff3b44b8527eba367cd25a4f20f55ea7e` (patches R1 to R3 and R5 to R53 on Zed `06e8349`,
+  `96f0d80b97f980fec50231271876adcf806212f2` (patches R1 to R3 and R5 to R54 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -242,8 +242,10 @@ the page as first ported: the whole window one view, every row built.
     digits and separators neither kern nor substitute; it would have to check that.
   - *A row's build* (about 80 µs) and *the page's paint* (1 ms): GPUI builds and paints
     every element of a view that changed.
-  With all of them a tick of forty changed rows would be near 4 ms, not 2. The owner is
-  asked how far to go before items 5 to 7 (see "Next").
+  With all of them a tick of forty changed rows would be near 4 ms, not 2. **Decided by
+  the owner (2026-12-01): the tick stays where it is** (under 1 % of a core; the browser
+  inside its budget) and the work moves on to items 5 to 7. The cuts above are M20's, for
+  when a page needs them.
 
 ### The browser build (`examples/lam-asm`, M23 stage 5)
 
@@ -802,6 +804,31 @@ time:
   touching `target`. A few proc-macro DLLs stay locked while the editor's rust-analyzer
   has them open, which does no harm.
 
+## Lessons from text selection (M22 stage 5)
+
+- **Paint order is the document.** The frame's text record (R41) was made for
+  `innerText`; it turned out to be what a selection needs too: order, breaks between
+  cells and rows, and what was clipped. Selection, its highlight and the copied text all
+  read that one record, so they cannot disagree.
+- **Paint the highlight where the text paints.** Painted afterwards by the area, it would
+  cover whatever painted over the text (a pinned header over the rows under it).
+- **Listen in the capture phase.** Table rows stop their presses, so a listener that waits
+  for a press to bubble never hears one on a cell. The area hears the press first and
+  begins only on selectable text; whether a blank press drops the selection is decided
+  from where the controls are (`is_unselectable_at`), not from who let the press through.
+- **Stop the release, not the press.** A drag that selected text must not become a click.
+  The area's release listener is registered after its child's, so in the capture phase
+  the elements under it have let go of their pressed states before it stops the event.
+- **A double click on a row that opens on click opens it.** The first click is a click.
+  That is a browser's behavior too; test double clicks on text that does nothing.
+- **A harness's mouse-up moves the mouse first.** A double click then "dragged" a pixel
+  and collapsed the word to characters: what a press took (a word, a line) stays selected
+  until the pointer has really travelled.
+- **Memory, again.** With a game and the editor's three rust-analyzer processes running
+  (19 GB between them) free commit was 9 GB at rest, and the editor's own `cargo check`
+  starts after every save. Builds ran with `CARGO_BUILD_JOBS=2` after waiting for
+  `rustc` to be gone from the task list; the watchdog stopped two compilers before that.
+
 ## Lessons from values in boxes (M20 stage 2)
 
 - **Move a cost and the profiler's phases move with it.** GPUI's "render" is the request
@@ -983,7 +1010,11 @@ time:
   tab in the example) and kept rows (`Table::keep_rows`, fork patch R52) are in: item 4 is
   done. Back on the native tick: values in boxes (fork patch R53, `value_text`) are in
   and "Performance" says what is left and why 2 ms is out of reach without several more
-  fork patches. Then items 5 to 7.
+  fork patches. The owner chose to leave the tick there. Item 5 (what a canvas loses on
+  the web, M22 stage 5) has its first part: text selection and copy (fork patch R54,
+  `SelectableText`). Next in item 5: browser and pinch zoom (the web template's viewport
+  has `user-scalable=0`), safe areas in the installed PWA, and what Ctrl+F can be; then
+  items 6 and 7.
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

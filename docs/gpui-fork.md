@@ -93,6 +93,7 @@ Each patch lands before the components that need it.
 | R51 | Frames on demand on Windows (**landed**, `727bf79`) | gpui_windows implements `frame_waker` and `schedule_frame`, as macOS and the web do: a window asks for a frame (`FrameDemand`), the vsync thread invalidates only the windows that asked, and once a vertical blank passes with none asking it sleeps until one does and serves that frame at once. Upstream invalidates every window at every vertical blank, so an idle app woke its UI thread and the vsync thread at the display's rate. What the per-frame loop did besides is kept: a removed Direct3D device signals an event, a cloaked window is reported by a WinEvent hook, and Direct Manipulation keeps frames coming while a touchpad gesture runs | An app with nothing to draw runs no thread of its own (LAM ASM's idle budget; M20 stage 2) |
 | R52 | A cached view its parent calls stale (**landed**, `b6d93e9`) | `ViewElement::stale(bool)`, on what `Entity::cached` and `AnyView::cached` return: the view is drawn again in the frame being rendered although nothing notified it, and is cached again from that frame. A notify from inside a draw comes too late for that frame, whose dirty views are settled when it starts, and asks for no other | Table rows kept as views that are drawn again when the table hands one a new record (`Table::keep_rows`; M22 stage 4) |
 | R53 | A text laid out as a box (**landed**, `f25a116`) | `StyledText::in_box()`: one line in a box as wide as its parent allows and one line high, shaped when layout is requested and placed in the box by the inherited text alignment when painted. An ordinary text is a measured layout node keyed by its string, so a new string invalidates the node and every ancestor up to the window; this one's string reaches no node. It does not wrap and is not truncated | A number that changes in place without its row being laid out again (`rustryx::primitives::value_text`; M20 stage 2) |
+| R54 | Text selection (**landed**, `96f0d80`) | The frame's text record (R41) keeps, for each text a text element paints, an id that lasts across frames, its layout, alignment and clip, and whether selections hold it: a control's text is left out (the roles of buttons, tabs, menu items, options, checkboxes, switches, sliders and text fields), and `user_select(bool)` on any element is CSS's `user-select`. `Window::text_position_at`, `closest_text_position`, `select_text`, `text_selection`, `clear_text_selection`, `text_range`, `compare_text_positions`, `painted_text` and `is_unselectable_at` are what a gesture is built from; each text element paints the selection's color behind its selected part; `Window::selected_text` is what a copy holds (a line break between texts, a tab between a row's cells, a space between two texts of one cell, all of a truncated text whose end is reached) | Selecting and copying an app's text, which a canvas does not give (`rustryx::primitives::selection_area`, `SelectableText`; M22 stage 5) |
 
 ### How each patch works
 
@@ -1104,6 +1105,37 @@ Each patch lands before the components that need it.
   format and the layout object is 0.9 µs of it. It was written to justify a faster shaping
   path and ended the idea (HANDOFF, "Lessons from the live updates"). A test only
   (`b90f977`).
+- **R54 (text selection), as built (M22 stage 5; `96f0d80`):**
+  - Why here and not in Rustryx: the highlight has to be painted behind each text's
+    glyphs, in that text's place in the paint order (a pinned header paints over the rows
+    under it, and a highlight painted afterwards would cover the header), and the frame's
+    text record already had every text in order with `innerText`'s breaks.
+  - A text's id is `(scope, ordinal)`: the key of the innermost open span with one (the
+    nearest element with an id that is painting) and how many runs the frame had recorded
+    since that span opened. It survives scrolling and reordering of the elements around
+    that scope; a text directly under a big scope shifts when text before it in the same
+    scope comes or goes. Give rows and cells ids (tables do).
+  - A selection is `(area, anchor, focus)` with the two ordered when it is set, from
+    their places in the last frame. While the area's span is open, `record_text_run`
+    walks `Before → Inside → After` as the start's and the end's runs paint. The state the
+    area starts in comes from the last frame: before, when the start was painted in it;
+    inside, when only the end was (the start is further up); as it was, when neither was
+    (`covering`). A frame that meets an end where its state did not expect it has painted
+    earlier texts wrongly, and asks for the next frame, which starts right.
+  - Cached views: a change of selection refreshes the window, so every view paints with
+    it; a view reused later holds its highlights in its reused paint, and `reuse_text`
+    only walks the selection past its runs.
+  - Hit testing follows what painting does: `TextLayout::rows` gives each row (a line, or
+    a part between soft wraps) the origin `aligned_origin_x` gives it when painted, so a
+    right-aligned number in a wide box is found where it is.
+  - Unselectable regions: an element that turns selection off (a control's role, or
+    `user_select(false)`) records its visible box, so a press can be told to be a
+    control's (`is_unselectable_at`).
+  - Not done: a selection by touch (a long press and handles); extending by keyboard
+    (Shift+arrows); auto-scroll while dragging past a scroller's edge; text an element
+    paints itself (`record_text_content` without a layout) is in `text_content` but not
+    selectable; right-to-left runs are highlighted as one box from their first to their
+    last character.
 - **R53 (a text laid out as a box), as built (M20 stage 2; `f25a116`):**
   - Why: a table whose rows each show a changed number laid every row's grid out again,
     since a text node whose string changed is dirty with all its ancestors. Shaping was not

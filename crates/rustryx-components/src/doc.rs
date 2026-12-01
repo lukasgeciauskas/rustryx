@@ -297,6 +297,7 @@ pub const EXTENSIONS: &[ComponentDoc] = &[
     crate::dom_host::DOM_HOST_DOC,
     crate::dom_host::TURNSTILE_DOC,
     crate::hold_button::HOLD_BUTTON_DOC,
+    crate::selectable::SELECTABLE_TEXT_DOC,
 ];
 
 /// The registered doc for an upstream component name, or a Rustryx extension's.

@@ -347,8 +347,9 @@ impl Styled for TextInput {
 }
 
 /// The text selection's highlight: the accent at the strength of the hover
-/// ring (`--shadow-inset-hover`).
-pub(crate) fn selection_color(t: &rustryx_theme::Tokens) -> gpui::Hsla {
+/// ring (`--shadow-inset-hover`). Text fields paint it, and it is the color to give
+/// `rustryx::primitives::selection_area` for the text around them.
+pub fn selection_color(t: &rustryx_theme::Tokens) -> gpui::Hsla {
     let mut color = t.color.accent;
     color.a *= 0.3;
     color

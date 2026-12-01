@@ -130,7 +130,13 @@ impl Page {
         match self {
             Page::Tokens => tokens::render(theme, window, cx),
             Page::Effects => effects::render(theme, window, cx),
-            Page::Text => rustryx::components::text::examples::examples(),
+            Page::Text => gpui::div()
+                .flex()
+                .flex_col()
+                .gap(gpui::px(48.))
+                .child(rustryx::components::text::examples::examples())
+                .child(rustryx::components::selectable::examples::examples())
+                .into_any_element(),
             Page::Layout => rustryx::components::layout::examples::examples(window, cx),
             Page::Icon => rustryx::components::icon::examples::examples(window, cx),
             Page::Status => rustryx::components::status::examples::examples(window, cx),

@@ -185,6 +185,13 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   plot can show (`rustryx docs live`, "Charts that grow, and long ones"). LAM ASM's
   `equity(account, from, to, points)` endpoint already thins on the server; the chart's
   own thinning is for what arrives whole or grows in place.
+- **Selecting and copying text:** wrap the window's content in
+  `rustryx::components::selectable::SelectableText` (`.size_full()`, inside the accent's
+  tokens so the highlight is the user's accent). Traders then drag over cells, double
+  click a number and press Ctrl+C or right click and Copy, and a few rows paste into a
+  spreadsheet as rows. A dialog's or a popover's content needs its own. What it does not
+  do (touch, Shift+arrows, more rows than are drawn) is in KNOWN_ISSUES; a table that
+  must be copied whole needs its Export.
 - **A number that changes in place:** draw it with
   `rustryx::primitives::value_text(text)` in a cell of a column with `fixed_height()`. Its
   box is the column's width and a line high whatever it says, so a new value lays nothing

@@ -513,9 +513,14 @@ impl Render for Gallery {
                             .overflow_y_scroll()
                             .p(t.spacing.s8)
                             // The page's scroller, for windowed lists on it.
+                            // And its text can be selected and copied, as a page's in a
+                            // browser.
                             .child(rustryx::primitives::provide(
                                 rustryx::primitives::ScrollHost(self.scroll.clone()),
-                                page_body,
+                                rustryx::components::selectable::SelectableText::new(
+                                    "gallery-text",
+                                )
+                                .child(page_body),
                             )),
                     ),
             )

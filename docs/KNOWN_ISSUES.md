@@ -52,6 +52,30 @@
   `pin_header_on(surface)` for a table that does not sit on a card) keeps it at the top;
   it is not the default because upstream has no such thing.
 
+- **Text selection: what it does not do.** `SelectableText`
+  (`rustryx::primitives::selection_area`, fork patch R54) selects with the mouse and
+  copies with Ctrl/Cmd+C or a right click. Not there yet:
+  - **Touch.** A long press does not start a selection and there are no handles; a finger
+    pans. On a phone, text is copied from where the app offers a Copy action.
+  - **The keyboard.** Shift+arrows does not extend a selection; Ctrl/Cmd+A and
+    Ctrl/Cmd+C work.
+  - **Beyond what is drawn.** A selection holds the texts that are built: in a windowed
+    table, the rows in view (and those kept around them). Dragging past a scroller's
+    edge does not scroll it. Copying a whole long table is an export's job.
+  - **A press must begin on text.** A browser also selects from the blank space beside a
+    line; here a drag from blank space is left to whatever is there (a scroller, a
+    slider, a chart), since a canvas cannot tell blank space from a place something else
+    wants to drag.
+  - **Layers.** A popover or a dialog paints above the tree, outside the area around the
+    page: its text is selectable only where its content has a `SelectableText` of its
+    own. An area inside another is part of the outer one.
+  - **Controls.** A control's text is left out by its role; text in an element that acts
+    as one without a role needs `user_select(false)`, and upstream's forty explicit
+    `userSelect: 'none'` are not ported one by one (most are on controls).
+  - **The I-beam** is set by a redraw when the pointer crosses onto or off text.
+  - **Find in the page** (Ctrl+F) finds nothing in a canvas: an app that needs it builds
+    a search of its own data.
+
 - **A value in a box is one line that must fit.** `rustryx::primitives::value_text` (fork
   patch R53) sizes a text by its parent, not by its string, so a changed number lays
   nothing out again. The price: it does not wrap, is not truncated with an ellipsis (what
@@ -165,8 +189,10 @@
   column given `data` without a key function matches a row in that same data by position,
   else the last equal row (`PartialEq`); rows the caller copied, such as
   `use_table_sortable_state`'s sorted rows, need `data_keyed`. Activation's `data-active`
-  attribute has no GPUI form (the row's `aria-current` and marker carry the state), and a
-  table cell holds no selectable text, so FR6's text-selection gate never applies.
+  attribute has no GPUI form (the row's `aria-current` and marker carry the state). A
+  cell's text is selectable inside a `SelectableText`, and a drag that selects it is kept
+  from the row (FR6's text-selection gate); a double click on an activating row opens the
+  row with its first click, as in a browser.
   Upstream's development warnings print once to stderr in debug builds.
 
 - **Tree and grouped tables take their structure in Rust's terms.** A tree's
@@ -175,7 +201,8 @@
   hook returns the visible product rows as `data` and the plugin plans the headers among
   them, so other plugins' row and cell transforms never see a header. Row-click expansion
   (tree and row expansion) leaves a press to a nested control that stops its click
-  (buttons, checkboxes, links); a table cell holds no selectable text to guard.
+  (buttons, checkboxes, links); a drag that selects a cell's text is kept from the row by
+  the selection area.
 
 - **Sticky columns and column resize in GPUI.** A pinned cell follows the table region's
   sideways scroll and paints over the cells that scroll under it, as `position: sticky`

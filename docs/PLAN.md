@@ -1529,7 +1529,8 @@ The remaining primitives:
     HANDOFF's "Performance" has what a tick is made of now (the shell 1.7 ms, shaping
     1.4 ms, building the rows 1.9 ms, the page's layout and paint 2.3 ms) and what each
     further cut needs (a kept view sized by its content, in the fork, comes first). The
-    owner decides how far to go before items 5 to 7.
+    owner's decision (2026-12-01): the budget is recorded as missed, the tick stays where
+    it is and items 5 to 7 come next; those cuts stay planned here.
   - Stage 3, scrolling: scrollbar gutters where the platform reserves them, wheel-gesture
     latching, a scroll container's content size from its descendants' overflow, sticky
     containment (a viewport that clips only while it scrolls), CSS scroll snap (Carousel),
@@ -1829,6 +1830,14 @@ The remaining primitives:
     Ctrl+F can't work; touch scrolling with momentum and the soft keyboard with TextInput on
     Android and iOS; safe-area insets and orientation changes in the installed PWA. What
     can't be done is documented with its reason.
+    - Selecting and copying: done for the mouse and the keyboard's copy (2026-12-01; fork
+      patch R54, `96f0d80`). `SelectableText` (a Rustryx extension, on
+      `rustryx::primitives::selection_area`) around a window's content: press on text and
+      drag, double and triple click, Shift+click, Ctrl/Cmd+C, Ctrl/Cmd+A and a right
+      click's Copy. A copy reads as a browser's: a row is a line with a tab between its
+      cells. The gallery's pages and the LAM ASM example have it. Left, in KNOWN_ISSUES:
+      touch selection, Shift+arrows, auto-scroll while dragging, layers' own areas.
+    - Next in this stage: browser and pinch zoom, safe areas, what Ctrl+F can be.
 - **M23 Verification and performance.**
   - Stage 1, real media on every platform: Windows and Linux headless and in a real window,
     macOS through CI's macOS job and its screenshots, the web in headless Chrome on the GPU.

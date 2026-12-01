@@ -479,6 +479,12 @@ impl Render for LamAsm {
         } else {
             gpui::white()
         };
+        // The page's text can be selected and copied, as on the React dashboard: drag over
+        // it, double click a number, Ctrl+C or a right click's Copy. Inside the tokens, so
+        // what is selected has the saved accent behind it.
+        let shell = rustryx::components::selectable::SelectableText::new("lam-text")
+            .size_full()
+            .child(shell);
         let themed = rustryx::theme::with_tokens(
             [
                 ("--color-accent", TokenValue::Color(accent.to_hsla())),

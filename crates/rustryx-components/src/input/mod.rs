@@ -23,7 +23,7 @@ pub use group::{InputGroup, InputGroupText};
 pub use number_input::{EntryErrorKind, NumberInput, NumberInputEntryError};
 pub use rustryx_primitives::editing::CredentialPurpose;
 pub use text_area::TextArea;
-pub(crate) use text_input::selection_color;
+pub use text_input::selection_color;
 pub use text_input::{InputType, TextInput};
 
 use crate::doc::{ComponentDoc, PropMapping, RustApi};

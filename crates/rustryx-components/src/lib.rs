@@ -57,6 +57,7 @@ pub mod resizable;
 pub mod scrollable_area;
 pub mod search;
 pub mod segmented;
+pub mod selectable;
 pub mod selector;
 pub mod side_nav;
 pub mod slider;
