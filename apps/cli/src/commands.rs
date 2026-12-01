@@ -47,6 +47,7 @@ const GUIDES: &[(&str, &str)] = &[
     ("porting", include_str!("../../../docs/guide/porting.md")),
     ("headless", include_str!("../../../docs/guide/headless.md")),
     ("desktop", include_str!("../../../docs/guide/desktop.md")),
+    ("live", include_str!("../../../docs/guide/live.md")),
 ];
 
 pub fn component_list(all: bool) -> Result {

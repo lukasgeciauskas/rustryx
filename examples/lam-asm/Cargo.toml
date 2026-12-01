@@ -14,6 +14,9 @@ default = ["webgl"]
 # `webgpu_module`), and the page loads the WebGPU-only module where the browser has an
 # adapter: it is about 0.3 MB smaller compressed. Natively the feature changes nothing.
 webgl = ["gpui_platform/webgl"]
+# A measuring build: `LAM_ASM_FRAMES=frames.log` then appends what the frames cost, by phase,
+# every five seconds (`rustryx::primitives::frame_times`).
+profiler = ["rustryx/profiler"]
 
 [lib]
 path = "src/lib.rs"

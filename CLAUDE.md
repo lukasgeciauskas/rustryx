@@ -18,6 +18,8 @@ Don't guess. GPUI changes often, and upstream Astryx is the specification.
   - `gpui`: a cheat sheet verified at the pinned rev, with the test patterns.
   - `conventions`, `customization`, `effects`, `porting`.
   - `headless`: pictures, element trees and scripted input with no window.
+  - `live`: the live-data cache (polling, shared requests, unchanged answers that draw
+    nothing) and what an update costs.
 - `cargo run -q -p rustryx-cli -- component <Name> --dense`: upstream props and guidance,
   plus the Rust API once ported. `component --list` lists everything; `parity` shows what
   is left.
@@ -47,6 +49,7 @@ Don't guess. GPUI changes often, and upstream Astryx is the specification.
 | What is in the browser build | `cargo xtask web --app lam-asm --release --no-serve`, then `node tools/wasm-size.mjs target/wasm32-unknown-unknown/wasm-release/lam-asm-example.wasm --map target/wasm32-unknown-unknown/wasm-release/lam-asm-example.map --compressed`: code and data by crate, generic instances, each group's size on the wire; `--max-brotli BYTES` fails over a budget |
 | How the browser build loads | `node tools/web-load.mjs --serve target/web/lam-asm --gpu --network fast4g --cpu 4 --floor`: headless Chrome, the directory served with brotli as a static host does; first paint, interactive (the app's first frame), bytes and the repeat visit from the service worker; `--network broadband`, `--max-interactive MS`, `--shot-shell PNG`, `--verbose`; `--idle 10 --max-idle-frames 0` counts the animation-frame callbacks of a page with nothing to draw; `--path '#/console'` opens a route |
 | Measure a native app (Windows) | `powershell -File tools/measure-native.ps1 -Exe target/release/lam-asm-example.exe`: time to the window, idle CPU (by the cycle counter) and wakeups by thread, memory and size, with the window off-screen (`LAM_ASM_HEADLESS=1`, `GALLERY_HEADLESS=1`); the numbers and budgets are in HANDOFF's "Performance" |
+| What a frame costs (native) | `cargo build --release -p rustryx-lam-asm-example --features profiler`, then run it with `LAM_ASM_FRAMES=frames.log`: every five seconds a line with the frames drawn and their median render, layout, paint and present times (`rustryx::primitives::frame_times`). `LAM_ASM_LIVE=40` makes the fleet forty accounts that report every second (`?live=40` in the browser) and `LAM_ASM_ROUTE=mt-stats` opens on a page (no leading slash from Git Bash, which rewrites one as a path) |
 | Tests | `cargo test --workspace` |
 | Regenerate from upstream | `node tools/export/export-all.mjs ../Astryx`, then `cargo xtask codegen` (see `UPSTREAM.md`) |
 

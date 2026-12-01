@@ -764,6 +764,12 @@
 What misses a budget of the LAM ASM performance program (PLAN, M23), with the reason. The
 measurements are in HANDOFF's "Performance" section.
 
+- **Native, forty rows updating every second: 12.7 ms of CPU a tick, against 2 ms** (M20
+  stage 2; HANDOFF has the split). Shaping the changed numbers is the largest part (about
+  48 µs a string: the fork's DirectWrite text system builds a layout object for every
+  line), then the whole window being one view that is drawn again. In a browser the same
+  page is 2.8 % of the main thread against 3 %: within budget on a desktop, 14 % with a 4x
+  slower CPU.
 - **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
   stage 4). Measured with the window off-screen and without the tray icon.
 - **Web, the first download: 2.90 MB with brotli, against 2.5 MB** (3.96 MB at the start).

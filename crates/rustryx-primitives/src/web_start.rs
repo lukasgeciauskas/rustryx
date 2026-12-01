@@ -36,6 +36,32 @@ pub fn announce_first_frame(window: &mut Window) {
     let _ = window;
 }
 
+/// A parameter of the page's address (`live` in `?live=40#/mt-stats`), for a switch a page
+/// is opened with: a demo's mode, a measurement's. `None` when the address has none of that
+/// name, and natively, where an environment variable does the same job.
+pub fn page_query(name: &str) -> Option<String> {
+    #[cfg(target_family = "wasm")]
+    {
+        let search = web_sys::window()?.location().search().ok()?;
+        search
+            .trim_start_matches('?')
+            .split('&')
+            .filter_map(|pair| pair.split_once('=').or(Some((pair, ""))))
+            .find(|(key, _)| *key == name)
+            .map(|(_, value)| {
+                js_sys::decode_uri_component(value)
+                    .ok()
+                    .and_then(|decoded| decoded.as_string())
+                    .unwrap_or_else(|| value.to_string())
+            })
+    }
+    #[cfg(not(target_family = "wasm"))]
+    {
+        let _ = name;
+        None
+    }
+}
+
 /// The font files the page fetched beside the module (`web/app.json`'s `fonts`): the
 /// faces the first screen draws with. Register them
 /// (`rustryx_theme::fonts::add_fonts`) before opening the window. Empty natively, on a

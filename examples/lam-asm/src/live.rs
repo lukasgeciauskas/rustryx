@@ -1,0 +1,156 @@
+//! The fleet as live data: the accounts read through `rustryx::primitives::live`, the way
+//! LAM ASM's dashboard reads its backend, from a simulated source whose numbers move on
+//! every poll.
+//!
+//! It is how an update's cost is measured (`docs/HANDOFF.md`, "Performance"): start the app
+//! with `LAM_ASM_LIVE=40` (the web build: `?live=40` in the address) and forty accounts
+//! report once a second; `LAM_ASM_LIVE_MS` (`&live_ms=`) sets another interval.
+
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::Duration;
+
+use gpui::{App, Global};
+use rustryx::primitives::live::{self, Poll, Resource};
+
+use crate::data::{self, Account, Status};
+
+/// The simulated backend: how many accounts report, and how often the app asks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Feed {
+    pub rows: usize,
+    pub every: Duration,
+}
+
+impl Feed {
+    /// `rows` accounts polled every `millis` (a second when `None`).
+    pub fn new(rows: usize, millis: Option<u64>) -> Self {
+        Self {
+            rows: rows.clamp(1, 1000),
+            every: Duration::from_millis(millis.unwrap_or(1000).max(50)),
+        }
+    }
+
+    /// How a reader polls this feed.
+    pub fn poll(&self) -> Poll {
+        Poll::every(self.every)
+    }
+}
+
+struct Simulation {
+    feed: Feed,
+    /// The accounts' names. They live as long as the app: an account's name is a
+    /// `&'static str` in this example, and the simulation makes its names once.
+    names: Rc<[&'static str]>,
+    /// How many times the backend was asked: the simulation's clock.
+    polls: Rc<Cell<u64>>,
+}
+
+impl Global for Simulation {}
+
+/// Makes the fleet live: call before the app's view is made.
+pub fn start(feed: Feed, cx: &mut App) {
+    let names = (1..=feed.rows)
+        .map(|n| &*format!("ACC-{n:02}").leak())
+        .collect();
+    cx.set_global(Simulation {
+        feed,
+        names,
+        polls: Rc::new(Cell::new(0)),
+    });
+}
+
+/// The feed, when the fleet is live.
+pub fn feed(cx: &App) -> Option<Feed> {
+    cx.try_global::<Simulation>().map(|s| s.feed)
+}
+
+/// The fleet's resource (`accounts`, as LAM ASM's), when the fleet is live. Rows that did
+/// not change keep their pointers from one answer to the next.
+pub fn fleet(cx: &App) -> Option<Resource<Vec<Rc<Account>>>> {
+    let simulation = cx.try_global::<Simulation>()?;
+    let names = simulation.names.clone();
+    let polls = simulation.polls.clone();
+    Some(
+        Resource::new("accounts", move |_cx| {
+            polls.set(polls.get() + 1);
+            let rows = accounts_at(&names, polls.get());
+            async move { Ok(rows.into_iter().map(Rc::new).collect()) }
+        })
+        .share(|previous: Option<&Vec<Rc<Account>>>, next| {
+            live::share_rows(previous.map_or(&[][..], Vec::as_slice), next, |a| a.name)
+        }),
+    )
+}
+
+/// The fleet at the backend's `poll`th answer. Every online account's floating and daily
+/// P/L move with each answer; one in ten accounts is offline and stays as it is.
+pub fn accounts_at(names: &[&'static str], poll: u64) -> Vec<Account> {
+    names
+        .iter()
+        .enumerate()
+        .map(|(index, name)| {
+            let mut fixed = data::seeded(0x51ed_270b ^ (index as u32).wrapping_mul(2_654_435_761));
+            let balance = ((10_000. + fixed() * 190_000.) * 100.).round() / 100.;
+            let live = index % 3 == 1;
+            let offline = index % 10 == 9;
+            let mut moving =
+                data::seeded((index as u32).wrapping_mul(40_503) ^ (poll as u32).wrapping_mul(97));
+            let (live_pnl, daily_pnl, trades) = if offline {
+                (0., 0., 0)
+            } else {
+                (
+                    ((moving() - 0.5) * balance * 0.004 * 100.).round() / 100.,
+                    ((moving() - 0.45) * balance * 0.01 * 100.).round() / 100.,
+                    (poll / 20) as u32 + index as u32 % 7,
+                )
+            };
+            Account {
+                name,
+                live,
+                server: if live {
+                    "ICMarketsSC-Live07"
+                } else {
+                    "FTMO-Server3"
+                },
+                login: 5_000_000 + index as u32 * 7_919,
+                balance,
+                equity: balance + live_pnl,
+                live_pnl,
+                daily_pnl,
+                trades,
+                status: if offline {
+                    Status::Offline
+                } else {
+                    Status::Online
+                },
+                algo_on: !offline,
+                leverage: if live { 500 } else { 100 },
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_reporting_account_moves_between_answers_and_an_offline_one_stays() {
+        let names: Vec<&'static str> = vec!["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
+        let first = accounts_at(&names, 1);
+        let second = accounts_at(&names, 2);
+        assert_eq!(first.len(), 10);
+        for (a, b) in first.iter().zip(&second).take(9) {
+            assert_eq!(
+                a.balance, b.balance,
+                "{}: the balance is the account's",
+                a.name
+            );
+            assert_ne!(a.live_pnl, b.live_pnl, "{}: the floating P/L moves", a.name);
+            assert_eq!(b.equity, b.balance + b.live_pnl);
+        }
+        assert_eq!(first[9], second[9], "the offline account does not change");
+        assert_eq!(first[9].status, Status::Offline);
+    }
+}

@@ -47,6 +47,9 @@ richtext = ["dep:rustryx-richtext"]
 # platform's renderer and a virtual clock, with scripted input, pictures and element trees.
 # Native targets only; it builds GPUI's `test-support`.
 headless = ["dep:rustryx-headless"]
+# Frame times by phase (`rustryx::primitives::frame_times`), from GPUI's profiler: for a
+# build that measures an app, not for one that ships.
+profiler = ["rustryx-primitives/profiler"]
 
 [dependencies]
 gpui.workspace = true

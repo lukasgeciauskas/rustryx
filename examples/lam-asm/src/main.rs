@@ -10,6 +10,7 @@ use rustryx_lam_asm_example::{LamAsm, assets, init};
 fn run() {
     application().with_assets(assets()).run(|cx: &mut App| {
         init(cx);
+        start_switches(cx);
         // Natively the fonts are in the binary and the window opens at once.
         #[cfg(not(target_family = "wasm"))]
         open(cx);
@@ -31,6 +32,46 @@ fn run() {
         })
         .detach();
     });
+}
+
+/// What the app was started with: `LAM_ASM_LIVE=40` (in a browser `?live=40`) makes the
+/// fleet forty accounts that report every second (`LAM_ASM_LIVE_MS`, `&live_ms=`), and
+/// natively `LAM_ASM_ROUTE=mt-stats` opens on a page, as the address does in a browser.
+/// A build with the `profiler` feature logs its frames' cost to `LAM_ASM_FRAMES=<file>`.
+fn start_switches(cx: &mut App) {
+    use rustryx_lam_asm_example::live::{self, Feed};
+
+    if let Some(rows) = switch("LAM_ASM_LIVE", "live").and_then(|v| v.parse().ok()) {
+        let millis = switch("LAM_ASM_LIVE_MS", "live_ms").and_then(|v| v.parse().ok());
+        live::start(Feed::new(rows, millis), cx);
+    }
+    #[cfg(all(feature = "profiler", not(target_family = "wasm")))]
+    if let Ok(path) = std::env::var("LAM_ASM_FRAMES") {
+        rustryx::primitives::frame_times::log_to(
+            path.into(),
+            std::time::Duration::from_secs(5),
+            cx,
+        );
+    }
+    #[cfg(not(target_family = "wasm"))]
+    if let Ok(route) = std::env::var("LAM_ASM_ROUTE") {
+        rustryx::primitives::route::navigate(rustryx::primitives::route::Route::parse(&route), cx);
+    }
+}
+
+/// A start switch: an environment variable natively, a parameter of the address in a
+/// browser.
+fn switch(variable: &str, parameter: &str) -> Option<String> {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        let _ = parameter;
+        std::env::var(variable).ok().filter(|v| !v.is_empty())
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = variable;
+        rustryx::primitives::web_start::page_query(parameter)
+    }
 }
 
 /// Opens the app's window.

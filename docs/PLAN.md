@@ -1500,6 +1500,17 @@ The remaining primitives:
     --idle`, five pages). Both budgets are met. Left in stage 2: what 40 rows updating every
     second cost, then partial redraw as far as that asks; the battery on phones (M23 stage
     6's devices); a look at touchpad gestures on a laptop (KNOWN_ISSUES).
+  - Stage 2, live updates measured (2026-12-01): the example's fleet page with forty accounts
+    changing every second costs 12.7 ms of CPU a tick natively (budget 2 ms) and 2.8 % of
+    the main thread in a browser (budget 3 %; the React dashboard's own 3 % is one poll
+    every 2 s for 23 accounts). `rustryx::primitives::frame_times` (the `profiler` feature,
+    from GPUI's profiler) splits a frame: 11.5 ms of drawing, of which 6.2 ms is layout, and
+    nearly all of that is shaping about 115 changed numbers at 48 µs each in the fork's
+    DirectWrite path; the same page redrawn with nothing changed takes 4.7 ms. What follows
+    from it, in order: short text shaped without a layout object (a fork patch); the shell
+    as views GPUI keeps; the fleet's rows windowed; rows as kept views that redraw when
+    their record's pointer changes. Damage regions are not on the list: the GPU's part of a
+    frame is the smallest (present 0.15 ms).
   - Stage 3, scrolling: scrollbar gutters where the platform reserves them, wheel-gesture
     latching, a scroll container's content size from its descendants' overflow, sticky
     containment (a viewport that clips only while it scrolls), CSS scroll snap (Carousel),
@@ -1723,6 +1734,21 @@ The remaining primitives:
     updates without a rebuild, and virtualization that stays smooth over thousands of trade
     rows) and the charts (points appended to a series, long equity series downsampled
     inside the chart, LTTB or similar).
+  - Stage 4, the cache: done (2026-12-01). `rustryx::primitives::live` (`rustryx docs live`)
+    ports `store.ts` and `hooks.ts`: `Resource::new(key, fetch)`, readers through
+    `subscribe`, `subscribe_selected` (a view redrawn only when the part it selects changes)
+    and `use_resource` (inside a render), `Poll` for the interval, pausing and whether a
+    request's start and end redraw, `fetch_now`, `peek`, `listen`, `invalidate(prefix)`,
+    `set_data` (a WebSocket frame's way in) and `share_rows`, which keeps the `Rc` of every
+    row an answer did not change. One timer an interval serves every resource on that
+    cadence. An answer equal to the data it replaces notifies nobody, so it draws no frame.
+    Fourteen tests on GPUI's test clock hold each rule. The LAM ASM example reads its fleet
+    through it from a simulated backend (`LAM_ASM_LIVE=40`, `?live=40`), which is how an
+    update's cost is measured (M20 stage 2). Left in this stage: the fetch and WebSocket
+    transport for native and web (GPUI's `http_client` is the fetch on the web; natively an
+    app installs a client, and which one Rustryx brings is the owner's choice), Table's
+    keyed rows and its windowing over thousands of rows, and the charts' appending and
+    downsampling.
   - Stage 5, what a canvas loses on the web (item 5), which traders need: selecting and
     copying text (table cells, numbers and labels, with Ctrl/Cmd+C and a right-click Copy);
     browser zoom (Ctrl +/-, Ctrl+wheel) and pinch zoom honoured; find in the app where

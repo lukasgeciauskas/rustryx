@@ -41,6 +41,10 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+      # The measuring build (`profiler`: frame times by phase) is in no default feature set.
+      - name: Clippy, the measuring build
+        if: runner.os == 'Windows'
+        run: cargo clippy -p rustryx-primitives -p rustryx-lam-asm-example --features rustryx-primitives/profiler,rustryx-lam-asm-example/profiler --all-targets -- -D warnings
       - name: Test
         run: cargo test --workspace
       - name: Generated code is up to date

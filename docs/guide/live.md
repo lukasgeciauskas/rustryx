@@ -1,0 +1,118 @@
+# Live data
+
+`rustryx::primitives::live` is one cache of what an app reads from its backend, shared by
+every view. It is a port of LAM ASM's information controller (its React frontend's
+`info/store.ts` and `info/hooks.ts`): the same rules, with React's re-render replaced by
+GPUI's notify. Use it instead of a timer and a fetch in each view.
+
+## What it does
+
+- **One request for one resource**, however many views read it; readers that start together
+  share the request in flight.
+- **Polling at the fastest reader's interval**, stopped when the last reader goes. Polls sit
+  on the interval's grid, so everything on one cadence goes out in one wakeup of the app.
+- **A tick within half an interval of the last request is skipped**, so a short visit costs
+  one request.
+- **Stale while revalidate:** a view that comes back shows the last data at once and
+  refreshes it. Data nobody reads is dropped after ten minutes (`live::KEEP`).
+- **An answer equal to the data it replaces changes nothing:** the same `Rc`, no notify, no
+  frame. A dashboard whose numbers did not move costs its polls and nothing else.
+- **`invalidate(prefix)`** after a save refetches what is on screen under that key and marks
+  the rest stale; **`set_data`** writes into the cache: an optimistic update, a save's
+  answer, a WebSocket frame.
+
+## Defining resources
+
+A resource is a key and a fetch. Keys are path-like, so `invalidate("ea-scheduler")` reaches
+`ea-scheduler` and `ea-scheduler/account/FTMO-01` and not `ea-scheduler-archive`. Keep them
+in one module, as LAM ASM's `resources.ts` does.
+
+```rust
+use std::rc::Rc;
+use rustryx::primitives::live::{self, Resource};
+
+#[derive(Clone, PartialEq)]
+pub struct Account { pub name: String, pub equity: f64 }
+
+pub fn accounts() -> Resource<Vec<Rc<Account>>> {
+    Resource::new("accounts", |cx| {
+        let client = cx.update(|cx| cx.http_client());
+        async move { api::accounts(client).await }
+    })
+    // Rows that did not change keep their pointers from one answer to the next.
+    .share(|previous, next| {
+        live::share_rows(previous.map_or(&[][..], Vec::as_slice), next, |a| a.name.clone())
+    })
+}
+
+pub fn trades(account: &str) -> Resource<Vec<Trade>> {
+    let name = account.to_string();
+    Resource::new(format!("account/{account}/trades"), move |cx| { /* ... */ })
+}
+```
+
+The data type needs `PartialEq`: that is how an unchanged answer is recognised. The fetch
+runs on the main thread; send parsing that takes time to `cx.background_executor()`.
+
+## Reading
+
+In a view with fields, keep the handle; the view is redrawn when the data or the error
+changes:
+
+```rust
+struct Fleet { accounts: live::Live<Vec<Rc<Account>>> }
+
+impl Fleet {
+    fn new(cx: &mut Context<Self>) -> Self {
+        Self { accounts: live::subscribe(&accounts(), Poll::every(Duration::from_secs(2)), cx) }
+    }
+}
+// In render: self.accounts.data(cx), self.accounts.state(cx).error, self.accounts.refresh(cx)
+```
+
+Inside any `render`, like upstream's hook:
+
+```rust
+let state = live::use_resource(&accounts(), Poll::every(Duration::from_secs(2)), window, cx);
+```
+
+A view that shows one part of a resource reads that part, and is redrawn only when it
+changes:
+
+```rust
+live::subscribe_selected(&accounts(), poll, move |fleet| {
+    fleet.and_then(|rows| rows.iter().find(|a| a.name == name).cloned())
+}, cx)
+```
+
+`Poll`: `Poll::once()` fetches when the reader starts; `Poll::every(interval)` then keeps
+polling; `.enabled(false)` pauses without fetching or dropping the data (a hidden tab, a
+closed drawer); `.fetch_on_mount(false)` shows what the cache has; `.watch_loading(true)`
+also redraws when a request starts and ends, for a spinner. Without it a poll that changes
+nothing draws nothing, which is the point.
+
+## Writing
+
+```rust
+live::invalidate("ea-scheduler", cx);              // after a save
+live::set_data(&accounts(), |current| patched(current, frame), cx);  // a WebSocket frame
+live::fetch_now(&accounts(), cx)                   // Task<Option<Rc<T>>>: None if it failed
+live::peek(&accounts(), cx)                        // the state, without asking
+live::listen(&health(), cx, |state, cx| { /* ... */ })  // outside a view; keep the Subscription
+```
+
+## What an update costs
+
+Every reader of changed data is redrawn, so what a tick costs is what those views cost to
+draw. Read a resource in the smallest view that shows it, select the part a view needs, and
+keep rows as `Rc`s through `share_rows`. The numbers for the LAM ASM example are in
+`docs/HANDOFF.md`, "Performance": start it with `LAM_ASM_LIVE=40` (the web build:
+`?live=40`) for forty accounts that report every second, and build it with
+`--features profiler` and `LAM_ASM_FRAMES=frames.log` to see what each frame took, by phase
+(`rustryx::primitives::frame_times`).
+
+## Not here yet
+
+The transport: fetches go through GPUI's `cx.http_client()` (the browser's `fetch` on the
+web; natively the app installs a client), and a WebSocket is the app's own until
+`live` grows one that works on both (`docs/PLAN.md`, M22 stage 4).

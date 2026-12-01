@@ -13,6 +13,9 @@ pub mod context;
 pub mod diagnostics;
 pub mod editing;
 pub mod focus;
+/// Frame times by phase, from GPUI's profiler (the `profiler` feature; native).
+#[cfg(all(feature = "profiler", not(target_family = "wasm")))]
+pub mod frame_times;
 pub mod gestures;
 pub mod hotkeys;
 pub mod keyboard;
@@ -21,6 +24,7 @@ pub mod link;
 pub mod list_focus;
 #[doc(hidden)]
 pub mod list_window;
+pub mod live;
 pub mod media;
 pub mod modality;
 pub mod motion;

@@ -7,8 +7,15 @@ license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# Frame times by phase (`frame_times`), from GPUI's profiler, which then records every frame:
+# for measuring an app, not for shipping in it.
+profiler = ["gpui/profiler"]
+
 [dependencies]
 accesskit.workspace = true
+# A fetch's error (`live`); GPUI's own error type.
+anyhow.workspace = true
 gpui.workspace = true
 icu_normalizer.workspace = true
 web-time.workspace = true

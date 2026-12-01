@@ -28,6 +28,7 @@ pub mod data;
 pub mod desktop;
 pub mod fonts;
 pub mod icons;
+pub mod live;
 
 mod console;
 mod review;
@@ -365,6 +366,8 @@ impl Handle {
 /// The app: its route-driven screens inside the shell, and the state they share.
 pub struct LamAsm {
     pub(crate) accounts: std::rc::Rc<[data::Account]>,
+    /// The fleet as live data, when [`live::start`] made it so: the accounts above follow it.
+    fleet: Option<rustryx::primitives::live::Live<Vec<std::rc::Rc<data::Account>>>>,
     /// The current account (DESIGN.md 5.5: one, shared across apps).
     pub(crate) current: usize,
     pub(crate) palette_open: bool,
@@ -384,6 +387,11 @@ impl LamAsm {
     /// The app, following the router.
     pub fn new(cx: &mut Context<Self>) -> Self {
         let accounts = data::accounts();
+        // Read as LAM ASM reads its backend: polled through the shared cache, and this view
+        // is redrawn when an answer differs from the last.
+        let fleet = live::fleet(cx)
+            .zip(live::feed(cx))
+            .map(|(fleet, feed)| rustryx::primitives::live::subscribe(&fleet, feed.poll(), cx));
         let mut app = LamAsm {
             current: 0,
             palette_open: false,
@@ -396,6 +404,7 @@ impl LamAsm {
             review: review::State::default(),
             sign_in: sign_in::State::default(),
             accounts,
+            fleet,
             _route: cx.observe_global::<Router>(|this: &mut Self, cx| {
                 this.follow_route(cx);
                 cx.notify();
@@ -432,6 +441,9 @@ impl LamAsm {
 
 impl Render for LamAsm {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(rows) = self.fleet.as_ref().and_then(|fleet| fleet.data(cx)) {
+            self.accounts = rows.iter().map(|row| (**row).clone()).collect();
+        }
         let route = route::route(cx);
         let handle = LamAsm::handle(cx);
         // Signed out: the sign-in pages, without the app's frame or its shortcuts.

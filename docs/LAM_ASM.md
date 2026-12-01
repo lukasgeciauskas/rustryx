@@ -148,6 +148,20 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   between updates is what its own timers cost: poll through one shared timer (M22 stage 4's
   live-data layer), notify only the views whose data changed, and never keep a
   `request_animation_frame` loop running to "stay fresh".
+- **Live data has a home** (2026-12-01): `rustryx::primitives::live` is the dashboard's
+  information controller in Rust (`frontend/src/info/store.ts` and `hooks.ts`, rule for
+  rule; `rustryx docs live`). `resource(key, fetch)` is `Resource::new`, `useResource` is
+  `live::use_resource` inside a render or `live::subscribe` in a view, and `invalidate`,
+  `setData`, `fetchNow` and `peek` keep their names in snake case. Two things differ, both
+  on purpose: a request starting and ending redraws a reader only when it asks
+  (`Poll::watch_loading`), and `live::share_rows` keeps the `Rc` of every row an answer did
+  not change, which is what `replaceEqualDeep` did for React's memos. The transport is the
+  app's for now: `cx.http_client()` for fetches, its own WebSocket.
+- **What an update costs today:** forty accounts changing every second take 12.7 ms of CPU
+  a tick natively (the budget is 2 ms) and 2.8 % of a browser's main thread (the budget is
+  3 %, which is also what the React dashboard takes for one poll every 2 s). The example
+  draws its whole window as one view, as a first port would; HANDOFF's "Performance" has
+  where the time goes and what comes next.
 - **The browser build is over its budget:** 2.90 MB with brotli to start in a browser with
   WebGPU (3.96 at the start; 3.36 MB in a browser without it), against 2.5 MB. It is
   interactive in 1.1 s on a 50 Mbit/s connection and in 0.12 s on a repeat visit, both

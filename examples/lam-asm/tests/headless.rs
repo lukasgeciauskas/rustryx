@@ -487,3 +487,37 @@ fn the_hold_button_tells_screen_readers_what_to_do() {
         hold.description
     );
 }
+
+#[test]
+fn a_live_fleet_shows_its_accounts_and_follows_the_feed() {
+    use rustryx_lam_asm_example::live::{self, Feed};
+
+    let _turn = turn();
+    let mut h = Headless::new(assets());
+    h.update(|cx| {
+        init(cx);
+        rustryx::primitives::set_dom_overlays_supported(Some(false), cx);
+        // Forty accounts that report every second, read through the live-data cache.
+        live::start(Feed::new(40, None), cx);
+        route::navigate(Route::parse("/mt-stats"), cx);
+    });
+    h.open(size(px(1400.), px(900.)), 1.0, |_, cx| LamAsm::view(cx))
+        .expect("the window opens");
+    h.advance(0.5, 30.);
+    h.settle(10);
+    assert!(shows(&mut h, "ACC-01"), "the first simulated account");
+    assert!(shows(&mut h, "ACC-40"), "the fortieth");
+    assert!(
+        !shows(&mut h, "FTMO-01"),
+        "the fixed fleet gave way to the feed"
+    );
+
+    // A second later the backend has answered again and the numbers have moved.
+    let before = h.elements().to_json().to_string();
+    h.advance(1.2, 30.);
+    h.settle(10);
+    let after = h.elements().to_json().to_string();
+    assert_ne!(before, after, "the page follows the feed");
+    assert!(shows(&mut h, "ACC-40"));
+    snapshot(&mut h, "live-fleet");
+}
