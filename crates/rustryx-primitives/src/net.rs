@@ -13,6 +13,9 @@
 //! Without the `net` feature a native build has the same functions and no client: the
 //! HTTP client stays whatever the app installed, and a socket closes at once saying so.
 //!
+//! [`tape`] records all of it against a real backend and replays it with none: a screen
+//! is then tested against recorded answers, in a headless script or a test.
+//!
 //! ```no_run
 //! # use gpui::App;
 //! # use rustryx_primitives::{live, net};
@@ -33,6 +36,8 @@
 //! # drop(frames);
 //! # }
 //! ```
+
+pub mod tape;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -76,18 +81,22 @@ impl std::error::Error for HttpError {}
 /// 15 ms: call it once the window has drawn (from a `Window::on_next_frame` callback), not
 /// before it opens.
 pub fn install_http_client(user_agent: &str, cx: &mut App) -> bool {
+    // A tape that replays is the app's network: its client stays.
+    if tape::is_replaying() {
+        return true;
+    }
     #[cfg(target_family = "wasm")]
     {
         let _ = user_agent;
         let client = gpui_web::FetchHttpClient::new(cx.foreground_executor().to_send());
-        cx.set_http_client(Arc::new(client));
+        cx.set_http_client(tape::client_for(Arc::new(client)));
         true
     }
     #[cfg(all(not(target_family = "wasm"), feature = "net"))]
     {
         match reqwest_client::ReqwestClient::user_agent(user_agent) {
             Ok(client) => {
-                cx.set_http_client(Arc::new(client));
+                cx.set_http_client(tape::client_for(Arc::new(client)));
                 true
             }
             Err(error) => {
@@ -186,24 +195,46 @@ pub enum SocketEvent {
 /// A WebSocket: the browser's on the web, async-tungstenite on rustls natively (the `net`
 /// feature). It connects in the background: [`SocketEvent::Open`] arrives first, or
 /// [`SocketEvent::Closed`] with the reason. Dropping it closes the connection.
+///
+/// While a [`tape`] replays, a socket plays a recorded session and opens nothing; while one
+/// records, the real connection's events and sent frames are kept.
 pub struct Socket {
     incoming: mpsc::UnboundedReceiver<SocketEvent>,
-    imp: imp::Connection,
+    /// The real connection; none while a tape plays this socket.
+    imp: Option<imp::Connection>,
+    /// The tape's side of it, while one replays or records.
+    taped: Option<tape::Taped>,
 }
 
 impl Socket {
     /// Starts connecting to `url` (`ws://` or `wss://`).
     pub fn connect(url: &str) -> Self {
         let (events, incoming) = mpsc::unbounded();
-        Self {
-            incoming,
-            imp: imp::connect(url, events),
+        match tape::connecting(url, &events) {
+            Some(tape::Connecting::Replayed(taped)) => Self {
+                incoming,
+                imp: None,
+                taped: Some(taped),
+            },
+            Some(tape::Connecting::Recorded { events, taped }) => Self {
+                incoming,
+                imp: Some(imp::connect(url, events)),
+                taped: Some(taped),
+            },
+            None => Self {
+                incoming,
+                imp: Some(imp::connect(url, events)),
+                taped: None,
+            },
         }
     }
 
     /// Sends a frame; `false` when the connection is not open.
     pub fn send(&self, frame: Frame) -> bool {
-        self.imp.send(frame)
+        if let Some(taken) = self.taped.as_ref().and_then(|taped| taped.send(&frame)) {
+            return taken;
+        }
+        self.imp.as_ref().is_some_and(|imp| imp.send(frame))
     }
 
     /// The next event; `None` after [`SocketEvent::Closed`].

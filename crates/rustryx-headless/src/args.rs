@@ -125,6 +125,11 @@ const FLAGS: &[Flag] = &[
         "timed input events (see Script)",
     ),
     flag(
+        "--net-replay",
+        FlagValue::Required("TAPE.json"),
+        "answer the app's HTTP requests and WebSockets from a recorded tape, with no backend",
+    ),
+    flag(
         "--fps",
         FlagValue::Required("F"),
         "frames per second on the virtual clock (default 60)",
@@ -233,6 +238,9 @@ pub struct Args {
     pub always_show_scrollbars: bool,
     /// `--script`.
     pub script: Option<PathBuf>,
+    /// `--net-replay`: a tape of recorded traffic (`rustryx_primitives::net::tape`) that
+    /// answers the app's HTTP requests and WebSocket connections during the run.
+    pub net_replay: Option<PathBuf>,
     /// `--fps`.
     pub fps: f64,
     /// `--frames`.
@@ -283,6 +291,7 @@ impl Default for Args {
             presets: Presets::default(),
             always_show_scrollbars: false,
             script: None,
+            net_replay: None,
             fps: 60.0,
             frames: None,
             duration: None,
@@ -364,6 +373,7 @@ impl Args {
                     }
                 }
                 "--script" => args.script = Some(value()?.into()),
+                "--net-replay" => args.net_replay = Some(value()?.into()),
                 "--fps" => args.fps = parse_positive(&value()?, "--fps")?,
                 "--frames" => {
                     args.frames = Some(

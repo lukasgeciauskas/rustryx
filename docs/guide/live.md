@@ -193,3 +193,45 @@ let socket = net::listen("wss://example.com/ws", cx, move |event, cx| match even
   about 3.4 MB to a release executable and 1 MB of memory, and nothing at idle.
 - **Building with `net`** compiles aws-lc (rustls' cryptography), which wants CMake and a C
   compiler on the machine; it built here with CMake 4.4 and clang, without NASM.
+
+## Tapes: a recorded backend
+
+`net::tape` records the app's traffic against a real backend once and replays it with none,
+so a screen is tested against real answers in a headless script or a `cargo test`.
+
+```rust
+use rustryx::primitives::net::tape::{self, Tape};
+
+// In the real app, behind a switch: everything the HTTP client and the sockets carry is
+// written to the file as it happens (the example: LAM_ASM_NET_RECORD=tape.json).
+tape::record(Some("tape.json".into()), cx);
+
+// In a test: the tape is the network.
+let replay = tape::replay(Tape::load("tests/tapes/fleet.json")?, cx);
+// ... open the screen, advance the clock, look at it ...
+assert!(replay.misses().is_empty());
+```
+
+- **A headless run** takes `--net-replay tape.json`: the tape is in place before the app
+  sets itself up, the run says how many requests it answered, and it fails naming any
+  request or connection the tape had nothing for.
+- **A tape is JSON to read and edit**: `http` is a list of exchanges (`method`, `url`,
+  `status`, and `request` and `response` as `{"json": …}` or `{"text": "…"}`); `sockets` a
+  list of sessions (`url` and `events`, each with `at_ms` and `"open"`, `{"text": …}`,
+  `{"binary": […]}`, `{"closed": …}`, or `{"sent": …}` for what the app sent). Writing one
+  by hand is a fine way to test a screen before its backend exists.
+- **HTTP replays in order**: a request takes the next exchange recorded for its method and
+  address, and the last one again once they are used up, so a polled endpoint shows its
+  recorded changes and then holds. The address is matched whole, or by its path and query
+  (a tape recorded against one host replays against another). Request bodies are kept for
+  the reader and not compared.
+- **Sockets replay on the app's clock**: each connection plays the next session recorded
+  for its address, its events at the times they arrived; in a headless run that is the
+  virtual clock, so a tick due after 1.2 s arrives when the run has advanced 1.2 s. What
+  the app sends is kept (`replay.sent()`), not checked.
+- **`net::install_http_client`** leaves a replaying tape's client in place and wraps the
+  platform's in a recording one, so an app's start needs no change; an app that installs
+  a client of its own passes it through `tape::client_for`.
+- A recording reads each body whole to keep it, so a streamed answer arrives at once;
+  bodies that are not JSON are kept as text. One tape replays or records at a time, on
+  the thread that started it.

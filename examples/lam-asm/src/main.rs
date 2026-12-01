@@ -41,7 +41,27 @@ fn run() {
 fn start_switches(cx: &mut App) {
     use rustryx_lam_asm_example::live::{self, Feed};
 
-    if let Some(rows) = switch("LAM_ASM_LIVE", "live").and_then(|v| v.parse().ok()) {
+    // `LAM_ASM_NET_RECORD=tape.json`: the app's HTTP exchanges and WebSocket sessions are
+    // written to the file as they happen. `LAM_ASM_NET_REPLAY=tape.json`: they are
+    // answered from it, with no backend (a headless run takes `--net-replay` instead).
+    #[cfg(not(target_family = "wasm"))]
+    {
+        use rustryx::primitives::net::tape;
+        if let Ok(path) = std::env::var("LAM_ASM_NET_REPLAY") {
+            match tape::Tape::load(&path) {
+                Ok(recorded) => drop(tape::replay(recorded, cx)),
+                Err(error) => eprintln!("lam-asm-example: {error:#}"),
+            }
+        } else if let Ok(path) = std::env::var("LAM_ASM_NET_RECORD") {
+            drop(tape::record(Some(path.into()), cx));
+        }
+    }
+    // `LAM_ASM_API=https://host` (`?api=` in a browser): the fleet is what
+    // `GET {api}/api/accounts` answers, asked every `LAM_ASM_LIVE_MS` (a second).
+    if let Some(api) = switch("LAM_ASM_API", "api") {
+        let millis = switch("LAM_ASM_LIVE_MS", "live_ms").and_then(|v| v.parse().ok());
+        live::start_from_api(&api, Feed::new(1, millis), cx);
+    } else if let Some(rows) = switch("LAM_ASM_LIVE", "live").and_then(|v| v.parse().ok()) {
         let millis = switch("LAM_ASM_LIVE_MS", "live_ms").and_then(|v| v.parse().ok());
         // `LAM_ASM_LIVE_MOVING=4`: four accounts move with each answer, not all of them.
         // `LAM_ASM_LIVE_KEEP=0`: the fleet's table draws every row each time, to measure
@@ -210,6 +230,9 @@ mod headless {
             // Headless runs picture the desktop app: no DOM elements over the window (GPUI's
             // test platform would record them as the web shows them).
             rustryx::primitives::set_dom_overlays_supported(Some(false), cx);
+            // The window's start switches: a live fleet, or one from a backend, which
+            // `--net-replay` answers from a tape.
+            super::start_switches(cx);
             Ok(())
         }
 

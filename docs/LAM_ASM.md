@@ -185,6 +185,13 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   plot can show (`rustryx docs live`, "Charts that grow, and long ones"). LAM ASM's
   `equity(account, from, to, points)` endpoint already thins on the server; the chart's
   own thinning is for what arrives whole or grows in place.
+- **Testing a screen with no backend:** record the real backend once
+  (`rustryx::primitives::net::tape::record`, behind a switch such as the example's
+  `LAM_ASM_NET_RECORD=tape.json`), commit the tape, and replay it in a headless script
+  (`--net-replay tape.json`) or a test (`tape::replay`): HTTP answers in recorded order and
+  WebSocket sessions on the run's clock. The example's fleet page has such a test
+  (`tests/tapes/fleet.json`). This is the "one scripted test per app before porting it"
+  of LAM ASM's plan, without its Python backend running.
 - **Selecting and copying text:** wrap the window's content in
   `rustryx::components::selectable::SelectableText` (`.size_full()`, inside the accent's
   tokens so the highlight is the user's accent). Traders then drag over cells, double

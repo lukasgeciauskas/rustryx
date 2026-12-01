@@ -42,6 +42,8 @@ anyhow.workspace = true
 rustryx = { workspace = true, default-features = false, features = ["theme-neutral", "charts", "lab", "headless"] }
 gpui.workspace = true
 web-time.workspace = true
+# The fleet as a backend sends it (`live::start_from_api`).
+serde.workspace = true
 
 # Each platform's features, as a downstream app sets them (examples/consumer).
 [target.'cfg(target_os = "linux")'.dependencies]

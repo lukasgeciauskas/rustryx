@@ -149,6 +149,15 @@ pub fn run(args: &Args, assets: impl AssetSource, app: &mut impl HeadlessApp) ->
         keys_theme: args.keys_theme,
         pointer: args.pointer,
     });
+    // A tape is the run's network: in place before the app sets itself up, so the client
+    // the app installs and the sockets it opens are the tape's.
+    let replay = match &args.net_replay {
+        Some(path) => {
+            let tape = rustryx_primitives::net::tape::Tape::load(path)?;
+            Some(h.update(|cx| rustryx_primitives::net::tape::replay(tape, cx)))
+        }
+        None => None,
+    };
     h.update(|cx| app.setup(cx, args))?;
     h.update(|cx| args.presets.apply(cx))?;
     app.open(&mut h, window_size, args)?;
@@ -246,6 +255,17 @@ pub fn run(args: &Args, assets: impl AssetSource, app: &mut impl HeadlessApp) ->
         );
     }
     RUN.with(|run| run.borrow_mut().take());
+    if let Some(replay) = replay {
+        rustryx_primitives::net::tape::stop();
+        let (answered, missed) = (replay.requests().len(), replay.misses());
+        eprintln!("rustryx: the tape answered {answered} requests");
+        // A request the tape has nothing for is a screen that was not what was recorded.
+        anyhow::ensure!(
+            missed.is_empty(),
+            "the tape has no answer for: {}",
+            missed.join(", ")
+        );
+    }
     Ok(())
 }
 

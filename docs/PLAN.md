@@ -1998,6 +1998,19 @@ The remaining primitives:
     headless `--script` runner, so a screen is tested against recorded API responses with no
     backend (LAM ASM's frontend has no unit tests, and its plan writes one scripted test per
     app before porting it).
+    - Done (2026-12-01): `rustryx::primitives::net::tape`. `tape::record` wraps the app's
+      HTTP client and every `net::Socket` and writes a readable JSON tape as traffic
+      happens; `tape::replay` answers from one (HTTP in recorded order, the last answer
+      held; sockets on the app's clock, the virtual one in a headless run), and its handle
+      lists what was asked, missed and sent. The headless runner takes `--net-replay
+      tape.json` and fails a run that asks for what the tape lacks. Tests: replay and
+      record through a stand-in backend, and with `--features net` real HTTP and WebSocket
+      traffic against servers on this machine, recorded and then replayed with the servers
+      gone. The LAM ASM example can take its fleet from a backend (`LAM_ASM_API`), records
+      and replays behind `LAM_ASM_NET_RECORD` and `LAM_ASM_NET_REPLAY`, and has a test that
+      drives its fleet page from `tests/tapes/fleet.json`. Left: recording in a browser has
+      no file to write to (the tape is in memory); request bodies and headers are not
+      matched.
 - **M24 1.0 as a library.**
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,

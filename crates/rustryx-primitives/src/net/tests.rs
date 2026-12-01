@@ -300,6 +300,105 @@ mod native {
         served.join().unwrap();
     }
 
+    /// A recording around the real client and a real socket keeps both, and the tape it
+    /// makes replays the session with no server.
+    #[gpui::test]
+    fn a_recording_keeps_real_traffic_and_its_tape_replays_it(cx: &mut gpui::TestAppContext) {
+        use crate::net::tape::{self, Body, Recorded};
+
+        // The servers answer in real time: the test's executor may wait for them.
+        cx.executor().allow_parking();
+        let (http, served_http) = http_server(vec![(200, r#"{"accounts":3}"#)]);
+        let (ws, served_ws) = echo_server();
+        let recording = cx.update(|cx| {
+            cx.set_http_client(Arc::new(reqwest_client::ReqwestClient::new()));
+            tape::record(None, cx)
+        });
+        let client = cx.update(|cx| cx.http_client());
+        let fleet: serde_json::Value = cx
+            .foreground_executor()
+            .block_test(get_json(&client, &format!("{http}/api/data")))
+            .unwrap();
+        assert_eq!(fleet["accounts"], 3);
+        served_http.join().unwrap();
+
+        let mut socket = Socket::connect(&ws);
+        let next = |socket: &mut Socket, cx: &mut gpui::TestAppContext| {
+            cx.foreground_executor().block_test(socket.next())
+        };
+        assert_eq!(next(&mut socket, cx), Some(SocketEvent::Open));
+        assert!(socket.send(Frame::Text("tick".into())));
+        assert_eq!(
+            next(&mut socket, cx),
+            Some(SocketEvent::Frame(Frame::Text("tick".into())))
+        );
+        assert!(socket.send(Frame::Text("bye".into())));
+        assert_eq!(
+            next(&mut socket, cx),
+            Some(SocketEvent::Closed(Some("the market closed".into())))
+        );
+        drop(socket);
+        served_ws.join().unwrap();
+        tape::stop();
+
+        let taped = recording.tape();
+        assert_eq!(taped.http.len(), 1);
+        assert_eq!(taped.http[0].url, format!("{http}/api/data"));
+        assert_eq!(
+            taped.http[0].response,
+            Body::Json(serde_json::json!({ "accounts": 3 }))
+        );
+        let events: Vec<&Recorded> = taped.sockets[0]
+            .events
+            .iter()
+            .map(|timed| &timed.event)
+            .collect();
+        assert_eq!(
+            events,
+            [
+                &Recorded::Open,
+                &Recorded::Sent("tick".into()),
+                &Recorded::Text("tick".into()),
+                &Recorded::Sent("bye".into()),
+                &Recorded::Closed(Some("the market closed".into())),
+            ]
+        );
+        assert!(
+            taped.sockets[0]
+                .events
+                .windows(2)
+                .all(|pair| pair[0].at_ms <= pair[1].at_ms)
+        );
+
+        // The servers are gone; the tape answers.
+        let replay = cx.update(|cx| tape::replay(taped, cx));
+        let client = cx.update(|cx| cx.http_client());
+        let again: serde_json::Value = cx
+            .foreground_executor()
+            .block_test(get_json(&client, &format!("{http}/api/data")))
+            .unwrap();
+        assert_eq!(again, fleet);
+        let mut socket = Socket::connect(&ws);
+        let mut heard = Vec::new();
+        for _ in 0..3 {
+            cx.executor().advance_clock(Duration::from_secs(5));
+            cx.run_until_parked();
+        }
+        while let Ok(event) = socket.incoming.try_recv() {
+            heard.push(event);
+        }
+        assert_eq!(
+            heard,
+            [
+                SocketEvent::Open,
+                SocketEvent::Frame(Frame::Text("tick".into())),
+                SocketEvent::Closed(Some("the market closed".into())),
+            ]
+        );
+        assert!(replay.misses().is_empty());
+        tape::stop();
+    }
+
     #[test]
     fn a_socket_that_cannot_connect_closes_with_the_reason() {
         // A port nothing listens on: bound, then let go.

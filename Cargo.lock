@@ -6114,6 +6114,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "rustryx",
+ "serde",
  "wasm-bindgen",
  "web-time",
 ]

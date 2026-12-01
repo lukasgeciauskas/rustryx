@@ -590,6 +590,71 @@ fn a_live_fleet_shows_its_accounts_and_follows_the_feed() {
 }
 
 #[test]
+fn a_recorded_backend_drives_the_fleet_with_no_backend() {
+    use rustryx::primitives::net::tape::{self, Tape};
+    use rustryx_lam_asm_example::data::money;
+    use rustryx_lam_asm_example::live::{self, Feed};
+
+    let _turn = turn();
+    let recorded = Tape::load(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/tapes/fleet.json"
+    ))
+    .expect("the tape");
+    let mut h = Headless::new(assets());
+    let replay = h.update(|cx| {
+        init(cx);
+        rustryx::primitives::set_dom_overlays_supported(Some(false), cx);
+        // The tape is the network: every request the app makes is answered from it.
+        let replay = tape::replay(recorded, cx);
+        // The fleet comes from a backend, asked every second.
+        live::start_from_api("https://lam.test", Feed::new(1, Some(1000)), cx);
+        route::navigate(Route::parse("/mt-stats"), cx);
+        replay
+    });
+    h.open(size(px(1400.), px(900.)), 1.0, |_, cx| LamAsm::view(cx))
+        .expect("the window opens");
+    h.advance(0.3, 30.);
+    h.settle(10);
+
+    // The first recorded answer: its three accounts, and none of the built-in ones.
+    for name in ["FTMO-01", "ICM-DEMO", "PEPPER-02"] {
+        assert!(shows(&mut h, name), "{name} came from the tape");
+    }
+    assert!(!shows(&mut h, "ACC-01"));
+    assert!(
+        shows(&mut h, &money(102_792.65, false)),
+        "the first answer's equity"
+    );
+    assert!(shows(&mut h, "Offline"));
+    snapshot(&mut h, "fleet-from-a-tape");
+
+    // A second later the app asks again and shows the second answer.
+    h.advance(1.2, 30.);
+    h.settle(10);
+    assert!(
+        shows(&mut h, &money(102_801.10, false)),
+        "the second answer's equity"
+    );
+    assert!(!shows(&mut h, &money(102_792.65, false)));
+    // And the second keeps answering for as long as the page polls.
+    h.advance(2.2, 30.);
+    h.settle(10);
+    assert!(shows(&mut h, &money(102_801.10, false)));
+
+    assert!(replay.misses().is_empty(), "{:?}", replay.misses());
+    let requests = replay.requests();
+    assert!(requests.len() >= 3, "{requests:?}");
+    assert!(
+        requests
+            .iter()
+            .all(|r| r == "GET https://lam.test/api/accounts"),
+        "{requests:?}"
+    );
+    tape::stop();
+}
+
+#[test]
 fn the_fleets_text_is_selected_by_dragging_and_copied() {
     use gpui::{MouseButton, point};
     use rustryx_lam_asm_example::data::money;

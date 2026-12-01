@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use gpui::{App, Global};
 use rustryx::primitives::live::{self, Poll, Resource};
+use rustryx::primitives::net;
 
 use crate::data::{self, Account, Status};
 
@@ -71,6 +72,9 @@ impl Feed {
 
 struct Simulation {
     feed: Feed,
+    /// A backend's address, when the fleet comes from one and not from the simulation:
+    /// `GET {api}/api/accounts` answers the accounts as JSON.
+    api: Option<&'static str>,
     /// The accounts' names. They live as long as the app: an account's name is a
     /// `&'static str` in this example, and the simulation makes its names once.
     names: Rc<[&'static str]>,
@@ -87,9 +91,89 @@ pub fn start(feed: Feed, cx: &mut App) {
         .collect();
     cx.set_global(Simulation {
         feed,
+        api: None,
         names,
         polls: Rc::new(Cell::new(0)),
     });
+}
+
+/// Makes the fleet live from a backend: `GET {api}/api/accounts` is asked as often as
+/// `feed` says, through the app's HTTP client (`rustryx::primitives::net`). With a tape
+/// replaying (`net::tape`) the answers are the tape's, and no backend is needed: that is
+/// how this page is tested. Call before the app's view is made.
+pub fn start_from_api(api: &str, feed: Feed, cx: &mut App) {
+    cx.set_global(Simulation {
+        feed,
+        api: Some(api.trim_end_matches('/').to_string().leak()),
+        names: Rc::from([]),
+        polls: Rc::new(Cell::new(0)),
+    });
+}
+
+/// An account as the backend sends it.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ApiAccount {
+    name: String,
+    #[serde(default)]
+    live: bool,
+    #[serde(default)]
+    server: String,
+    #[serde(default)]
+    login: u32,
+    balance: f64,
+    equity: f64,
+    #[serde(default)]
+    live_pnl: f64,
+    #[serde(default)]
+    daily_pnl: f64,
+    #[serde(default)]
+    trades: u32,
+    #[serde(default)]
+    status: String,
+}
+
+/// A name that lives as long as the app, one copy of each: an account's name and server
+/// are `&'static str` in this example.
+fn interned(text: String) -> &'static str {
+    thread_local! {
+        static NAMES: std::cell::RefCell<std::collections::HashSet<&'static str>> =
+            std::cell::RefCell::default();
+    }
+    NAMES.with(|names| {
+        let mut names = names.borrow_mut();
+        match names.get(text.as_str()) {
+            Some(name) => name,
+            None => {
+                let name: &'static str = text.leak();
+                names.insert(name);
+                name
+            }
+        }
+    })
+}
+
+impl From<ApiAccount> for Account {
+    fn from(account: ApiAccount) -> Self {
+        Account {
+            name: interned(account.name),
+            live: account.live,
+            server: interned(account.server),
+            login: account.login,
+            balance: account.balance,
+            equity: account.equity,
+            live_pnl: account.live_pnl,
+            daily_pnl: account.daily_pnl,
+            trades: account.trades,
+            status: match account.status.as_str() {
+                "offline" => Status::Offline,
+                "stale" => Status::Stale,
+                _ => Status::Online,
+            },
+            algo_on: true,
+            leverage: 100,
+        }
+    }
 }
 
 /// The feed, when the fleet is live.
@@ -101,6 +185,26 @@ pub fn feed(cx: &App) -> Option<Feed> {
 /// not change keep their pointers from one answer to the next.
 pub fn fleet(cx: &App) -> Option<Resource<Vec<Rc<Account>>>> {
     let simulation = cx.try_global::<Simulation>()?;
+    let share = |previous: Option<&Vec<Rc<Account>>>, next| {
+        live::share_rows(
+            previous.map_or(&[][..], Vec::as_slice),
+            next,
+            |a: &Account| a.name,
+        )
+    };
+    if let Some(api) = simulation.api {
+        return Some(
+            Resource::new("accounts", move |cx| {
+                let client = cx.update(|cx| cx.http_client());
+                async move {
+                    let rows: Vec<ApiAccount> =
+                        net::get_json(&client, &format!("{api}/api/accounts")).await?;
+                    Ok(rows.into_iter().map(|row| Rc::new(row.into())).collect())
+                }
+            })
+            .share(share),
+        );
+    }
     let names = simulation.names.clone();
     let polls = simulation.polls.clone();
     let moving = simulation.feed.moving;

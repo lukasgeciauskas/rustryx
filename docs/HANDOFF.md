@@ -804,6 +804,24 @@ time:
   touching `target`. A few proc-macro DLLs stay locked while the editor's rust-analyzer
   has them open, which does no harm.
 
+## Lessons from tapes (M23 stage 7)
+
+- **Put the seam where the app already goes through.** Every request goes through
+  `cx.http_client()` and every connection through `Socket::connect`, so a tape needs no
+  change in an app: `install_http_client` and `Socket` ask the tape first.
+- **A socket has no `cx`.** `Socket::connect` is called with an address alone, so what
+  replays or records is a thread-local, and the tape keeps the app's executor to play
+  events on its clock: the virtual one in a headless run, which is what makes a replayed
+  tick arrive exactly when the script has advanced to it.
+- **Do not block inside a future that is being blocked on.** A stand-in backend that read
+  its request with `block_on` inside `send` panicked ("LocalPool executor from within
+  another executor"): read it in the returned future.
+- **Real servers in a gpui test** need `cx.executor().allow_parking()` and
+  `cx.foreground_executor().block_test(future)`: the test's scheduler then waits for the
+  network threads instead of declaring a deadlock.
+- **Git Bash rewrites `--scene /mt-stats`** into a Windows path: give the scene's name
+  (`--scene stats`).
+
 ## Lessons from zoom and safe areas (M22 stage 5)
 
 - **Ask the browser what it was told.** Whether the app left a wheel to the browser is one
@@ -1039,8 +1057,10 @@ time:
   phone's pinch zooms the page where an app asks (the owner's decision, 2026-12-01: on
   for LAM ASM, the gallery keeps in-app pinch; fork patch R56,
   `web_start::zoom_page_on_pinch`). Item 5 is done as far as this machine goes; what
-  needs a phone is item 6's (PLAN lists it). Next: item 7, record and replay of HTTP and
-  WebSocket traffic in headless scripts (M23 stage 7).
+  needs a phone is item 6's (PLAN lists it). Item 7 is done: `net::tape` records and
+  replays HTTP and WebSocket traffic, and the headless runner takes `--net-replay` (M23
+  stage 7). Left of the program: item 6 (phones: needs devices), and item 2's remainder
+  (the download is over its budget).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

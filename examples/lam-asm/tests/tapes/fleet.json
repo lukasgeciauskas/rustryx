@@ -1,0 +1,95 @@
+{
+  "http": [
+    {
+      "method": "GET",
+      "url": "https://lam.test/api/accounts",
+      "status": 200,
+      "response": {
+        "json": [
+          {
+            "name": "FTMO-01",
+            "live": true,
+            "server": "FTMO-Server",
+            "login": 5501221,
+            "balance": 100000,
+            "equity": 102792.65,
+            "livePnl": 2792.65,
+            "dailyPnl": 845.1,
+            "trades": 4,
+            "status": "online"
+          },
+          {
+            "name": "ICM-DEMO",
+            "live": false,
+            "server": "ICMarkets-Demo",
+            "login": 7733190,
+            "balance": 25000,
+            "equity": 24890.4,
+            "livePnl": -109.6,
+            "dailyPnl": -310.55,
+            "trades": 2,
+            "status": "online"
+          },
+          {
+            "name": "PEPPER-02",
+            "live": true,
+            "server": "Pepperstone-Edge",
+            "login": 6120045,
+            "balance": 50000,
+            "equity": 50000,
+            "livePnl": 0,
+            "dailyPnl": 0,
+            "trades": 0,
+            "status": "offline"
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://lam.test/api/accounts",
+      "status": 200,
+      "response": {
+        "json": [
+          {
+            "name": "FTMO-01",
+            "live": true,
+            "server": "FTMO-Server",
+            "login": 5501221,
+            "balance": 100000,
+            "equity": 102801.1,
+            "livePnl": 2801.1,
+            "dailyPnl": 853.55,
+            "trades": 4,
+            "status": "online"
+          },
+          {
+            "name": "ICM-DEMO",
+            "live": false,
+            "server": "ICMarkets-Demo",
+            "login": 7733190,
+            "balance": 25000,
+            "equity": 24890.4,
+            "livePnl": -109.6,
+            "dailyPnl": -310.55,
+            "trades": 2,
+            "status": "online"
+          },
+          {
+            "name": "PEPPER-02",
+            "live": true,
+            "server": "Pepperstone-Edge",
+            "login": 6120045,
+            "balance": 50000,
+            "equity": 50000,
+            "livePnl": 0,
+            "dailyPnl": 0,
+            "trades": 0,
+            "status": "offline"
+          }
+        ]
+      }
+    }
+  ],
+  "sockets": []
+}

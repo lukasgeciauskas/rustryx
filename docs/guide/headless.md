@@ -73,6 +73,23 @@ $G --scene Inputs --script s.json --snap keys.png --at 2.4 --keys top-right --ke
   again (up to ten) before `--snap` and `--tree`.
 - **Every run** prints how long it took to open and the CPU time per frame.
 
+### A recorded backend: `--net-replay`
+
+`--net-replay tape.json` answers the app's HTTP requests and WebSocket connections from a
+tape (`rustryx::primitives::net::tape`; `rustryx docs live`, "Tapes"), so a script runs
+against recorded answers with no backend. The run prints how many requests the tape
+answered and fails, naming them, if the app asked for something the tape lacks. Sockets
+play on the run's virtual clock.
+
+```sh
+LAM_ASM_API=https://lam.test target/debug/lam-asm-example.exe --scene stats \
+  --net-replay examples/lam-asm/tests/tapes/fleet.json --script s.json --snap fleet.png
+```
+
+A tape is recorded in the real app (the example: `LAM_ASM_NET_RECORD=tape.json` in a build
+with `--features net`), or written by hand. In Rust, `tape::replay(tape, cx)` in
+`Headless::update` does the same and returns what was asked and missed.
+
 ### Keycaps and press ripples: `--keys` and `--pointer`
 
 `--keys [CORNER]` draws the script's keys over the frames, screencast style, as rune does:

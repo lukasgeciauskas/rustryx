@@ -52,6 +52,14 @@
   `pin_header_on(surface)` for a table that does not sit on a card) keeps it at the top;
   it is not the default because upstream has no such thing.
 
+- **Tapes (`net::tape`): what a replay does not check.** A request is matched by its
+  method and address only: its body and headers are kept for the reader and not compared,
+  so a wrong payload replays as a right one (assert on `Replay::requests` and on what the
+  screen shows). What the app sends over a replayed socket is kept, not answered: the
+  session plays as recorded whatever is sent. A recording buffers each body, so a
+  streamed answer arrives whole; bodies that are not JSON are kept as text, which loses
+  binary ones. In a browser a recording has no file (`Recording::tape` has it in memory).
+
 - **Zoom on the web.** Ctrl with plus, minus and zero, Ctrl+wheel and a trackpad's pinch
   zoom the page as in any site (fork patch R55), unless the pointer is over something
   that zooms itself (a lightbox). On a touchscreen an app has one of two (a browser
