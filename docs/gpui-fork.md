@@ -91,6 +91,7 @@ Each patch lands before the components that need it.
 | R49 | Image formats as a feature (**landed**, `129225e`) | gpui's `image-formats` feature (one of its defaults, and on in the Zed app): every raster format beyond PNG that `img` and the clipboard decode (JPEG, GIF, WebP, BMP, TIFF, ICO, PNM and the rest of Zed's `image` features), and raster images inside SVGs (resvg's `raster-images`). Without it PNG still decodes everywhere, GIF and WebP say the feature is off, and the decoders are not built: 216 KB of the LAM ASM example's compressed browser module | An app that shows no photos (`rustryx`'s `image-formats`, on by default; LAM ASM's builds leave it out: M23 stage 5) |
 | R50 | The browser's WebGL2 fallback as a feature (**landed**, `f8139a4`) | `webgl` on gpui_wgpu, gpui_web and gpui_platform (a default of the last two): wgpu's WebGL2 backend, which brings wgpu-core, wgpu-hal's GLES backend and naga (WGSL in, GLSL out, at run time). Without it a browser build draws with WebGPU only (`gpui_wgpu::WEBGL2_IN_THIS_BUILD` is false, the WebGL2 shader sources are dropped, `WebBackendPreference::WebGl` is refused): 468 KB less of the example's compressed module. When no backend can start, gpui_web dispatches a cancelable `gpui:graphics-unavailable` event on the window before its message, so a page with another build loads that | A WebGPU-only module beside the fallback one, the page loading the one the browser can run (`cargo xtask web`'s `webgpu_module`, `tools/web-template`; M23 stage 5) |
 | R51 | Frames on demand on Windows (**landed**, `727bf79`) | gpui_windows implements `frame_waker` and `schedule_frame`, as macOS and the web do: a window asks for a frame (`FrameDemand`), the vsync thread invalidates only the windows that asked, and once a vertical blank passes with none asking it sleeps until one does and serves that frame at once. Upstream invalidates every window at every vertical blank, so an idle app woke its UI thread and the vsync thread at the display's rate. What the per-frame loop did besides is kept: a removed Direct3D device signals an event, a cloaked window is reported by a WinEvent hook, and Direct Manipulation keeps frames coming while a touchpad gesture runs | An app with nothing to draw runs no thread of its own (LAM ASM's idle budget; M20 stage 2) |
+| R52 | A cached view its parent calls stale (**landed**, `b6d93e9`) | `ViewElement::stale(bool)`, on what `Entity::cached` and `AnyView::cached` return: the view is drawn again in the frame being rendered although nothing notified it, and is cached again from that frame. A notify from inside a draw comes too late for that frame, whose dirty views are settled when it starts, and asks for no other | Table rows kept as views that are drawn again when the table hands one a new record (`Table::keep_rows`; M22 stage 4) |
 
 ### How each patch works
 
@@ -1099,9 +1100,19 @@ Each patch lands before the components that need it.
   --release -- --ignored shaping_cost --nocapture`; `SHAPING_FONT_FILE` and
   `SHAPING_FONT_FAMILY` add a face from a file) shapes four thousand different numbers and
   times the steps: 11 µs a line in Segoe UI, 10 in Consolas, 14 in Inter; making the text
-  format and the layout object is 0.9 µs of it. It is on the branch after the pinned
-  revision, a test only, and the pin moves with the next patch. It was written to justify a
-  faster shaping path and ended the idea (HANDOFF, "Lessons from the live updates").
+  format and the layout object is 0.9 µs of it. It was written to justify a faster shaping
+  path and ended the idea (HANDOFF, "Lessons from the live updates"). A test only
+  (`b90f977`).
+- **R52 (a cached view its parent calls stale), as built (M22 stage 4; `b6d93e9`):**
+  - Why: GPUI reuses a cached view's frame unless the view was notified before the frame
+    began (`Window::draw` moves the invalidator's dirty views into the frame's set once, at
+    its start). A parent that decides while it renders that a child view must be drawn
+    again has no way in: `cx.notify()` on the child then only reaches the invalidator's
+    next set, and inside a draw it neither marks the window dirty nor wakes the platform,
+    so the child shows its old frame until something else draws the window.
+  - `ViewElement` has a `stale` flag, `prepaint_view` takes it, and the reuse condition
+    adds `&& !stale`. The element state is written as for any cached view, so the next
+    frame reuses this one. One test (`a_cached_view_its_parent_calls_stale_draws_again_once`).
 - **R51 (frames on demand on Windows), as built (M20 stage 2; `727bf79`):**
   - Why: the LAM ASM example idled at 3 to 4.5 % of a core on a 144 Hz display, and only two
     threads ran: `VSyncProvider`, which waited for every vertical blank (`DwmFlush`) and

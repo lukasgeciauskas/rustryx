@@ -171,6 +171,15 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   field, or `window.use_keyed_state`) instead of building them on each render. The
   example's History tab is five thousand trades done that way: 5.7 ms a frame while
   scrolling, natively in release.
+- **A live table where an answer changes a few rows:** add
+  `.keep_rows(KeptRows::by_eq())` (or `KeptRows::new(|a, b| Rc::ptr_eq(a, b))` over rows
+  kept as `Rc`s). Each row is then a view GPUI keeps and draws again only when its record
+  changes. The contract: a cell draws from its record and from entities it reads, not from
+  values its closure captured (give those to `KeptRows::revision`); the table must window
+  its rows; and its plugins must be ones that say what their rows depend on (sorting and
+  activation do; selection, row expansion and pinned columns do not yet, and with them the
+  table draws every row as before). On the example's fleet with four of forty accounts
+  moving, a tick's frame is 4.5 ms against 7.2 ms.
 - **Equity curves and other long or growing series:** `rustryx::charts::SeriesBuffer` for a
   series that gets a point a tick, and `Chart::max_points` to draw a long one in what its
   plot can show (`rustryx docs live`, "Charts that grow, and long ones"). LAM ASM's

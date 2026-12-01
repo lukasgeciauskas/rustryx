@@ -109,7 +109,10 @@ keep rows as `Rc`s through `share_rows`. Window a long table
 (`use_table_rows_virtualization`; a column with its own `render_cell` needs
 `.fixed_height()`, and the table a parent with a definite height), so a tick builds the
 rows in view. A text that changes is laid out again with the row it is in: that, not
-shaping it, is most of what a changed number costs. The numbers for the LAM ASM example are in
+shaping it, is most of what a changed number costs. Where an answer changes a few rows of
+many, `.keep_rows(KeptRows::by_eq())` keeps each row as a view that is drawn again only when
+its record changes (the type's docs have the contract: cells draw from their record, and
+plugins must report what their rows depend on). The numbers for the LAM ASM example are in
 `docs/HANDOFF.md`, "Performance": start it with `LAM_ASM_LIVE=40` (the web build:
 `?live=40`) for forty accounts that report every second, and build it with
 `--features profiler` and `LAM_ASM_FRAMES=frames.log` to see what each frame took, by phase

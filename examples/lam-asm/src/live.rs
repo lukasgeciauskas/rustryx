@@ -20,6 +20,11 @@ use crate::data::{self, Account, Status};
 pub struct Feed {
     pub rows: usize,
     pub every: Duration,
+    /// How many accounts' numbers move with each answer, in turn; all of them when `None`.
+    pub moving: Option<usize>,
+    /// Whether the fleet's table keeps its rows between frames (`Table::keep_rows`); off
+    /// only to measure what that saves.
+    pub keep_rows: bool,
 }
 
 impl Feed {
@@ -28,7 +33,23 @@ impl Feed {
         Self {
             rows: rows.clamp(1, 1000),
             every: Duration::from_millis(millis.unwrap_or(1000).max(50)),
+            moving: None,
+            keep_rows: true,
         }
+    }
+
+    /// Only `moving` accounts' numbers move with each answer, each account in its turn.
+    #[must_use]
+    pub fn moving(mut self, moving: Option<usize>) -> Self {
+        self.moving = moving.map(|moving| moving.clamp(1, self.rows));
+        self
+    }
+
+    /// Whether the fleet's table keeps its rows between frames.
+    #[must_use]
+    pub fn keep_rows(mut self, keep: bool) -> Self {
+        self.keep_rows = keep;
+        self
     }
 
     /// How a reader polls this feed.
@@ -71,10 +92,11 @@ pub fn fleet(cx: &App) -> Option<Resource<Vec<Rc<Account>>>> {
     let simulation = cx.try_global::<Simulation>()?;
     let names = simulation.names.clone();
     let polls = simulation.polls.clone();
+    let moving = simulation.feed.moving;
     Some(
         Resource::new("accounts", move |_cx| {
             polls.set(polls.get() + 1);
-            let rows = accounts_at(&names, polls.get());
+            let rows = accounts_moving(&names, polls.get(), moving);
             async move { Ok(rows.into_iter().map(Rc::new).collect()) }
         })
         .share(|previous: Option<&Vec<Rc<Account>>>, next| {
@@ -83,52 +105,75 @@ pub fn fleet(cx: &App) -> Option<Resource<Vec<Rc<Account>>>> {
     )
 }
 
+/// The fleet at the backend's `poll`th answer when only `moving` accounts move with each
+/// answer: each account shows the numbers of the last answer that was its turn.
+pub fn accounts_moving(names: &[&'static str], poll: u64, moving: Option<usize>) -> Vec<Account> {
+    let Some(moving) = moving.filter(|moving| *moving < names.len()) else {
+        return accounts_at(names, poll);
+    };
+    // Accounts take turns in groups: with 40 accounts and 4 moving, every tenth answer is
+    // an account's own.
+    let period = names.len().div_ceil(moving.max(1)) as u64;
+    names
+        .iter()
+        .enumerate()
+        .map(|(index, name)| {
+            let turn = index as u64 % period;
+            let behind = (poll + period - turn) % period;
+            account_at(index, name, poll.saturating_sub(behind).max(1))
+        })
+        .collect()
+}
+
 /// The fleet at the backend's `poll`th answer. Every online account's floating and daily
 /// P/L move with each answer; one in ten accounts is offline and stays as it is.
 pub fn accounts_at(names: &[&'static str], poll: u64) -> Vec<Account> {
     names
         .iter()
         .enumerate()
-        .map(|(index, name)| {
-            let mut fixed = data::seeded(0x51ed_270b ^ (index as u32).wrapping_mul(2_654_435_761));
-            let balance = ((10_000. + fixed() * 190_000.) * 100.).round() / 100.;
-            let live = index % 3 == 1;
-            let offline = index % 10 == 9;
-            let mut moving =
-                data::seeded((index as u32).wrapping_mul(40_503) ^ (poll as u32).wrapping_mul(97));
-            let (live_pnl, daily_pnl, trades) = if offline {
-                (0., 0., 0)
-            } else {
-                (
-                    ((moving() - 0.5) * balance * 0.004 * 100.).round() / 100.,
-                    ((moving() - 0.45) * balance * 0.01 * 100.).round() / 100.,
-                    (poll / 20) as u32 + index as u32 % 7,
-                )
-            };
-            Account {
-                name,
-                live,
-                server: if live {
-                    "ICMarketsSC-Live07"
-                } else {
-                    "FTMO-Server3"
-                },
-                login: 5_000_000 + index as u32 * 7_919,
-                balance,
-                equity: balance + live_pnl,
-                live_pnl,
-                daily_pnl,
-                trades,
-                status: if offline {
-                    Status::Offline
-                } else {
-                    Status::Online
-                },
-                algo_on: !offline,
-                leverage: if live { 500 } else { 100 },
-            }
-        })
+        .map(|(index, name)| account_at(index, name, poll))
         .collect()
+}
+
+/// The account at `index` of the fleet, as the backend's `poll`th answer has it.
+fn account_at(index: usize, name: &'static str, poll: u64) -> Account {
+    let mut fixed = data::seeded(0x51ed_270b ^ (index as u32).wrapping_mul(2_654_435_761));
+    let balance = ((10_000. + fixed() * 190_000.) * 100.).round() / 100.;
+    let live = index % 3 == 1;
+    let offline = index % 10 == 9;
+    let mut moving =
+        data::seeded((index as u32).wrapping_mul(40_503) ^ (poll as u32).wrapping_mul(97));
+    let (live_pnl, daily_pnl, trades) = if offline {
+        (0., 0., 0)
+    } else {
+        (
+            ((moving() - 0.5) * balance * 0.004 * 100.).round() / 100.,
+            ((moving() - 0.45) * balance * 0.01 * 100.).round() / 100.,
+            (poll / 20) as u32 + index as u32 % 7,
+        )
+    };
+    Account {
+        name,
+        live,
+        server: if live {
+            "ICMarketsSC-Live07"
+        } else {
+            "FTMO-Server3"
+        },
+        login: 5_000_000 + index as u32 * 7_919,
+        balance,
+        equity: balance + live_pnl,
+        live_pnl,
+        daily_pnl,
+        trades,
+        status: if offline {
+            Status::Offline
+        } else {
+            Status::Online
+        },
+        algo_on: !offline,
+        leverage: if live { 500 } else { 100 },
+    }
 }
 
 #[cfg(test)]
@@ -152,5 +197,19 @@ mod tests {
         }
         assert_eq!(first[9], second[9], "the offline account does not change");
         assert_eq!(first[9].status, Status::Offline);
+    }
+
+    #[test]
+    fn with_a_few_accounts_moving_the_rest_keep_their_numbers() {
+        let names: Vec<&'static str> = vec!["A", "B", "C", "D", "E", "F", "G", "H"];
+        let before = accounts_moving(&names, 20, Some(2));
+        let after = accounts_moving(&names, 21, Some(2));
+        let moved = before.iter().zip(&after).filter(|(a, b)| a != b).count();
+        assert_eq!(moved, 2, "two of eight move with an answer");
+        // Every account has its turn within four answers.
+        let later = accounts_moving(&names, 24, Some(2));
+        assert!(before.iter().zip(&later).all(|(a, b)| a != b));
+        // Without a limit it is the whole fleet's answer.
+        assert_eq!(accounts_moving(&names, 5, None), accounts_at(&names, 5));
     }
 }

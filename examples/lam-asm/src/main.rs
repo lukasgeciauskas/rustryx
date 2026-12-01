@@ -43,7 +43,12 @@ fn start_switches(cx: &mut App) {
 
     if let Some(rows) = switch("LAM_ASM_LIVE", "live").and_then(|v| v.parse().ok()) {
         let millis = switch("LAM_ASM_LIVE_MS", "live_ms").and_then(|v| v.parse().ok());
-        live::start(Feed::new(rows, millis), cx);
+        // `LAM_ASM_LIVE_MOVING=4`: four accounts move with each answer, not all of them.
+        // `LAM_ASM_LIVE_KEEP=0`: the fleet's table draws every row each time, to measure
+        // what keeping them saves.
+        let moving = switch("LAM_ASM_LIVE_MOVING", "live_moving").and_then(|v| v.parse().ok());
+        let keep = switch("LAM_ASM_LIVE_KEEP", "live_keep").is_none_or(|v| v != "0");
+        live::start(Feed::new(rows, millis).moving(moving).keep_rows(keep), cx);
     }
     #[cfg(all(feature = "profiler", not(target_family = "wasm")))]
     if let Ok(path) = std::env::var("LAM_ASM_FRAMES") {

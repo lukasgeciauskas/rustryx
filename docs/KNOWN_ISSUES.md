@@ -52,6 +52,13 @@
   `pin_header_on(surface)` for a table that does not sit on a card) keeps it at the top;
   it is not the default because upstream has no such thing.
 
+- **Kept rows work with sorting and activation only.** `Table::keep_rows` needs every
+  plugin of the table to say what its rows' drawing depends on
+  (`TablePlugin::rows_revision`). `TableSortable` and `TableActivation` do; selection, row
+  expansion, row status, pinned columns, the tree and the rest return nothing yet, and a
+  table with one of them draws every row each time, as a table without kept rows does.
+  Pinned columns need more than a number: their cells follow the sideways scroll.
+
 - **Scrollbars overlay the content (fork patch R17).** Where the platform keeps scrollbars
   (Windows with "Always show scrollbars", for example) a browser gives a scroll container a
   gutter; here the bar always draws over the content's end edge, so a layout never
@@ -775,7 +782,8 @@ measurements are in HANDOFF's "Performance" section.
   changes is laid out again: GPUI keeps its layout between frames, a text whose string
   changed dirties its row, and the row's grid is computed again (about 180 µs a row; shaping
   the text is 14 µs of it). Then the whole window is one view that is drawn again. What is
-  planned points at 3 to 4 ms, not 2. In a browser the same page is 2.0 % of the main thread
+  planned points at 3 to 4 ms, not 2. Where a few rows change (four of forty), kept rows
+  bring a tick's frame from 7.2 to 4.5 ms. In a browser the same page is 2.0 % of the main thread
   against 3 %: within budget on a desktop, 10 % with a 4x slower CPU.
 - **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
   stage 4). Measured with the window off-screen and without the tray icon.

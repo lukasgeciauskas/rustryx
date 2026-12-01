@@ -104,6 +104,14 @@ impl<T: 'static> TablePlugin<T> for TableActivation<T> {
         Some(RowModel::Flat)
     }
 
+    /// A row draws its active state: the active key is what its drawing follows.
+    fn rows_revision(&self, _: &App) -> Option<u64> {
+        use std::hash::{Hash as _, Hasher as _};
+        let mut hasher = std::hash::DefaultHasher::new();
+        self.active_key.hash(&mut hasher);
+        Some(hasher.finish())
+    }
+
     fn transforms_body(&self) -> bool {
         true
     }

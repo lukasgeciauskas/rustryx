@@ -162,6 +162,12 @@ impl TableSortable {
 }
 
 impl<T: TableRecord> TablePlugin<T> for TableSortable {
+    /// Sorting changes the header and the rows' order, which the table sees for itself;
+    /// nothing inside a row follows it.
+    fn rows_revision(&self, _: &App) -> Option<u64> {
+        Some(0)
+    }
+
     fn transform_header_cell(
         &self,
         mut props: HeaderCellProps,

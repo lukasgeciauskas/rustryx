@@ -65,6 +65,7 @@ pub struct Table<T: TableRecord> {
     virtualization: Option<super::virtualization::TableVirtualization>,
     /// The header stays at the top of the table's own viewport, on this fill.
     pinned_header: Option<Option<gpui::Hsla>>,
+    kept_rows: Option<KeptRows<T>>,
     plugins: Vec<(SharedString, Rc<dyn TablePlugin<T>>)>,
     row_index_start: Option<usize>,
     row_count: Option<usize>,
@@ -76,6 +77,146 @@ pub struct Table<T: TableRecord> {
     scroll_wrapper: Option<ScrollWrapperFn>,
     children: SmallVec<[AnyElement; 3]>,
     style: StyleRefinement,
+}
+
+/// Rows kept between frames ([`Table::keep_rows`]; not upstream).
+///
+/// A table draws every row it shows each time its view is drawn. With kept rows each row is
+/// a view of its own that GPUI keeps, and it is drawn again only when
+///
+/// - its record changed, by the comparison given here (`Rc::ptr_eq` for rows kept as
+///   `Rc`s through `live::share_rows`, or `==`);
+/// - its place changed (sorting, rows before it added or removed), or the number of rows;
+/// - the table's columns, style, pitch or a plugin's row state changed
+///   (`TablePlugin::rows_revision`: the active row, for one);
+/// - [`Self::revision`] changed: whatever else its cells draw from;
+/// - it is hovered or focused, or the window is refreshed (a theme change).
+///
+/// The price is a contract. A kept row's cells are the ones drawn the last time it
+/// changed: a `render_cell` closure must draw from the record and from entities it reads,
+/// not from values it captured that can change without the record changing (give those
+/// to [`Self::revision`]). And a kept row needs a windowed table
+/// (`use_table_rows_virtualization`) whose plugins all report a rows revision; with any
+/// other the table draws every row as before.
+pub struct KeptRows<T> {
+    same: SameRecord<T>,
+    revision: u64,
+}
+
+/// Whether a row's record is what it was.
+type SameRecord<T> = Rc<dyn Fn(&T, &T) -> bool>;
+
+impl<T> Clone for KeptRows<T> {
+    fn clone(&self) -> Self {
+        Self {
+            same: self.same.clone(),
+            revision: self.revision,
+        }
+    }
+}
+
+impl<T> KeptRows<T> {
+    /// Rows are kept while `same(old, new)` holds for their record.
+    pub fn new(same: impl Fn(&T, &T) -> bool + 'static) -> Self {
+        Self {
+            same: Rc::new(same),
+            revision: 0,
+        }
+    }
+
+    /// A number that changes when anything the cells draw from, besides their record,
+    /// changes: a display currency, a column an app shows or hides in its own cells.
+    #[must_use]
+    pub fn revision(mut self, revision: u64) -> Self {
+        self.revision = revision;
+        self
+    }
+}
+
+impl<T: PartialEq> KeptRows<T> {
+    /// Rows are kept while their record is equal to what it was.
+    pub fn by_eq() -> Self {
+        Self::new(|old, new| old == new)
+    }
+}
+
+/// A body row as a view GPUI keeps: the builder of the frame it was last given, and
+/// what it was built for.
+struct KeptRow<T: TableRecord> {
+    builder: Option<Rc<RowBuilder<T>>>,
+    index: usize,
+    aria: usize,
+    revision: u64,
+}
+
+impl<T: TableRecord> gpui::Render for KeptRow<T> {
+    fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        match self.builder.clone() {
+            Some(builder) => {
+                builder
+                    .build(self.index, self.index, Some(self.aria), window, cx)
+                    .0
+            }
+            None => div().into_any_element(),
+        }
+    }
+}
+
+/// The row at `index` as a kept view: drawn again when its record, its place or the
+/// table's `revision` changed since the frame it was last drawn in.
+#[allow(clippy::too_many_arguments)]
+fn kept_row<T: TableRecord>(
+    builder: &Rc<RowBuilder<T>>,
+    kept: &KeptRows<T>,
+    revision: u64,
+    index: usize,
+    aria: usize,
+    pitch: f32,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let key = builder.identity[index]
+        .key
+        .as_ref()
+        .map_or_else(|| format!("i{index}"), key_text);
+    let view = window.use_keyed_state(
+        ElementId::Name(format!("{}-kept-{key}", builder.name).into()),
+        cx,
+        |_, _| KeptRow::<T> {
+            builder: None,
+            index,
+            aria,
+            revision,
+        },
+    );
+    let stale = {
+        let row = view.read(cx);
+        match &row.builder {
+            None => true,
+            Some(old) => {
+                row.index != index
+                    || row.aria != aria
+                    || row.revision != revision
+                    || old.data.len() != builder.data.len()
+                    || !(kept.same)(&old.data[row.index], &builder.data[index])
+            }
+        }
+    };
+    // The newest builder either way: a row drawn again for its own reasons (a hover) uses
+    // this frame's cells.
+    view.update(cx, |row, _| {
+        row.builder = Some(builder.clone());
+        row.index = index;
+        row.aria = aria;
+        row.revision = revision;
+    });
+    let mut style = StyleRefinement::default();
+    style.size.width = Some(gpui::relative(1.).into());
+    style.size.height = Some(px(pitch).into());
+    gpui::AnyView::from(view)
+        .cached(style)
+        .stale(stale)
+        .into_any_element()
 }
 
 impl Table<super::model::Record> {
@@ -103,6 +244,7 @@ impl<T: TableRecord> Table<T> {
             text_overflow_set: false,
             virtualization: None,
             pinned_header: None,
+            kept_rows: None,
             plugins: Vec::new(),
             row_index_start: None,
             row_count: None,
@@ -115,6 +257,14 @@ impl<T: TableRecord> Table<T> {
             children: SmallVec::new(),
             style: StyleRefinement::default(),
         }
+    }
+
+    /// Keeps each row between frames and draws it again only when its record changes
+    /// ([`KeptRows`]), in a table that windows its rows. Not upstream: for a live table
+    /// where an answer changes a few rows of many.
+    pub fn keep_rows(mut self, kept: KeptRows<T>) -> Self {
+        self.kept_rows = Some(kept);
+        self
     }
 
     /// Keeps the header row at the top while the rows scroll under it, in a table that
@@ -1241,6 +1391,22 @@ fn render_data<T: TableRecord>(
         Some((v, pitch, _)) => {
             let keys = row_keys.clone();
             let rows = builder.clone();
+            // Kept rows: when every plugin can say what its rows depend on.
+            let kept = this.kept_rows.clone().and_then(|kept| {
+                use std::hash::{Hash as _, Hasher as _};
+                let mut hasher = std::hash::DefaultHasher::new();
+                kept.revision.hash(&mut hasher);
+                for plugin in plugins {
+                    plugin.rows_revision(cx)?.hash(&mut hasher);
+                }
+                for column in rows.columns.iter() {
+                    column.key.hash(&mut hasher);
+                }
+                format!("{:?}{:?}{:?}", rows.style, rows.tracks, rows.mounted).hash(&mut hasher);
+                (rows.count, header_rows, pitch.to_bits()).hash(&mut hasher);
+                Some((kept, hasher.finish()))
+            });
+            let row_pitch = *pitch;
             body.push(
                 WindowedList::new(
                     ElementId::Name(format!("{name}-window").into()),
@@ -1248,7 +1414,19 @@ fn render_data<T: TableRecord>(
                     ListPitch::Fixed(px(*pitch)),
                     // Truthful positions: the header's rows, then the row's
                     // place in the full data (FR5).
-                    move |i, window, cx| rows.build(i, i, Some(header_rows + i + 1), window, cx).0,
+                    move |i, window, cx| match &kept {
+                        Some((kept, revision)) => kept_row(
+                            &rows,
+                            kept,
+                            *revision,
+                            i,
+                            header_rows + i + 1,
+                            row_pitch,
+                            window,
+                            cx,
+                        ),
+                        None => rows.build(i, i, Some(header_rows + i + 1), window, cx).0,
+                    },
                 )
                 .scroll(scroll)
                 .viewport_focus(focus)

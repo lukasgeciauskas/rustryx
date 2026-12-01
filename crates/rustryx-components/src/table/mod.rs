@@ -87,7 +87,7 @@ pub use sortable::{
     use_table_sortable_state,
 };
 pub use sticky::{TableStickyColumns, USE_TABLE_STICKY_COLUMNS_DOC, use_table_sticky_columns};
-pub use table::Table;
+pub use table::{KeptRows, Table};
 pub use tree::{
     AllExpanded, TableTreeData, TableTreeRowMeta, TreeIndent, TreeState, TreeStateConfig,
     USE_TABLE_TREE_DATA_DOC, USE_TABLE_TREE_STATE_DOC, use_table_tree_data, use_table_tree_state,
@@ -102,6 +102,8 @@ pub use virtualization::{
 mod column_tests;
 #[cfg(test)]
 mod data_tests;
+#[cfg(test)]
+mod kept_tests;
 #[cfg(test)]
 mod row_tests;
 #[cfg(test)]

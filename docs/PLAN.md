@@ -1798,6 +1798,19 @@ The remaining primitives:
     frame before the identities were kept, 5.7 ms after (render 4.45 to 3.05 ms), worst
     10 ms. Left of item 4: rows as kept views, redrawn when their record's pointer changes
     (for feeds where few rows change; the design is in HANDOFF's "Performance").
+  - Stage 4, kept rows: done (2026-12-01; fork patch R52, `b6d93e9`), which completes item 4.
+    `Table::keep_rows(KeptRows::by_eq())` makes each row of a windowed table a view GPUI
+    keeps: it is drawn again when its record changes (by the comparison given), when its
+    place or the number of rows changes, when the table's columns, style or pitch or a
+    plugin's row state change (`TablePlugin::rows_revision`; sorting and activation report
+    one, a plugin that does not turns keeping off), or when the app's own
+    `KeptRows::revision` changes. The fork gained `ViewElement::stale` for it: a parent
+    cannot otherwise have a cached child drawn again in the frame it is rendering. Seven
+    tests hold each rule. Measured on the example's fleet (`LAM_ASM_LIVE_MOVING=4`: four
+    of forty accounts move with an answer): a tick's frame 7.2 ms without kept rows and
+    4.5 ms with them; when all forty move there is nothing to keep, and it is 8.5 ms either
+    way. Next, by the owner's order: back to the native tick (M20 stage 2), then what a
+    canvas loses on the web (stage 5 here), phones and record and replay (M23).
   - Stage 5, what a canvas loses on the web (item 5), which traders need: selecting and
     copying text (table cells, numbers and labels, with Ctrl/Cmd+C and a right-click Copy);
     browser zoom (Ctrl +/-, Ctrl+wheel) and pinch zoom honoured; find in the app where

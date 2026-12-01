@@ -21,8 +21,8 @@ use rustryx::components::layout::{
 use rustryx::components::metadata::{MetadataList, MetadataListItem};
 use rustryx::components::status::{Badge, BadgeVariant, StatusDot, StatusDotVariant};
 use rustryx::components::table::{
-    RowKey, SortEntry, SortableStateConfig, Table, TableActivation, TableColumn, TableColumnAlign,
-    TableRecord, TableValue, pixel, proportional, use_table_rows_virtualization,
+    KeptRows, RowKey, SortEntry, SortableStateConfig, Table, TableActivation, TableColumn,
+    TableColumnAlign, TableRecord, TableValue, pixel, proportional, use_table_rows_virtualization,
     use_table_sortable_state,
 };
 use rustryx::components::tabs::{Tab, TabList};
@@ -294,6 +294,12 @@ fn fleet(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) -> Any
         .virtualization(use_table_rows_virtualization(FLEET_ROW_HEIGHT, 560.))
         // The column names stay while the rows scroll, on the page's own surface.
         .pin_header_on(current(window, cx).tokens().color.background_surface);
+    // A row is drawn again when its account's numbers change, and not when another's do.
+    let table = if crate::live::feed(cx).is_none_or(|feed| feed.keep_rows) {
+        table.keep_rows(KeptRows::by_eq())
+    } else {
+        table
+    };
     let top = Stack::vertical().gap(SpacingStep::S6).child(tiles(vec![
         tile(
             "Daily P/L",

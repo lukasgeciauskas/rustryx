@@ -486,6 +486,14 @@ pub trait TablePlugin<T> {
         false
     }
 
+    /// What of this plugin's state a body row's drawing depends on, as one number, for a
+    /// table that keeps its rows between frames ([`super::KeptRows`]): kept rows are drawn
+    /// again when it changes. `None`, the default, says the plugin cannot tell, and such a
+    /// table then keeps no rows. A plugin that leaves body rows alone returns `Some(0)`.
+    fn rows_revision(&self, cx: &App) -> Option<u64> {
+        None
+    }
+
     /// Whether the table's data is loading (upstream `renderState`): an
     /// empty table that loads shows no default empty state.
     fn is_loading(&self, cx: &App) -> Option<bool> {

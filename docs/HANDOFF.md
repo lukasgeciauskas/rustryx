@@ -26,7 +26,7 @@ _Last updated: 2026-12-01, during M23 stage 5 (the browser build: 3.96 to 2.90 M
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `727bf79283532511c7abe04e086cd1e425ce06cb` (patches R1 to R3 and R5 to R51 on Zed `06e8349`,
+  `b6d93e958e01893186b7729f8cafca91215e1a7a` (patches R1 to R3 and R5 to R52 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -168,6 +168,12 @@ the page as first ported: the whole window one view, every row built.
   from the headless element tree, and could never be selected. The form to build is in
   GPUI's text element: a text sized by its box and aligned when painted, so its string is
   no part of the layout.
+- **When few rows change, kept rows** (`Table::keep_rows`, now on the example's fleet; M22
+  stage 4): with four of forty accounts moving on each answer (`LAM_ASM_LIVE_MOVING=4`) a
+  tick's frame is 4.5 ms (render 1.7, layout 1.5, paint 0.95) against 7.2 ms without
+  (`LAM_ASM_LIVE_KEEP=0`). With all forty moving there is nothing to keep: 8.5 ms either
+  way, the rows' rendering only moves from the render phase into layout, where kept views
+  are drawn.
 - **Windowing the rows** (now in the example) builds the 22 rows the window shows instead
   of forty. A column with its own `render_cell` must promise it keeps the row's height
   (`TableColumn::fixed_height()`, public since this stage; upstream keeps that switch to
@@ -742,6 +748,45 @@ time:
   every display, as `GALLERY_HEADLESS=1` does for the gallery; `tools/measure-native.ps1`
   sets both.
 
+## Lessons about the disk (2026-12-01)
+
+- **`target` grew to 350 GB and filled the disk to 96 %.** `target/debug` alone was 255 GB
+  after weeks of GPUI revisions, feature sets and test binaries, each leaving its own
+  copies; `wasm32-unknown-unknown` 46 GB, `size` 17 GB, `release` 13 GB. The owner asked
+  for it to be cleared. Look at `df -h .` before a long build session and again after a
+  GPUI pin or a new feature set; when it is tight, stop every build and remove the cache
+  directories (`target/debug`, `release`, `wasm32-unknown-unknown`, `wasm-release`,
+  `size`): everything in them is rebuilt. Keep `target/dx-src`, `target/headless`,
+  `target/web` and `target/gallery-dev-state.txt`, which are not caches.
+- **A clean rebuild at 8 jobs can run the machine out of memory** when other programs hold
+  most of it: with 17 GB of commit free at rest, eight rustc at once took it to 3 GB and the
+  watchdog stopped one (the gate then reports a crate that "could not compile", exit
+  0xffffffff, with no error of its own). Read the watchdog's log before the code, and run
+  that build with 4 jobs.
+- **A stopped background task leaves its cargo running.** Stopping the gate's shell did not
+  stop `cargo test` or its `rustc`s; find them by command line and stop them before
+  touching `target`. A few proc-macro DLLs stay locked while the editor's rust-analyzer
+  has them open, which does no harm.
+
+## Lessons from kept rows (M22 stage 4)
+
+- **A notify from inside a draw is too late for that frame.** The frame's dirty views are
+  taken from the invalidator once, when the draw starts; a notify during it reaches the
+  next set, does not mark the window dirty and wakes nothing. A parent that must have a
+  cached child drawn again in the frame it is rendering needs `ViewElement::stale` (fork
+  patch R52), not a notify.
+- **Keeping views moves their cost between phases.** A kept row that does change is
+  rendered when it is prepainted, so `frame_times` shows it under layout, not render.
+  Compare whole frames.
+- **Closures cannot be compared, so keeping rows is a contract.** The table can tell that a
+  record, a place, its columns' keys, its style or a plugin's reported state changed; it
+  cannot tell what a `render_cell` closure captured. `KeptRows::revision` is where the app
+  says so, and a plugin that reports no `rows_revision` turns keeping off for the table
+  rather than risk a stale row.
+- **A test of "not drawn again" must draw by notify.** The Table tests' `settle` refreshes
+  the window, which redraws every cached view; the kept-row tests have their own host view
+  and count draws in the cells.
+
 ## Lessons from the long table (M22 stage 4)
 
 - **Look for work that grows with the data, not the screen.** A windowed table built
@@ -882,8 +927,10 @@ time:
   web); and item 4 is finished (the transport, then the Table's pinned header and keyed
   rows) before the native tick is cut further. The cache, the transport
   (`rustryx::primitives::net`), the charts' thinning and growing series, the fleet's
-  windowed rows, and the Table's pinned header and kept identities (a five-thousand-row
-  History tab in the example) are in; rows as kept views are what is left of it.
+  windowed rows, the Table's pinned header and kept identities (a five-thousand-row History
+  tab in the example) and kept rows (`Table::keep_rows`, fork patch R52) are in: item 4 is
+  done. Next by that order: the native tick again ("Next for the native budget" above),
+  then items 5 to 7.
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only
