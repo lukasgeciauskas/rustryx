@@ -1518,6 +1518,18 @@ The remaining primitives:
     shell as views GPUI keeps; a row's own cost; rows as kept views for feeds where few
     change. That points at 3 to 4 ms a tick, not 2. Damage regions are not on the list: the
     GPU's part of a frame is the smallest (present 0.15 ms).
+  - Stage 2, values in boxes (2026-12-01; fork patch R53, `f25a116`): a text is a layout
+    node sized by its string, so a number that changed laid its row out again.
+    `StyledText::in_box()` in the fork and `rustryx::primitives::value_text` here draw a
+    value in a box as wide as its parent and one line high, placed by the text alignment;
+    a new string invalidates no layout node (a test in the fork counts them). On the
+    example's fleet (the four money columns): layout 4.1 to 1.5 ms, the frame 8.8 to
+    7.6 ms (the shaping moved, it did not go), CPU a tick 10.3 to 9.4 ms, 5.2 ms when four
+    of forty rows move; the browser's tick is 2 % either way. The 2 ms budget is not met:
+    HANDOFF's "Performance" has what a tick is made of now (the shell 1.7 ms, shaping
+    1.4 ms, building the rows 1.9 ms, the page's layout and paint 2.3 ms) and what each
+    further cut needs (a kept view sized by its content, in the fork, comes first). The
+    owner decides how far to go before items 5 to 7.
   - Stage 3, scrolling: scrollbar gutters where the platform reserves them, wheel-gesture
     latching, a scroll container's content size from its descendants' overflow, sticky
     containment (a viewport that clips only while it scrolls), CSS scroll snap (Carousel),

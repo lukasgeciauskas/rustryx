@@ -47,8 +47,17 @@ fn start_switches(cx: &mut App) {
         // `LAM_ASM_LIVE_KEEP=0`: the fleet's table draws every row each time, to measure
         // what keeping them saves.
         let moving = switch("LAM_ASM_LIVE_MOVING", "live_moving").and_then(|v| v.parse().ok());
+        // `LAM_ASM_LIVE_BOXED=0`: its numbers are ordinary text, which lays a row out again
+        // when one changes, to measure what a value in a box saves.
         let keep = switch("LAM_ASM_LIVE_KEEP", "live_keep").is_none_or(|v| v != "0");
-        live::start(Feed::new(rows, millis).moving(moving).keep_rows(keep), cx);
+        let boxed = switch("LAM_ASM_LIVE_BOXED", "live_boxed").is_none_or(|v| v != "0");
+        live::start(
+            Feed::new(rows, millis)
+                .moving(moving)
+                .keep_rows(keep)
+                .boxed(boxed),
+            cx,
+        );
     }
     #[cfg(all(feature = "profiler", not(target_family = "wasm")))]
     if let Ok(path) = std::env::var("LAM_ASM_FRAMES") {

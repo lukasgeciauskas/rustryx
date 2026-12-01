@@ -41,6 +41,7 @@ pub mod storage;
 pub mod system;
 pub mod tree_focus;
 pub mod typeahead;
+pub mod value_text;
 pub mod web_push;
 pub mod web_start;
 
@@ -80,6 +81,7 @@ pub use platform::{
 pub use size::{ElementSize, resolve_size};
 pub use system::{ContrastPreference, SystemColor, SystemColors, forced_colors, prefers_contrast};
 pub use typeahead::Typeahead;
+pub use value_text::value_text;
 
 #[cfg(test)]
 mod tests;

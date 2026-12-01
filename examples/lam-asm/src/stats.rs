@@ -29,6 +29,7 @@ use rustryx::components::tabs::{Tab, TabList};
 use rustryx::components::text::{Heading, HeadingLevel, Text, TextType};
 use rustryx::lab::{Stat, StatDelta, StatDeltaDirection, StatDeltaSentiment};
 use rustryx::primitives::route::{self, Route};
+use rustryx::primitives::value_text;
 use rustryx::theme::current;
 
 use crate::data::{self, Account, Status, money};
@@ -58,19 +59,23 @@ fn status_dot(id: impl Into<ElementId>, status: Status) -> StatusDot {
     StatusDot::new(id, variant, status.label())
 }
 
-/// P/L in the profit or loss color, with its sign (color is never the only signal).
-fn pnl_text(value: f64, window: &Window, cx: &gpui::App) -> AnyElement {
+/// The profit, loss or neither color of a P/L.
+fn pnl_color(value: f64, window: &Window, cx: &gpui::App) -> Hsla {
     let t = current(window, cx);
     let t = t.tokens();
-    let color = if value > 0. {
+    if value > 0. {
         t.color.success
     } else if value < 0. {
         t.color.error
     } else {
         t.color.text_secondary
-    };
+    }
+}
+
+/// P/L in the profit or loss color, with its sign (color is never the only signal).
+fn pnl_text(value: f64, window: &Window, cx: &gpui::App) -> AnyElement {
     div()
-        .text_color(color)
+        .text_color(pnl_color(value, window, cx))
         .child(money(value, true))
         .into_any_element()
 }
@@ -218,6 +223,9 @@ fn fleet(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) -> Any
     let open = TableActivation::new(None::<RowKey>, |account: &Account, _, _, cx| {
         route::navigate(Route::from_segments(["mt-stats", account.name]), cx);
     });
+    // The numbers that move every second are values in boxes: a new one is painted in the
+    // place the old one had, and its row is not laid out again.
+    let boxed = crate::live::feed(cx).is_none_or(|feed| feed.boxed);
     let money_column = |key: &'static str, header: &'static str, signed: bool| {
         TableColumn::new(key)
             .header(header)
@@ -232,10 +240,15 @@ fn fleet(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) -> Any
                     "livePnl" => a.live_pnl,
                     _ => a.daily_pnl,
                 };
-                if signed {
-                    pnl_text(v, window, cx)
-                } else {
-                    money(v, false).into_any_element()
+                match (boxed, signed) {
+                    (true, true) => div()
+                        .w_full()
+                        .text_color(pnl_color(v, window, cx))
+                        .child(value_text(money(v, true)))
+                        .into_any_element(),
+                    (true, false) => value_text(money(v, false)).into_any_element(),
+                    (false, true) => pnl_text(v, window, cx),
+                    (false, false) => money(v, false).into_any_element(),
                 }
             })
     };

@@ -92,6 +92,7 @@ Each patch lands before the components that need it.
 | R50 | The browser's WebGL2 fallback as a feature (**landed**, `f8139a4`) | `webgl` on gpui_wgpu, gpui_web and gpui_platform (a default of the last two): wgpu's WebGL2 backend, which brings wgpu-core, wgpu-hal's GLES backend and naga (WGSL in, GLSL out, at run time). Without it a browser build draws with WebGPU only (`gpui_wgpu::WEBGL2_IN_THIS_BUILD` is false, the WebGL2 shader sources are dropped, `WebBackendPreference::WebGl` is refused): 468 KB less of the example's compressed module. When no backend can start, gpui_web dispatches a cancelable `gpui:graphics-unavailable` event on the window before its message, so a page with another build loads that | A WebGPU-only module beside the fallback one, the page loading the one the browser can run (`cargo xtask web`'s `webgpu_module`, `tools/web-template`; M23 stage 5) |
 | R51 | Frames on demand on Windows (**landed**, `727bf79`) | gpui_windows implements `frame_waker` and `schedule_frame`, as macOS and the web do: a window asks for a frame (`FrameDemand`), the vsync thread invalidates only the windows that asked, and once a vertical blank passes with none asking it sleeps until one does and serves that frame at once. Upstream invalidates every window at every vertical blank, so an idle app woke its UI thread and the vsync thread at the display's rate. What the per-frame loop did besides is kept: a removed Direct3D device signals an event, a cloaked window is reported by a WinEvent hook, and Direct Manipulation keeps frames coming while a touchpad gesture runs | An app with nothing to draw runs no thread of its own (LAM ASM's idle budget; M20 stage 2) |
 | R52 | A cached view its parent calls stale (**landed**, `b6d93e9`) | `ViewElement::stale(bool)`, on what `Entity::cached` and `AnyView::cached` return: the view is drawn again in the frame being rendered although nothing notified it, and is cached again from that frame. A notify from inside a draw comes too late for that frame, whose dirty views are settled when it starts, and asks for no other | Table rows kept as views that are drawn again when the table hands one a new record (`Table::keep_rows`; M22 stage 4) |
+| R53 | A text laid out as a box (**landed**, `f25a116`) | `StyledText::in_box()`: one line in a box as wide as its parent allows and one line high, shaped when layout is requested and placed in the box by the inherited text alignment when painted. An ordinary text is a measured layout node keyed by its string, so a new string invalidates the node and every ancestor up to the window; this one's string reaches no node. It does not wrap and is not truncated | A number that changes in place without its row being laid out again (`rustryx::primitives::value_text`; M20 stage 2) |
 
 ### How each patch works
 
@@ -1103,6 +1104,23 @@ Each patch lands before the components that need it.
   format and the layout object is 0.9 µs of it. It was written to justify a faster shaping
   path and ended the idea (HANDOFF, "Lessons from the live updates"). A test only
   (`b90f977`).
+- **R53 (a text laid out as a box), as built (M20 stage 2; `f25a116`):**
+  - Why: a table whose rows each show a changed number laid every row's grid out again,
+    since a text node whose string changed is dirty with all its ancestors. Shaping was not
+    the cost (R51's benchmark note); the invalidation was.
+  - `TextLayout::layout_in_box` builds the same `TextMeasure` an ordinary text does and
+    measures it at once, unconstrained and as a final measurement (so the lines are kept
+    for painting), then requests an ordinary node, `width: 100%` and the line height
+    high, and sets its baseline. Painting is unchanged: `paint_lines` already aligns each
+    line in the element's bounds.
+  - The layout engine's four `mark_dirty` calls go through `invalidate`, which counts
+    them in tests (`Window::layout_invalidations`). The test
+    (`text_in_a_box_changes_without_invalidating_layout`) draws an ordinary text and a
+    boxed one with changing strings in a cached and an uncached window: same bounds in
+    both, an invalidation when the ordinary text changes and none when the boxed one does.
+  - Not done: truncation and wrapping in a box (it would need the box's width, which is
+    only known after layout); `index_for_position` and `position_for_index` do not
+    account for the alignment (true of ordinary text narrower than its bounds too).
 - **R52 (a cached view its parent calls stale), as built (M22 stage 4; `b6d93e9`):**
   - Why: GPUI reuses a cached view's frame unless the view was notified before the frame
     began (`Window::draw` moves the invalidator's dirty views into the frame's set once, at

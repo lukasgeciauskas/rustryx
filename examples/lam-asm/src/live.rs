@@ -25,6 +25,9 @@ pub struct Feed {
     /// Whether the fleet's table keeps its rows between frames (`Table::keep_rows`); off
     /// only to measure what that saves.
     pub keep_rows: bool,
+    /// Whether the fleet's numbers are values in boxes (`value_text`), which change
+    /// without laying their rows out again; off only to measure what that saves.
+    pub boxed: bool,
 }
 
 impl Feed {
@@ -35,6 +38,7 @@ impl Feed {
             every: Duration::from_millis(millis.unwrap_or(1000).max(50)),
             moving: None,
             keep_rows: true,
+            boxed: true,
         }
     }
 
@@ -49,6 +53,13 @@ impl Feed {
     #[must_use]
     pub fn keep_rows(mut self, keep: bool) -> Self {
         self.keep_rows = keep;
+        self
+    }
+
+    /// Whether the fleet's numbers are values in boxes.
+    #[must_use]
+    pub fn boxed(mut self, boxed: bool) -> Self {
+        self.boxed = boxed;
         self
     }
 

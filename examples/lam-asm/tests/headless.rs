@@ -534,6 +534,20 @@ fn a_live_fleet_shows_its_accounts_and_follows_the_feed() {
         "{poorest} is below the fold"
     );
 
+    // A number that moves is a value in a box (`value_text`): the box is its column's
+    // width whatever the number says, so a new one changes no layout.
+    let balance = rustryx_lam_asm_example::data::money(by_balance[0].balance, false);
+    let boxes: Vec<f32> = h
+        .elements()
+        .with_text(&balance)
+        .filter(|element| element.text.as_deref() == Some(balance.as_str()))
+        .map(|element| f32::from(element.bounds.size.width))
+        .collect();
+    assert!(
+        !boxes.is_empty() && boxes.iter().all(|width| *width > 90.),
+        "{balance} is drawn in its column's box: {boxes:?}"
+    );
+
     // A second later the backend has answered again and the numbers have moved.
     let before = h.elements().to_json().to_string();
     h.advance(1.2, 30.);

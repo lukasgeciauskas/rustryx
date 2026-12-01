@@ -185,15 +185,21 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   plot can show (`rustryx docs live`, "Charts that grow, and long ones"). LAM ASM's
   `equity(account, from, to, points)` endpoint already thins on the server; the chart's
   own thinning is for what arrives whole or grows in place.
-- **What an update costs today:** forty accounts changing every second take 9.7 ms of CPU
-  a tick natively (the budget is 2 ms) and 2.0 % of a browser's main thread (the budget is
-  3 %, which is also what the React dashboard takes for one poll every 2 s). Three things
-  an app does about it, all in the example's fleet page: window a long table
-  (`use_table_rows_virtualization`, with `fixed_height()` on every column that has its own
-  `render_cell`, inside a parent with a definite height), read a resource in the smallest
-  view that shows it, and keep rows as `Rc`s through `live::share_rows`. What is left is
-  Rustryx's and the fork's (HANDOFF, "Performance"): a number that changes is laid out
-  again, and the example still draws its whole window as one view.
+- **A number that changes in place:** draw it with
+  `rustryx::primitives::value_text(text)` in a cell of a column with `fixed_height()`. Its
+  box is the column's width and a line high whatever it says, so a new value lays nothing
+  out. It is placed by the column's `align`, and it neither wraps nor truncates, so the
+  column must be wide enough for its largest value.
+- **What an update costs today:** forty accounts changing every second take 9.4 ms of CPU
+  a tick natively, under 1 % of one core (the budget is 2 ms), 5.2 ms when four of them
+  change, and 2.0 % of a browser's main thread (the budget is 3 %, which is also what the
+  React dashboard takes for one poll every 2 s). Four things an app does about it, all in
+  the example's fleet page: window a long table (`use_table_rows_virtualization`, with
+  `fixed_height()` on every column that has its own `render_cell`, inside a parent with a
+  definite height), keep its rows (`keep_rows`), draw changing numbers as values in boxes,
+  and keep rows as `Rc`s through `live::share_rows`. What is left is Rustryx's and the
+  fork's (HANDOFF, "Performance"): the example still draws its whole window as one view,
+  and the shell around a page is 1.7 ms of every frame.
 - **The browser build is over its budget:** 2.90 MB with brotli to start in a browser with
   WebGPU (3.96 at the start; 3.36 MB in a browser without it), against 2.5 MB. It is
   interactive in 1.1 s on a 50 Mbit/s connection and in 0.12 s on a repeat visit, both

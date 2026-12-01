@@ -26,7 +26,7 @@ _Last updated: 2026-12-01, during M23 stage 5 (the browser build: 3.96 to 2.90 M
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `b6d93e958e01893186b7729f8cafca91215e1a7a` (patches R1 to R3 and R5 to R52 on Zed `06e8349`,
+  `f25a116ff3b44b8527eba367cd25a4f20f55ea7e` (patches R1 to R3 and R5 to R53 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -142,10 +142,10 @@ An app with nothing to draw should run nothing. Measured on the LAM ASM example
 live-data cache, every online account's equity and P/L moving on every answer). "Before" is
 the page as first ported: the whole window one view, every row built.
 
-| Measure | The React dashboard | Before | Now (rows windowed) | Budget |
+| Measure | The React dashboard | Before | Now (rows windowed and kept, values in boxes) | Budget |
 |---|---|---|---|---|
-| Native, CPU a tick (all threads, cycle counter) | | 12.7 ms | 9.7 ms (1.0 % of one core at one tick a second) | ≤ 2 ms |
-| Native, the frame a tick draws | | 11.5 ms: render 3.6, layout 6.2, paint 1.5 | 8.9 ms: render 3.0, layout 4.3, paint 1.35; present 0.15 | |
+| Native, CPU a tick (all threads, cycle counter) | | 12.7 ms | 9.4 ms (0.94 % of one core at one tick a second); 5.2 ms when four of the forty move | ≤ 2 ms |
+| Native, the frame a tick draws | | 11.5 ms: render 3.6, layout 6.2, paint 1.5 | 7.7 ms: render 1.7, layout 4.4 (the kept rows are drawn there), paint 1.3; present 0.15. 4.2 ms when four of the forty move | |
 | Native, the page redrawn with nothing changed (a hover) | | 4.7 ms: render 2.6, layout 0.7, paint 1.3 | | |
 | Native, Home with the same feed (four tiles change) | | 2.6 ms a frame | | |
 | Browser, main thread busy at one tick a second | 3 % at one poll every 2 s, 23 accounts | 2.8 % | 2.0 % (20 ms a tick; one animation frame a tick) | ≤ 3 % |
@@ -168,6 +168,30 @@ the page as first ported: the whole window one view, every row built.
   from the headless element tree, and could never be selected. The form to build is in
   GPUI's text element: a text sized by its box and aligned when painted, so its string is
   no part of the layout.
+- **Values in boxes** (`rustryx::primitives::value_text`, fork patch R53, on the fleet's
+  four money columns; `LAM_ASM_LIVE_BOXED=0` turns it off to compare). A boxed text's
+  string reaches no layout node, so a new number lays nothing out. Measured in one build,
+  all forty accounts moving, 22 rows in view:
+
+  | | Ordinary text | Values in boxes |
+  |---|---|---|
+  | Rows not kept (`LAM_ASM_LIVE_KEEP=0`) | 8.8 ms: render 3.0, layout 4.1, paint 1.35 | 7.6 ms: render 4.4, layout 1.5, paint 1.3 |
+  | Rows kept | 8.6 ms: render 1.7, layout 5.3, paint 1.35 | 7.7 ms: render 1.7, layout 4.4, paint 1.3 |
+  | Rows kept, four of forty moving | 4.4 ms | 4.2 ms |
+  | CPU a tick (cycle counter, plain release) | 10.3 ms | 9.4 ms |
+
+  Layout itself falls from 4.1 to 1.5 ms, as the experiment said it would. The frame
+  falls by 1 ms, not 3, because a boxed text is shaped when it is built: the 1.4 ms of
+  shaping about ninety changed numbers moved from the layout phase into rendering (and
+  with kept rows both are counted under layout, where kept views are drawn). The browser's
+  tick is 2 % of the main thread either way.
+- **What a tick of forty changed rows is made of now (7.7 ms):** the shell 1.7 ms (render
+  1.05, layout 0.24, paint 0.36: measured on a page with nothing else, same feed);
+  shaping the changed numbers about 1.4 ms (12 to 15 µs each, the platform's cost);
+  building the 22 rows in view, the tiles and the table's header about 1.9 ms (a row is
+  about 80 µs: seven cells, a badge, a status dot); the page's layout 1.3 ms and its paint
+  1 ms. A tick in which four rows change is 4.2 ms: the same without most of the rows and
+  the shaping.
 - **When few rows change, kept rows** (`Table::keep_rows`, now on the example's fleet; M22
   stage 4): with four of forty accounts moving on each answer (`LAM_ASM_LIVE_MOVING=4`) a
   tick's frame is 4.5 ms (render 1.7, layout 1.5, paint 0.95) against 7.2 ms without
@@ -204,12 +228,22 @@ the page as first ported: the whole window one view, every row built.
   time its chart is drawn. `Chart::max_points(900)` thins it once, in 1.7 ms, and the
   layout is then 65 µs (`cargo test -p rustryx-charts --release --lib -- --ignored
   thinning_cost --nocapture`).
-- **Next for the native budget, largest first:** text sized by its box in the fork's text
-  element (about 3 ms of a tick here); the shell as views GPUI keeps between frames (about
-  1.5 ms); what a row costs to build and lay out (about 45 µs and 180 µs today); and rows
-  as kept views that redraw when their record's pointer changes, for feeds where few rows
-  change at once (`live::share_rows` already keeps the pointers). Together they point at
-  3 to 4 ms a tick for forty rows that all change, not 2: say so if that is where it lands.
+- **The 2 ms budget is not met and the cuts so far say what it would take.** Done: rows
+  windowed, rows kept, values in boxes (12.7 to 9.4 ms of CPU a tick; 5.2 ms when few rows
+  change). What is left, largest first:
+  - *The shell as kept views* (1.7 ms of every frame, on every page). A view GPUI keeps
+    (`AnyView::cached`) must be given its size, and the sidebar and the top bar take theirs
+    from their content (the sidebar's width is animated by `AppShell`). The general form
+    is a fork patch: a kept view sized by its content, which hands its parent the layout
+    subtree of its last draw instead of a fixed box. The page's content cannot be the kept
+    one instead: a view that is drawn again takes its ancestors with it.
+  - *Shaping* (1.4 ms): a floor of the platform's shaper for strings that changed. Numbers
+    could be put together from glyphs kept per digit, which is only right for fonts whose
+    digits and separators neither kern nor substitute; it would have to check that.
+  - *A row's build* (about 80 µs) and *the page's paint* (1 ms): GPUI builds and paints
+    every element of a view that changed.
+  With all of them a tick of forty changed rows would be near 4 ms, not 2. The owner is
+  asked how far to go before items 5 to 7 (see "Next").
 
 ### The browser build (`examples/lam-asm`, M23 stage 5)
 
@@ -768,6 +802,24 @@ time:
   touching `target`. A few proc-macro DLLs stay locked while the editor's rust-analyzer
   has them open, which does no harm.
 
+## Lessons from values in boxes (M20 stage 2)
+
+- **Move a cost and the profiler's phases move with it.** GPUI's "render" is the request
+  for layout, "layout" is prepaint. A boxed text is shaped while it is requested, an
+  ordinary one while it is measured, and a kept view is rendered inside prepaint. Compare
+  whole frames, and switch one thing at a time in one build (`LAM_ASM_LIVE_BOXED`,
+  `LAM_ASM_LIVE_KEEP`, `LAM_ASM_LIVE_MOVING`).
+- **An experiment that leaves work out promises too much.** The canvas experiment shaped
+  its numbers while painting, so its "layout 6.2 to 1.25 ms" hid where the shaping went.
+  The frame's total was the honest number (11.5 to 8.7 ms), and the shipped form gives the
+  same kind of gain.
+- **Measure the floor on an empty page.** A route with no page of its own under the same
+  feed (`LAM_ASM_ROUTE=pcs`) draws only the shell: 1.7 ms. Subtracting it is how the
+  page's own share is known.
+- **A percentage width is the whole trick.** The box is `width: 100%` and a line high, so
+  it needs a parent whose width does not come from its content, and the text's alignment,
+  not the box's, places the number.
+
 ## Lessons from kept rows (M22 stage 4)
 
 - **A notify from inside a draw is too late for that frame.** The frame's dirty views are
@@ -912,7 +964,7 @@ time:
   download is 2.90 MB against 2.5 MB; PLAN lists the candidates: regex's Unicode tables,
   ICU's calendars, usvg's text support, GPUI's per-view generic functions),
   the rest of M20 stage 2 (idle is done: fork patch R51; forty rows updating every second
-  cost 9.7 ms a tick natively against 2 ms and 2.0 % in a browser against 3 %, and
+  cost 9.4 ms a tick natively against 2 ms and 2.0 % in a browser against 3 %, and
   "Performance" says where the time goes and what to do about it, largest first; a
   touchpad's gestures want a look on a laptop), the rest of the live-data layer (the cache is in: `rustryx::primitives::live`,
   `rustryx docs live`; left are a fetch and WebSocket transport for native and web, which
@@ -929,8 +981,9 @@ time:
   (`rustryx::primitives::net`), the charts' thinning and growing series, the fleet's
   windowed rows, the Table's pinned header and kept identities (a five-thousand-row History
   tab in the example) and kept rows (`Table::keep_rows`, fork patch R52) are in: item 4 is
-  done. Next by that order: the native tick again ("Next for the native budget" above),
-  then items 5 to 7.
+  done. Back on the native tick: values in boxes (fork patch R53, `value_text`) are in
+  and "Performance" says what is left and why 2 ms is out of reach without several more
+  fork patches. Then items 5 to 7.
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

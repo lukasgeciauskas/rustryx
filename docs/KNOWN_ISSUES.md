@@ -52,6 +52,14 @@
   `pin_header_on(surface)` for a table that does not sit on a card) keeps it at the top;
   it is not the default because upstream has no such thing.
 
+- **A value in a box is one line that must fit.** `rustryx::primitives::value_text` (fork
+  patch R53) sizes a text by its parent, not by its string, so a changed number lays
+  nothing out again. The price: it does not wrap, is not truncated with an ellipsis (what
+  is longer than the box runs past it), and gives a parent that takes its width from its
+  content no width. The headless element tree reports the box as the text's bounds. The
+  Table's default cells are ordinary text, as upstream's truncate; a column opts in with
+  its own `render_cell`.
+
 - **Kept rows work with sorting and activation only.** `Table::keep_rows` needs every
   plugin of the table to say what its rows' drawing depends on
   (`TablePlugin::rows_revision`). `TableSortable` and `TableActivation` do; selection, row
