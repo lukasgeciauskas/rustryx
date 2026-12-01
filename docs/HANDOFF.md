@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-12-01, during M23 stage 5 (the browser build: 3.96 to 2.90 MB; the owner's four choices are in; GPUI at R50)._
+_Last updated: 2026-12-01, after the LAM ASM performance program's items 3, 4, 5 and 7 (idle and live updates, the live-data layer, what a canvas loses on the web, tapes; GPUI at R56). Left: item 6 (phones: needs devices) and item 2's remainder (the download is 3.01 MB against 2.5 MB)._
 
 ## State
 
@@ -292,6 +292,8 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
 | PNG as the only image decoder (fork patch R49, `image-formats` off) | 3.37 MB | |
 | A WebGPU-only module, picked by the page (fork patch R50, `webgl` off) | 2.91 MB | 4.41 s |
 | The fonts as files the page fetches (`bundled-fonts` off; Inter and JetBrains Mono) | 2.77 MB, and 113 KB of fonts beside it | 4.35 s |
+| The live-data layer, the network, long tables and charts, kept rows, values in boxes (M20, M22 stage 4; measured 2026-12-01 at `299958e`) | 2.86 MB (2994 KB transferred in all) | |
+| Text selection, zoom and safe areas, tapes (M22 stage 5, M23 stage 7; measured at `17d1780`) | 2.88 MB (3014 KB transferred in all; 11.27 MB raw) | 4.46 s |
 
 - **Before's times are for the same moment as now's.** The page of that commit took its
   splash away when the module's `init` returned, which is 0.2 s (0.7 s on the slow CPU)
@@ -1029,7 +1031,8 @@ time:
   choices (no catalogs or collation tables; PNG only, fork patch R49; a WebGPU-only module
   beside the fallback one, R50; Inter and JetBrains Mono as files the page fetches). Then,
   in order: the rest of stage 5, which is what the measurements still ask for (the
-  download is 2.90 MB against 2.5 MB; PLAN lists the candidates: regex's Unicode tables,
+  download is 3.01 MB against 2.5 MB (it was 2.90 MB before the live-data layer, the
+  network, text selection and tapes); PLAN lists the candidates: regex's Unicode tables,
   ICU's calendars, usvg's text support, GPUI's per-view generic functions),
   the rest of M20 stage 2 (idle is done: fork patch R51; forty rows updating every second
   cost 9.4 ms a tick natively against 2 ms and 2.0 % in a browser against 3 %, and

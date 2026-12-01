@@ -2010,7 +2010,10 @@ The remaining primitives:
       and replays behind `LAM_ASM_NET_RECORD` and `LAM_ASM_NET_REPLAY`, and has a test that
       drives its fleet page from `tests/tapes/fleet.json`. Left: recording in a browser has
       no file to write to (the tape is in memory); request bodies and headers are not
-      matched.
+      matched. The browser build after items 4, 5 and 7: 3014 KB on the wire (it was 2994 KB
+      before text selection and tapes, 2.90 MB before the live-data layer and the network)
+      and interactive in 4.46 s on "Fast 4G" with a 4x slower CPU (4.35 s before): the
+      budgets of item 2 (2.5 MB, 3 s) are further off by that much.
 - **M24 1.0 as a library.**
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
