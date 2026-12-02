@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use regex::Regex;
+use rustryx_regex::Pattern;
 
 use super::inline::decode_link_destination;
 use super::lines::{
@@ -21,15 +21,15 @@ use crate::url::normalized_markdown_destination;
 /// (bare or `<…>`), and an optional same-line title (group 4, so a title-less definition
 /// can take a title from the next line). A `^` label (`[^1]:`) is a footnote, which is
 /// not supported, and stays text.
-static LINK_DEFINITION: LazyLock<Regex> = LazyLock::new(|| {
-    let pattern = r#"^ {0,3}\[([^\]^](?:\\[^\n\r\x{2028}\x{2029}]|[^\]\\])*)\]:[ \t]*(?:<([^<>\n]*)>|([^{ws}]+))([ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\)))?[ \t]*$"#;
-    Regex::new(&pattern.replace("{ws}", js::WHITESPACE_CLASS)).expect("LINK_DEFINITION is valid")
+static LINK_DEFINITION: LazyLock<Pattern> = LazyLock::new(|| {
+    Pattern::new(r#"^ {0,3}\[([^\]^](?:\\.|[^\]\\])*)\]:[ \t]*(?:<([^<>\n]*)>|(\S+))([ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\)))?[ \t]*$"#)
+        .expect("LINK_DEFINITION is valid")
 });
 
 /// Upstream `LINK_TITLE_ONLY_RE`: a line that is only a title, the continuation a
 /// definition's destination may take its title from.
-static LINK_TITLE_ONLY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"^ {0,3}(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\))[ \t]*$"#)
+static LINK_TITLE_ONLY: LazyLock<Pattern> = LazyLock::new(|| {
+    Pattern::new(r#"^ {0,3}(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\))[ \t]*$"#)
         .expect("LINK_TITLE_ONLY is valid")
 });
 

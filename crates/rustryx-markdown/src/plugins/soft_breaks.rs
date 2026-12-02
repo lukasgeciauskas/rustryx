@@ -4,13 +4,13 @@
 
 use std::sync::LazyLock;
 
-use regex::Regex;
+use rustryx_regex::Pattern;
 
 use super::{MarkdownPlugin, PluginDefinition, Transform, create_markdown_plugin};
 use crate::ast::{Block, Literal, Phrasing, Root, Void};
 
-static LINE_ENDING: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\r?\n|\r").expect("LINE_ENDING is valid"));
+static LINE_ENDING: LazyLock<Pattern> =
+    LazyLock::new(|| Pattern::new(r"\r?\n|\r").expect("LINE_ENDING is valid"));
 
 /// Upstream `replaceLineEndings`: `value` as text and breaks, or `None` with no line ending.
 fn replace_line_endings(value: &str) -> Option<Vec<Phrasing>> {

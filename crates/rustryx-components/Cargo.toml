@@ -14,7 +14,7 @@ rustryx-icons.workspace = true
 rustryx-theme.workspace = true
 rustryx-syntax.workspace = true
 rustryx-markdown.workspace = true
-fancy-regex.workspace = true
+rustryx-regex.workspace = true
 gpui.workspace = true
 smallvec = "1"
 # Decoded photos (Lightbox's examples and tests); already in GPUI's tree.

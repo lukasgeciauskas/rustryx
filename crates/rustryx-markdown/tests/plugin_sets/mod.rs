@@ -4,7 +4,6 @@
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
-use regex::Regex;
 use rustryx_markdown::ast::{
     Block, ExtensionDisplay, ExtensionNode, Literal, Parent, Phrasing, Root,
 };
@@ -17,6 +16,7 @@ use rustryx_markdown::plugins::{
     markdown_soft_breaks_plugin, markdown_source_lines_plugin,
 };
 use rustryx_markdown::remark::create_markdown_remark_transform;
+use rustryx_regex::Pattern;
 use serde_json::{Value, json};
 
 fn renderer(to_text: impl Fn(&ExtensionNode) -> String + 'static) -> ExtensionRenderer {
@@ -89,7 +89,7 @@ fn mentions() -> MarkdownPlugin {
 }
 
 fn handles() -> MarkdownPlugin {
-    let pattern = Regex::new(r"^@([A-Za-z0-9_]+)").unwrap();
+    let pattern = Pattern::new(r"^@([A-Za-z0-9_]+)").unwrap();
     create_markdown_plugin(PluginDefinition {
         parse_key: Some("v1".into()),
         syntax: Some(SyntaxCapability {
@@ -348,7 +348,7 @@ fn with_transform(name: &str, transform: Transform) -> PluginDefinition {
 fn shortcodes() -> MarkdownPlugin {
     let transform = create_markdown_text_transform(TextTransformOptions {
         required_substrings: Some(vec![":".into()]),
-        ..TextTransformOptions::new(Regex::new(":([a-z]+):").unwrap(), |found, _| {
+        ..TextTransformOptions::new(Pattern::new(":([a-z]+):").unwrap(), |found, _| {
             vec![Phrasing::Strong(Parent {
                 children: vec![text(&found[1].to_uppercase())],
                 ..Parent::default()
@@ -361,7 +361,7 @@ fn shortcodes() -> MarkdownPlugin {
 
 fn todo_links() -> MarkdownPlugin {
     let transform = create_markdown_text_transform(TextTransformOptions::new(
-        Regex::new(r"(?-u:\b)TODO(?-u:\b)").unwrap(),
+        Pattern::new(r"\bTODO\b").unwrap(),
         |_, _| {
             vec![Phrasing::Link(rustryx_markdown::ast::Link {
                 url: "  /todo  ".into(),
@@ -377,7 +377,7 @@ fn todo_links() -> MarkdownPlugin {
 fn drafts() -> MarkdownPlugin {
     let transform = create_markdown_text_transform(TextTransformOptions {
         required_substrings: Some(vec!["raft".into()]),
-        ..TextTransformOptions::new(Regex::new("(?i)draft").unwrap(), |found, _| {
+        ..TextTransformOptions::new(Pattern::with_flags("draft", "gi").unwrap(), |found, _| {
             vec![Phrasing::Emphasis(Parent {
                 children: vec![text(&found[0])],
                 ..Parent::default()

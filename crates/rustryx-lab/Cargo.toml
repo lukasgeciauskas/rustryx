@@ -10,7 +10,7 @@ publish.workspace = true
 [dependencies]
 rustryx-charts.workspace = true
 rustryx-markdown.workspace = true
-fancy-regex.workspace = true
+rustryx-regex.workspace = true
 rustryx-components.workspace = true
 rustryx-i18n.workspace = true
 rustryx-primitives.workspace = true

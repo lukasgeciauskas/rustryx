@@ -1,84 +1,10 @@
 //! CodeBlock's grammars and the syntax theme presets, from `spec/code/`, into
-//! `crates/rustryx-syntax/src/generated/`. Each rule's JS regex is translated into the
-//! `fancy-regex` dialect: flags become an inline group, and the ASCII meanings JS gives
-//! `\w`, `\d`, `\b` and `\B` are spelled out (Rust's are Unicode); a boundary becomes
-//! lookarounds on ASCII word characters, as `fancy-regex` has no ASCII boundary.
+//! `crates/rustryx-syntax/src/generated/`. Each rule keeps upstream's JavaScript source
+//! and flags as written: `rustryx-regex` runs them in the browser's `RegExp` on the web
+//! and translates them for fancy-regex natively.
 
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
-
-/// The regex-syntax metacharacters an escape keeps; other escaped punctuation is literal.
-const META: &str = r".+*?()|[]{}^$#&-~\";
-
-/// JS's `\b`: a word character on one side only, word characters being ASCII.
-const ASCII_BOUNDARY: &str = r"(?:(?<=[[:word:]])(?![[:word:]])|(?<![[:word:]])(?=[[:word:]]))";
-/// JS's `\B`: word characters on both sides or neither.
-const ASCII_NOT_BOUNDARY: &str = r"(?:(?<=[[:word:]])(?=[[:word:]])|(?<![[:word:]])(?![[:word:]]))";
-
-/// Translates a JS regex source and its flags.
-pub fn translate(source: &str, flags: &str) -> Result<String> {
-    let mut out = String::new();
-    for flag in flags.chars() {
-        match flag {
-            'i' => out.push_str("(?i)"),
-            'm' => out.push_str("(?m)"),
-            's' => out.push_str("(?s)"),
-            'u' | 'd' => {}
-            other => bail!("unsupported regex flag {other} in /{source}/"),
-        }
-    }
-    let mut chars = source.chars().peekable();
-    let mut in_class = false;
-    while let Some(c) = chars.next() {
-        match c {
-            '\\' => {
-                let n = chars.next().context("a trailing backslash")?;
-                match n {
-                    'w' if in_class => out.push_str("[:word:]"),
-                    'w' => out.push_str("[[:word:]]"),
-                    'W' if !in_class => out.push_str("[^[:word:]]"),
-                    'd' if in_class => out.push_str("0-9"),
-                    'd' => out.push_str("[0-9]"),
-                    'D' if !in_class => out.push_str("[^0-9]"),
-                    // JS's \b and \B look at ASCII word characters only.
-                    'b' if !in_class => out.push_str(ASCII_BOUNDARY),
-                    'B' if !in_class => out.push_str(ASCII_NOT_BOUNDARY),
-                    'u' => {
-                        let hex: String = if chars.peek() == Some(&'{') {
-                            chars.next();
-                            chars.by_ref().take_while(|c| *c != '}').collect()
-                        } else {
-                            chars.by_ref().take(4).collect()
-                        };
-                        out.push_str(&format!(r"\x{{{hex}}}"));
-                    }
-                    'W' | 'D' | 'c' => bail!("unsupported escape \\{n} in /{source}/"),
-                    n if n.is_ascii_punctuation() && !META.contains(n) => out.push(n),
-                    n => {
-                        out.push('\\');
-                        out.push(n);
-                    }
-                }
-            }
-            '[' if !in_class => {
-                in_class = true;
-                out.push('[');
-                if chars.peek() == Some(&'^') {
-                    out.push('^');
-                    chars.next();
-                }
-            }
-            // JS allows a bare `[` in a class; Rust reads it as a nested class.
-            '[' => out.push_str(r"\["),
-            ']' if in_class => {
-                in_class = false;
-                out.push(']');
-            }
-            c => out.push(c),
-        }
-    }
-    Ok(out)
-}
 
 /// A raw string literal that holds `s`.
 fn raw(s: &str) -> String {
@@ -106,9 +32,9 @@ fn grammar(value: &Value) -> Result<String> {
         let source = p["source"].as_str().context("source")?;
         let flags = p["flags"].as_str().unwrap_or("");
         patterns.push(format!(
-            "({:?}, {})",
+            "({:?}, {}, {flags:?})",
             p["type"].as_str().context("type")?,
-            raw(&translate(source, flags)?)
+            raw(source)
         ));
     }
     Ok(format!(
@@ -263,21 +189,4 @@ pub fn render_presets(spec: &Value) -> Result<String> {
         all.join(", ")
     ));
     Ok(out)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::translate;
-
-    #[test]
-    fn js_classes_keep_their_ascii_meanings() {
-        assert_eq!(
-            translate(r"\b[\w$]+\b", "").unwrap(),
-            format!("{b}[[:word:]$]+{b}", b = super::ASCII_BOUNDARY)
-        );
-        // In a class, \b is a backspace and stays as written.
-        assert_eq!(translate(r"[\b]", "").unwrap(), r"[\b]");
-        assert_eq!(translate(r"\/\/[^\n]*", "m").unwrap(), r"(?m)//[^\n]*");
-        assert_eq!(translate(r"[+\-*/]", "i").unwrap(), r"(?i)[+\-*/]");
-    }
 }

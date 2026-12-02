@@ -20,11 +20,6 @@ pub(crate) fn is_whitespace(c: char) -> bool {
     )
 }
 
-/// [`is_whitespace`] as the inside of a regex character class, for the regexes upstream
-/// writes with `\s` or `\S`.
-pub(crate) const WHITESPACE_CLASS: &str =
-    r"\t\n\x0B\x0C\r \xA0\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}";
-
 /// Whether `c` ends a line to JavaScript: what a regex `.` does not match.
 fn is_line_terminator(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')

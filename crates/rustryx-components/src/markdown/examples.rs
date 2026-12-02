@@ -153,7 +153,7 @@ pub fn examples(window: &mut Window, cx: &mut App) -> AnyElement {
                 "Fixed in #1204 and #1310; `#1400` is a literal.",
             )
             .inline_plugins([MarkdownInlinePlugin::new(
-                fancy_regex::Regex::new(r"#(\d+)").expect("a valid pattern"),
+                rustryx_regex::Pattern::new(r"#(\d+)").expect("a valid pattern"),
                 |m, _, _| {
                     Badge::new(format!("#{}", &m[1]))
                         .variant(BadgeVariant::Info)

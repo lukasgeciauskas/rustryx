@@ -1608,8 +1608,9 @@ fn allows_plus_and_percent_in_the_email_local_part() {
 fn finds_the_same_bare_emails_as_a_scan_from_every_character() {
     // The reference is the unanchored pattern the scan from each `@` replaced, with the
     // same boundary checks.
-    let pattern = regex::Regex::new(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
-        .expect("a valid pattern");
+    let pattern =
+        rustryx_regex::Pattern::new(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+            .expect("a valid pattern");
     let reference_emails = |text: &str| -> Vec<String> {
         let mut found = Vec::new();
         for m in pattern.find_iter(text) {

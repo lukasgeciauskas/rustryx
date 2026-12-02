@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use regex::Regex;
+use rustryx_regex::Pattern;
 
 use super::diagnostics::Diagnostics;
 use super::{
@@ -58,8 +58,9 @@ fn is_parsable_permalink_base_url(url: &str) -> bool {
 /// Upstream `headingSlug`: NFKC, trimmed, lowercase, without quotes, every run of
 /// characters but letters and numbers one `-`, none at either end.
 pub(crate) fn heading_slug(value: &str) -> String {
-    static NON_SLUG: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"[^\p{Letter}\p{Number}]+").expect("NON_SLUG is valid"));
+    static NON_SLUG: LazyLock<Pattern> = LazyLock::new(|| {
+        Pattern::with_flags(r"[^\p{Letter}\p{Number}]+", "gu").expect("NON_SLUG is valid")
+    });
     let normalized = icu_normalizer::ComposingNormalizerBorrowed::new_nfkc().normalize(value);
     let lower: String = crate::js::trim(&normalized)
         .to_lowercase()

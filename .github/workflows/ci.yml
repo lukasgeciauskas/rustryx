@@ -125,6 +125,24 @@ jobs:
           if cargo tree -p rustryx-lam-asm-example --target wasm32-unknown-unknown --no-default-features -e normal | grep -E "naga v|wgpu-core v|wgpu-hal v"; then
             echo "the WebGPU-only module links the WebGL2 path" && exit 1
           fi
+      # Regular expressions run on the page's RegExp (rustryx-regex; fork patch R57): no
+      # regex engine in the browser build.
+      - name: Check the example links no regex engine in the browser
+        run: |
+          if cargo tree -p rustryx-lam-asm-example --target wasm32-unknown-unknown -e normal | grep -E "── (fancy-regex|regex|regex-syntax) v"; then
+            echo "the browser build links a regex engine" && exit 1
+          fi
+      # The web half of rustryx-regex, and upstream's grammars, in Node's RegExp. The runner
+      # must match Cargo.lock's wasm-bindgen.
+      - name: Install wasm-bindgen's test runner
+        run: |
+          if ! wasm-bindgen-test-runner --version 2>/dev/null | grep -q " 0.2.130"; then
+            cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          fi
+      - name: Test regular expressions in Node
+        env:
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER: wasm-bindgen-test-runner
+        run: cargo test -p rustryx-regex -p rustryx-syntax --target wasm32-unknown-unknown
 
   # macOS: the same checks, then the platform's own proof. The gallery and the
   # GPUI fork's astryx_* examples run and are captured (tools/ci-macos.sh), and

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use regex::Regex;
+use rustryx_regex::Pattern;
 
 use super::inline::Item;
 use crate::ast::{Literal, Parent, Phrasing};
@@ -16,15 +16,17 @@ use crate::js;
 const MAX_EMPHASIS_DEPTH: usize = 100;
 
 /// Upstream `UNICODE_WHITESPACE`.
-static UNICODE_WHITESPACE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[\t\n\x0C\r\p{Zs}]$").expect("UNICODE_WHITESPACE is valid"));
+static UNICODE_WHITESPACE: LazyLock<Pattern> = LazyLock::new(|| {
+    Pattern::with_flags(r"^[\t\n\f\r\p{Zs}]$", "u").expect("UNICODE_WHITESPACE is valid")
+});
 
 /// Upstream `UNICODE_PUNCTUATION`.
-static UNICODE_PUNCTUATION: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[\p{P}\p{S}]$").expect("UNICODE_PUNCTUATION is valid"));
+static UNICODE_PUNCTUATION: LazyLock<Pattern> = LazyLock::new(|| {
+    Pattern::with_flags(r"^[\p{P}\p{S}]$", "u").expect("UNICODE_PUNCTUATION is valid")
+});
 
-fn matches_char(regex: &Regex, c: char) -> bool {
-    regex.is_match(c.encode_utf8(&mut [0; 4]))
+fn matches_char(pattern: &Pattern, c: char) -> bool {
+    pattern.is_match(&*c.encode_utf8(&mut [0; 4]))
 }
 
 /// Upstream `DelimiterRun`: a run of `*` or `_`, what it can do, and how many

@@ -9,7 +9,7 @@
 //! - `finds required substrings in source time linear in its length`: skipped, it spies on
 //!   `String.prototype.indexOf` to count scanned units (a work-count budget).
 //! - `requires a global pattern and keeps the helper typed as a transform`: the global-flag
-//!   check has no Rust form (a `regex::Regex` always scans globally), a non-string
+//!   check has no Rust form (a `Pattern` always scans globally), a non-string
 //!   substring (`[42]`) cannot be built, and the `@ts-expect-error`/`expectTypeOf` checks
 //!   are TypeScript types; the empty-list and empty-string substring rejections are ported.
 //! - `adopts a fresh replacement node and freezes it against later writes`: the
@@ -20,9 +20,6 @@
 //! - `still rejects an unrepresentable node without freezing the batch`: the
 //!   `Object.isFrozen` check is skipped; the `console.warn` is read as the plugin's
 //!   transform-phase diagnostic.
-//! - `advances declined zero-width matches by Unicode code point`: the `regex` crate has no
-//!   lookahead, so `(?=😀)` is written as the empty pattern, which also matches zero-width
-//!   before the emoji (and at the end).
 //! - `renders hard breaks during server rendering`: skipped, React server rendering and a
 //!   TypeScript `expectTypeOf` check.
 
@@ -30,7 +27,6 @@ use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use regex::Regex;
 use rustryx_markdown::ast::{
     Block, ExtensionDisplay, ExtensionNode, Image, Link, Literal, NodeType, Phrasing, Position,
     Root, visit_markdown_nodes,
@@ -41,6 +37,7 @@ use rustryx_markdown::plugins::{
     markdown_soft_breaks_plugin,
 };
 use rustryx_markdown::{ParseOptions, parse_inline_ast, parse_markdown_ast};
+use rustryx_regex::{Captures, Pattern};
 use serde_json::{Value, json};
 
 fn text(value: &str) -> Phrasing {
@@ -94,7 +91,7 @@ fn required(substrings: &[&str]) -> Option<Vec<String>> {
 fn todo_plugin(on_replace: impl Fn(TextParentType) + 'static) -> MarkdownPlugin {
     let transform = create_markdown_text_transform(TextTransformOptions {
         required_substrings: required(&["TODO"]),
-        ..TextTransformOptions::new(Regex::new("TODO").unwrap(), move |_, context| {
+        ..TextTransformOptions::new(Pattern::new("TODO").unwrap(), move |_, context| {
             on_replace(context.parent_type);
             vec![Phrasing::Extension(ExtensionNode {
                 plugin: "todo-labels".into(),
@@ -249,7 +246,7 @@ fn stores_a_replacement_link_or_image_url_in_its_normalized_form() {
             "url-replacement",
             TextTransformOptions {
                 required_substrings: required(&["X"]),
-                ..TextTransformOptions::new(Regex::new("X").unwrap(), move |_, _| {
+                ..TextTransformOptions::new(Pattern::new("X").unwrap(), move |_, _| {
                     vec![node.clone()]
                 })
             },
@@ -305,7 +302,7 @@ fn runs_helpers_in_plugin_order_and_supports_removal() {
             name,
             TextTransformOptions {
                 required_substrings: required(&[pattern]),
-                ..TextTransformOptions::new(Regex::new(pattern).unwrap(), move |_, _| {
+                ..TextTransformOptions::new(Pattern::new(pattern).unwrap(), move |_, _| {
                     if value.is_empty() {
                         Vec::new()
                     } else {
@@ -337,7 +334,7 @@ fn clones_a_hoisted_replacement_for_each_claim() {
         "hoisted-replacement",
         TextTransformOptions {
             required_substrings: required(&["X"]),
-            ..TextTransformOptions::new(Regex::new("X").unwrap(), move |_, _| {
+            ..TextTransformOptions::new(Pattern::new("X").unwrap(), move |_, _| {
                 vec![replacement.clone()]
             })
         },
@@ -376,7 +373,9 @@ fn uses_case_insensitive_source_claims_with_case_insensitive_patterns() {
         "case-insensitive",
         TextTransformOptions {
             required_substrings: required(&["todo"]),
-            ..TextTransformOptions::new(Regex::new("(?i)todo").unwrap(), |_, _| vec![text("done")])
+            ..TextTransformOptions::new(Pattern::with_flags("todo", "gi").unwrap(), |_, _| {
+                vec![text("done")]
+            })
         },
     );
     assert_eq!(
@@ -388,7 +387,9 @@ fn uses_case_insensitive_source_claims_with_case_insensitive_patterns() {
         "unicode-case-fold",
         TextTransformOptions {
             required_substrings: required(&["Σ"]),
-            ..TextTransformOptions::new(Regex::new("(?i)Σ").unwrap(), |_, _| vec![text("sigma")])
+            ..TextTransformOptions::new(Pattern::with_flags("Σ", "gi").unwrap(), |_, _| {
+                vec![text("sigma")]
+            })
         },
     );
     // `ς` is one UTF-16 unit upstream, two UTF-8 bytes here.
@@ -399,7 +400,7 @@ fn uses_case_insensitive_source_claims_with_case_insensitive_patterns() {
 
     let digits = text_plugin(
         "digits-without-prefilter",
-        TextTransformOptions::new(Regex::new(r"\d+").unwrap(), |found, _| {
+        TextTransformOptions::new(Pattern::new(r"\d+").unwrap(), |found, _| {
             vec![text(&format!("[{}]", &found[0]))]
         }),
     );
@@ -422,11 +423,11 @@ fn supports_bounded_claim_extension_and_decline() {
     let counter = replacements.clone();
     let transform = create_markdown_text_transform(TextTransformOptions {
         required_substrings: required(&["#"]),
-        get_end_index: Some(Rc::new(|text: &str, found: &regex::Captures<'_>| {
+        get_end_index: Some(Rc::new(|text: &str, found: &Captures<'_>| {
             let start = found.get(0).unwrap().start();
             Some(text[start..].find(' ').map_or(text.len(), |at| start + at))
         })),
-        ..TextTransformOptions::new(Regex::new("#").unwrap(), move |found, _| {
+        ..TextTransformOptions::new(Pattern::new("#").unwrap(), move |found, _| {
             counter.set(counter.get() + 1);
             let index = found.get(0).unwrap().start();
             vec![text(if index == 0 { "tag" } else { "nested" })]
@@ -455,11 +456,11 @@ fn supports_bounded_claim_extension_and_decline() {
 fn supports_accepted_zero_width_insertions_at_text_boundaries() {
     let start = text_plugin(
         "insert-start",
-        TextTransformOptions::new(Regex::new("^").unwrap(), |_, _| vec![text("[")]),
+        TextTransformOptions::new(Pattern::new("^").unwrap(), |_, _| vec![text("[")]),
     );
     let end = text_plugin(
         "insert-end",
-        TextTransformOptions::new(Regex::new("$").unwrap(), |_, _| vec![text("]")]),
+        TextTransformOptions::new(Pattern::new("$").unwrap(), |_, _| vec![text("]")]),
     );
 
     assert_eq!(
@@ -494,17 +495,18 @@ fn advances_declined_zero_width_matches_by_unicode_code_point() {
             name,
             TextTransformOptions {
                 required_substrings: required(&["😀"]),
-                get_end_index: Some(Rc::new(|_: &str, _: &regex::Captures<'_>| None)),
-                ..TextTransformOptions::new(Regex::new(pattern).unwrap(), move |_, _| {
-                    counter.set(counter.get() + 1);
-                    vec![text("unexpected")]
-                })
+                get_end_index: Some(Rc::new(|_: &str, _: &Captures<'_>| None)),
+                ..TextTransformOptions::new(
+                    Pattern::with_flags(pattern, "gu").unwrap(),
+                    move |_, _| {
+                        counter.set(counter.get() + 1);
+                        vec![text("unexpected")]
+                    },
+                )
             },
         )
     };
-    // Upstream `(?=😀)`: the regex crate has no lookahead; the empty pattern matches
-    // zero-width before the emoji too.
-    let astral = declining("astral-zero-width", "");
+    let astral = declining("astral-zero-width", "(?=😀)");
     let end = declining("end-zero-width", "$");
 
     // `😀` is two UTF-16 units upstream, four UTF-8 bytes here.
@@ -521,7 +523,7 @@ fn advances_declined_zero_width_matches_by_unicode_code_point() {
 fn requires_a_global_pattern_and_keeps_the_helper_typed_as_a_transform() {
     let options = |substrings: Vec<String>| TextTransformOptions {
         required_substrings: Some(substrings),
-        ..TextTransformOptions::new(Regex::new("TODO").unwrap(), |_, _| vec![text("done")])
+        ..TextTransformOptions::new(Pattern::new("TODO").unwrap(), |_, _| vec![text("done")])
     };
     let Err(empty) = create_markdown_text_transform(options(Vec::new())) else {
         panic!("an empty list is rejected");
@@ -544,7 +546,7 @@ fn adopts_a_fresh_replacement_node_and_freezes_it_against_later_writes() {
         "fresh-nodes",
         TextTransformOptions {
             required_substrings: required(&["TODO"]),
-            ..TextTransformOptions::new(Regex::new("TODO").unwrap(), move |_, _| {
+            ..TextTransformOptions::new(Pattern::new("TODO").unwrap(), move |_, _| {
                 counter.set(counter.get() + 1);
                 vec![text("done")]
             })
@@ -575,7 +577,7 @@ fn copies_a_replacement_node_the_callback_hands_over_more_than_once() {
         "shared-node",
         TextTransformOptions {
             required_substrings: required(&["TODO"]),
-            ..TextTransformOptions::new(Regex::new("TODO").unwrap(), move |_, _| {
+            ..TextTransformOptions::new(Pattern::new("TODO").unwrap(), move |_, _| {
                 vec![shared.clone()]
             })
         },
@@ -599,7 +601,7 @@ fn copies_a_replacement_node_the_callback_hands_over_more_than_once() {
         "per-match-node",
         TextTransformOptions {
             required_substrings: required(&["TODO"]),
-            ..TextTransformOptions::new(Regex::new("TODO").unwrap(), |_, _| vec![text("done")])
+            ..TextTransformOptions::new(Pattern::new("TODO").unwrap(), |_, _| vec![text("done")])
         },
     );
     assert_eq!(
@@ -620,7 +622,7 @@ fn still_rejects_an_unrepresentable_node_without_freezing_the_batch() {
         "forged-provenance",
         TextTransformOptions {
             required_substrings: required(&["TODO"]),
-            ..TextTransformOptions::new(Regex::new("TODO").unwrap(), move |_, _| {
+            ..TextTransformOptions::new(Pattern::new("TODO").unwrap(), move |_, _| {
                 vec![rejected.clone()]
             })
         },

@@ -34,27 +34,17 @@ pub fn agent_token(agent: &CommentAgentCommand) -> ChatComposerToken {
         })
 }
 
-/// Upstream `escapeRegExp`.
-fn escape_regexp(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        if ".*+?^${}()|[]\\".contains(c) {
-            out.push('\\');
-        }
-        out.push(c);
-    }
-    out
-}
-
 /// Upstream `agentCommandPlugin`: shows `/<command>` in a posted comment as the
 /// agent's chip.
 fn agent_command_plugin(agents: &[CommentAgentCommand]) -> Option<MarkdownInlinePlugin> {
     let alternation = agents
         .iter()
-        .map(|a| escape_regexp(&a.command))
+        .map(|a| rustryx_regex::escape(&a.command))
         .collect::<Vec<_>>()
         .join("|");
-    let pattern = fancy_regex::Regex::new(&format!("(^|\\s)/({alternation})(?=\\s|$)")).ok()?;
+    let pattern =
+        rustryx_regex::Pattern::with_flags(&format!(r"(^|\s)/({alternation})(?=\s|$)"), "g")
+            .ok()?;
     let agents: Rc<Vec<CommentAgentCommand>> = Rc::new(agents.to_vec());
     Some(MarkdownInlinePlugin::new(pattern, move |captures, _, _| {
         let command = captures.get(2).map(|m| m.as_str()).unwrap_or("");

@@ -6,8 +6,10 @@
 
 use std::collections::BTreeMap;
 
-use fancy_regex::Regex;
+use std::sync::LazyLock;
+
 use gpui::SharedString;
+use rustryx_regex::Pattern;
 
 /// Upstream `ICON_WEIGHTS`.
 pub const ICON_WEIGHTS: [IconWeight; 5] = [300, 400, 500, 600, 700];
@@ -69,30 +71,24 @@ pub enum WeightedDrawing {
 
 /// Upstream `parseSVGPaths`: the filled paths of a single-color SVG drawing.
 pub fn parse_svg_paths(svg: &str) -> Vec<WeightedIconPath> {
-    thread_local! {
-        static PATH: Regex = Regex::new(r"<path\b([^>]*)>").expect("the path pattern");
-        static D: Regex = Regex::new(r#"\sd=(["'])([^"']+)\1"#).expect("the d pattern");
-        static EVEN_ODD: Regex = Regex::new(r#"fill-rule=["']evenodd["']"#).expect("the fill-rule pattern");
-    }
-    let mut out = Vec::new();
-    PATH.with(|path| {
-        for found in path.captures_iter(svg).flatten() {
-            let attrs = found.get(1).map_or("", |m| m.as_str());
-            let Some(d) = D.with(|d| {
-                d.captures(attrs)
-                    .ok()
-                    .flatten()
-                    .and_then(|c| c.get(2).map(|m| m.as_str().to_string()))
-            }) else {
-                continue;
-            };
-            let even_odd = EVEN_ODD.with(|e| e.is_match(attrs).unwrap_or(false));
-            out.push(WeightedIconPath {
-                d: d.into(),
-                even_odd: even_odd.then_some(true),
-            });
-        }
+    static PATH: LazyLock<Pattern> =
+        LazyLock::new(|| Pattern::with_flags(r"<path\b([^>]*)>", "g").expect("the path pattern"));
+    static D: LazyLock<Pattern> =
+        LazyLock::new(|| Pattern::new(r#"\sd=(["'])([^"']+)\1"#).expect("the d pattern"));
+    static EVEN_ODD: LazyLock<Pattern> = LazyLock::new(|| {
+        Pattern::new(r#"fill-rule=["']evenodd["']"#).expect("the fill-rule pattern")
     });
+    let mut out = Vec::new();
+    for found in PATH.captures_iter(svg) {
+        let attrs = found.get(1).map_or("", |m| m.as_str());
+        let Some(d) = D.captures(attrs).and_then(|c| c.get(2)) else {
+            continue;
+        };
+        out.push(WeightedIconPath {
+            d: d.as_str().to_string().into(),
+            even_odd: EVEN_ODD.is_match(attrs).then_some(true),
+        });
+    }
     out
 }
 

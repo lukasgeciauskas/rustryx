@@ -14,6 +14,7 @@ members = [
     "crates/rustryx-charts",
     "crates/rustryx-lab",
     "crates/rustryx-richtext",
+    "crates/rustryx-regex",
     "crates/rustryx-headless",
     "apps/gallery",
     "apps/cli",
@@ -37,17 +38,17 @@ publish = false
 # GPUI's own default features are named here, all but `image-formats` (fork patch R49: every
 # raster format beyond PNG), which is `rustryx`'s feature of the same name: on by default,
 # and an app that shows no photos leaves the decoders out of its binary.
-gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "669f60b157f97744e4a294f2e6f13a892ebb1547", default-features = false, features = ["font-kit", "wayland", "x11", "windows-manifest"] }
+gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "7cc230509c4657a10e3bfee40de65339edc2aa09", default-features = false, features = ["font-kit", "wayland", "x11", "windows-manifest"] }
 # `multithreaded` (the default) needs nightly Rust for wasm; we stay on stable. Its other
 # default, `webgl` (fork patch R50: the browser's WebGL2 fallback), is each app's to turn on.
-gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "669f60b157f97744e4a294f2e6f13a892ebb1547", default-features = false }
+gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "7cc230509c4657a10e3bfee40de65339edc2aa09", default-features = false }
 # Browser files (fork patch R8), for wasm builds only.
-gpui_web = { git = "https://github.com/lukasgeciauskas/zed", rev = "669f60b157f97744e4a294f2e6f13a892ebb1547", default-features = false }
+gpui_web = { git = "https://github.com/lukasgeciauskas/zed", rev = "7cc230509c4657a10e3bfee40de65339edc2aa09", default-features = false }
 # The native network clients of rustryx-primitives' `net` feature (the owner's choice,
 # 2026-12-01: the stack Zed ships): reqwest on rustls behind GPUI's `HttpClient`, and the
 # TLS configuration its WebSocket shares. Both are Apache-2.0 crates of the fork.
-reqwest_client = { git = "https://github.com/lukasgeciauskas/zed", rev = "669f60b157f97744e4a294f2e6f13a892ebb1547" }
-http_client_tls = { git = "https://github.com/lukasgeciauskas/zed", rev = "669f60b157f97744e4a294f2e6f13a892ebb1547" }
+reqwest_client = { git = "https://github.com/lukasgeciauskas/zed", rev = "7cc230509c4657a10e3bfee40de65339edc2aa09" }
+http_client_tls = { git = "https://github.com/lukasgeciauskas/zed", rev = "7cc230509c4657a10e3bfee40de65339edc2aa09" }
 
 # The media engine on Linux (rustryx-primitives' `media`): GStreamer's bindings. The
 # libraries themselves (1.14 or later, LGPL, linked dynamically) and their plugins come
@@ -70,6 +71,7 @@ rustryx-markdown = { path = "crates/rustryx-markdown" }
 rustryx-charts = { path = "crates/rustryx-charts" }
 rustryx-lab = { path = "crates/rustryx-lab" }
 rustryx-richtext = { path = "crates/rustryx-richtext" }
+rustryx-regex = { path = "crates/rustryx-regex" }
 rustryx-headless = { path = "crates/rustryx-headless" }
 
 # The accessibility tree types GPUI uses; keep it at GPUI's version.
@@ -110,9 +112,11 @@ objc2-core-foundation = { version = "0.3.2", default-features = false, features 
 objc2-core-video = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CVBuffer", "CVImageBuffer", "CVPixelBuffer"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# Markdown's parser: Unicode punctuation and symbol classes for emphasis flanking.
+# Rich text's patterns (rustryx-richtext, not yet on rustryx-regex).
 regex = "1"
-# CodeBlock's grammars need lookaround and backreferences, which `regex` lacks.
+# rustryx-regex's native engine (upstream's patterns need lookaround and backreferences,
+# which `regex` lacks), and rich text's own patterns. Never linked into a browser build
+# through rustryx-regex, which uses the page's `RegExp` there.
 fancy-regex = "0.14"
 wasm-bindgen = "0.2.120"
 # WHATWG URL parsing (upstream `new URL(..)`): Markdown's heading-link base check and

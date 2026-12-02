@@ -6,7 +6,7 @@
 use std::borrow::Cow;
 use std::sync::LazyLock;
 
-use regex::Regex;
+use rustryx_regex::Pattern;
 
 use super::autolink::transform_autolinks;
 use super::emphasis::{DelimiterRun, delimiter_run, resolve_emphasis};
@@ -31,10 +31,12 @@ const MAX_IMAGE_ALT_DEPTH: usize = 10;
 /// Upstream `INLINE_DESTINATION_WITH_TITLE`: the content between an inline link's or
 /// image's parentheses, a `<…>` destination or one without spaces, then an optional
 /// `"…"`, `'…'` or `(…)` title after whitespace (CommonMark 0.31 §6.3).
-static INLINE_DESTINATION_WITH_TITLE: LazyLock<Regex> = LazyLock::new(|| {
-    let pattern = r#"(?s)^[{ws}]*(?:<((?:[^<>\n\\]|\\.)*)>|([^{ws}<][^{ws}]*?))(?:[{ws}]+(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\((?:[^()\\]|\\.)*\)))?[{ws}]*$"#;
-    Regex::new(&pattern.replace("{ws}", js::WHITESPACE_CLASS))
-        .expect("INLINE_DESTINATION_WITH_TITLE is valid")
+static INLINE_DESTINATION_WITH_TITLE: LazyLock<Pattern> = LazyLock::new(|| {
+    Pattern::with_flags(
+        r#"^\s*(?:<((?:[^<>\n\\]|\\.)*)>|([^\s<]\S*?))(?:\s+(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\((?:[^()\\]|\\.)*\)))?\s*$"#,
+        "s",
+    )
+    .expect("INLINE_DESTINATION_WITH_TITLE is valid")
 });
 
 /// Where inline text sits, which changes how a code span reads.

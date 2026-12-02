@@ -51,7 +51,6 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use regex::Regex;
 use rustryx_markdown::ast::{Block, ExtensionDisplay, ExtensionNode, Phrasing, Root};
 use rustryx_markdown::plugins::{
     DiagnosticCode, ExtensionRenderer, MarkdownPlugin, PluginDefinition, PluginDiagnostic,
@@ -63,6 +62,7 @@ use rustryx_markdown::{
     ParseOptions, parse_inline_ast, parse_markdown_ast, parse_outline_from_markdown,
     project_markdown_headings,
 };
+use rustryx_regex::Pattern;
 use serde_json::{Map, Value, json};
 
 type Object = Map<String, Value>;
@@ -828,7 +828,7 @@ fn assert_rejected(
     };
     assert!(report.starts_with(PREFIX), "{report}");
     assert!(
-        Regex::new(pattern).unwrap().is_match(&report),
+        Pattern::new(pattern).unwrap().is_match(&report),
         "{report:?} does not match {pattern:?}"
     );
     assert!(!report.contains("Astryx heading"), "{report}");

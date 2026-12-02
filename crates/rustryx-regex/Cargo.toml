@@ -1,0 +1,22 @@
+[package]
+name = "rustryx-regex"
+description = "Regular expressions in JavaScript's syntax and meaning: fancy-regex natively, the browser's own RegExp on the web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Natively the patterns are translated into fancy-regex's dialect. On the web the browser's
+# `RegExp` runs them as written, and no regex engine is linked (M23 stage 5).
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+fancy-regex.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+wasm-bindgen.workspace = true
+js-sys = "0.3"
+
+# The web half's tests run in Node: `wasm-bindgen-test-runner` must match Cargo.lock's
+# wasm-bindgen (0.2.130), which this version pins.
+[target.'cfg(target_family = "wasm")'.dev-dependencies]
+wasm-bindgen-test = "=0.3.80"

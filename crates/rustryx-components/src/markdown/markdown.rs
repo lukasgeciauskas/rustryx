@@ -193,14 +193,15 @@ pub struct MarkdownCitationProps {
     pub variant: CitationVariant,
 }
 
-type EndIndexFn = dyn Fn(&str, &fancy_regex::Captures) -> Option<usize>;
-type InlinePluginRenderFn = dyn Fn(&fancy_regex::Captures, &mut Window, &mut App) -> AnyElement;
+type EndIndexFn = dyn Fn(&str, &rustryx_regex::Captures) -> Option<usize>;
+type InlinePluginRenderFn = dyn Fn(&rustryx_regex::Captures, &mut Window, &mut App) -> AnyElement;
 
 /// Upstream `MarkdownInlinePlugin`: a pattern matched in prose text (never in code or
-/// math) and the element that replaces each match.
+/// math) and the element that replaces each match. The pattern is upstream's `RegExp`, in
+/// JavaScript's syntax ([`rustryx_regex::Pattern`]).
 #[derive(Clone)]
 pub struct MarkdownInlinePlugin {
-    pattern: Rc<fancy_regex::Regex>,
+    pattern: rustryx_regex::Pattern,
     end_index: Option<Rc<EndIndexFn>>,
     render: Rc<InlinePluginRenderFn>,
 }
@@ -208,11 +209,11 @@ pub struct MarkdownInlinePlugin {
 impl MarkdownInlinePlugin {
     /// Upstream `pattern` and `render`.
     pub fn new(
-        pattern: fancy_regex::Regex,
-        render: impl Fn(&fancy_regex::Captures, &mut Window, &mut App) -> AnyElement + 'static,
+        pattern: rustryx_regex::Pattern,
+        render: impl Fn(&rustryx_regex::Captures, &mut Window, &mut App) -> AnyElement + 'static,
     ) -> Self {
         MarkdownInlinePlugin {
-            pattern: Rc::new(pattern),
+            pattern,
             end_index: None,
             render: Rc::new(render),
         }
@@ -223,7 +224,7 @@ impl MarkdownInlinePlugin {
     #[must_use]
     pub fn end_index(
         mut self,
-        f: impl Fn(&str, &fancy_regex::Captures) -> Option<usize> + 'static,
+        f: impl Fn(&str, &rustryx_regex::Captures) -> Option<usize> + 'static,
     ) -> Self {
         self.end_index = Some(Rc::new(f));
         self
@@ -1797,12 +1798,15 @@ fn apply_inline_plugins(
     struct Found<'t> {
         start: usize,
         end: usize,
-        captures: fancy_regex::Captures<'t>,
+        captures: rustryx_regex::Captures<'t>,
         plugin: usize,
     }
     let mut found = Vec::new();
+    // Prepared once for every plugin's scan (in a browser, one copy into a JavaScript
+    // string).
+    let text = rustryx_regex::Text::new(value);
     for (index, plugin) in plugins.iter().enumerate() {
-        for captures in plugin.pattern.captures_iter(value).flatten() {
+        for captures in plugin.pattern.captures_iter(&text) {
             let whole = captures.get(0).expect("a match has group 0");
             let end = match &plugin.end_index {
                 Some(f) => match f(value, &captures) {

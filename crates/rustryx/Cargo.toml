@@ -59,6 +59,7 @@ gpui.workspace = true
 rustryx-theme.workspace = true
 rustryx-syntax.workspace = true
 rustryx-markdown.workspace = true
+rustryx-regex.workspace = true
 rustryx-themes = { workspace = true, optional = true }
 rustryx-primitives.workspace = true
 rustryx-i18n.workspace = true

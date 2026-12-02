@@ -32,6 +32,9 @@ pub use rustryx_icons as icons;
 pub use rustryx_lab as lab;
 pub use rustryx_markdown as markdown;
 pub use rustryx_primitives as primitives;
+/// Regular expressions in JavaScript's syntax: Markdown's text transforms and plugins take
+/// them (fancy-regex natively, the browser's own `RegExp` on the web).
+pub use rustryx_regex as regex;
 #[cfg(feature = "richtext")]
 pub use rustryx_richtext as richtext;
 pub use rustryx_syntax as syntax;

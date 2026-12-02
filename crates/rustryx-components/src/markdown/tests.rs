@@ -488,7 +488,7 @@ fn inline_plugins_match_prose_only_and_the_first_plugin_wins(cx: &mut TestAppCon
         )
         .inline_plugins([
             MarkdownInlinePlugin::new(
-                fancy_regex::Regex::new(r"#(\d+)").unwrap(),
+                rustryx_regex::Pattern::new(r"#(\d+)").unwrap(),
                 move |m, _, _| {
                     tickets.borrow_mut().push(format!("ticket {}", &m[1]));
                     div().into_any_element()
@@ -498,10 +498,13 @@ fn inline_plugins_match_prose_only_and_the_first_plugin_wins(cx: &mut TestAppCon
                 let whole = m.get(0).unwrap();
                 (whole.as_str() != "#34").then_some(whole.end())
             }),
-            MarkdownInlinePlugin::new(fancy_regex::Regex::new(r"#\d").unwrap(), move |m, _, _| {
-                words.borrow_mut().push(format!("second {}", &m[0]));
-                div().into_any_element()
-            }),
+            MarkdownInlinePlugin::new(
+                rustryx_regex::Pattern::new(r"#\d").unwrap(),
+                move |m, _, _| {
+                    words.borrow_mut().push(format!("second {}", &m[0]));
+                    div().into_any_element()
+                },
+            ),
         ])
     });
     assert_eq!(

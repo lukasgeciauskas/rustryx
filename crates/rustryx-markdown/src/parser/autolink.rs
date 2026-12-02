@@ -4,36 +4,35 @@
 
 use std::sync::LazyLock;
 
-use regex::Regex;
+use rustryx_regex::{Pattern, Text};
 
 use crate::ast::{Link, Literal, Phrasing};
-use crate::js;
 use crate::url::{is_safe_markdown_parser_url, normalized_markdown_destination};
 
-/// Compiles an autolink pattern, `{ws}` standing for JavaScript's `\s`.
-fn autolink_regex(pattern: &str) -> Regex {
-    Regex::new(&pattern.replace("{ws}", js::WHITESPACE_CLASS)).expect("autolink patterns are valid")
+fn autolink_pattern(source: &str) -> Pattern {
+    Pattern::new(source).expect("autolink patterns are valid")
 }
 
 /// Upstream `ANGLE_URL_RE`: `<scheme:url>` (CommonMark §6.5).
-static ANGLE_URL: LazyLock<Regex> =
-    LazyLock::new(|| autolink_regex(r"<([a-zA-Z][a-zA-Z0-9+.-]*:[^<>{ws}]*)>"));
+static ANGLE_URL: LazyLock<Pattern> =
+    LazyLock::new(|| autolink_pattern(r"<([a-zA-Z][a-zA-Z0-9+.-]*:[^<>\s]*)>"));
 
 /// Upstream `ANGLE_EMAIL_RE`: `<user@host.tld>`.
-static ANGLE_EMAIL: LazyLock<Regex> =
-    LazyLock::new(|| autolink_regex(r"<([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)>"));
+static ANGLE_EMAIL: LazyLock<Pattern> =
+    LazyLock::new(|| autolink_pattern(r"<([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)>"));
 
 /// Upstream `URL_LITERAL_RE`: a bare http(s) URL up to whitespace or `<`; trailing
 /// punctuation is peeled afterwards.
-static URL_LITERAL: LazyLock<Regex> = LazyLock::new(|| autolink_regex(r"https?://[^{ws}<]+"));
+static URL_LITERAL: LazyLock<Pattern> = LazyLock::new(|| autolink_pattern(r"https?:\/\/[^\s<]+"));
 
 /// Upstream `WWW_LITERAL_RE`: a bare `www.` URL; its link gets `http://` prepended.
-static WWW_LITERAL: LazyLock<Regex> = LazyLock::new(|| autolink_regex(r"www\.[^{ws}<]+"));
+static WWW_LITERAL: LazyLock<Pattern> = LazyLock::new(|| autolink_pattern(r"www\.[^\s<]+"));
 
 /// Upstream `EMAIL_DOMAIN_RE` (sticky): a bare email's domain, with at least one dot,
-/// matched just after its `@`.
-static EMAIL_DOMAIN: LazyLock<Regex> =
-    LazyLock::new(|| autolink_regex(r"^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"));
+/// matched just after its `@`. Anchored and run on the text after the `@`, so a native
+/// search does not read on past it.
+static EMAIL_DOMAIN: LazyLock<Pattern> =
+    LazyLock::new(|| autolink_pattern(r"^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"));
 
 /// Upstream `TRAILING_PUNCT_CHARS`: trailing sentence punctuation (GFM §6.9).
 fn is_trailing_punctuation(byte: u8) -> bool {
@@ -97,8 +96,10 @@ fn preceded_by(text: &str, end: usize, prefix: &str) -> bool {
 fn scan_autolinks_in_text(text: &str) -> Vec<AutolinkMatch> {
     let bytes = text.as_bytes();
     let mut matches = Vec::new();
+    // Prepared once for the four scans (in a browser, one copy into a JavaScript string).
+    let prepared = Text::new(text);
 
-    for captures in ANGLE_URL.captures_iter(text) {
+    for captures in ANGLE_URL.captures_iter(&prepared) {
         let (whole, url) = (captures.get(0).expect("a match has group 0"), &captures[1]);
         // Unsafe schemes (javascript:, vbscript:, data:) stay text.
         if !is_safe_markdown_parser_url(url) {
@@ -112,7 +113,7 @@ fn scan_autolinks_in_text(text: &str) -> Vec<AutolinkMatch> {
         });
     }
 
-    for captures in ANGLE_EMAIL.captures_iter(text) {
+    for captures in ANGLE_EMAIL.captures_iter(&prepared) {
         let (whole, email) = (captures.get(0).expect("a match has group 0"), &captures[1]);
         matches.push(AutolinkMatch {
             start: whole.start(),
@@ -122,7 +123,7 @@ fn scan_autolinks_in_text(text: &str) -> Vec<AutolinkMatch> {
         });
     }
 
-    for found in URL_LITERAL.find_iter(text) {
+    for found in URL_LITERAL.find_iter(&prepared) {
         let start = found.start();
         if !is_url_boundary(start.checked_sub(1).map(|i| bytes[i]))
             || preceded_by(text, start, "](")
@@ -140,7 +141,7 @@ fn scan_autolinks_in_text(text: &str) -> Vec<AutolinkMatch> {
         }
     }
 
-    for found in WWW_LITERAL.find_iter(text) {
+    for found in WWW_LITERAL.find_iter(&prepared) {
         let start = found.start();
         // Not inside an `https://www…` the previous pattern took.
         if !is_url_boundary(start.checked_sub(1).map(|i| bytes[i]))

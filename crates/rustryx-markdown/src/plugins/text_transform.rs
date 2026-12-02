@@ -4,16 +4,15 @@
 //! phrasing a callback authors. Links, images, code, math, citations, breaks and extension
 //! nodes are protected contexts.
 //!
-//! Upstream takes a global JavaScript `RegExp`; the port takes a [`regex::Regex`], which
-//! always scans globally. A pattern with an `i` flag group (`(?i)`, `(?i:…)`) counts as
-//! case-insensitive, which, as upstream's `ignoreCase`, turns off the required-substring
-//! fast paths. An empty match advances by one character (upstream: one code point under
-//! `u`, one unit otherwise).
+//! Upstream takes a global JavaScript `RegExp`; the port takes a [`Pattern`], the same
+//! source and flags (the browser's own `RegExp` runs it on the web), which always scans
+//! globally. Its `i` flag (upstream's `ignoreCase`) turns off the required-substring fast
+//! paths. An empty match advances by one character (upstream: one code point under `u`,
+//! one unit otherwise).
 
 use std::rc::Rc;
-use std::sync::LazyLock;
 
-use regex::{Captures, Regex};
+use rustryx_regex::{Captures, Pattern, Text};
 
 use super::{
     HelperOwnership, PluginError, Transform, TransformContext, adopt_markdown_helper_nodes,
@@ -56,7 +55,7 @@ pub type TextEndIndex = dyn Fn(&str, &Captures<'_>) -> Option<usize>;
 #[derive(Clone)]
 pub struct TextTransformOptions {
     /// Matched against eligible prose only.
-    pub pattern: Regex,
+    pub pattern: Pattern,
     /// Literal substrings such that source holding an eligible match holds at least one:
     /// without any, Core skips the transform (and each block and text without one).
     pub required_substrings: Option<Vec<String>>,
@@ -69,7 +68,7 @@ pub struct TextTransformOptions {
 impl TextTransformOptions {
     /// A text transform: its name, the parents it applies in and its replacement.
     pub fn new(
-        pattern: Regex,
+        pattern: Pattern,
         replace: impl Fn(&Captures<'_>, &TextTransformContext) -> Vec<Phrasing> + 'static,
     ) -> Self {
         TextTransformOptions {
@@ -79,13 +78,6 @@ impl TextTransformOptions {
             replace: Rc::new(replace),
         }
     }
-}
-
-/// Whether the pattern sets the `i` flag anywhere (upstream `pattern.ignoreCase`).
-fn is_case_insensitive(pattern: &Regex) -> bool {
-    static FLAG: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"\(\?[a-zA-Z]*i[a-zA-Z]*[-:)]").expect("FLAG is valid"));
-    FLAG.is_match(pattern.as_str())
 }
 
 /// The index past the character at `index` (upstream `advanceStringIndex`).
@@ -124,8 +116,9 @@ impl Run<'_> {
         let mut cursor = 0;
         let mut changed = false;
         let mut last_index = 0;
+        let prepared = Text::new(value);
         while last_index <= value.len() {
-            let Some(captures) = self.options.pattern.captures_at(value, last_index) else {
+            let Some(captures) = self.options.pattern.captures_at(&prepared, last_index) else {
                 break;
             };
             let matched = captures.get(0).expect("a match has a group 0");
@@ -307,7 +300,7 @@ pub fn create_markdown_text_transform(
             "Markdown text transform requiredSubstrings must be non-empty strings",
         ));
     }
-    let case_insensitive = is_case_insensitive(&options.pattern);
+    let case_insensitive = options.pattern.ignore_case();
     let options = Rc::new(options);
     let run_options = options.clone();
     let transform = Transform::new(move |root: &Root, context: &TransformContext<'_>| {

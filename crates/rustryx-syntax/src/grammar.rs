@@ -9,8 +9,9 @@ use std::sync::Arc;
 pub struct GrammarDef {
     /// The type of text no rule matches, left out of the output.
     pub default_type: &'static str,
-    /// Each rule's type and its regex (the `fancy-regex` dialect).
-    pub patterns: &'static [(&'static str, &'static str)],
+    /// Each rule's type, and its regex as upstream writes it: a JavaScript source and its
+    /// flags (run by `rustryx-regex`).
+    pub patterns: &'static [(&'static str, &'static str, &'static str)],
 }
 
 /// A built-in grammar and the identifiers that select it.

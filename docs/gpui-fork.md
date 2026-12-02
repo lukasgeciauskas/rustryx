@@ -96,6 +96,7 @@ Each patch lands before the components that need it.
 | R54 | Text selection (**landed**, `96f0d80`) | The frame's text record (R41) keeps, for each text a text element paints, an id that lasts across frames, its layout, alignment and clip, and whether selections hold it: a control's text is left out (the roles of buttons, tabs, menu items, options, checkboxes, switches, sliders and text fields), and `user_select(bool)` on any element is CSS's `user-select`. `Window::text_position_at`, `closest_text_position`, `select_text`, `text_selection`, `clear_text_selection`, `text_range`, `compare_text_positions`, `painted_text` and `is_unselectable_at` are what a gesture is built from; each text element paints the selection's color behind its selected part; `Window::selected_text` is what a copy holds (a line break between texts, a tab between a row's cells, a space between two texts of one cell, all of a truncated text whose end is reached) | Selecting and copying an app's text, which a canvas does not give (`rustryx::primitives::selection_area`, `SelectableText`; M22 stage 5) |
 | R55 | Ctrl+wheel is the browser's zoom (**landed**, `d1eec04`) | `Window::ctrl_wheel_zooms()` (true on the web; `set_ctrl_wheel_zooms` for an app or a test): where it holds, the scrollers of `div` and `list` leave a wheel with Ctrl alone. gpui_web prevents a plain wheel's default as before and a Ctrl+wheel's only when the app took it (stopped it or prevented its default) | Browser zoom by Ctrl+wheel and by a trackpad's pinch over a GPUI canvas, while an element that zooms its own content (a lightbox, a pinch recognizer) still can (M22 stage 5) |
 | R56 | What a touchscreen's pinch does (**landed**, `669f60b`) | `gpui_web::set_touch_zoom(TouchZoom::Page)`, called before the window opens: the canvas gets `touch-action: pinch-zoom` and the page's viewport tag loses `user-scalable`, `maximum-scale` and `minimum-scale`, so two fingers zoom the page as on any site; the app's touches are cancelled when a pinch begins. `TouchZoom::App`, the default, is the behavior so far (`touch-action: none`) | A phone's user zooming a dense dashboard (`web_start::zoom_page_on_pinch`; the owner's choice for LAM ASM, M22 stage 5) |
+| R57 | Emoji presentation without a regex (**landed**, `7cc2305`) | `svg_renderer`'s `is_emoji_presentation` reads a range table of `\p{Emoji_Presentation}` (Unicode 16.0, regex-syntax 0.8's) instead of compiling that property as a regex; a test checks the table against the regex for every code point. That one pattern linked the regex crate and its Unicode tables into every app that draws an SVG; `regex` is a dev-dependency of gpui now | A browser build with no regex engine of its own (`rustryx-regex` on the page's `RegExp`; M23 stage 5) |
 
 ### How each patch works
 
@@ -1107,6 +1108,16 @@ Each patch lands before the components that need it.
   format and the layout object is 0.9 µs of it. It was written to justify a faster shaping
   path and ended the idea (HANDOFF, "Lessons from the live updates"). A test only
   (`b90f977`).
+- **R57 (emoji presentation without a regex), as built (M23 stage 5; `7cc2305`):**
+  - Why: `is_emoji_presentation` compiled `\p{Emoji_Presentation}` with the regex crate,
+    and that one pattern brought regex's matching engines and Unicode tables (about 230 KB
+    of brotli, with fancy-regex's share) into every build that draws an SVG, the browser's
+    included. Rustryx runs its own patterns on the page's `RegExp` there (`rustryx-regex`),
+    so GPUI's was the last one.
+  - The table is regex-syntax 0.8's own ranges for the property (80 of them, Unicode 16.0)
+    searched by bisection. `emoji_presentation_table_matches_the_unicode_property` checks
+    every code point against the regex, so a regex-syntax with a newer Unicode fails the
+    test until the table is copied again.
 - **R55 (Ctrl+wheel is the browser's zoom), as built (M22 stage 5; `d1eec04`):**
   - Why: gpui_web called `preventDefault` on every wheel, so Ctrl+wheel never zoomed the
     page, and a browser delivers a trackpad's pinch as a Ctrl+wheel too. GPUI's scrollers

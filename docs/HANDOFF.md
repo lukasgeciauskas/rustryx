@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-12-01, after the LAM ASM performance program's items 3, 4, 5 and 7 (idle and live updates, the live-data layer, what a canvas loses on the web, tapes; GPUI at R56). Left: item 6 (phones: needs devices) and item 2's remainder (the download is 3.01 MB against 2.5 MB)._
+_Last updated: 2026-12-02, after regular expressions moved to the browser's `RegExp` in the web build (`rustryx-regex`, fork patch R57; GPUI at R57), the first part of step 2 of the owner's direction for the web's first load. Left: the rest of step 2 (`Intl`, SVG, images), steps 3 and 4, and item 6 (phones: needs devices). The download is 2.75 MB (2821 KB) against React's 291 KB and the owner's "even just 1 MB"._
 
 ## State
 
@@ -26,7 +26,7 @@ _Last updated: 2026-12-01, after the LAM ASM performance program's items 3, 4, 5
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `669f60b157f97744e4a294f2e6f13a892ebb1547` (patches R1 to R3 and R5 to R56 on Zed `06e8349`,
+  `7cc230509c4657a10e3bfee40de65339edc2aa09` (patches R1 to R3 and R5 to R57 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -269,11 +269,11 @@ machine's GPU (the app picks WebGPU there).
 
 | Measure | The React PWA today | Before | Now, a browser with WebGPU | Budget |
 |---|---|---|---|---|
-| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 2.90 MB (the module 2.77 MB, 11.06 MB raw; three weights of Inter 113 KB; its JavaScript 16 KB; the page 3 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB |
+| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 2.75 MB, 2821 KB (the module 2.62 MB, 10.40 MB raw; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
 | First paint of the shell | 616 ms cold, 60 to 212 ms warm | 400 ms | 380 to 480 ms, where an empty page paints at 304 to 396 ms in the same browser | ≤ 300 ms |
 | Interactive, a 50 Mbit/s connection | | | 1.07 s | ≤ 1.5 s |
 | Interactive, no network limit | | 0.63 s | 0.54 s | |
-| Interactive, "Fast 4G" with a 4x slower CPU | | about 5.9 s | 4.35 s | ≤ 3 s |
+| Interactive, "Fast 4G" with a 4x slower CPU | | about 5.9 s | 4.18 s (the app; the sign-in shell is usable at about 0.4 s) | ≤ 3 s |
 | Interactive, repeat visit | | 0.16 s (0.54 s with the 4x slower CPU) | 0.12 s (0.39 s) | ≤ 1 s |
 
 A browser without WebGPU loads the other module, which keeps the WebGL2 fallback: 3.36 MB to
@@ -295,6 +295,8 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
 | The fonts as files the page fetches (`bundled-fonts` off; Inter and JetBrains Mono) | 2.77 MB, and 113 KB of fonts beside it | 4.35 s |
 | The live-data layer, the network, long tables and charts, kept rows, values in boxes (M20, M22 stage 4; measured 2026-12-01 at `299958e`) | 2.86 MB (2994 KB transferred in all) | |
 | Text selection, zoom and safe areas, tapes (M22 stage 5, M23 stage 7; measured at `17d1780`) | 2.88 MB (3014 KB transferred in all; 11.27 MB raw) | 4.46 s |
+| The sign-in as the page's shell (`6ca171a`; measured again 2026-12-02 beside the next row, `?signed-in`) | 2.81 MB (3016 KB transferred in all; 11.27 MB raw) | 4.42 s |
+| Regular expressions through the browser's `RegExp` (`rustryx-regex`, fork patch R57; 2026-12-02) | 2.62 MB (2821 KB transferred in all; 10.40 MB raw); the WebGL2 module 3147 KB | 4.18 s |
 
 - **Before's times are for the same moment as now's.** The page of that commit took its
   splash away when the module's `init` returned, which is 0.2 s (0.7 s on the slow CPU)
@@ -1084,12 +1086,17 @@ time:
   which the owner has widened (2026-12-02): the web's first download is to come toward
   React's, "even just 1 MB", with web-only work accepted and the desktop unchanged. PLAN
   has why it is ten times larger and the four steps. Step 1 is in: the sign-in is the
-  page's HTML shell, usable at 0.4 s while the app downloads underneath. Next is step 2:
-  the browser's own `RegExp` and `Intl` (and its SVG and image decoders) in the web
-  build in place of the regex engine, ICU4X and the time-zone database, about 0.85 MB.
-  Start with regular expressions: PLAN has the survey (who links the engines, the
-  `rustryx-regex` crate's shape, the codegen that already translates upstream's patterns,
-  the two public APIs that change, and that the web half is tested in Node).
+  page's HTML shell, usable at 0.4 s while the app downloads underneath. Step 2 is the
+  browser's own `RegExp` and `Intl` (and its SVG and image decoders) in the web build in
+  place of the regex engine, ICU4X and the time-zone database, about 0.85 MB. Its first
+  part is in (2026-12-02): regular expressions run on the page's `RegExp`
+  (`rustryx-regex`, `rustryx::regex`; fork patch R57 took GPUI's one regex out), 195 KB
+  off the download (3016 to 2821 KB) and 0.24 s off "Fast 4G" (4.42 to 4.18 s); PLAN has
+  what changed, the two public APIs included. Next is `Intl`: survey first who links
+  ICU4X (`rustryx-i18n`, `rustryx-charts`, `rustryx-lab` through `icu_experimental`,
+  `icu_list`, `icu_normalizer` for heading slugs) and jiff's bundled zones, which forms
+  upstream reads from `Intl` (so the browser's answers are upstream's), and test the web
+  half in Node as `rustryx-regex` does. Then SVG, images and step 3.
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

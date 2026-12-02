@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use fancy_regex::Regex;
+use rustryx_regex::{Pattern, Text};
 
 use crate::grammar::{CodeLanguageInput, FlatToken, GrammarDef, Painter, builtin};
 
@@ -31,7 +31,7 @@ pub const SYNC_TOKENIZE_THRESHOLD: usize = 2000;
 
 struct Compiled {
     default_type: &'static str,
-    patterns: Vec<(&'static str, Regex)>,
+    patterns: Vec<(&'static str, Pattern)>,
 }
 
 /// Each grammar compiled once.
@@ -50,12 +50,11 @@ fn compiled(grammar: &'static GrammarDef) -> Arc<Compiled> {
                 patterns: grammar
                     .patterns
                     .iter()
-                    .map(|(ty, source)| {
+                    .map(|(ty, source, flags)| {
                         (
                             *ty,
-                            Regex::new(source).unwrap_or_else(|e| {
-                                panic!("grammar rule /{source}/ does not compile: {e}")
-                            }),
+                            Pattern::with_flags(source, flags)
+                                .unwrap_or_else(|e| panic!("a grammar rule does not compile: {e}")),
                         )
                     })
                     .collect(),
@@ -89,18 +88,20 @@ fn resolve(language: &CodeLanguageInput) -> Resolved {
 struct NextMatches(Vec<Option<Option<(usize, usize)>>>);
 
 impl NextMatches {
-    fn at(&mut self, rule: usize, regex: &Regex, code: &str, pos: usize) -> Option<(usize, usize)> {
+    fn at(
+        &mut self,
+        rule: usize,
+        pattern: &Pattern,
+        code: &Text<'_>,
+        pos: usize,
+    ) -> Option<(usize, usize)> {
         let stale = match self.0[rule] {
             None => true,
             Some(Some((start, _))) => start < pos,
             Some(None) => false,
         };
         if stale {
-            let found = regex
-                .find_from_pos(code, pos)
-                .ok()
-                .flatten()
-                .map(|m| (m.start(), m.end()));
+            let found = pattern.find_at(code, pos).map(|m| (m.start(), m.end()));
             self.0[rule] = Some(found);
         }
         self.0[rule].flatten()
@@ -108,7 +109,7 @@ impl NextMatches {
 }
 
 fn tokenize_line(
-    code: &str,
+    code: &Text<'_>,
     grammar: &Compiled,
     next: &mut NextMatches,
     line_start: usize,
@@ -116,11 +117,12 @@ fn tokenize_line(
 ) -> TokenLine {
     let mut tokens = Vec::new();
     let mut pos = line_start;
-    let limit = line_end.min(code.len());
+    let text = code.as_str();
+    let limit = line_end.min(text.len());
     while pos < limit {
         let mut matched = false;
-        for (rule, (ty, regex)) in grammar.patterns.iter().enumerate() {
-            if let Some((start, end)) = next.at(rule, regex, code, pos)
+        for (rule, (ty, pattern)) in grammar.patterns.iter().enumerate() {
+            if let Some((start, end)) = next.at(rule, pattern, code, pos)
                 && start == pos
                 && end > start
             {
@@ -137,7 +139,7 @@ fn tokenize_line(
             }
         }
         if !matched {
-            pos += code[pos..].chars().next().map_or(1, char::len_utf8);
+            pos += text[pos..].chars().next().map_or(1, char::len_utf8);
         }
     }
     tokens
@@ -151,6 +153,9 @@ pub fn tokenize(code: &str, language: &CodeLanguageInput) -> Vec<TokenLine> {
         Resolved::Custom(f, name) => flat_tokens_to_lines(&f(code, &name), code),
         Resolved::Grammar(grammar) => {
             let mut next = NextMatches(vec![None; grammar.patterns.len()]);
+            // Prepared once: in a browser, one copy into a JavaScript string for every
+            // rule's searches.
+            let text = Text::new(code);
             let mut lines = Vec::new();
             let mut line_start = 0;
             for (i, b) in code
@@ -159,7 +164,7 @@ pub fn tokenize(code: &str, language: &CodeLanguageInput) -> Vec<TokenLine> {
                 .chain(std::iter::once((code.len(), b'\n')))
             {
                 if i == code.len() || b == b'\n' {
-                    lines.push(tokenize_line(code, &grammar, &mut next, line_start, i));
+                    lines.push(tokenize_line(&text, &grammar, &mut next, line_start, i));
                     line_start = i + 1;
                 }
             }
@@ -276,6 +281,10 @@ pub fn split_diff_lines(lines: &[&str]) -> (Vec<DiffLineKind>, Vec<String>, Vec<
 
 #[cfg(test)]
 mod tests {
+    // In Node too: upstream's patterns as written, in the JavaScript engine's RegExp.
+    #[cfg(target_family = "wasm")]
+    use wasm_bindgen_test::wasm_bindgen_test as test;
+
     use super::*;
     use crate::generated::languages::{BUILTINS, MODULES};
 
