@@ -3773,7 +3773,6 @@ dependencies = [
  "jiff-core",
  "jiff-static",
  "jiff-tzdb",
- "jiff-tzdb-platform",
  "log",
  "portable-atomic",
  "portable-atomic-util",
@@ -3807,15 +3806,6 @@ name = "jiff-tzdb"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "12e71a1b68a875a44a33bb7a1dd84392cb77145a3367a552a3cfe6a4f5cf3afc"
-
-[[package]]
-name = "jiff-tzdb-platform"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc65b284afcfa8f6cf189c7274c805505314a7ab975c60e1f548bff56525420e"
-dependencies = [
- "jiff-tzdb",
-]
 
 [[package]]
 name = "jni"
@@ -5962,8 +5952,6 @@ name = "rustryx-charts"
 version = "0.1.0"
 dependencies = [
  "gpui",
- "icu_calendar",
- "icu_datetime",
  "icu_decimal",
  "icu_experimental",
  "icu_list",
@@ -5973,6 +5961,7 @@ dependencies = [
  "rustryx-effects",
  "rustryx-i18n",
  "rustryx-icons",
+ "rustryx-intl",
  "rustryx-primitives",
  "rustryx-theme",
  "rustryx-themes",
@@ -6084,6 +6073,7 @@ dependencies = [
  "icu_properties",
  "icu_time",
  "jiff",
+ "rustryx-intl",
  "rustryx-primitives",
  "unicode-segmentation",
  "web-time",
@@ -6097,6 +6087,16 @@ dependencies = [
  "anyhow",
  "gpui",
  "resvg",
+]
+
+[[package]]
+name = "rustryx-intl"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "js-sys",
+ "wasm-bindgen",
+ "wasm-bindgen-test",
 ]
 
 [[package]]
@@ -6114,6 +6114,7 @@ dependencies = [
  "rustryx-charts",
  "rustryx-components",
  "rustryx-i18n",
+ "rustryx-intl",
  "rustryx-markdown",
  "rustryx-primitives",
  "rustryx-regex",

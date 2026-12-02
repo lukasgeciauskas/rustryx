@@ -854,7 +854,7 @@ DEALINGS IN THE SOFTWARE.
 
 ### Unlicense OR MIT; Unlicense/MIT
 
-Used by: aho-corasick 1.1.5, byteorder 1.5.0, byteorder-lite 0.1.0, jiff 1.0.3, jiff-core 1.0.2, jiff-static 1.0.3, jiff-tzdb 1.0.0, jiff-tzdb-platform 1.0.0, memchr 2.8.3, termcolor 1.4.1, walkdir 2.5.1.
+Used by: aho-corasick 1.1.5, byteorder 1.5.0, byteorder-lite 0.1.0, jiff 1.0.3, jiff-core 1.0.2, jiff-static 1.0.3, jiff-tzdb 1.0.0, memchr 2.8.3, termcolor 1.4.1, walkdir 2.5.1.
 
 ```text
 The MIT License (MIT)
@@ -882,7 +882,7 @@ THE SOFTWARE.
 
 ### Unlicense OR MIT; Unlicense/MIT
 
-Used by: aho-corasick 1.1.5, byteorder 1.5.0, byteorder-lite 0.1.0, jiff 1.0.3, jiff-core 1.0.2, jiff-static 1.0.3, jiff-tzdb 1.0.0, jiff-tzdb-platform 1.0.0, memchr 2.8.3, same-file 1.0.6, termcolor 1.4.1, walkdir 2.5.1, winapi-util 0.1.11.
+Used by: aho-corasick 1.1.5, byteorder 1.5.0, byteorder-lite 0.1.0, jiff 1.0.3, jiff-core 1.0.2, jiff-static 1.0.3, jiff-tzdb 1.0.0, memchr 2.8.3, same-file 1.0.6, termcolor 1.4.1, walkdir 2.5.1, winapi-util 0.1.11.
 
 ```text
 This is free and unencumbered software released into the public domain.
@@ -913,7 +913,7 @@ For more information, please refer to <http://unlicense.org/>
 
 ### Unlicense OR MIT; Unlicense/MIT
 
-Used by: aho-corasick 1.1.5, byteorder 1.5.0, jiff 1.0.3, jiff-core 1.0.2, jiff-static 1.0.3, jiff-tzdb 1.0.0, jiff-tzdb-platform 1.0.0, memchr 2.8.3, same-file 1.0.6, termcolor 1.4.1, walkdir 2.5.1, winapi-util 0.1.11.
+Used by: aho-corasick 1.1.5, byteorder 1.5.0, jiff 1.0.3, jiff-core 1.0.2, jiff-static 1.0.3, jiff-tzdb 1.0.0, memchr 2.8.3, same-file 1.0.6, termcolor 1.4.1, walkdir 2.5.1, winapi-util 0.1.11.
 
 ```text
 This project is dual-licensed under the Unlicense and MIT licenses.

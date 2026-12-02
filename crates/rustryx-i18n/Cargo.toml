@@ -32,6 +32,8 @@ icu_properties.workspace = true
 icu_plurals.workspace = true
 icu_time.workspace = true
 jiff.workspace = true
+# Time zones: jiff's natively, the browser's Intl on the web.
+rustryx-intl.workspace = true
 unicode-segmentation.workspace = true
 web-time.workspace = true
 writeable.workspace = true

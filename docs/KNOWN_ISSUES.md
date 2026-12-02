@@ -844,14 +844,14 @@ measurements are in HANDOFF's "Performance" section.
   against 3 %: within budget on a desktop, 10 % with a 4x slower CPU.
 - **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
   stage 4). Measured with the window off-screen and without the tray icon.
-- **Web, the first download: 2.75 MB with brotli (2821 KB), against 2.5 MB** (3.96 MB at
+- **Web, the first download: 2.69 MB with brotli (2758 KB), against 2.5 MB** (3.96 MB at
   the start; the owner's direction since 2026-12-02 is toward React's 291 KB, "even just
   1 MB"). Measured on the LAM ASM example in a browser with WebGPU (`tools/wasm-size.mjs`,
-  `tools/web-load.mjs`; the tables are in HANDOFF); a browser without it downloads 3.15 MB.
-  The owner's four choices are in, and regular expressions run on the browser's `RegExp`.
-  What is left is the components (686 KB compressed alone), GPUI (503 KB), text shaping
-  (458 KB), ICU4X (262 KB) and the time zones (76 KB), the SVG renderer (252 KB), and
-  113 KB of fonts. PLAN (M23 stage 5, "The web's first load") has the steps.
+  `tools/web-load.mjs`; the tables are in HANDOFF); a browser without it downloads 3.08 MB.
+  The owner's four choices are in, regular expressions run on the browser's `RegExp` and
+  time zones come from its `Intl`. What is left is the components (686 KB compressed
+  alone), GPUI (503 KB), text shaping (458 KB), ICU4X (262 KB), the SVG renderer (252 KB),
+  and 113 KB of fonts. PLAN (M23 stage 5, "The web's first load") has the steps.
 - **Web, interactive on "Fast 4G" with a 4x slower CPU: 4.18 s, against 3 s** (5.9 s at the
   start). The download is 3.5 s of it: that link carries about 1 MB a second. The budget
   needs a module near 2 MB; the page's own part (preloads, streaming compile, the worker

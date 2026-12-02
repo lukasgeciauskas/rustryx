@@ -1,0 +1,26 @@
+[package]
+name = "rustryx-intl"
+description = "What upstream reads from the browser's Intl: ICU4X and jiff natively, the browser's own Intl on the web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Civil dates and instants on both targets; the zone database only natively (below).
+jiff.workspace = true
+
+# Natively, zones are jiff's: the system's zone and the IANA database, bundled so Windows has
+# one. These are jiff's default features, with the bundle on every platform. A browser build
+# asks the page's Intl and links no zone database (M23 stage 5).
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+jiff = { workspace = true, features = ["tz-system", "tz-fat", "tzdb-bundle-always", "tzdb-zoneinfo", "tzdb-concatenated", "perf-inline"] }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+wasm-bindgen.workspace = true
+js-sys = "0.3"
+
+# The web half's tests run in Node: the runner must match Cargo.lock's wasm-bindgen.
+[target.'cfg(target_family = "wasm")'.dev-dependencies]
+wasm-bindgen-test = "=0.3.80"

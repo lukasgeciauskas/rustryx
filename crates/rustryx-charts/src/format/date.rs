@@ -9,8 +9,8 @@
 //! (`Fri, 05 Jan 2024 10:00:00 GMT`) among them, along with `Jan 5 2024`,
 //! `1/5/2024 10:00 PM` and `2024-01-05 10:00`.
 
-use jiff::tz::TimeZone;
 use rustryx_i18n::date::PlainDate;
+use rustryx_intl::Zone;
 use rustryx_theme::authoring::js::js_trim;
 
 use crate::ChartValue;
@@ -165,22 +165,22 @@ const JIFF_MIN_MS: f64 = -377_705_116_800_000.;
 const JIFF_MAX_MS: f64 = 253_402_207_200_000.;
 
 /// The system zone's UTC offset at an instant, in milliseconds.
-fn offset_at(utc: f64, tz: &TimeZone) -> f64 {
+fn offset_at(utc: f64, tz: &Zone) -> f64 {
     let clamped = utc.clamp(JIFF_MIN_MS, JIFF_MAX_MS) as i64;
     let at = jiff::Timestamp::from_millisecond(clamped).unwrap_or(jiff::Timestamp::UNIX_EPOCH);
-    f64::from(tz.to_offset(at).seconds()) * 1000.
+    f64::from(tz.offset_seconds(at)) * 1000.
 }
 
 /// `LocalTime(t)`: the wall-clock milliseconds of an instant in the system zone.
 fn local_time(utc: f64) -> f64 {
-    utc + offset_at(utc, &TimeZone::system())
+    utc + offset_at(utc, &Zone::system())
 }
 
 /// `UTC(t)`: the instant a local wall-clock time names in the system zone. A
 /// time a transition repeats is its earlier occurrence; one a transition skips
 /// reads in the offset before it, which moves it forward by the gap.
 fn utc_of_local(local: f64) -> f64 {
-    let tz = TimeZone::system();
+    let tz = Zone::system();
     let days = (local / MS_PER_DAY).floor();
     let in_day = (local - days * MS_PER_DAY) as i64;
     let (year, month, day) = civil_from_days(days as i64);
@@ -196,7 +196,7 @@ fn utc_of_local(local: f64) -> f64 {
         )
         .ok()
     });
-    match civil.and_then(|dt| tz.to_ambiguous_timestamp(dt).compatible().ok()) {
+    match civil.and_then(|dt| tz.to_timestamp(dt)) {
         Some(at) => at.as_millisecond() as f64,
         None => local - offset_at(local, &tz),
     }

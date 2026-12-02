@@ -326,9 +326,9 @@ fn zone_short_name(instant: Instant, timezone_id: &str, locale: &str) -> Option<
     } else {
         0
     };
-    let tz = jiff::tz::TimeZone::get(timezone_id).ok()?;
+    let tz = rustryx_intl::Zone::get(timezone_id)?;
     let timestamp = jiff::Timestamp::from_second(seconds).ok()?;
-    let offset = tz.to_offset(timestamp).seconds();
+    let offset = tz.offset_seconds(timestamp);
     let zone = TimeZone::from_iana_id(tz.iana_name().unwrap_or(timezone_id))
         .with_offset(UtcOffset::try_from_seconds(offset).ok())
         .with_zone_name_timestamp(ZoneNameTimestamp::from_epoch_seconds(seconds));

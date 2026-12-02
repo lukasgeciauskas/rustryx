@@ -121,9 +121,7 @@ impl PlainTime {
             .unwrap_or_default();
         let timestamp =
             jiff::Timestamp::from_second(seconds).unwrap_or(jiff::Timestamp::UNIX_EPOCH);
-        let time = timestamp
-            .to_zoned_datetime(jiff::tz::TimeZone::system())
-            .time();
+        let time = rustryx_intl::Zone::system().to_datetime(timestamp).time();
         Self {
             hour: time.hour() as u8,
             minute: time.minute() as u8,

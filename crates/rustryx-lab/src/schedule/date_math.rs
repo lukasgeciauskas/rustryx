@@ -26,7 +26,7 @@ fn seconds(instant: Instant) -> i64 {
 
 /// The system's IANA zone, or `UTC` (upstream `getBrowserTimezoneID`).
 pub fn get_browser_timezone_id() -> String {
-    jiff::tz::TimeZone::system()
+    rustryx_intl::Zone::system()
         .iana_name()
         .unwrap_or("UTC")
         .to_string()

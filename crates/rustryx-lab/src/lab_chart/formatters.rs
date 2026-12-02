@@ -74,7 +74,7 @@ fn local_day(value: &ChartValue) -> Option<PlainDate> {
         return None;
     }
     let ts = jiff::Timestamp::from_millisecond(ms.trunc() as i64).ok()?;
-    let dt = jiff::tz::TimeZone::system().to_datetime(ts);
+    let dt = rustryx_intl::Zone::system().to_datetime(ts);
     Some(PlainDate {
         year: i32::from(dt.year()),
         month: dt.month() as u8,

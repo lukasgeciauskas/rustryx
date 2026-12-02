@@ -69,9 +69,7 @@ impl PlainDate {
             .map(|d| d.as_secs() as i64)
             .unwrap_or_default();
         let timestamp = jiff::Timestamp::from_second(now).unwrap_or(jiff::Timestamp::UNIX_EPOCH);
-        let date = timestamp
-            .to_zoned_datetime(jiff::tz::TimeZone::system())
-            .date();
+        let date = rustryx_intl::Zone::system().to_datetime(timestamp).date();
         Self {
             year: date.year() as i32,
             month: date.month() as u8,

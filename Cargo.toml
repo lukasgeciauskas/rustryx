@@ -15,6 +15,7 @@ members = [
     "crates/rustryx-lab",
     "crates/rustryx-richtext",
     "crates/rustryx-regex",
+    "crates/rustryx-intl",
     "crates/rustryx-headless",
     "apps/gallery",
     "apps/cli",
@@ -72,6 +73,7 @@ rustryx-charts = { path = "crates/rustryx-charts" }
 rustryx-lab = { path = "crates/rustryx-lab" }
 rustryx-richtext = { path = "crates/rustryx-richtext" }
 rustryx-regex = { path = "crates/rustryx-regex" }
+rustryx-intl = { path = "crates/rustryx-intl" }
 rustryx-headless = { path = "crates/rustryx-headless" }
 
 # The accessibility tree types GPUI uses; keep it at GPUI's version.
@@ -84,8 +86,9 @@ icu_experimental = "0.7"
 icu_datetime = "2.4"
 icu_time = "2.4"
 icu_calendar = "2.4"
-# Time zones: IANA rules and the system zone, bundled on Windows and wasm.
-jiff = { version = "1", features = ["tzdb-bundle-always"] }
+# Civil dates and instants. Zones go through rustryx-intl, which turns on jiff's system zone
+# and bundled IANA database natively; a browser build asks Intl and links neither.
+jiff = { version = "1", default-features = false, features = ["std"] }
 writeable = "0.6"
 icu_list = "2.4"
 icu_locale = "2.4"

@@ -59,26 +59,33 @@ pub enum TimeZoneChoice {
 
 /// An instant's wall clock in a zone.
 struct WallClock {
-    zoned: jiff::ZonedDateTime,
+    datetime: jiff::civil::DateTime,
+    offset_seconds: i32,
     iana: Option<String>,
 }
 
+/// The zone a choice names: the system's (the browser's, on the web), or an IANA zone, UTC
+/// when there is none by that name.
+fn zone_of(zone: &TimeZoneChoice) -> rustryx_intl::Zone {
+    match zone {
+        TimeZoneChoice::Local => rustryx_intl::Zone::system(),
+        TimeZoneChoice::Iana(id) => rustryx_intl::Zone::get(id).unwrap_or_default(),
+    }
+}
+
 fn wall_clock(unix_seconds: i64, zone: &TimeZoneChoice) -> WallClock {
-    let tz = match zone {
-        TimeZoneChoice::Local => jiff::tz::TimeZone::system(),
-        TimeZoneChoice::Iana(id) => jiff::tz::TimeZone::get(id).unwrap_or(jiff::tz::TimeZone::UTC),
-    };
+    let tz = zone_of(zone);
     let timestamp =
         jiff::Timestamp::from_second(unix_seconds).unwrap_or(jiff::Timestamp::UNIX_EPOCH);
-    let iana = tz.iana_name().map(str::to_string);
     WallClock {
-        zoned: timestamp.to_zoned_datetime(tz),
-        iana,
+        datetime: tz.to_datetime(timestamp),
+        offset_seconds: tz.offset_seconds(timestamp),
+        iana: tz.iana_name().map(str::to_string),
     }
 }
 
 fn icu_datetime_of(clock: &WallClock) -> Option<DateTime<icu_calendar::Iso>> {
-    let dt = clock.zoned.datetime();
+    let dt = clock.datetime;
     Some(DateTime {
         date: Date::try_new_iso(dt.year() as i32, dt.month() as u8, dt.day() as u8).ok()?,
         time: Time::try_new(dt.hour() as u8, dt.minute() as u8, dt.second() as u8, 0).ok()?,
@@ -94,7 +101,7 @@ fn icu_zone_of(
         .as_deref()
         .map(TimeZone::from_iana_id)
         .unwrap_or(TimeZone::UNKNOWN);
-    zone.with_offset(UtcOffset::try_from_seconds(clock.zoned.offset().seconds()).ok())
+    zone.with_offset(UtcOffset::try_from_seconds(clock.offset_seconds).ok())
         .with_zone_name_timestamp(ZoneNameTimestamp::from_epoch_seconds(unix_seconds))
 }
 
@@ -117,17 +124,10 @@ fn with_calendar(locale: &Locale, calendar: CalendarSystem) -> Locale {
     locale
 }
 
-fn tz_of(zone: &TimeZoneChoice) -> jiff::tz::TimeZone {
-    match zone {
-        TimeZoneChoice::Local => jiff::tz::TimeZone::system(),
-        TimeZoneChoice::Iana(id) => jiff::tz::TimeZone::get(id).unwrap_or(jiff::tz::TimeZone::UTC),
-    }
-}
-
 /// The calendar day an instant falls on in `zone` (upstream
 /// `unixSecondsToISODate`).
 pub fn day_of_instant(unix_seconds: i64, zone: &TimeZoneChoice) -> crate::date::PlainDate {
-    let dt = wall_clock(unix_seconds, zone).zoned.datetime();
+    let dt = wall_clock(unix_seconds, zone).datetime;
     crate::date::PlainDate {
         year: dt.year() as i32,
         month: dt.month() as u8,
@@ -154,7 +154,7 @@ pub fn midnight_in_zone(date: crate::date::PlainDate, zone: &TimeZoneChoice) -> 
 /// An instant's wall-clock date and time in `zone`, to the minute
 /// (upstream `unixSecondsToISODateTime`).
 pub fn wall_clock_in_zone(unix_seconds: i64, zone: &TimeZoneChoice) -> crate::date::PlainDateTime {
-    let dt = wall_clock(unix_seconds, zone).zoned.datetime();
+    let dt = wall_clock(unix_seconds, zone).datetime;
     crate::date::PlainDateTime::new(
         crate::date::PlainDate {
             year: dt.year() as i32,
@@ -184,10 +184,9 @@ pub fn instant_in_zone(at: crate::date::PlainDateTime, zone: &TimeZoneChoice) ->
         at.time.second as i8,
         0,
     );
-    civil
-        .to_zoned_datetime(tz_of(zone))
-        .map(|zoned| zoned.timestamp().as_second())
-        .unwrap_or(0)
+    zone_of(zone)
+        .to_timestamp(civil)
+        .map_or(0, |instant| instant.as_second())
 }
 
 /// Formats an instant, upstream `formatInstant`.
@@ -200,7 +199,7 @@ pub fn format_instant(
     calendar: CalendarSystem,
 ) -> String {
     let clock = wall_clock(unix_seconds, zone);
-    let dt = clock.zoned.datetime();
+    let dt = clock.datetime;
     let pad = |n: i8| format!("{n:02}");
     match format {
         InstantFormat::SystemDate => {

@@ -205,9 +205,9 @@ pub(crate) fn date_parse(text: &str) -> Instant {
         return timestamp.as_millisecond() as f64;
     }
     if let Ok(civil) = text.parse::<jiff::civil::DateTime>()
-        && let Ok(zoned) = civil.to_zoned_datetime(jiff::tz::TimeZone::system())
+        && let Some(instant) = rustryx_intl::Zone::system().to_timestamp(civil)
     {
-        return zoned.timestamp().as_millisecond() as f64;
+        return instant.as_millisecond() as f64;
     }
     f64::NAN
 }

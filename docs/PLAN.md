@@ -2078,6 +2078,41 @@ The remaining primitives:
       - `rustryx-richtext` still uses fancy-regex and regex directly (32 patterns through
         its own JavaScript translation); it is not in LAM ASM's build, and moving it to
         `rustryx-regex` is left for when it is.
+    - Step 2, `Intl`, surveyed (2026-12-02): who links ICU4X and jiff into the web build is
+      `rustryx-i18n` (everything: numbers, plurals, lists, units, dates in 16 calendars,
+      ranges, times, instants, relative time, display names, zones), `rustryx-charts` and
+      `rustryx-lab` directly; `icu_normalizer` and `icu_properties` stay (URL parsing,
+      typeahead and heading slugs need them, and `Intl` has no NFKC or Unicode
+      properties), as do `icu_calendar` (calendar arithmetic: upstream needs `Temporal`
+      for it, which Safari lacks) and `icu_segmenter` (GPUI's). Of `rustryx-i18n`'s
+      generated CLDR tables, 99.7 % (`DATE_FORMS`, `DATE_RANGE_MEDIUM`, `CALENDAR_NAMES`,
+      `WEEK_OF_YEAR`: Node's `Intl` output, exported) are what `formatToParts`,
+      `formatRange` and `DisplayNames` answer in a browser. The design: a crate
+      `rustryx-intl` (no GPUI, so it tests in Node as cheaply as `rustryx-regex`) with one
+      API and two halves, ICU4X and jiff natively and `Intl` on the web, under
+      `rustryx-i18n`, charts and lab, whose public APIs stay. Stages, largest first: zones
+      (jiff's database), then dates, times, ranges, relative time and display names
+      (`icu_datetime`'s data and the four tables, about 225 KB, all or nothing since
+      `icu_datetime` leaves only with its last caller), then numbers, plurals, lists and
+      units (about 25 KB), then `Intl.Locale`; `Intl.Collator` for apps that keep
+      `collation`. About 300 to 350 KB in all.
+    - Step 2, time zones: **done** (2026-12-02). `rustryx_intl::Zone` (the system's zone,
+      a zone by IANA name, the offset at an instant, a wall clock read back as `Date`'s
+      "compatible" reads it): jiff and its bundled database natively, exactly as before;
+      on the web one cached `Intl.DateTimeFormat` per zone (en-US, `h23`, the era) and
+      the reading back by offsets a day either side, upstream's `getTimeZoneParts`
+      algorithm. Every zone lookup in `rustryx-i18n`, charts and lab goes through it; the
+      workspace's jiff has no zone features, which `rustryx-intl` turns on natively only.
+      Charts' unused `icu_calendar` and `icu_datetime` went. Measured (the build before and
+      after in one session): the WebGPU module 2681 to 2617 KB with brotli (10.40 to
+      10.14 MB raw), 2821 to 2758 KB transferred; interactive on "Fast 4G" 4.41 to 4.33 s
+      (the machine was busier than for the regex measurement, whose "after" read 4.18 s).
+      - Found on the way: **the browser build read every "local" time as UTC.** jiff was
+        built without its `js` feature, so `TimeZone::system()` found no zone in a
+        browser and fell back to UTC: today's date, the clock, `TimeZoneChoice::Local`,
+        charts' `Date` and the schedule's browser zone. The zone is the browser's now; a
+        test in Node with `TZ=America/Sao_Paulo` (CI's web job runs it so) checks the
+        system zone is the process's and agrees with `Date.getTimezoneOffset`.
     - Step 3, pages as lazy chunks: wasm code splitting (the split points and build step
       Leptos 0.8.5 and Dioxus 0.7 ship; `wasm_split_cli_support` is the standalone tool).
       Only the UI third can be split; perhaps 0.5 MB leaves the first download.
