@@ -1087,6 +1087,9 @@ time:
   page's HTML shell, usable at 0.4 s while the app downloads underneath. Next is step 2:
   the browser's own `RegExp` and `Intl` (and its SVG and image decoders) in the web
   build in place of the regex engine, ICU4X and the time-zone database, about 0.85 MB.
+  Start with regular expressions: PLAN has the survey (who links the engines, the
+  `rustryx-regex` crate's shape, the codegen that already translates upstream's patterns,
+  the two public APIs that change, and that the web half is tested in Node).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

@@ -2038,6 +2038,32 @@ The remaining primitives:
       segmentation and time zones through `Intl` (about 330 KB); SVG rasterized by the
       browser (about 250 KB); images through `createImageBitmap` (about 45 KB). Together
       near 0.85 MB, for a first download around 2.1 MB.
+      What the regex part needs, as surveyed (2026-12-02; nothing built yet):
+      - Who links the engines into LAM ASM's web build: GPUI itself for one pattern
+        (`svg_renderer.rs`, `\p{Emoji_Presentation}`, which alone turns the Unicode tables
+        on for everyone: a small range table in the fork replaces it), `rustryx-markdown`
+        (9 patterns, `regex`), `rustryx-components` (3) and `rustryx-lab` (4) with
+        `fancy-regex`, `rustryx-syntax` (its grammars), and `icu_list` (regex-automata,
+        which goes with the `Intl` part). `rustryx-richtext` has 32 more and is not in
+        LAM ASM's build.
+      - A crate `rustryx-regex`: `Pattern` (`is_match`, `find`, `find_at`, `find_iter`,
+        `captures`, `captures_at`, `captures_iter`, `replace_all`), `Match`, `Captures`
+        and a prepared `Text` for the tokenizer's many searches of one string. Natively it
+        is fancy-regex; on the web a `RegExp` kept in a thread-local table (so a `Pattern`
+        stays `Send + Sync` for the statics that hold them), with the `d` flag for group
+        positions and a UTF-16 to UTF-8 index map (identity for ASCII text).
+      - The grammars are generated: `xtask/src/codegen/code.rs` translates upstream's
+        JavaScript patterns into fancy-regex's dialect (ASCII `\w` and `\b`, flags as
+        inline groups). It can emit the JavaScript source and flags beside the
+        translation, so the web runs upstream's patterns as written.
+      - The hand-written patterns use leading `(?s)`, `(?i)`, `(?m)`, `\x{HHHH}` and
+        `\p{…}`: flags move to `RegExp`'s, `\x{…}` becomes `\u…`, and `\p{…}` wants the
+        `u` flag.
+      - Two public APIs carry the engines' types and change with it: Markdown's text
+        transforms (`regex::Regex`, `Captures`) and the components' Markdown plugins
+        (`fancy_regex::Regex`).
+      - Tests of the web half run in Node: `wasm-bindgen-test-runner` 0.2.130 is installed
+        beside `wasm-bindgen`, and Node has `RegExp` and `Intl`.
     - Step 3, pages as lazy chunks: wasm code splitting (the split points and build step
       Leptos 0.8.5 and Dioxus 0.7 ship; `wasm_split_cli_support` is the standalone tool).
       Only the UI third can be split; perhaps 0.5 MB leaves the first download.
