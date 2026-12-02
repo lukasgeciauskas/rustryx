@@ -36,6 +36,9 @@
 //   --pinch page|app     as a phone (390x844, touch): pinch the page's middle with two fingers
 //                        and fail unless the page zoomed (page) or did not (app); what an
 //                        app chose with web_start::zoom_page_on_pinch (fork patch R56)
+//   --eval JS            run an expression in the page after the wait and print its value (a
+//                        promise is awaited): fill and send a form, then say what the page
+//                        shows
 //   --quiet              print only the summary lines
 
 import { spawn } from 'node:child_process';
@@ -73,6 +76,7 @@ for (let i = 0; i < argv.length; i++) {
     case '--max-p95': opts.maxP95 = Number(next()); break;
     case '--expect': (opts.expect ??= []).push(next()); break;
     case '--wheel': opts.wheel = true; break;
+    case '--eval': opts.eval = next(); break;
     case '--pinch': opts.pinch = next(); if (!['page', 'app'].includes(opts.pinch)) fail('--pinch takes page or app'); break;
     case '--quiet': opts.quiet = true; break;
     case '-h': case '--help':
@@ -261,6 +265,10 @@ async function checkPage(port, url, shot) {
     }).catch(() => null);
     report.expected.push({ selector, count: found?.result?.value ?? 0 });
   }
+  if (opts.eval) {
+    const answer = await cdp.send('Runtime.evaluate', { expression: opts.eval, awaitPromise: true, returnByValue: true }).catch((e) => ({ error: e.message }));
+    report.evaluated = answer.error ?? answer.exceptionDetails?.exception?.description ?? answer.result?.value ?? null;
+  }
   if (opts.wheel) {
     // A listener on the window hears each wheel after the canvas's own, and so knows
     // whether the app prevented the browser's default for it.
@@ -362,6 +370,7 @@ try {
     for (const e of report.exceptions.slice(0, 5)) log('  exception: ' + e.split('\n')[0]);
     for (const c of report.console.filter((c) => c.type === 'error' || c.type === 'log-error').slice(0, 5)) log('  ' + c.type + ': ' + c.text.split('\n')[0]);
     if (report.pinch) log('  ' + (pinchWrong ? 'WRONG ' : '') + 'pinch: the page is at ' + report.pinch.scale + 'x after a two-finger pinch (viewport: ' + report.pinch.viewport + '; under the fingers: ' + report.pinch.under + ')' + (report.pinchError ? ' [' + report.pinchError + ']' : ''));
+    if (report.evaluated !== undefined) log('  evaluated: ' + (typeof report.evaluated === 'string' ? report.evaluated : JSON.stringify(report.evaluated)));
     if (report.renderer) log('  renderer: ' + report.renderer + (report.webgpu ? ' (WebGPU available)' : ''));
   }
 } finally {

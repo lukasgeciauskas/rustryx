@@ -185,6 +185,14 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   plot can show (`rustryx docs live`, "Charts that grow, and long ones"). LAM ASM's
   `equity(account, from, to, points)` endpoint already thins on the server; the chart's
   own thinning is for what arrives whole or grows in place.
+- **The first visit on the web:** make the sign-in the page's own HTML
+  (`web/shell.html`): it paints and takes typing at about 0.4 s, a few kilobytes in, while
+  the module downloads and the app starts underneath. Its script calls
+  `rustryxShell.hold()`, asks the server on submit, and hands the session on with
+  `rustryxShell.done({…})`; the app starts signed out (`web_start::shell_holds()`), reads
+  the values (`shell_value`) and goes on when told (`when_shell_done`). A returning
+  visitor's shell is the app's frame instead. The example's `web/shell.html` and
+  `main.rs` are the pattern; Turnstile, being DOM, goes straight into that form.
 - **Testing a screen with no backend:** record the real backend once
   (`rustryx::primitives::net::tape::record`, behind a switch such as the example's
   `LAM_ASM_NET_RECORD=tape.json`), commit the tape, and replay it in a headless script

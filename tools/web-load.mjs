@@ -359,6 +359,9 @@ async function measure(cdp, navigate, shot = null, paintOnly = false) {
     moduleResponse: state?.marks?.['rustryx:module'] ?? null,
     moduleEnd: round(state?.wasmEnd),
     started: state?.marks?.['rustryx:started'] ?? null,
+    // A shell that is a form (a sign-in the visitor uses while the module downloads) says
+    // when it can be used.
+    shellReady: state?.marks?.['rustryx:shell-ready'] ?? null,
     transferred,
     wasm,
     detail: opts.verbose ? { marks: state?.marks, nav: state?.nav, resources: state?.resources, longTasks: state?.longTasks } : undefined,
@@ -505,7 +508,7 @@ try {
     const result = await run(i === 0 ? opts.shotShell ?? null : null);
     runs.push(result);
     const c = result.cold;
-    console.log('run ' + (i + 1) + ': first paint ' + ms(c.firstPaint) + (c.started != null ? ', module in ' + ms(c.moduleEnd) + ', app started ' + ms(c.started) : '') + ', interactive ' + ms(c.interactive) + ', ' + kb(c.transferred) + ' transferred' +
+    console.log('run ' + (i + 1) + ': first paint ' + ms(c.firstPaint) + (c.shellReady != null ? ", the shell's form usable at " + ms(c.shellReady) : '') + (c.started != null ? ', module in ' + ms(c.moduleEnd) + ', app started ' + ms(c.started) : '') + ', interactive ' + ms(c.interactive) + ', ' + kb(c.transferred) + ' transferred' +
       (result.repeats ? '; repeat visits: ' + result.repeats.map((r) => 'first paint ' + ms(r.firstPaint) + (r.started != null ? ', app started ' + ms(r.started) : '') + ', interactive ' + ms(r.interactive)).join(' | ') : '') +
       (result.repeatSkipped ? '; no repeat visit: ' + result.repeatSkipped : '') + (c.failed ? '  FAILED: ' + c.failed : ''));
     if (opts.verbose) {

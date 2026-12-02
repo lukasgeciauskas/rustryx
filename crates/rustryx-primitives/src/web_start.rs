@@ -10,12 +10,17 @@
 //! An app also says here what the page should do with a phone's pinch
 //! ([`zoom_page_on_pinch`]).
 //!
+//! A shell can be more than a picture: an app's `web/shell.html` that is its sign-in form
+//! is usable at the first paint, a few kilobytes in, while the megabytes of the module
+//! arrive. The app starts underneath, asks [`shell_holds`], and is told when the visitor
+//! is through ([`when_shell_done`], [`shell_value`]).
+//!
 //! the module and not bytes in it (an app built without `bundled-fonts`): the faces the
 //! first screen needs start downloading with the module ([`page_fonts`], which the app
 //! registers before it opens its window), and the rest when the app asks, once it has
 //! drawn ([`later_fonts`]). `web/app.json` lists both (`fonts`, `fonts_later`).
 
-use gpui::Window;
+use gpui::{App, Window};
 
 /// The event the host page waits for, dispatched on the browser's `window`.
 pub const FIRST_FRAME_EVENT: &str = "rustryx:first-frame";
@@ -37,6 +42,89 @@ pub fn announce_first_frame(window: &mut Window) {
     });
     #[cfg(not(target_family = "wasm"))]
     let _ = window;
+}
+
+/// The page's shell object (`window.rustryxShell`, which the web template defines).
+#[cfg(target_family = "wasm")]
+fn page_shell() -> Option<wasm_bindgen::JsValue> {
+    let page = web_sys::window()?;
+    js_sys::Reflect::get(&page, &"rustryxShell".into())
+        .ok()
+        .filter(|shell| shell.is_object())
+}
+
+/// Whether the page's shell still holds the page: an app's own `web/shell.html` that is a
+/// form the visitor is using (a sign-in, usable at the first paint while the module
+/// downloads; `rustryxShell.hold()` in the web template). The app runs underneath and
+/// unseen until the shell is done: see [`when_shell_done`]. `false` natively, on a page
+/// whose shell is only a picture, and once the shell has finished.
+pub fn shell_holds() -> bool {
+    #[cfg(target_family = "wasm")]
+    {
+        let flag = |name: &str| {
+            page_shell()
+                .and_then(|shell| js_sys::Reflect::get(&shell, &name.into()).ok())
+                .is_some_and(|value| value.is_truthy())
+        };
+        flag("holding") && !flag("finished")
+    }
+    #[cfg(not(target_family = "wasm"))]
+    {
+        false
+    }
+}
+
+/// A value the page's shell handed over when it finished (`rustryxShell.done({email: …})`):
+/// what a sign-in form in the shell learned, such as who signed in or a session. `None`
+/// natively and when the shell gave no such value.
+pub fn shell_value(name: &str) -> Option<String> {
+    #[cfg(target_family = "wasm")]
+    {
+        let values = js_sys::Reflect::get(&page_shell()?, &"values".into()).ok()?;
+        js_sys::Reflect::get(&values, &name.into())
+            .ok()?
+            .as_string()
+    }
+    #[cfg(not(target_family = "wasm"))]
+    {
+        let _ = name;
+        None
+    }
+}
+
+/// Calls `on_done` with the app when the page's shell lets go of the page: at once when it
+/// holds nothing (natively, a shell that is only a picture, a shell that finished before
+/// the app started), and otherwise when its form is done. The page takes the shell away
+/// two frames later, so what `on_done` navigates to is what the visitor sees next.
+pub fn when_shell_done(cx: &mut App, on_done: impl FnOnce(&mut App) + 'static) {
+    #[cfg(target_family = "wasm")]
+    if shell_holds()
+        && let Some(page) = web_sys::window()
+    {
+        use wasm_bindgen::JsCast as _;
+        let (done, heard) = futures::channel::oneshot::channel::<()>();
+        let listener = wasm_bindgen::closure::Closure::once(move || {
+            done.send(()).ok();
+        });
+        if page
+            .add_event_listener_with_callback(
+                "rustryx:shell-done",
+                listener.as_ref().unchecked_ref(),
+            )
+            .is_ok()
+        {
+            // The page calls it once; it lives until then.
+            listener.forget();
+            cx.spawn(async move |cx| {
+                if heard.await.is_ok() {
+                    cx.update(on_done);
+                }
+            })
+            .detach();
+            return;
+        }
+    }
+    on_done(cx);
 }
 
 /// Lets a touchscreen's two-finger pinch zoom the page, as on any website, instead of

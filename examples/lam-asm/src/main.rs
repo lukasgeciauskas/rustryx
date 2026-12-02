@@ -25,12 +25,32 @@ fn run() {
             let first = web_start::page_fonts().await;
             cx.update(|cx| {
                 fonts::add(first, cx);
+                sign_in_from_the_shell(cx);
                 open(cx);
             });
             let rest = web_start::later_fonts().await;
             cx.update(|cx| fonts::add(rest, cx));
         })
         .detach();
+    });
+}
+
+/// The page's shell is this app's sign-in form (`web/shell.html`): usable at the first
+/// paint, while the module was still on its way. If the visitor is still in it, the app
+/// waits signed out underneath, and goes where it was headed when the form is through.
+#[cfg(target_family = "wasm")]
+fn sign_in_from_the_shell(cx: &mut App) {
+    use rustryx::primitives::route::{self, Route};
+    use rustryx::primitives::web_start;
+
+    if !web_start::shell_holds() {
+        return;
+    }
+    let wanted = route::route(cx);
+    route::navigate(Route::parse("/sign-in"), cx);
+    web_start::when_shell_done(cx, move |cx| {
+        let home = wanted.segment(0) == Some("sign-in");
+        route::navigate(if home { Route::default() } else { wanted }, cx);
     });
 }
 

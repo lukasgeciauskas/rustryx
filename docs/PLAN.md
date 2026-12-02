@@ -2014,6 +2014,38 @@ The remaining primitives:
       before text selection and tapes, 2.90 MB before the live-data layer and the network)
       and interactive in 4.46 s on "Fast 4G" with a 4x slower CPU (4.35 s before): the
       budgets of item 2 (2.5 MB, 3 s) are further off by that much.
+  - **The web's first load, the owner's direction (2026-12-02).** Asked why React's cold
+    load is 291 KB and ours 3 MB, and whether wasm can be loaded lazily as React's chunks
+    are, the owner chose: bring the web's first download toward React's, "even just 1 MB",
+    with web-only work accepted and the desktop left as it is.
+    - Why it is ten times: a React app borrows the browser's engine (layout, text shaping,
+      drawing, SVG, images, date, number and time-zone data, regular expressions), and its
+      291 KB is the sign-in page alone. A canvas app ships its own. Measured on the wire
+      (the module with the WebGL fallback, 3.89 MB of parts): the renderer 520 KB, GPUI
+      505 KB, text shaping and fonts 457 KB, SVG 251 KB, ICU's data and code 258 KB, regex
+      234 KB, time zones 76 KB, image decoding 46 KB: about two thirds is engine. The UI
+      itself is a third: components 686 KB, primitives 172 KB, i18n 140 KB, the app 135 KB,
+      Markdown, charts and lab about 190 KB.
+    - Step 1, the sign-in as plain HTML first: **done** (2026-12-02). A shell that is a
+      form holds the page (`rustryxShell.hold/ready/done` in the web template;
+      `web_start::shell_holds`, `shell_value`, `when_shell_done`): the example's sign-in is
+      usable at 0.35 to 0.45 s on throttled "Fast 4G" with a 4x slower CPU, a few kilobytes
+      in, while the app arrives underneath at 4.3 s and opens the page that was asked for
+      when the form is sent. A visitor who is signed in gets the app's frame as before.
+    - Step 2, the browser's own engines on the web, where upstream used them too (each an
+      estimate until built): regular expressions through `RegExp` (about 230 KB; upstream's
+      patterns are JavaScript's to begin with); dates, numbers, plurals, collation,
+      segmentation and time zones through `Intl` (about 330 KB); SVG rasterized by the
+      browser (about 250 KB); images through `createImageBitmap` (about 45 KB). Together
+      near 0.85 MB, for a first download around 2.1 MB.
+    - Step 3, pages as lazy chunks: wasm code splitting (the split points and build step
+      Leptos 0.8.5 and Dioxus 0.7 ship; `wasm_split_cli_support` is the standalone tool).
+      Only the UI third can be split; perhaps 0.5 MB leaves the first download.
+    - Step 4, research: text shaping and glyph rasterization by the browser (gpui_web has
+      a canvas fallback for missing glyphs already). Without it 1 MB is out of reach: the
+      renderer, GPUI and text are 1.4 MB by themselves.
+    - The native app is untouched by all of it: each step is `cfg(target_family = "wasm")`
+      behind the API the desktop build keeps.
 - **M24 1.0 as a library.**
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,

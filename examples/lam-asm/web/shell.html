@@ -1,3 +1,7 @@
+      <!-- For a visitor who is not signed in, the shell is the sign-in form itself (the
+           script at the end): usable at the first paint, a few kilobytes in, while the
+           module downloads and the app starts underneath. For one who is signed in it is
+           the app's frame, as below. -->
       <!-- LAM ASM's frame as plain HTML and CSS: what paints before the module arrives. It
            mirrors the app's own first frame in the dark neutral theme (the header, the side
            navigation, the content panel and its cards; measured from `lam-asm-example
@@ -28,6 +32,21 @@
           .lam-cards { grid-template-columns: 1fr; }
         }
         .lam-menu { display: none; width: 32px; height: 32px; border-radius: 10px; background: var(--bone); }
+        /* The sign-in form, in the app's dark neutral theme. */
+        .lam-sign { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }
+        #splash.signing .lam-sign { display: flex; }
+        #splash.signing .lam-header, #splash.signing .lam-side, #splash.signing .lam-main { display: none; }
+        .lam-card { width: min(380px, calc(100vw - 32px)); box-sizing: border-box; padding: 24px; border-radius: 16px; background: #262626; display: flex; flex-direction: column; gap: 12px; }
+        .lam-card h1 { margin: 0; font-size: 20px; font-weight: 600; }
+        .lam-card p { margin: 0; font-size: 14px; color: #a3a3a3; }
+        .lam-card label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+        .lam-card input { height: 36px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; border: 1px solid #3d3d3d; background: #1b1b1b; color: inherit; font: inherit; }
+        .lam-card input:focus-visible { outline: 2px solid #22d3ee; outline-offset: 1px; }
+        .lam-card button { height: 36px; border: 0; border-radius: 10px; background: #22d3ee; color: #0a0a0a; font: inherit; font-weight: 600; cursor: pointer; }
+        .lam-card button:disabled { opacity: 0.6; cursor: default; }
+        .lam-card .lam-error { min-height: 18px; font-size: 13px; color: #f87171; }
+        .lam-card .lam-load { position: static; }
+        #splash.app-ready .lam-card .lam-load { visibility: hidden; }
       </style>
       <div class="lam-header" aria-hidden="true">
         <span class="lam-menu"></span>
@@ -53,3 +72,57 @@
           <p id="status">Loading…</p>
         </div>
       </div>
+      <form class="lam-sign" id="lam-sign-in" autocomplete="on" novalidate>
+        <div class="lam-card">
+          <h1>Sign in to LAM ASM</h1>
+          <p>Your trading control center.</p>
+          <label>Email<input id="lam-email" type="email" name="email" autocomplete="username" required /></label>
+          <label>Password<input id="lam-password" type="password" name="password" autocomplete="current-password" required /></label>
+          <p class="lam-error" id="lam-error" role="alert"></p>
+          <button type="submit" id="lam-submit">Sign in</button>
+        </div>
+      </form>
+      <script>
+        (() => {
+          const shell = window.rustryxShell;
+          const splash = document.getElementById('splash');
+          let signedIn = false;
+          try {
+            signedIn = localStorage.getItem('lam-asm:signed-in') === '1';
+          } catch {}
+          // A start switch, as ?live= is: the page opens signed in (measurements, demos).
+          if (new URLSearchParams(location.search).has('signed-in')) signedIn = true;
+          if (!shell || signedIn) return;
+
+          shell.hold();
+          splash.classList.add('signing');
+          splash.removeAttribute('role');
+          splash.removeAttribute('aria-live');
+          const form = document.getElementById('lam-sign-in');
+          const email = document.getElementById('lam-email');
+          const password = document.getElementById('lam-password');
+          const error = document.getElementById('lam-error');
+          const submit = document.getElementById('lam-submit');
+          // The download's bar and its text move into the card.
+          form.querySelector('.lam-card').appendChild(document.querySelector('.lam-load'));
+          form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            // The example's account: any email, the password "lam-asm". A real app asks
+            // its server here (fetch) and hands the session on in done().
+            if (!email.value.trim() || password.value !== 'lam-asm') {
+              error.textContent = "That email and password don't match. Try again.";
+              password.select();
+              return;
+            }
+            error.textContent = '';
+            submit.disabled = true;
+            submit.textContent = 'Signing in…';
+            try {
+              localStorage.setItem('lam-asm:signed-in', '1');
+            } catch {}
+            shell.done({email: email.value.trim()});
+          });
+          email.focus();
+          shell.ready();
+        })();
+      </script>

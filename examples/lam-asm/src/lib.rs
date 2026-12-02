@@ -449,6 +449,22 @@ impl Render for LamAsm {
         let handle = LamAsm::handle(cx);
         // Signed out: the sign-in pages, without the app's frame or its shortcuts.
         let signed_out = route.segment(0) == Some("sign-in");
+        // In a browser the page's shell is the sign-in form for a visitor who is not
+        // signed in, and the app's frame for one who is (`web/shell.html` reads this).
+        #[cfg(target_family = "wasm")]
+        {
+            thread_local! {
+                static REMEMBERED: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+            }
+            let holds = rustryx::primitives::web_start::shell_holds();
+            if !holds && REMEMBERED.replace(Some(signed_out)) != Some(signed_out) {
+                rustryx::primitives::storage::write(
+                    cx,
+                    "lam-asm:signed-in",
+                    if signed_out { "" } else { "1" },
+                );
+            }
+        }
         let content = match app_of(&route).id {
             _ if signed_out => sign_in::page(self, window, cx),
             "" => stats::home(self, window, cx),

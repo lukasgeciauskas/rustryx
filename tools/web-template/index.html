@@ -26,6 +26,34 @@
       // has `navigator.gpu`), and the rare browser that then has no adapter starts over on
       // the other. The preload's attributes match the script's fetch below, so each module
       // is one download.
+      // A shell that is more than a picture. An app's own web/shell.html can be something
+      // the visitor uses while the module downloads: a sign-in form is on screen and
+      // usable at the first paint, a few kilobytes in, and the megabytes arrive while an
+      // email is typed. Such a shell says so here, from a script of its own:
+      //   rustryxShell.hold()        it keeps the page until it is done (call while it loads)
+      //   rustryxShell.ready()       it can be used now (a mark tools/web-load.mjs reads)
+      //   rustryxShell.done(values)  it is finished; the app reads the values
+      //                              (rustryx_primitives::web_start::shell_value)
+      // The app starts underneath meanwhile and is told when the shell is done
+      // (web_start::when_shell_done); a shell that never holds goes when the app has drawn.
+      window.rustryxShell = (() => {
+        let release;
+        const shell = {
+          holding: false,
+          finished: false,
+          values: {},
+          released: new Promise((resolve) => { release = resolve; }),
+          hold() { shell.holding = true; },
+          ready() { performance.mark('rustryx:shell-ready'); },
+          done(values) {
+            Object.assign(shell.values, values || {});
+            shell.finished = true;
+            release();
+            window.dispatchEvent(new Event('rustryx:shell-done'));
+          },
+        };
+        return shell;
+      })();
       (() => {
         // The app's fonts are files of their own (web/app.json): the faces its first screen
         // draws with start downloading here, beside the module, and the app registers them
@@ -105,6 +133,34 @@
       const CACHE = '{{CACHE_PREFIX}}-{{VERSION}}';
       const fill = document.getElementById('fill');
       const status = document.getElementById('status');
+      const splash = document.getElementById('splash');
+      const shell = window.rustryxShell;
+      if (shell.holding && !shell.finished) {
+        // Nothing under a shell that holds takes the keyboard or the pointer: what the app
+        // adds to the page is inert as it is added, and a focus that lands outside the
+        // shell goes back to where the visitor was typing. The app starts unseen and the
+        // form never loses its caret.
+        const under = () => [...document.body.children].filter((el) => el !== splash && el.tagName !== 'SCRIPT');
+        const hush = () => { for (const el of under()) el.inert = true; };
+        let last = splash.contains(document.activeElement) ? document.activeElement : null;
+        const keep = (event) => {
+          if (splash.contains(event.target)) {
+            last = event.target;
+          } else {
+            hush();
+            if (last && last.isConnected) last.focus();
+          }
+        };
+        const guard = new MutationObserver(hush);
+        guard.observe(document.body, {childList: true});
+        document.addEventListener('focusin', keep, true);
+        hush();
+        shell.released.then(() => {
+          guard.disconnect();
+          document.removeEventListener('focusin', keep, true);
+          for (const el of under()) el.inert = false;
+        });
+      }
 
       // The bar follows the download on a copy of the response, which only counts bytes.
       // The response itself goes to the compiler untouched: a script in its path slows it
@@ -174,7 +230,15 @@
         if (status) status.textContent = 'Starting…';
         await Promise.race([drawn, frames(2).then(() => new Promise((resolve) => setTimeout(resolve, 1000)))]);
         interactive();
-        document.getElementById('splash').remove();
+        if (shell.holding) {
+          // The app is drawn underneath and waits for the shell, which says so to its
+          // styles (the download's bar can go). The app heard the shell's event too: two
+          // frames for it to draw what follows.
+          splash.classList.add('app-ready');
+          await shell.released;
+          await frames(2);
+        }
+        splash.remove();
       } catch (error) {
         console.error(error);
         if (!(WEBGPU_ONLY && retreat()) && status) status.textContent = '{{NAME}} could not start: ' + error;

@@ -126,7 +126,7 @@ An app with nothing to draw should run nothing. Measured on the LAM ASM example
   threads, 61 times a second, 0.025 % of a core together): the tool names a thread without
   a name by the module it started in.
 - **In the browser:** `node tools/web-load.mjs --serve target/web/lam-asm --gpu --no-repeat
-  --runs 1 --idle 10 --path '#/console'` counts the page's `requestAnimationFrame`
+  --runs 1 --idle 10 --path '?signed-in#/console'` counts the page's `requestAnimationFrame`
   callbacks and its main thread's busy share once the load has settled
   (`--max-idle-frames 0` makes it a budget). The browser build already drew on demand;
   this is its first measurement.
@@ -211,7 +211,8 @@ the page as first ported: the whole window one view, every row built.
   for the phases (`rustryx::primitives::frame_times`, from GPUI's profiler). The redraw
   with nothing changed is a mouse move posted to the off-screen window four times a second.
   In the browser: `node tools/web-load.mjs --serve target/web/lam-asm --gpu --no-repeat
-  --runs 1 --idle 20 --path '?live=40#/mt-stats'`.
+  --runs 1 --idle 20 --path '?live=40&signed-in#/mt-stats'` (`signed-in` since the page's
+  shell became the sign-in form).
 - **Scrolling five thousand rows** (M22 stage 4; the example's History tab,
   `LAM_ASM_ROUTE=mt-stats/FTMO-01/history`, a wheel notch posted sixty times a second to
   the off-screen window, release with `--features profiler`): 5.7 ms a frame (render 3.05,
@@ -806,6 +807,23 @@ time:
   touching `target`. A few proc-macro DLLs stay locked while the editor's rust-analyzer
   has them open, which does no harm.
 
+## Lessons from the sign-in shell (M23 stage 5)
+
+- **The fastest megabyte is the one the visitor does not wait for.** React's 291 KB is its
+  sign-in page. Ours is now a few kilobytes of HTML that is usable at the first paint,
+  and the 3 MB arrive while an email is typed.
+- **A page under a form must not take the keyboard.** GPUI focuses its own input when it
+  starts, which took the caret out of the email field. What the app adds to the page is
+  made inert as it is added (a `MutationObserver`), and a focus that still lands outside
+  the shell is sent back.
+- **The app starts signed out and is told.** It runs underneath from the moment it
+  arrives (`web_start::shell_holds`), remembers where the address pointed, and goes there
+  when the form is through (`when_shell_done`); the page takes the shell away two frames
+  later, so no frame of the sign-in page behind it is seen.
+- **Measurements of the app itself now say they are signed in.** The example's page opens
+  on the form unless its address has `?signed-in` (or the browser remembers a sign-in):
+  `tools/web-load.mjs --path '?live=40&signed-in#/mt-stats'`.
+
 ## Lessons from tapes (M23 stage 7)
 
 - **Put the seam where the app already goes through.** Every request goes through
@@ -1062,8 +1080,13 @@ time:
   `web_start::zoom_page_on_pinch`). Item 5 is done as far as this machine goes; what
   needs a phone is item 6's (PLAN lists it). Item 7 is done: `net::tape` records and
   replays HTTP and WebSocket traffic, and the headless runner takes `--net-replay` (M23
-  stage 7). Left of the program: item 6 (phones: needs devices), and item 2's remainder
-  (the download is over its budget).
+  stage 7). Left of the program: item 6 (phones: needs devices), and item 2's remainder,
+  which the owner has widened (2026-12-02): the web's first download is to come toward
+  React's, "even just 1 MB", with web-only work accepted and the desktop unchanged. PLAN
+  has why it is ten times larger and the four steps. Step 1 is in: the sign-in is the
+  page's HTML shell, usable at 0.4 s while the app downloads underneath. Next is step 2:
+  the browser's own `RegExp` and `Intl` (and its SVG and image decoders) in the web
+  build in place of the regex engine, ICU4X and the time-zone database, about 0.85 MB.
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only
