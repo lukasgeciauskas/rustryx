@@ -209,7 +209,12 @@ jobs:
       # and reports are the `safari-screenshots` artifact. Allowed to fail while it is new.
       - name: Safari, the example's web build
         continue-on-error: true
-        timeout-minutes: 60
+        timeout-minutes: 75
+        # The release build: split, with browser text, and without a debug build's logging
+        # (the first run's debug module never drew in Safari, its console full of naga's
+        # DEBUG lines, and the page's process ended).
+        env:
+          SAFARI_RELEASE: "1"
         run: tools/ci-macos.sh safari
       - name: Upload the Safari screenshots
         if: always()

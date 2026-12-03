@@ -369,7 +369,16 @@ try {
       await endSession();
     }
     report.browser = 'Safari ' + (session?.version ?? '?');
-    report.ok = !report.panics.length && !report.errors.length;
+    // A page that never became ready, or whose session died with it, did not pass: the
+    // first CI run reported such pages as fine.
+    const lost = /invalid session id/.test(report.probeError ?? '') ||
+      report.notes.some((note) => /invalid session id/.test(note));
+    if (lost) {
+      report.notes.push('the session ended with the page (its process may have crashed)');
+      await endSession();
+    }
+    const unready = opts.waitFor && report.readyMs == null;
+    report.ok = !report.panics.length && !report.errors.length && !lost && !unready;
     failed ||= !report.ok;
     reports.push(report);
     printReport(report, log);

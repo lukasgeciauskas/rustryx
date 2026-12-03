@@ -888,7 +888,9 @@ measurements are in HANDOFF's "Performance" section.
   shell draws on every route (347 KB) and primitives (152 KB), plus 113 KB of fonts. PLAN (M23 stage 5, "The web's first load") has the steps.
 - **Web, text drawn by the browser (fork patches R59, R60; M23 stage 5).** The LAM ASM
   example's web build lets the page shape and draw text (`browser-text`). Checked in
-  Chrome 158 and Firefox 161; Safari runs in CI's macOS job, not yet required to pass.
+  Chrome 158 and Firefox 161. Safari is not yet confirmed: on CI's macOS runner (Safari 27.2)
+  the first run's debug build never drew (the readiness wait ran out and the page's
+  process ended); the check now fails such a page, and CI builds the release module.
   What differs from the cosmic-text build: grayscale antialiasing (Firefox's text carries
   2 to 5 % more ink than Chrome's); contextual forms are lost where a cluster is drawn
   alone (JetBrains Mono's code ligatures); a text-heavy page's first draw costs more on a
