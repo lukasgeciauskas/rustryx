@@ -1,18 +1,24 @@
-//! `crates/rustryx-i18n/src/generated/cldr.rs` from `spec/cldr.json`: the CLDR
-//! tables the date components read that ICU4X does not carry (upstream's
-//! weekday header names and stand-alone month capitals, and the calendar and
-//! week-field display names upstream reads from `Intl.DisplayNames`).
+//! The CLDR tables from `spec/cldr.json` that ICU4X does not carry:
+//!
+//! - `crates/rustryx-i18n/src/generated/cldr.rs`: upstream's own weekday header names and
+//!   stand-alone month capitals, which the date components read on every target.
+//! - `crates/rustryx-intl/src/generated/cldr.rs`: what Node's `Intl` answered at export
+//!   time (the calendar and week-field display names of `Intl.DisplayNames`, the date forms
+//!   of `formatToParts` and the range forms of `formatRange`), which only the native half
+//!   of rustryx-intl reads: a browser build asks the page's `Intl` and compiles none of it.
 
 use std::path::Path;
 
 use super::{HEADER, read_json};
 use anyhow::{Context, Result};
 
-pub fn render(spec: &Path) -> Result<String> {
+/// The two files: rustryx-i18n's tables, then rustryx-intl's.
+pub fn render(spec: &Path) -> Result<(String, String)> {
     let data = read_json(&spec.join("cldr.json"))?;
+    let source = data["intl"].as_str().unwrap_or("Intl");
     let mut out = format!(
         "{HEADER}// Source: {}.\n\n/// Languages whose stand-alone month names start with a capital.\npub const STANDALONE_MONTH_CAPITALS: &[&str] = &[\n",
-        data["intl"].as_str().unwrap_or("Intl")
+        source
     );
     for language in data["standaloneMonthCapitalLanguages"]
         .as_array()
@@ -38,7 +44,11 @@ pub fn render(spec: &Path) -> Result<String> {
             .collect();
         out.push_str(&format!("    ({tag:?}, [{}]),\n", names.join(", ")));
     }
-    out.push_str("];\n\n/// Calendar display names (`Intl.DisplayNames` type `calendar`) by locale tag,\n/// sorted by tag; each list is sorted by calendar identifier.\npub const CALENDAR_NAMES: &[(&str, &[(&str, &str)])] = &[\n");
+    out.push_str("];\n");
+    let i18n = out;
+    let mut out = format!(
+        "{HEADER}// Source: {source}.\n\n/// Calendar display names (`Intl.DisplayNames` type `calendar`) by locale tag,\n/// sorted by tag; each list is sorted by calendar identifier.\npub const CALENDAR_NAMES: &[(&str, &[(&str, &str)])] = &[\n"
+    );
     let names = data["calendarNames"].as_object().context("calendarNames")?;
     let mut tags: Vec<&String> = names.keys().collect();
     tags.sort();
@@ -118,5 +128,5 @@ pub fn render(spec: &Path) -> Result<String> {
         out.push_str("    ]),\n");
     }
     out.push_str("];\n");
-    Ok(out)
+    Ok((i18n, out))
 }

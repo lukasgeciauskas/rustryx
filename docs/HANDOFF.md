@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-12-02 (late), after regular expressions moved to the browser's `RegExp` in the web build (`rustryx-regex`, fork patch R57; GPUI at R57), the first part of step 2 of the owner's direction for the web's first load. Left: the rest of step 2 (`Intl`, SVG, images), steps 3 and 4, and item 6 (phones: needs devices). Then time zones through the browser's `Intl` (`rustryx-intl`), which also fixed local times that read as UTC in a browser. The download is 2.69 MB (2758 KB) against React's 291 KB and the owner's "even just 1 MB"._
+_Last updated: 2026-12-02 (late), after regular expressions moved to the browser's `RegExp` in the web build (`rustryx-regex`, fork patch R57; GPUI at R57), the first part of step 2 of the owner's direction for the web's first load. Left: the rest of step 2 (`Intl`, SVG, images), steps 3 and 4, and item 6 (phones: needs devices). Then time zones, dates and times through the browser's `Intl` (`rustryx-intl`), which also fixed local times that read as UTC in a browser. The download is 2.48 MB (2542 KB), under the 2.5 MB budget, against React's 291 KB and the owner's "even just 1 MB"._
 
 ## State
 
@@ -269,11 +269,11 @@ machine's GPU (the app picks WebGPU there).
 
 | Measure | The React PWA today | Before | Now, a browser with WebGPU | Budget |
 |---|---|---|---|---|
-| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 2.69 MB, 2758 KB (the module 2.56 MB, 10.14 MB raw; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
+| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 2.48 MB, 2542 KB (the module 2.34 MB, 9.11 MB raw; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
 | First paint of the shell | 616 ms cold, 60 to 212 ms warm | 400 ms | 380 to 480 ms, where an empty page paints at 304 to 396 ms in the same browser | ≤ 300 ms |
 | Interactive, a 50 Mbit/s connection | | | 1.07 s | ≤ 1.5 s |
 | Interactive, no network limit | | 0.63 s | 0.54 s | |
-| Interactive, "Fast 4G" with a 4x slower CPU | | about 5.9 s | 4.18 s (the app; the sign-in shell is usable at about 0.4 s) | ≤ 3 s |
+| Interactive, "Fast 4G" with a 4x slower CPU | | about 5.9 s | 3.98 s (the app; the sign-in shell is usable at about 0.4 s) | ≤ 3 s |
 | Interactive, repeat visit | | 0.16 s (0.54 s with the 4x slower CPU) | 0.12 s (0.39 s) | ≤ 1 s |
 
 A browser without WebGPU loads the other module, which keeps the WebGL2 fallback: 3.36 MB to
@@ -298,6 +298,7 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
 | The sign-in as the page's shell (`6ca171a`; measured again 2026-12-02 beside the next row, `?signed-in`) | 2.81 MB (3016 KB transferred in all; 11.27 MB raw) | 4.42 s |
 | Regular expressions through the browser's `RegExp` (`rustryx-regex`, fork patch R57; 2026-12-02) | 2.62 MB (2821 KB transferred in all; 10.40 MB raw); the WebGL2 module 3147 KB | 4.18 s |
 | Time zones through the browser's `Intl` (`rustryx_intl::Zone`; 2026-12-02; measured with the row above's build beside it, which read 4.41 s that time) | 2.56 MB (2758 KB transferred in all; 10.14 MB raw); the WebGL2 module 3083 KB | 4.33 s |
+| Dates, times, ranges, instants, relative times and display names through `Intl` (2026-12-03; beside the row above's build, which read 4.28 s) | 2.34 MB (2542 KB transferred in all; 9.11 MB raw); the WebGL2 module 2867 KB | 3.98 s |
 
 - **Before's times are for the same moment as now's.** The page of that commit took its
   splash away when the module's `init` returned, which is 0.2 s (0.7 s on the slow CPU)
@@ -1097,9 +1098,12 @@ time:
   what stays, the `rustryx-intl` crate, the stages) and its first stage is in: time zones
   come from the browser (`rustryx_intl::Zone`), 64 KB off (2821 to 2758 KB), and the
   browser build no longer reads every "local" time as UTC, which it did before (jiff had
-  no zone in a browser). Next in `Intl`: dates, times, ranges, relative time and display
-  names (about 225 KB, the largest part), then numbers, plurals, lists and units. Then
-  SVG, images and step 3.
+  no zone in a browser). Its second stage is in too: dates, times, ranges, instants,
+  relative times and display names are the browser's (216 KB off, 2758 to 2542 KB; the
+  2.5 MB budget is met). Next in `Intl`: numbers, plurals, lists and units (about 25 KB),
+  then SVG (fork work: about 220 KB of usvg, tiny-skia and resvg; GPUI rasterizes icons
+  synchronously in paint, and a browser decodes an SVG asynchronously, so the first
+  frame of a new icon needs a redraw), images, and step 3.
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

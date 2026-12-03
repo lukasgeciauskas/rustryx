@@ -381,6 +381,17 @@
     is month first); the parser learns each numeric format's separators and order.
   - Calendar display names and the week-of-year field name come from Node's `Intl` at
     export time (`spec/cldr.json`); a locale outside its list uses English.
+  - A browser build (M23 stage 5) asks the page's `Intl` instead (rustryx-intl): dates in
+    every calendar, ranges (`formatRange` in every calendar, as upstream; natively only
+    Gregorian dates have range forms), times, instants, zone names, relative times and
+    display names, with upstream's option bags; the calendar arithmetic stays ICU4X's, and
+    upstream's `withTemporalDay` mends a label whose month or day disagrees with it. So
+    the two builds differ where ICU4X's field sets differ from those bags (natively a
+    German medium instant is `21.03.2025`, in a browser `21. März 2025`; natively a
+    Hebrew-calendar instant in Hebrew is written in Hebrew letters), where the CLDR
+    versions differ, and in the space before a day period: V8's `format` and
+    `formatToParts` write U+0020 where CLDR and the native build write U+202F
+    (`formatRange` keeps U+202F).
 - **The Gregorian fallback parser approximates `new Date(text)` (M8).** `parse_date_input`'s
   last step reads the date forms V8's lenient parser accepts (English month and weekday
   names anywhere, M/D/Y and Y/M/D numbers, a time of day); stranger text V8 reads is not
@@ -638,9 +649,11 @@
     it; a selection from the host opens the thread without scrolling it into view;
     Copy link writes `#comment-{id}` (GPUI has no page URL); ChatMessageList takes no
     accessible label, so the list's "Comments: {label}" name is not set.
-  - Schedule: date text comes from ICU4X, which has no interval patterns (en-GB writes
-    "5 – 11 August" where `Intl` writes "5–11 August") and other locale data (the
-    French hour gutter reads "07" where `Intl` reads "07 h"); jiff's bundled zone
+  - Schedule: natively, date text comes from ICU4X, which has no interval patterns (en-GB
+    writes "5 – 11 August" where `Intl` writes "5–11 August") and other locale data (the
+    French hour gutter reads "07" where `Intl` reads "07 h"); in a browser the labels,
+    the hour gutter, the zone names and the event times are the page's `Intl`'s, and the
+    ranges keep the port's collapse of two labels; jiff's bundled zone
     database differs from Node's for America/Havana after November 2026; a failed
     loader leaves the view empty where upstream throws to an error boundary.
 
@@ -844,16 +857,16 @@ measurements are in HANDOFF's "Performance" section.
   against 3 %: within budget on a desktop, 10 % with a 4x slower CPU.
 - **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
   stage 4). Measured with the window off-screen and without the tray icon.
-- **Web, the first download: 2.69 MB with brotli (2758 KB), against 2.5 MB** (3.96 MB at
-  the start; the owner's direction since 2026-12-02 is toward React's 291 KB, "even just
-  1 MB"). Measured on the LAM ASM example in a browser with WebGPU (`tools/wasm-size.mjs`,
-  `tools/web-load.mjs`; the tables are in HANDOFF); a browser without it downloads 3.08 MB.
-  The owner's four choices are in, regular expressions run on the browser's `RegExp` and
-  time zones come from its `Intl`. What is left is the components (686 KB compressed
-  alone), GPUI (503 KB), text shaping (458 KB), ICU4X (262 KB), the SVG renderer (252 KB),
-  and 113 KB of fonts. PLAN (M23 stage 5, "The web's first load") has the steps.
-- **Web, interactive on "Fast 4G" with a 4x slower CPU: 4.18 s, against 3 s** (5.9 s at the
-  start). The download is 3.5 s of it: that link carries about 1 MB a second. The budget
+- **Web, the first download: 2.48 MB with brotli (2542 KB): the 2.5 MB budget is met, the
+  owner's direction is not** (3.96 MB at the start; since 2026-12-02 the direction is
+  toward React's 291 KB, "even just 1 MB"). Measured on the LAM ASM example in a browser with WebGPU (`tools/wasm-size.mjs`,
+  `tools/web-load.mjs`; the tables are in HANDOFF); a browser without it downloads 2.80 MB.
+  The owner's four choices are in, regular expressions run on the browser's `RegExp`, and
+  zones, dates and times come from its `Intl`. What is left is the components (686 KB
+  compressed alone), GPUI (503 KB), text shaping (458 KB), the SVG renderer (252 KB), what
+  stays of ICU4X (numbers, calendars, normalization), and 113 KB of fonts. PLAN (M23 stage 5, "The web's first load") has the steps.
+- **Web, interactive on "Fast 4G" with a 4x slower CPU: 3.98 s, against 3 s** (5.9 s at the
+  start). The download is about 3.3 s of it: that link carries about 1 MB a second. The budget
   needs a module near 2 MB; the page's own part (preloads, streaming compile, the worker
   registered late) is done, and the sign-in shell is usable at about 0.4 s meanwhile.
 - **Web, a browser without WebGPU starts slowly.** The WebGL2 module is interactive in

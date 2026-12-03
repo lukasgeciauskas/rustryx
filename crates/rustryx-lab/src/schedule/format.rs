@@ -4,19 +4,12 @@
 
 use std::cmp::Ordering;
 
-use icu_datetime::fieldsets::zone::SpecificShort;
-use icu_datetime::fieldsets::{MD, T};
-use icu_datetime::input::{Date, DateTime, Time, TimeZone, UtcOffset};
-use icu_datetime::options::TimePrecision;
-use icu_datetime::{DateTimeFormatter, NoCalendarFormatter};
-use icu_locale::Locale;
-use icu_time::zone::ZoneNameTimestamp;
 use rustryx_i18n::date::{
     DatePart, DateStyle, PartKind, PlainDate, Width, calendar_month_of, format_calendar_date,
     format_calendar_date_to_parts, join_parts,
 };
 use rustryx_i18n::{CalendarSystem, I18n, InstantFormat, TimeZoneChoice};
-use writeable::Writeable as _;
+use rustryx_intl::{InstantStyle, ZoneNameStyle};
 
 use super::date_math::{get_minutes_since_start_of_day, is_all_day_span, plain_date_to_instant};
 use super::month_layout::get_event_date_span;
@@ -144,14 +137,9 @@ impl ScheduleFormat {
 
     /// "9 AM", an hour of the gutter (upstream `formatHour`).
     pub fn hour(&self, hour: f64) -> String {
-        let locale = parse_locale(&self.locale);
         let hours = hour.rem_euclid(24.) as u8;
-        let Ok(time) = Time::try_new(hours, 0, 0, 0) else {
-            return String::new();
-        };
-        let fieldset = T::for_length(Default::default()).with_time_precision(TimePrecision::Hour);
-        NoCalendarFormatter::try_new((&locale).into(), fieldset)
-            .map(|f| intl_spaces(f.format(&time).write_to_string().into_owned()))
+        rustryx_intl::format_hour(hours, &self.locale)
+            .map(intl_spaces)
             .unwrap_or_default()
     }
 
@@ -207,24 +195,15 @@ impl ScheduleFormat {
         } else {
             0
         };
-        let wall = rustryx_i18n::datetime::wall_clock_in_zone(
+        let zone = rustryx_intl::Zone::get(timezone_id).unwrap_or_default();
+        rustryx_intl::format_instant(
             seconds,
-            &TimeZoneChoice::Iana(timezone_id.to_string()),
-        );
-        let (Ok(date), Ok(time)) = (
-            Date::try_new_iso(wall.date.year, wall.date.month, wall.date.day),
-            Time::try_new(wall.time.hour, wall.time.minute, 0, 0),
-        ) else {
-            return String::new();
-        };
-        let prefs = with_calendar(&parse_locale(&self.locale), self.calendar);
-        DateTimeFormatter::try_new((&prefs).into(), MD::long().with_time_hm())
-            .map(|f| {
-                f.format(&DateTime { date, time })
-                    .write_to_string()
-                    .into_owned()
-            })
-            .unwrap_or_default()
+            &zone,
+            InstantStyle::MonthDayTime,
+            &self.locale,
+            self.calendar.identifier(),
+        )
+        .unwrap_or_default()
     }
 
     /// The days an event covers: one full date, or a range (upstream `formatEventDays`).
@@ -297,28 +276,6 @@ fn unpad_hour(text: &str) -> String {
     }
 }
 
-fn parse_locale(locale: &str) -> Locale {
-    locale.parse().unwrap_or(Locale::UNKNOWN)
-}
-
-/// The locale with its calendar keyword set to `calendar`.
-fn with_calendar(locale: &Locale, calendar: CalendarSystem) -> Locale {
-    let mut locale = locale.clone();
-    let id = if calendar == CalendarSystem::Iso8601 {
-        "gregory"
-    } else {
-        calendar.identifier()
-    };
-    if let Ok(value) = icu_locale::extensions::unicode::Value::try_from_str(id) {
-        locale
-            .extensions
-            .unicode
-            .keywords
-            .set(icu_locale::extensions::unicode::key!("ca"), value);
-    }
-    locale
-}
-
 /// The short name of the zone an instant falls in (Intl's `timeZoneName: 'short'`).
 fn zone_short_name(instant: Instant, timezone_id: &str, locale: &str) -> Option<String> {
     let seconds = if instant.is_finite() {
@@ -327,15 +284,9 @@ fn zone_short_name(instant: Instant, timezone_id: &str, locale: &str) -> Option<
         0
     };
     let tz = rustryx_intl::Zone::get(timezone_id)?;
-    let timestamp = jiff::Timestamp::from_second(seconds).ok()?;
-    let offset = tz.offset_seconds(timestamp);
-    let zone = TimeZone::from_iana_id(tz.iana_name().unwrap_or(timezone_id))
-        .with_offset(UtcOffset::try_from_seconds(offset).ok())
-        .with_zone_name_timestamp(ZoneNameTimestamp::from_epoch_seconds(seconds));
-    let locale = parse_locale(locale);
-    NoCalendarFormatter::try_new((&locale).into(), SpecificShort)
-        .ok()
-        .map(|f| f.format(&zone).write_to_string().into_owned())
+    // An instant past the range of instants has no zone name.
+    jiff::Timestamp::from_second(seconds).ok()?;
+    rustryx_intl::format_zone_name(seconds, &tz, ZoneNameStyle::Short, locale)
 }
 
 /// Two dates of one pattern written as a range: the fields above the greatest difference

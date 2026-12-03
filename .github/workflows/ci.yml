@@ -136,6 +136,11 @@ jobs:
           if cargo tree -p rustryx-lam-asm-example --target wasm32-unknown-unknown -e normal | grep -E "── jiff-tzdb"; then
             echo "the browser build links jiff's zone database" && exit 1
           fi
+          # So do dates, times, instants, ranges, relative times and display names: no
+          # icu_datetime and no exported date tables in the module.
+          if cargo tree -p rustryx-lam-asm-example --target wasm32-unknown-unknown -e normal | grep -E "── (icu_datetime|icu_time) v"; then
+            echo "the browser build links icu_datetime" && exit 1
+          fi
       # The web halves of rustryx-regex and rustryx-intl, and upstream's grammars, in Node's
       # RegExp and Intl; a TZ away from UTC proves the zone is the user's. The runner must
       # match Cargo.lock's wasm-bindgen.

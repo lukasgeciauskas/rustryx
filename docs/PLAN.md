@@ -2113,6 +2113,30 @@ The remaining primitives:
         charts' `Date` and the schedule's browser zone. The zone is the browser's now; a
         test in Node with `TZ=America/Sao_Paulo` (CI's web job runs it so) checks the
         system zone is the process's and agrees with `Date.getTimezoneOffset`.
+    - Step 2, dates and times: **done** (2026-12-03). Every date, time, range, instant, zone
+      name, relative time and display name in a browser is the page's `Intl`'s
+      (`formatToParts`, `formatRange`, `RelativeTimeFormat`, `DisplayNames`), asked with
+      upstream's own option bags; natively it is ICU4X's, moved into `rustryx-intl`'s
+      native half unchanged. `rustryx-intl` gained `format_date_to_parts`,
+      `format_date_range`, `weekday_names`, `format_time_to_parts`, `format_hour`,
+      `format_instant`, `format_zone_name`, `format_relative_time`,
+      `calendar_display_name` and `week_field_name`; `rustryx-i18n` keeps its public
+      functions (`DateStyle`, `Width`, `PartKind` and `DatePart` are re-exported from
+      `rustryx-intl`), its post-processing, and in a browser upstream's `withTemporalDay`
+      (the browser's names, ICU4X's calendar arithmetic) and `formatRange` in every
+      calendar as upstream. Codegen writes the four Intl-form tables into
+      `rustryx-intl/src/generated/cldr.rs`, compiled natively only; `icu_datetime` and
+      `icu_time` are native-only dependencies (CI checks the example's wasm tree). The
+      shared suite (9 locales, 8 calendars, ranges, times, instants in 5 zones, zone names,
+      relative times, display names) checks native answers exactly and, in Node, the web
+      half against Node's own `Intl` with upstream's options. Measured beside the zones
+      build: the WebGPU module 2617 to 2401 KB with brotli (10.14 to 9.11 MB raw), 2758 to
+      2542 KB transferred, interactive on "Fast 4G" 4.28 to 3.98 s; the gallery's Dates,
+      Time and Inputs pages draw in headless Chrome with no errors. Where the builds differ
+      is in KNOWN_ISSUES (field sets, CLDR versions, U+202F). Left: Schedule's ranges
+      still collapse two labels the port's way in both builds; `rustryx-i18n`'s
+      browser-only code is exercised by the gallery, not by a Node test (the crate needs
+      GPUI).
     - Step 3, pages as lazy chunks: wasm code splitting (the split points and build step
       Leptos 0.8.5 and Dioxus 0.7 ship; `wasm_split_cli_support` is the standalone tool).
       Only the UI third can be split; perhaps 0.5 MB leaves the first download.

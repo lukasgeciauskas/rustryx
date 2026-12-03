@@ -7,7 +7,10 @@
 //! - `crates/rustryx-themes/src/generated/*.rs`: one module per theme.
 //! - `crates/rustryx-icons/src/generated.rs`: the embedded icon files.
 //! - `crates/rustryx-i18n/src/generated/catalogs.rs`: message catalogs.
-//! - `crates/rustryx-i18n/src/generated/cldr.rs`: CLDR tables for dates.
+//! - `crates/rustryx-i18n/src/generated/cldr.rs`: upstream's weekday header names and
+//!   stand-alone month capitals.
+//! - `crates/rustryx-intl/src/generated/cldr.rs`: the date forms and display names Node's
+//!   `Intl` answered, for rustryx-intl's native half.
 //! - `crates/rustryx-syntax/src/generated/`: CodeBlock's grammars and the syntax presets.
 //! - `crates/rustryx-markdown/src/generated/`: Markdown's named character references.
 //! - `crates/rustryx-lab/src/emoji_picker/generated/emoji_data.rs`: EmojiPicker's bundled
@@ -180,9 +183,14 @@ fn generate(root: &Path) -> Result<Vec<(PathBuf, String)>> {
         PathBuf::from("crates/rustryx-i18n/src/generated/catalogs.rs"),
         rustfmt(&locales::render(&spec)?)?,
     ));
+    let (i18n_cldr, intl_cldr) = cldr::render(&spec)?;
     files.push((
         PathBuf::from("crates/rustryx-i18n/src/generated/cldr.rs"),
-        rustfmt(&cldr::render(&spec)?)?,
+        rustfmt(&i18n_cldr)?,
+    ));
+    files.push((
+        PathBuf::from("crates/rustryx-intl/src/generated/cldr.rs"),
+        rustfmt(&intl_cldr)?,
     ));
     let languages = read_json(&spec.join("code/languages.json"))?;
     files.push((

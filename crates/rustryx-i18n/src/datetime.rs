@@ -2,20 +2,11 @@
 //! `Intl.RelativeTimeFormat` use in `Timestamp/formatInstant.ts` and
 //! `formatRelativeTime.ts`.
 //!
-//! Time zones come from jiff (IANA rules and the system zone, bundled on
-//! Windows and wasm); the words, patterns and calendars from ICU4X's CLDR
-//! data, the data behind `Intl`.
+//! Zones, words, patterns and calendars come from rustryx-intl: jiff and ICU4X's CLDR
+//! data (the data behind `Intl`) natively, the page's own `Intl` in a browser.
 
-use icu_datetime::fieldsets::zone::{SpecificLong, SpecificShort};
-use icu_datetime::fieldsets::{T, YMD, YMDE};
-use icu_datetime::input::{Date, DateTime, Time, TimeZone, UtcOffset, ZonedDateTime};
-use icu_datetime::{DateTimeFormatter, NoCalendarFormatter};
-use icu_decimal::input::Decimal;
-use icu_experimental::relativetime::options::Numeric;
-use icu_experimental::relativetime::{RelativeTimeFormatter, RelativeTimeFormatterOptions};
 use icu_locale::Locale;
-use icu_time::zone::ZoneNameTimestamp;
-use writeable::Writeable as _;
+use rustryx_intl::{InstantStyle, RelativeUnit, ZoneNameStyle};
 
 use crate::CalendarSystem;
 
@@ -57,13 +48,6 @@ pub enum TimeZoneChoice {
     Iana(String),
 }
 
-/// An instant's wall clock in a zone.
-struct WallClock {
-    datetime: jiff::civil::DateTime,
-    offset_seconds: i32,
-    iana: Option<String>,
-}
-
 /// The zone a choice names: the system's (the browser's, on the web), or an IANA zone, UTC
 /// when there is none by that name.
 fn zone_of(zone: &TimeZoneChoice) -> rustryx_intl::Zone {
@@ -73,61 +57,21 @@ fn zone_of(zone: &TimeZoneChoice) -> rustryx_intl::Zone {
     }
 }
 
-fn wall_clock(unix_seconds: i64, zone: &TimeZoneChoice) -> WallClock {
-    let tz = zone_of(zone);
+/// An instant's wall clock in a zone.
+fn wall_clock_of(unix_seconds: i64, tz: &rustryx_intl::Zone) -> jiff::civil::DateTime {
     let timestamp =
         jiff::Timestamp::from_second(unix_seconds).unwrap_or(jiff::Timestamp::UNIX_EPOCH);
-    WallClock {
-        datetime: tz.to_datetime(timestamp),
-        offset_seconds: tz.offset_seconds(timestamp),
-        iana: tz.iana_name().map(str::to_string),
-    }
+    tz.to_datetime(timestamp)
 }
 
-fn icu_datetime_of(clock: &WallClock) -> Option<DateTime<icu_calendar::Iso>> {
-    let dt = clock.datetime;
-    Some(DateTime {
-        date: Date::try_new_iso(dt.year() as i32, dt.month() as u8, dt.day() as u8).ok()?,
-        time: Time::try_new(dt.hour() as u8, dt.minute() as u8, dt.second() as u8, 0).ok()?,
-    })
-}
-
-fn icu_zone_of(
-    clock: &WallClock,
-    unix_seconds: i64,
-) -> icu_datetime::input::TimeZoneInfo<icu_time::zone::models::AtTime> {
-    let zone = clock
-        .iana
-        .as_deref()
-        .map(TimeZone::from_iana_id)
-        .unwrap_or(TimeZone::UNKNOWN);
-    zone.with_offset(UtcOffset::try_from_seconds(clock.offset_seconds).ok())
-        .with_zone_name_timestamp(ZoneNameTimestamp::from_epoch_seconds(unix_seconds))
-}
-
-/// The locale with its calendar keyword set to `calendar`: a `-u-ca-`
-/// keyword the locale carries never chooses the calendar (AST-111 FR2).
-fn with_calendar(locale: &Locale, calendar: CalendarSystem) -> Locale {
-    let mut locale = locale.clone();
-    let id = if calendar == CalendarSystem::Iso8601 {
-        "gregory"
-    } else {
-        calendar.identifier()
-    };
-    if let Ok(value) = icu_locale::extensions::unicode::Value::try_from_str(id) {
-        locale
-            .extensions
-            .unicode
-            .keywords
-            .set(icu_locale::extensions::unicode::key!("ca"), value);
-    }
-    locale
+fn wall_clock(unix_seconds: i64, zone: &TimeZoneChoice) -> jiff::civil::DateTime {
+    wall_clock_of(unix_seconds, &zone_of(zone))
 }
 
 /// The calendar day an instant falls on in `zone` (upstream
 /// `unixSecondsToISODate`).
 pub fn day_of_instant(unix_seconds: i64, zone: &TimeZoneChoice) -> crate::date::PlainDate {
-    let dt = wall_clock(unix_seconds, zone).datetime;
+    let dt = wall_clock(unix_seconds, zone);
     crate::date::PlainDate {
         year: dt.year() as i32,
         month: dt.month() as u8,
@@ -154,7 +98,7 @@ pub fn midnight_in_zone(date: crate::date::PlainDate, zone: &TimeZoneChoice) -> 
 /// An instant's wall-clock date and time in `zone`, to the minute
 /// (upstream `unixSecondsToISODateTime`).
 pub fn wall_clock_in_zone(unix_seconds: i64, zone: &TimeZoneChoice) -> crate::date::PlainDateTime {
-    let dt = wall_clock(unix_seconds, zone).datetime;
+    let dt = wall_clock(unix_seconds, zone);
     crate::date::PlainDateTime::new(
         crate::date::PlainDate {
             year: dt.year() as i32,
@@ -198,10 +142,10 @@ pub fn format_instant(
     show_zone: bool,
     calendar: CalendarSystem,
 ) -> String {
-    let clock = wall_clock(unix_seconds, zone);
-    let dt = clock.datetime;
+    let tz = zone_of(zone);
+    let dt = wall_clock_of(unix_seconds, &tz);
     let pad = |n: i8| format!("{n:02}");
-    match format {
+    let style = match format {
         InstantFormat::SystemDate => {
             return format!("{:04}-{}-{}", dt.year(), pad(dt.month()), pad(dt.day()));
         }
@@ -225,94 +169,42 @@ pub fn format_instant(
             );
         }
         InstantFormat::UnixSeconds => return unix_seconds.to_string(),
-        _ => {}
-    }
-    let Some(datetime) = icu_datetime_of(&clock) else {
-        return String::new();
+        InstantFormat::Date => InstantStyle::Date,
+        InstantFormat::DateLong => InstantStyle::DateLong,
+        InstantFormat::DateWeekday => InstantStyle::DateWeekday,
+        InstantFormat::DateTime if show_zone => InstantStyle::DateTimeZone,
+        InstantFormat::DateTime => InstantStyle::DateTime,
+        InstantFormat::Time if show_zone => InstantStyle::TimeZone,
+        InstantFormat::Time => InstantStyle::Time,
+        InstantFormat::Full => InstantStyle::Full,
+        InstantFormat::FullLongZone => InstantStyle::FullLongZone,
     };
-    let prefs = with_calendar(locale, calendar);
-    let zoned = || ZonedDateTime {
-        date: datetime.date,
-        time: datetime.time,
-        zone: icu_zone_of(&clock, unix_seconds),
-    };
-    let fallback = || format!("{} {}", dt.date(), dt.time());
-    match format {
-        InstantFormat::Date => DateTimeFormatter::try_new((&prefs).into(), YMD::medium())
-            .map(|f| f.format(&datetime.date).write_to_string().into_owned()),
-        InstantFormat::DateLong => DateTimeFormatter::try_new((&prefs).into(), YMD::long())
-            .map(|f| f.format(&datetime.date).write_to_string().into_owned()),
-        InstantFormat::DateWeekday => DateTimeFormatter::try_new((&prefs).into(), YMDE::medium())
-            .map(|f| f.format(&datetime.date).write_to_string().into_owned()),
-        InstantFormat::DateTime if show_zone => DateTimeFormatter::try_new(
-            (&prefs).into(),
-            YMD::medium().with_time_hm().with_zone(SpecificShort),
-        )
-        .map(|f| f.format(&zoned()).write_to_string().into_owned()),
-        InstantFormat::DateTime => {
-            DateTimeFormatter::try_new((&prefs).into(), YMD::medium().with_time_hm())
-                .map(|f| f.format(&datetime).write_to_string().into_owned())
-        }
-        InstantFormat::Time if show_zone => {
-            // A calendar-free formatter takes no zoned input, so the zone
-            // name follows the time as CLDR's "{time} {zone}" puts it.
-            let time = NoCalendarFormatter::try_new((&prefs).into(), T::hm())
-                .map(|f| f.format(&datetime.time).write_to_string().into_owned());
-            let zone = NoCalendarFormatter::try_new((&prefs).into(), SpecificShort).map(|f| {
-                f.format(&icu_zone_of(&clock, unix_seconds))
-                    .write_to_string()
-                    .into_owned()
-            });
-            time.map(|time| match zone {
-                Ok(zone) => format!("{time} {zone}"),
-                Err(_) => time,
-            })
-        }
-        InstantFormat::Time => NoCalendarFormatter::try_new((&prefs).into(), T::hm())
-            .map(|f| f.format(&datetime.time).write_to_string().into_owned()),
-        InstantFormat::Full => DateTimeFormatter::try_new(
-            (&prefs).into(),
-            YMD::long().with_time_hms().with_zone(SpecificShort),
-        )
-        .map(|f| f.format(&zoned()).write_to_string().into_owned()),
-        InstantFormat::FullLongZone => DateTimeFormatter::try_new(
-            (&prefs).into(),
-            YMD::long().with_time_hms().with_zone(SpecificLong),
-        )
-        .map(|f| f.format(&zoned()).write_to_string().into_owned()),
-        _ => unreachable!("handled above"),
-    }
-    .unwrap_or_else(|_| fallback())
+    rustryx_intl::format_instant(
+        unix_seconds,
+        &tz,
+        style,
+        &locale.to_string(),
+        calendar.identifier(),
+    )
+    .unwrap_or_else(|| format!("{} {}", dt.date(), dt.time()))
 }
 
 /// The long name of the zone an instant falls in ("Pacific Daylight
 /// Time"), upstream `formatZoneName`.
 pub fn format_zone_name(locale: &Locale, unix_seconds: i64, zone: &TimeZoneChoice) -> String {
-    let clock = wall_clock(unix_seconds, zone);
-    NoCalendarFormatter::try_new(locale.into(), SpecificLong)
-        .map(|f| {
-            f.format(&icu_zone_of(&clock, unix_seconds))
-                .write_to_string()
-                .into_owned()
-        })
-        .unwrap_or_default()
+    rustryx_intl::format_zone_name(
+        unix_seconds,
+        &zone_of(zone),
+        ZoneNameStyle::Long,
+        &locale.to_string(),
+    )
+    .unwrap_or_default()
 }
 
 /// Unix seconds from an ISO 8601 instant ("2025-03-21T21:51:07Z"), upstream
 /// `value` as a string.
 pub fn parse_iso(value: &str) -> Option<i64> {
     value.parse::<jiff::Timestamp>().ok().map(|t| t.as_second())
-}
-
-/// The relative unit a difference is written in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum RelativeUnit {
-    Second,
-    Minute,
-    Hour,
-    Day,
-    Month,
-    Year,
 }
 
 const MINUTE: i64 = 60;
@@ -323,42 +215,13 @@ const YEAR: i64 = 365 * DAY;
 /// Upstream `FUTURE_SKEW_TOLERANCE`: a time a little ahead reads as now.
 const FUTURE_SKEW: i64 = 30;
 
-fn relative_formatter(
-    locale: &Locale,
-    unit: RelativeUnit,
-    narrow: bool,
-    numeric: Numeric,
-) -> Option<RelativeTimeFormatter> {
-    let prefs = locale.into();
-    let options = RelativeTimeFormatterOptions::default().with_numeric(numeric);
-    let formatter = match (unit, narrow) {
-        (RelativeUnit::Second, false) => RelativeTimeFormatter::try_new_long_second(prefs, options),
-        (RelativeUnit::Minute, false) => RelativeTimeFormatter::try_new_long_minute(prefs, options),
-        (RelativeUnit::Hour, false) => RelativeTimeFormatter::try_new_long_hour(prefs, options),
-        (RelativeUnit::Day, false) => RelativeTimeFormatter::try_new_long_day(prefs, options),
-        (RelativeUnit::Month, false) => RelativeTimeFormatter::try_new_long_month(prefs, options),
-        (RelativeUnit::Year, false) => RelativeTimeFormatter::try_new_long_year(prefs, options),
-        (RelativeUnit::Second, true) => {
-            RelativeTimeFormatter::try_new_narrow_second(prefs, options)
-        }
-        (RelativeUnit::Minute, true) => {
-            RelativeTimeFormatter::try_new_narrow_minute(prefs, options)
-        }
-        (RelativeUnit::Hour, true) => RelativeTimeFormatter::try_new_narrow_hour(prefs, options),
-        (RelativeUnit::Day, true) => RelativeTimeFormatter::try_new_narrow_day(prefs, options),
-        (RelativeUnit::Month, true) => RelativeTimeFormatter::try_new_narrow_month(prefs, options),
-        (RelativeUnit::Year, true) => RelativeTimeFormatter::try_new_narrow_year(prefs, options),
-    };
-    formatter.ok()
-}
-
 /// A time relative to now, upstream `formatRelativeTime`: `ago_seconds` is
 /// how long ago (negative for the future). Long style says "2 hours ago"
 /// and "yesterday"; narrow says "2h ago".
 pub fn format_relative(locale: &Locale, ago_seconds: i64, narrow: bool) -> String {
     let abs = ago_seconds.abs();
-    let (value, unit, numeric) = if abs < 10 || (ago_seconds < 0 && abs <= FUTURE_SKEW) {
-        (0, RelativeUnit::Second, Numeric::Auto)
+    let (value, unit, auto) = if abs < 10 || (ago_seconds < 0 && abs <= FUTURE_SKEW) {
+        (0, RelativeUnit::Second, true)
     } else {
         let (count, unit) = if abs < MINUTE {
             (abs, RelativeUnit::Second)
@@ -374,18 +237,11 @@ pub fn format_relative(locale: &Locale, ago_seconds: i64, narrow: bool) -> Strin
             (abs / YEAR, RelativeUnit::Year)
         };
         let value = if ago_seconds < 0 { count } else { -count };
-        let numeric = if !narrow && unit == RelativeUnit::Day && value == -1 {
-            Numeric::Auto
-        } else {
-            Numeric::Always
-        };
-        (value, unit, numeric)
+        let auto = !narrow && unit == RelativeUnit::Day && value == -1;
+        (value, unit, auto)
     };
-    match relative_formatter(locale, unit, narrow, numeric) {
-        Some(f) => f
-            .format(Decimal::from(value))
-            .write_to_string()
-            .into_owned(),
+    match rustryx_intl::format_relative_time(value, unit, &locale.to_string(), narrow, auto) {
+        Some(text) => text,
         None => format!("{value} {unit:?}"),
     }
 }

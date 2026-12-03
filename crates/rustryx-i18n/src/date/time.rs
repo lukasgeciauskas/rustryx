@@ -12,12 +12,9 @@ use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
 
-use icu_datetime::fieldsets::T;
-use icu_datetime::input::Time;
-use icu_datetime::preferences::HourCycle;
-use icu_datetime::{DateTimeFormatterPreferences, NoCalendarFormatter};
+use rustryx_intl::HourCycle;
 
-use super::format::{DatePart, PartKind, parts_of};
+use super::format::{DatePart, PartKind};
 use crate::number::{is_invisible, nfkc, to_ascii_digits};
 
 /// A time of day, upstream `ParsedTime` (and the `ISOTimeString` it reads
@@ -401,56 +398,28 @@ struct LocaleTimeSymbols {
     twelve_hour_is_ambiguous: bool,
 }
 
-type TimeFormatterKey = (String, Option<HourFormat>, bool);
-type TimeFormatterCache = HashMap<TimeFormatterKey, Option<Rc<NoCalendarFormatter<T>>>>;
-
 thread_local! {
     static SYMBOLS: RefCell<HashMap<String, Rc<LocaleTimeSymbols>>> = RefCell::new(HashMap::new());
-    static TIME_FORMATTERS: RefCell<TimeFormatterCache> = RefCell::new(HashMap::new());
 }
 
-fn time_formatter(
-    locale: &str,
-    hour_format: Option<HourFormat>,
-    include_seconds: bool,
-) -> Option<Rc<NoCalendarFormatter<T>>> {
-    let key = (locale.to_string(), hour_format, include_seconds);
-    TIME_FORMATTERS.with(|cache| {
-        cache
-            .borrow_mut()
-            .entry(key)
-            .or_insert_with(|| {
-                let parsed = crate::locale::parse_locale(locale);
-                let mut prefs = DateTimeFormatterPreferences::from(&parsed);
-                if let Some(format) = hour_format {
-                    prefs.hour_cycle = Some(match format {
-                        HourFormat::H12 => HourCycle::H12,
-                        HourFormat::H24 => HourCycle::H23,
-                    });
-                }
-                let set = if include_seconds { T::hms() } else { T::hm() };
-                NoCalendarFormatter::try_new(prefs, set)
-                    .or_else(|_| NoCalendarFormatter::try_new(Default::default(), set))
-                    .ok()
-                    .map(Rc::new)
-            })
-            .clone()
-    })
-}
-
+/// A time's parts in the locale's time format (rustryx-intl's: CLDR's natively, `Intl`'s
+/// in a browser), in an hour format or the locale's own.
 fn time_parts(
     locale: &str,
     hour_format: Option<HourFormat>,
     include_seconds: bool,
     time: PlainTime,
 ) -> Vec<DatePart> {
-    let Some(formatter) = time_formatter(locale, hour_format, include_seconds) else {
+    let Ok(input) =
+        jiff::civil::Time::new(time.hour as i8, time.minute as i8, time.second as i8, 0)
+    else {
         return Vec::new();
     };
-    let Ok(input) = Time::try_new(time.hour, time.minute, time.second, 0) else {
-        return Vec::new();
-    };
-    parts_of(&formatter.format(&input))
+    let cycle = hour_format.map(|format| match format {
+        HourFormat::H12 => HourCycle::H12,
+        HourFormat::H24 => HourCycle::H23,
+    });
+    rustryx_intl::format_time_to_parts(input, locale, cycle, include_seconds)
 }
 
 fn normalize_time_text(text: &str) -> String {

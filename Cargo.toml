@@ -83,6 +83,8 @@ anyhow = "1"
 icu_decimal = { version = "2.4", features = ["alloc", "ryu"] }
 # Percent and relative-time formatting (`Intl.NumberFormat` percent, `Intl.RelativeTimeFormat`).
 icu_experimental = "0.7"
+# Dates, times, instants and zone names: rustryx-intl's native half only. A browser build
+# asks the page's Intl and links neither.
 icu_datetime = "2.4"
 icu_time = "2.4"
 icu_calendar = "2.4"

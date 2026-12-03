@@ -12,10 +12,21 @@ publish.workspace = true
 jiff.workspace = true
 
 # Natively, zones are jiff's: the system's zone and the IANA database, bundled so Windows has
-# one. These are jiff's default features, with the bundle on every platform. A browser build
-# asks the page's Intl and links no zone database (M23 stage 5).
+# one. These are jiff's default features, with the bundle on every platform. Dates, times,
+# instants, zone names, relative times and display names are ICU4X's CLDR data, with what
+# Node's Intl answered at export time where ICU4X has nothing (src/generated/cldr.rs). A
+# browser build asks the page's Intl and links none of it: no zone database, no
+# icu_datetime and no date tables (M23 stage 5).
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 jiff = { workspace = true, features = ["tz-system", "tz-fat", "tzdb-bundle-always", "tzdb-zoneinfo", "tzdb-concatenated", "perf-inline"] }
+icu_calendar.workspace = true
+icu_datetime.workspace = true
+icu_decimal.workspace = true
+icu_experimental.workspace = true
+icu_locale.workspace = true
+icu_properties.workspace = true
+icu_time.workspace = true
+writeable.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 wasm-bindgen.workspace = true
