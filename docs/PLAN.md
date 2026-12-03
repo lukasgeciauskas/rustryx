@@ -2233,6 +2233,42 @@ The remaining primitives:
         open (about 60 to 80 KB raw); the splitter's shared chunk, filled, would remove
         about 444 KB raw repeated across parts (whole sessions, not the first load); a part
         that fails to load stays failed until a reload.
+    - Step 4, research: **done** (2026-12-03; a read-only survey, no code). What GPUI's web
+      text is: upstream's cosmic-text system (harfrust shaping, swash rasterizing with
+      hinting, no system fonts) plus gpui_web's canvas fallback for emoji, which already
+      draws clusters with `measureText`, `fillText` and `getImageData`. What the platform
+      text system must give GPUI is per-glyph positions with string indices; wrapping is
+      GPUI's own, and selection (R54), `value_text` (R53) and letter spacing (R38) need only
+      one glyph per cluster carrying its index. What the 379 KB group is (each part alone):
+      harfrust 134 KB, skrifa 89 (hinting 51), swash 51, cosmic-text 48, read-fonts 37 (and
+      two versions each of skrifa and read-fonts), Unicode tables about 48.
+      - Browsers (late 2026): no API gives glyph ids. Chrome's extended `TextMetrics`
+        (`getTextClusters`, `fillTextCluster`, `getIndexFromOffset`) is proposed for 160
+        (stable 2027-01-05) and behind a flag in 158; Firefox has no position, WebKit is
+        neutral. HTML-in-canvas is on by default in Chrome 158, supported in principle by
+        WebKit. Everyone has `measureText` bounds, `letterSpacing`, OffscreenCanvas text,
+        `Intl.Segmenter` (no line breaks); OpenType features only through `@font-face`'s
+        `font-feature-settings`. Measured in Chrome 158: `measureText` 5 µs a label,
+        prefix measurement 50 µs a label (quadratic), `fillText` plus readback 45 µs a
+        glyph or run. Flutter's WebParagraph (experimental, 2026-11) rebuilt its paragraph
+        layout on text clusters and took CanvasKit from 5.46 to 3.75 MB: the precedent.
+      - The designs and their floors (first download, from 1649 KB): (a) the browser
+        rasterizes, Rust shapes: about 1.51 MB, and loses context between clusters; (b) the
+        browser shapes and draws, measured from Rust, one pseudo-glyph per grapheme cluster
+        (clusters from `getTextClusters` where it exists, prefix measurement elsewhere;
+        `fillTextCluster` or `fillText` into GPUI's atlas; bidi runs kept in Rust): about
+        1.25 to 1.3 MB, and system fallback fonts for CJK, Arabic and emoji come free;
+        (c) DOM text over the canvas: about (b)'s size, but it breaks compositing
+        (popovers, backdrops, blur, opacity, layers), which is why Flutter removed it;
+        (d) Rust shaping slimmed (no hinting, one version of each font crate, no swash):
+        1.48 to 1.58 MB with no visible change. Beyond text, GPUI's generic instances behind
+        `dyn` (an estimated 100 to 150 KB) and the shell's components and primitives: with
+        (b) and those, about 1.07 to 1.14 MB.
+      - The survey recommends (b) first, as a measured prototype beside today's text system
+        (a feature of gpui_web, as WebGL2 was in R50), falling back to (d)'s low-risk part
+        where a browser does it poorly. The decision is the owner's: text would look like
+        the browser's, not the native build's, and Firefox and Safari would get the
+        prefix-measured path.
     - Step 3, pages as lazy chunks: wasm code splitting (the split points and build step
       Leptos 0.8.5 and Dioxus 0.7 ship; `wasm_split_cli_support` is the standalone tool).
       Only the UI third can be split; perhaps 0.5 MB leaves the first download.
