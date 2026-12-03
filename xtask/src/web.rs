@@ -4,7 +4,7 @@
 //! and Web Push, a splash with the download's progress).
 //!
 //! `--release` builds with the `wasm-release` profile (sized for phones: see the workspace's
-//! `Cargo.toml`), then runs `wasm-opt -Oz` over the module when Binaryen's `wasm-opt` is
+//! `Cargo.toml`), then runs `wasm-opt -O1` over the module when Binaryen's `wasm-opt` is
 //! installed (on `PATH`, or named by `WASM_OPT`); it isn't required. A release build also
 //! writes the linker's map beside cargo's module (`<bin>.map`), which
 //! `tools/wasm-size.mjs --map` reads to say what the module's data is.
@@ -254,8 +254,12 @@ fn wasm_opt() -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
-/// Shrinks the module in place with `wasm-opt -Oz` when it is installed, with the
-/// WebAssembly features Rust's `wasm32-unknown-unknown` target emits.
+/// Shrinks the module in place with `wasm-opt -O1` when it is installed, with the
+/// WebAssembly features Rust's `wasm32-unknown-unknown` target emits. `-O1`, not `-Oz`:
+/// what a visitor downloads is the brotli of the module, and rustc's `opt-level = "z"` with
+/// whole-program LTO already did what shows there. Measured on the LAM ASM example's
+/// modules (2026-12-03, Binaryen 133): `-Oz` cut 0.7 MB raw but added 11 and 19 KB with
+/// brotli; `-Os` and `-O2` added 3 to 7 KB; `-O1` took 8 and 9 KB off and 0.3 MB raw.
 fn optimize(module: &Path) -> Result<()> {
     let Some(wasm_opt) = wasm_opt() else {
         println!(
@@ -267,7 +271,7 @@ fn optimize(module: &Path) -> Result<()> {
     let optimized = module.with_extension("opt.wasm");
     let mut command = Command::new(&wasm_opt);
     command
-        .arg("-Oz")
+        .arg("-O1")
         .args([
             "--enable-bulk-memory",
             "--enable-nontrapping-float-to-int",
@@ -283,7 +287,7 @@ fn optimize(module: &Path) -> Result<()> {
     fs::rename(&optimized, module)?;
     let after = fs::metadata(module)?.len();
     println!(
-        "wasm-opt -Oz: {:.2} MB to {:.2} MB",
+        "wasm-opt -O1: {:.2} MB to {:.2} MB",
         before as f64 / 1_048_576.,
         after as f64 / 1_048_576.
     );

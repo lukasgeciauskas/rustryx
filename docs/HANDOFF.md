@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-12-02 (late), after regular expressions moved to the browser's `RegExp` in the web build (`rustryx-regex`, fork patch R57; GPUI at R57), the first part of step 2 of the owner's direction for the web's first load. Left: the rest of step 2 (`Intl`, SVG, images), steps 3 and 4, and item 6 (phones: needs devices). Then time zones, dates and times through the browser's `Intl` (`rustryx-intl`), which also fixed local times that read as UTC in a browser, and SVG and images through the browser (fork patch R58; GPUI at R58). The download is 2.18 MB (2233 KB) against React's 291 KB and the owner's "even just 1 MB"._
+_Last updated: 2026-12-02 (late), after regular expressions moved to the browser's `RegExp` in the web build (`rustryx-regex`, fork patch R57; GPUI at R57), the first part of step 2 of the owner's direction for the web's first load. Left: the rest of step 2 (`Intl`, SVG, images), steps 3 and 4, and item 6 (phones: needs devices). Then time zones, dates and times through the browser's `Intl` (`rustryx-intl`), which also fixed local times that read as UTC in a browser, and SVG and images through the browser (fork patch R58; GPUI at R58). The download is 2.17 MB (2226 KB) against React's 291 KB and the owner's "even just 1 MB"._
 
 ## State
 
@@ -269,7 +269,7 @@ machine's GPU (the app picks WebGPU there).
 
 | Measure | The React PWA today | Before | Now, a browser with WebGPU | Budget |
 |---|---|---|---|---|
-| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 2.18 MB, 2233 KB (the module 2.04 MB, 7.75 MB raw; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
+| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 2.17 MB, 2226 KB (the module 2.04 MB, 7.49 MB raw; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
 | First paint of the shell | 616 ms cold, 60 to 212 ms warm | 400 ms | 380 to 480 ms, where an empty page paints at 304 to 396 ms in the same browser | ≤ 300 ms |
 | Interactive, a 50 Mbit/s connection | | | 1.07 s | ≤ 1.5 s |
 | Interactive, no network limit | | 0.63 s | 0.54 s | |
@@ -300,6 +300,7 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
 | Time zones through the browser's `Intl` (`rustryx_intl::Zone`; 2026-12-02; measured with the row above's build beside it, which read 4.41 s that time) | 2.56 MB (2758 KB transferred in all; 10.14 MB raw); the WebGL2 module 3083 KB | 4.33 s |
 | Dates, times, ranges, instants, relative times and display names through `Intl` (2026-12-03; beside the row above's build, which read 4.28 s) | 2.34 MB (2542 KB transferred in all; 9.11 MB raw); the WebGL2 module 2867 KB | 3.98 s |
 | SVG and images drawn and decoded by the browser (fork patch R58; 2026-12-03; beside the zones build, which read 4.25 s) | 2.04 MB (2233 KB transferred in all; 7.75 MB raw); the WebGL2 module 2561 KB | 3.62 s |
+| Binaryen's `wasm-opt -O1` (2026-12-03; beside the row above's build, which read 3.64 s) | 2.04 MB (2226 KB transferred in all; 7.49 MB raw); the WebGL2 module 2552 KB | 3.65 s |
 
 - **Before's times are for the same moment as now's.** The page of that commit took its
   splash away when the module's `init` returned, which is 0.2 s (0.7 s on the slow CPU)
@@ -811,6 +812,41 @@ time:
   stop `cargo test` or its `rustc`s; find them by command line and stop them before
   touching `target`. A few proc-macro DLLs stay locked while the editor's rust-analyzer
   has them open, which does no harm.
+
+## Lessons from the browser's engines (M23 stage 5, 2026-12-02 and 03)
+
+- **Measure an engine's share before porting it.** A scratch copy of `tools/wasm-size.mjs`
+  with one group per crate (its group table is near line 485) said what each part would
+  free: the regex engines 234 KB, jiff's zones 76 KB, dates 225 KB, SVG about 250 KB, and
+  the rest of ICU4X's numbers only 17 KB, which the owner then held.
+- **The browser is upstream's engine.** Upstream's patterns and `Intl` option bags run as
+  written in a browser, so the web half is more faithful than the native one; test it in
+  Node with `wasm-bindgen-test` (pinned `=0.3.80` to keep wasm-bindgen at 0.2.130) against
+  Node's own `Intl`, and keep native answers exact.
+- **A dependency that is unused still decides features.** jiff's `tzdb-bundle-platform`
+  (a default) bundles zones on wasm; the workspace's jiff has no default features and
+  `rustryx-intl` turns the zone features on natively only. `cargo tree -e features -i
+  <crate> --target wasm32-unknown-unknown` shows who turns what on.
+- **jiff had no zone in a browser.** Without its `js` feature `TimeZone::system()` is UTC on
+  wasm32-unknown-unknown: every "local" time in the browser build was UTC until zones went
+  through `Intl`. A test in Node with `TZ` set catches it.
+- **`wasm-opt -Oz` can grow the download.** It shrank the module 0.7 MB raw and grew it
+  11 KB with brotli; `-O1` is what xtask runs. Binaryen 133 is at
+  `C:\Users\lukas\tools\binaryen-version_133\binaryen-version_133\bin\wasm-opt.exe`, named by
+  the user's `WASM_OPT` (set with `setx`; a shell started before that needs it passed).
+- **An elevated shell breaks headless Chrome.** Started as administrator, Chrome relaunches
+  itself de-elevated with `--do-not-de-elevate` and the process a tool started exits 0, so
+  `web-load` and `browser-check` reported "Chrome exited with 0" and left headless
+  browsers running. The tools pass `--do-not-de-elevate` now. Stop leftovers by their
+  profile folder (`%TEMP%\web-load-*`, `browser-check-*`), never the owner's browser.
+- **Memory with a game running.** With League of Legends and its client up, free commit at
+  rest fell to 8 GB and a components test build needs about 4 GB a rustc: the watchdog
+  (stops rustc under 4 GB free) fired even at one job. Stop building while the owner
+  plays; rust-analyzer alone held 16 GB on 2026-12-02.
+- **Delegating a long port works with the survey and the rules in the brief.** The dates
+  stage and fork patch R58 were each built by a helper given the survey, the safety rules
+  (jobs, no windows, no commits) and the checks to run; the lead measured, gated and
+  committed.
 
 ## Lessons from the sign-in shell (M23 stage 5)
 

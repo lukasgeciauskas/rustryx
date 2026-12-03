@@ -97,6 +97,9 @@ class Cdp {
 const profile = mkdtempSync(join(tmpdir(), 'storybook-shots-'));
 const chrome = spawn(findChrome(), ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile,
   '--window-size=' + width + ',' + height, '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+  // An elevated Chrome relaunches itself de-elevated and the process started here exits,
+  // which reads as Chrome quitting: keep it in the process this tool watches.
+  '--do-not-de-elevate',
   '--use-angle=swiftshader', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: 'ignore' });
 let devtools;
 for (let i = 0; i < 300 && !devtools; i++) {

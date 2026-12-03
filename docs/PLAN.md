@@ -2141,9 +2141,8 @@ The remaining primitives:
       (2026-12-03). What ICU4X still links for them (`icu_decimal`, `icu_plurals`,
       `icu_list`, `icu_experimental` with `icu_casemap` and `icu_pattern`, and
       `regex-automata` under `icu_list`) is 17 KB of the compressed module (0.7 %), for a
-      port through `rustryx-i18n`'s number formatting, charts' and lab's. By the owner's
-      rule (a part that does not pay for itself is asked about first) it waits for the
-      owner. What stays of ICU4X in the web build otherwise: normalization and properties
+      port through `rustryx-i18n`'s number formatting, charts' and lab's. The owner chose
+      "later" (2026-12-03). What stays of ICU4X in the web build otherwise: normalization and properties
       (37 KB; URL parsing, typeahead, heading slugs), locale and provider (12 KB), calendar
       arithmetic (10 KB) and GPUI's segmenter (9 KB).
     - Step 2, SVG and images through the browser: **done** (2026-12-03; fork patch R58,
@@ -2162,6 +2161,17 @@ The remaining primitives:
       late the first time, the browser's antialiasing, SVG text in system fonts, first
       frames of animations). The images part was planned apart (about 45 KB); it came
       with the SVG part, since both are GPUI's one loader.
+    - Binaryen's `wasm-opt` (2026-12-03; the owner had it installed: version 133, outside the
+      repository, named by the user's `WASM_OPT`; HANDOFF has the path). It barely moves the
+      download: rustc's `opt-level = "z"` with whole-program LTO already did what brotli
+      sees. On the example's WebGPU module: none 2092 KB with brotli, `-Oz` 2103 KB
+      (0.7 MB smaller raw), `-Os` 2099, `-O2` 2095, `-O1` 2084 (the WebGL2 module: none
+      2561, `-O1` 2552, `-Oz` 2580). `cargo xtask web` runs `-O1` now (it ran `-Oz` when
+      installed): 2233 to 2226 KB transferred, interactive unchanged (3.64 s against
+      3.65 s). It stays for step 3, whose splitter (Dioxus's) runs it after splitting.
+    - The owner's decisions (2026-12-03): numbers, plurals, lists and units through `Intl`
+      wait ("later": 17 KB); step 3 starts with a prototype: Dioxus's `wasm-split` on two
+      or three of the example's pages, measured, before splitting more.
     - Step 3, pages as lazy chunks: wasm code splitting (the split points and build step
       Leptos 0.8.5 and Dioxus 0.7 ship; `wasm_split_cli_support` is the standalone tool).
       Only the UI third can be split; perhaps 0.5 MB leaves the first download.

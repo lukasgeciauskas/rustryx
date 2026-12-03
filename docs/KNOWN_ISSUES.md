@@ -877,7 +877,7 @@ measurements are in HANDOFF's "Performance" section.
   against 3 %: within budget on a desktop, 10 % with a 4x slower CPU.
 - **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
   stage 4). Measured with the window off-screen and without the tray icon.
-- **Web, the first download: 2.18 MB with brotli (2233 KB): the 2.5 MB budget is met, the
+- **Web, the first download: 2.17 MB with brotli (2226 KB): the 2.5 MB budget is met, the
   owner's direction is not** (3.96 MB at the start; since 2026-12-02 the direction is
   toward React's 291 KB, "even just 1 MB"). Measured on the LAM ASM example in a browser with WebGPU (`tools/wasm-size.mjs`,
   `tools/web-load.mjs`; the tables are in HANDOFF); a browser without it downloads 2.50 MB.

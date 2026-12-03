@@ -336,6 +336,9 @@ const profile = mkdtempSync(join(tmpdir(), 'browser-check-'));
 const angle = opts.gpu ? (process.platform === 'win32' ? ['--use-angle=d3d11'] : []) : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const chrome = spawn(findChrome(), [
   '--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check',
+  // An elevated Chrome relaunches itself de-elevated and the process started here exits,
+  // which reads as Chrome quitting: keep it in the process this tool watches.
+  '--do-not-de-elevate',
   '--window-size=' + width + ',' + height, '--enable-unsafe-webgpu', '--disable-background-timer-throttling',
   '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...angle,
   // A desktop Chrome zooms the page under a touch pinch only when told to.
