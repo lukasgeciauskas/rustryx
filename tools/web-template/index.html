@@ -278,8 +278,12 @@
               const file = url.split('/').pop();
               return file.startsWith(NAME + '.') && file.endsWith('.wasm');
             };
+            // Each part once: adding one to the cache is a fetch of its own, which the
+            // observer sees too.
+            const kept = new Set();
             const keep = (entries) => {
-              const parts = entries.map((entry) => entry.name).filter(isPart);
+              const parts = entries.map((entry) => entry.name).filter((url) => isPart(url) && !kept.has(url));
+              for (const url of parts) kept.add(url);
               if (parts.length) caches.open(CACHE).then((cache) => cache.addAll(parts)).catch(() => {});
             };
             keep(performance.getEntriesByType('resource'));

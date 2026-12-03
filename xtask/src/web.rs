@@ -17,10 +17,11 @@
 //! `--page-only` assembles the page again around the modules the last build left in the
 //! dist, without building: for work on the template or an app's shell.
 //!
-//! `--split` (with `--release` and `--app`) builds the app's pages as lazy chunks: the app's
-//! `split` feature marks its split points, and the splitter moves each into a module of its
-//! own that the page fetches when the app first reaches it (`web_split`). Without it the
-//! build is as described above.
+//! An app whose `web/app.json` sets `"split": true` has its pages built as lazy chunks in a
+//! release build: the app's `split` feature marks its split points, and the splitter moves
+//! each into a module of its own that the page fetches when the app first reaches it
+//! (`web_split`). `--no-split` builds it as one module, for comparison; `--split` splits an
+//! app whose `app.json` does not ask for it. The gallery is never split.
 //!
 //! The build is single-threaded (`gpui_platform` without `multithreaded`), so it runs on
 //! stable Rust and needs no cross-origin isolation headers.
@@ -48,6 +49,8 @@ struct App {
     pwa: Option<(PathBuf, serde_json::Value)>,
     /// Whether a release build also makes the WebGPU-only module (`"webgpu_module": true`).
     webgpu_module: bool,
+    /// Whether a release build splits the app's pages into lazy chunks (`"split": true`).
+    split: bool,
 }
 
 impl App {
@@ -58,6 +61,7 @@ impl App {
             dist: root.join("apps/gallery/dist"),
             pwa: None,
             webgpu_module: false,
+            split: false,
         }
     }
 
@@ -84,6 +88,7 @@ impl App {
             bin: field("bin")?,
             dist: root.join("target/web").join(name),
             webgpu_module: config["webgpu_module"].as_bool().unwrap_or(false),
+            split: config["split"].as_bool().unwrap_or(false),
             pwa: Some((web, config)),
         })
     }
@@ -91,7 +96,8 @@ impl App {
 
 pub fn run(args: &[String]) -> Result<()> {
     let release = args.iter().any(|a| a == "--release");
-    let split = args.iter().any(|a| a == "--split");
+    let force_split = args.iter().any(|a| a == "--split");
+    let no_split = args.iter().any(|a| a == "--no-split");
     let serve = !args.iter().any(|a| a == "--no-serve");
     let port = value(args, "--port")
         .map(|p| p.parse::<u16>())
@@ -103,11 +109,12 @@ pub fn run(args: &[String]) -> Result<()> {
         None | Some("gallery") => App::gallery(&root),
         Some(name) => App::example(&root, name)?,
     };
-    if split && (!release || app.pwa.is_none()) {
+    if force_split && (!release || app.pwa.is_none() || no_split) {
         bail!(
-            "--split takes --release (the splitter reads the whole-program LTO build) and an --app"
+            "--split takes --release (the splitter reads the whole-program LTO build) and an --app, and not --no-split"
         );
     }
+    let split = release && !no_split && (app.split || force_split);
 
     let profile = if release { RELEASE_PROFILE } else { "debug" };
     let target_dir = std::env::var_os("CARGO_TARGET_DIR")

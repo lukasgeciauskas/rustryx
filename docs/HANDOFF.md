@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-12-02 (late), after regular expressions moved to the browser's `RegExp` in the web build (`rustryx-regex`, fork patch R57; GPUI at R57), the first part of step 2 of the owner's direction for the web's first load. Left: the rest of step 2 (`Intl`, SVG, images), steps 3 and 4, and item 6 (phones: needs devices). Then time zones, dates and times through the browser's `Intl` (`rustryx-intl`), which also fixed local times that read as UTC in a browser, and SVG and images through the browser (fork patch R58; GPUI at R58). The download is 2.17 MB (2226 KB) against React's 291 KB and the owner's "even just 1 MB"._
+_Last updated: 2026-12-02 (late), after regular expressions moved to the browser's `RegExp` in the web build (`rustryx-regex`, fork patch R57; GPUI at R57), the first part of step 2 of the owner's direction for the web's first load. Left: the rest of step 2 (`Intl`, SVG, images), steps 3 and 4, and item 6 (phones: needs devices). Then time zones, dates and times through the browser's `Intl` (`rustryx-intl`), which also fixed local times that read as UTC in a browser, and SVG and images through the browser (fork patch R58; GPUI at R58). Then step 3: every page but home is a lazy wasm part (Dioxus's wasm-split). The download is 1.61 MB (1649 KB), interactive in 2.90 s on throttled "Fast 4G" (both budgets met), against React's 291 KB and the owner's "even just 1 MB"._
 
 ## State
 
@@ -269,11 +269,11 @@ machine's GPU (the app picks WebGPU there).
 
 | Measure | The React PWA today | Before | Now, a browser with WebGPU | Budget |
 |---|---|---|---|---|
-| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 2.17 MB, 2226 KB (the module 2.04 MB, 7.49 MB raw; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
+| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 1.61 MB, 1649 KB (the main module 1.47 MB, 5.18 MB raw, its pages in lazy parts; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
 | First paint of the shell | 616 ms cold, 60 to 212 ms warm | 400 ms | 380 to 480 ms, where an empty page paints at 304 to 396 ms in the same browser | ≤ 300 ms |
 | Interactive, a 50 Mbit/s connection | | | 1.07 s | ≤ 1.5 s |
 | Interactive, no network limit | | 0.63 s | 0.54 s | |
-| Interactive, "Fast 4G" with a 4x slower CPU | | about 5.9 s | 3.62 s (the app; the sign-in shell is usable at about 0.4 s) | ≤ 3 s |
+| Interactive, "Fast 4G" with a 4x slower CPU | | about 5.9 s | 2.90 s (the app; the sign-in shell is usable at about 0.4 s) | ≤ 3 s |
 | Interactive, repeat visit | | 0.16 s (0.54 s with the 4x slower CPU) | 0.12 s (0.39 s) | ≤ 1 s |
 
 A browser without WebGPU loads the other module, which keeps the WebGL2 fallback: 3.36 MB to
@@ -302,6 +302,7 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
 | SVG and images drawn and decoded by the browser (fork patch R58; 2026-12-03; beside the zones build, which read 4.25 s) | 2.04 MB (2233 KB transferred in all; 7.75 MB raw); the WebGL2 module 2561 KB | 3.62 s |
 | Binaryen's `wasm-opt -O1` (2026-12-03; beside the row above's build, which read 3.64 s) | 2.04 MB (2226 KB transferred in all; 7.49 MB raw); the WebGL2 module 2552 KB | 3.65 s |
 | Step 3's prototype: Scheduler, Settings and AI Review as lazy chunks (`--split`; 2026-12-03; the unsplit build beside it read 3.50 s) | 1.67 MB (1856 KB transferred in all; 6.00 MB raw); chunks of 98, 218 and 294 KB; the WebGL2 module 2187 KB | 3.14 s |
+| Step 3: every page but home as a lazy part, prefetched after the first frame (the default build; 2026-12-03; `--no-split` beside it read 3.59 s) | 1.47 MB (1649 KB transferred in all; 5.18 MB raw); parts of 62 to 331 KB; the WebGL2 module 1981 KB | 2.90 s |
 
 - **Before's times are for the same moment as now's.** The page of that commit took its
   splash away when the module's `init` returned, which is 0.2 s (0.7 s on the slow CPU)
@@ -1139,11 +1140,15 @@ time:
   no zone in a browser). Its second stage is in too: dates, times, ranges, instants,
   relative times and display names are the browser's (216 KB off, 2758 to 2542 KB; the
   2.5 MB budget is met). The rest of `Intl` (numbers, plurals, lists, units) measured
-  17 KB and waits for the owner's word (PLAN). SVG and images are the browser's too
-  (fork patch R58): 309 KB off, 2542 to 2233 KB, interactive 3.62 s on "Fast 4G". Step 2
-  is done but for that held part. Next is step 3, pages as lazily loaded wasm chunks
-  (PLAN: the split points and build step Leptos and Dioxus ship; only the UI part can
-  split), then step 4's research (text shaping and glyphs by the browser).
+  17 KB and the owner chose "later". SVG and images are the browser's too (fork patch
+  R58): 309 KB off, 2542 to 2233 KB. Binaryen's `wasm-opt -O1` (installed at the owner's
+  word) took 7 KB more. Step 3 is done: every page but home is a lazy wasm part
+  (Dioxus's wasm-split, the example's default web build), prefetched after the first
+  frame: 2227 to 1649 KB, interactive 3.59 to 2.90 s on "Fast 4G", both budgets met.
+  Next is step 4, research: text shaping and glyph rasterization by the browser (the main
+  module is now mostly GPUI, 472 KB, and text shaping, 379 KB). Smaller candidates are in
+  PLAN (the shell's dialogs and palette as parts, about 60 to 80 KB raw; the numbers part
+  of `Intl`, 17 KB).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

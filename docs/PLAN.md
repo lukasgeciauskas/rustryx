@@ -2202,6 +2202,37 @@ The remaining primitives:
         building the scheduler's view only when its page opens, prefetching chunks after
         the first frame: another 150 to 250 KB, a first download near 1.6 to 1.7 MB. Below
         that is GPUI, text shaping and primitives (about 1 MB): step 4.
+    - Step 3: **done** (2026-12-03, the owner's choice after the prototype: finish it). Every
+      page of the example but home is a lazy part: stats (with its account and history
+      routes), scheduler, settings, AI Review, and console, accounts and the app's sign-in
+      page together (alone they were 39, 13 and 18 KB, less than a round trip on "Fast 4G"
+      costs). The sign-in's part is not fetched while the HTML shell holds the page. The
+      scheduler builds its week view when its page first draws, which took lab's week grid
+      out of the main module. After the first frame and the later fonts, the app prefetches
+      the parts at low priority, one at a time in idle moments, never while offline or
+      when the browser asks to save data; it draws nothing (idle stays at zero frames), and
+      a page whose part is in draws with no loading frame. The split build is the example's
+      default (`web/app.json`'s `split`; `--no-split` builds the whole module); the gallery
+      stays whole. CI's web job checks both modules with `--features split`. Fixed on the
+      way: the page's observer that caches parts fetched before the service worker takes
+      over re-fetched them endlessly (its own cache writes looked like new fetches).
+      Measured against `--no-split` from the same source (Fast 4G, 4x slower CPU, medians
+      of three): the WebGPU main module 2085 to 1506 KB with brotli (7.49 to 5.18 MB raw;
+      the WebGL2 one 2552 to 1981 KB), the first download 2227 to 1649 KB, interactive
+      3.59 to 2.90 s, so the 3 s budget is met; a repeat visit 369 to 351 ms; signed out,
+      the app is ready under the shell in 2.70 s against 3.45 s. The parts: stats 160 KB,
+      the small three 62, scheduler 155, settings 256, AI Review 331 (2469 KB in all with
+      the main module, 384 more than the whole module: shared code repeated in parts, all
+      off the first load).
+      - What stays in the main module: GPUI (472 KB) and text shaping (379 KB), the engine
+        every screen needs; components 673 to 347 KB, the shell and what it draws on every
+        route (the mobile nav sheet, menus, the command palette, tooltips, toasts, dialogs
+        with the safety confirmation's HoldButton, AppShell, the navs, home's tiles); the
+        app 130 to 63 KB; primitives 167 to 152 KB; ICU 69 to 44 KB.
+      - Left: the command palette, shortcuts dialog and safety dialogs could load when they
+        open (about 60 to 80 KB raw); the splitter's shared chunk, filled, would remove
+        about 444 KB raw repeated across parts (whole sessions, not the first load); a part
+        that fails to load stays failed until a reload.
     - Step 3, pages as lazy chunks: wasm code splitting (the split points and build step
       Leptos 0.8.5 and Dioxus 0.7 ship; `wasm_split_cli_support` is the standalone tool).
       Only the UI third can be split; perhaps 0.5 MB leaves the first download.

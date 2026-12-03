@@ -185,32 +185,35 @@ const fused = {};
 
 function makeLoad(url, deps) {
   let loading;
-  const load = () =>
-    (loading ??= (async () => {
-      const ready = await Promise.all(deps.map((dep) => dep()));
-      if (!ready.every(Boolean)) return false;
-      try {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(response.status + ' ' + response.statusText);
-        // The main module's exports: its memory, table and globals, which the split
-        // module imports, and every function it calls back into.
-        const main = initSync(undefined);
-        const shared = {};
-        for (const name in main) shared[name] = main[name];
-        Object.assign(shared, fused);
-        const {instance} = await WebAssembly.instantiateStreaming(response, {
-          env: {memory: main.memory},
-          __wasm_split: shared,
-        });
-        Object.assign(fused, instance.exports);
-        // When the part was in, for tools/web-load.mjs and the browser's own timeline.
-        performance.mark('rustryx:part ' + String(url).split('/').pop());
-        return true;
-      } catch (error) {
-        console.error('A part of the app could not load:', String(url), error);
-        return false;
-      }
-    })());
+  const start = async (priority) => {
+    const ready = await Promise.all(deps.map((dep) => dep()));
+    if (!ready.every(Boolean)) return false;
+    try {
+      const response = await fetch(url, {priority});
+      if (!response.ok) throw new Error(response.status + ' ' + response.statusText);
+      // The main module's exports: its memory, table and globals, which the split
+      // module imports, and every function it calls back into.
+      const main = initSync(undefined);
+      const shared = {};
+      for (const name in main) shared[name] = main[name];
+      Object.assign(shared, fused);
+      const {instance} = await WebAssembly.instantiateStreaming(response, {
+        env: {memory: main.memory},
+        __wasm_split: shared,
+      });
+      Object.assign(fused, instance.exports);
+      // When the part was in, for tools/web-load.mjs and the browser's own timeline.
+      performance.mark('rustryx:part ' + String(url).split('/').pop());
+      return true;
+    } catch (error) {
+      console.error('A part of the app could not load:', String(url), error);
+      return false;
+    }
+  };
+  // The app's background fetch of parts it has not opened yet asks for a low priority
+  // (globalThis.rustryxPartPriority, set while it starts one), so it does not compete
+  // with what the page loads for the visitor.
+  const load = () => (loading ??= start(globalThis.rustryxPartPriority || 'auto'));
   // From the main module: a callback (an index in its table) and the data it takes, called
   // with whether the module is in. From another loader: no callback, and a promise.
   return (callback, data) => {

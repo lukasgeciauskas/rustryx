@@ -6307,6 +6307,7 @@ dependencies = [
  "anyhow",
  "gpui",
  "gpui_platform",
+ "js-sys",
  "rustryx",
  "serde",
  "wasm-bindgen",

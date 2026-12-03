@@ -29,7 +29,13 @@ fn run() {
                 open(cx);
             });
             let rest = web_start::later_fonts().await;
-            cx.update(|cx| fonts::add(rest, cx));
+            cx.update(|cx| {
+                fonts::add(rest, cx);
+                // A split build's pages, fetched in the background once the page is idle
+                // (with the first frame drawn too: the other call is in `open`).
+                #[cfg(feature = "split")]
+                rustryx_lam_asm_example::prefetch_when_ready(cx);
+            });
         })
         .detach();
     });
@@ -163,6 +169,10 @@ fn open(cx: &mut App) {
                         concat!("lam-asm-example/", env!("CARGO_PKG_VERSION")),
                         cx,
                     );
+                    // A split build's pages, fetched in the background once the later fonts
+                    // are in too (the other call is in `run`).
+                    #[cfg(all(feature = "split", target_family = "wasm"))]
+                    rustryx_lam_asm_example::prefetch_when_ready(cx);
                 });
             });
             LamAsm::view(cx)

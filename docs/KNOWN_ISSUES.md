@@ -877,24 +877,23 @@ measurements are in HANDOFF's "Performance" section.
   against 3 %: within budget on a desktop, 10 % with a 4x slower CPU.
 - **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
   stage 4). Measured with the window off-screen and without the tray icon.
-- **Web, the first download: 2.17 MB with brotli (2226 KB): the 2.5 MB budget is met, the
+- **Web, the first download: 1.61 MB with brotli (1649 KB): the 2.5 MB budget is met, the
   owner's direction is not** (3.96 MB at the start; since 2026-12-02 the direction is
-  toward React's 291 KB, "even just 1 MB"). Measured on the LAM ASM example in a browser with WebGPU (`tools/wasm-size.mjs`,
-  `tools/web-load.mjs`; the tables are in HANDOFF); a browser without it downloads 2.50 MB.
-  The owner's four choices are in, regular expressions run on the browser's `RegExp`,
-  zones, dates and times come from its `Intl`, and it draws SVG and decodes images. What
-  is left is the components (686 KB compressed alone), GPUI (503 KB), text shaping
-  (458 KB), what stays of ICU4X (numbers, calendars, normalization), and 113 KB of fonts. PLAN (M23 stage 5, "The web's first load") has the steps.
-- **Web, interactive on "Fast 4G" with a 4x slower CPU: 3.62 s, against 3 s** (5.9 s at the
-  start). The download is about 2.9 s of it: that link carries about 1 MB a second. The budget
-  needs a module near 2 MB; the page's own part (preloads, streaming compile, the worker
-  registered late) is done, and the sign-in shell is usable at about 0.4 s meanwhile.
-- **Web, lazy chunks are a prototype (`--split`, M23 stage 5).** Three of the example's pages
-  load as modules of their own; the default build is unsplit. Dioxus's splitter 0.7.10
-  zeroes strings the linker merged across a chunk boundary (split builds link without
-  string merging) and never fills its shared chunk, so chunks repeat shared code. A page
-  opened from a link waits for its module (0.55 to 0.76 s on "Fast 4G"); nothing is
-  prefetched yet.
+  toward React's 291 KB, "even just 1 MB"). Measured on the LAM ASM example in a browser
+  with WebGPU (`tools/wasm-size.mjs`, `tools/web-load.mjs`; the tables are in HANDOFF); a
+  browser without it downloads a 1.93 MB main module. The owner's four choices are in,
+  regular expressions, zones, dates and times are the browser's, it draws SVG and decodes
+  images, and every page but home is a lazy part. What the main module still holds is
+  GPUI (472 KB compressed alone), text shaping (379 KB), the components the shell draws on
+  every route (347 KB), primitives (152 KB) and 113 KB of fonts: step 4's research is what
+  could go further. PLAN (M23 stage 5, "The web's first load") has the steps.
+- **Web, lazy parts (M23 stage 5).** The example's pages but home load as wasm parts of
+  their own, prefetched after the first frame. Dioxus's splitter 0.7.10 zeroes strings
+  the linker merged across a part boundary (split builds link without string merging)
+  and never fills its shared chunk, so parts repeat shared code (384 KB in all, none of it
+  on the first load). A page opened by its address before the prefetch waits for its part
+  (0.55 to 0.76 s on "Fast 4G"); a part that fails to load stays failed until a reload,
+  and the prefetch stops at the first failure.
 - **Web, a browser without WebGPU starts slowly.** The WebGL2 module is interactive in
   6.61 s on that link and CPU, and in 0.92 s on a repeat visit, at the edge of its 1 s
   budget: before the app runs, naga translates GPUI's shaders from WGSL to GLSL and the

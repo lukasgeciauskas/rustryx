@@ -65,7 +65,9 @@ pub(crate) struct State {
     pub draft: Draft,
     /// Accounts whose Algo Trading was switched off by hand.
     pub algo_off: Vec<SharedString>,
-    view: ScheduleView,
+    /// The week grid's view, made the first time the page draws: nothing at the app's start
+    /// reaches the grid's code, so a split build (`split.rs`) leaves it in the page's module.
+    view: Option<ScheduleView>,
 }
 
 fn time(hour: u8, minute: u8) -> PlainTime {
@@ -110,15 +112,24 @@ impl State {
             draft: saved.clone(),
             saved,
             algo_off: Vec::new(),
-            view: create_schedule_weekly_view(ScheduleWeeklyViewOptions {
-                week_starts_on: 1,
-                time_grid: ScheduleTimeGridViewOptions {
-                    min_hour: 6.,
-                    max_hour: 24.,
-                    ..Default::default()
-                },
-            }),
+            view: None,
         }
+    }
+
+    /// The week grid's view, made once.
+    fn view(&mut self) -> ScheduleView {
+        self.view
+            .get_or_insert_with(|| {
+                create_schedule_weekly_view(ScheduleWeeklyViewOptions {
+                    week_starts_on: 1,
+                    time_grid: ScheduleTimeGridViewOptions {
+                        min_hour: 6.,
+                        max_hour: 24.,
+                        ..Default::default()
+                    },
+                })
+            })
+            .clone()
     }
 
     fn changes(&self) -> usize {
@@ -393,7 +404,7 @@ pub(crate) fn page(app: &mut LamAsm, _window: &mut Window, cx: &mut Context<LamA
 
     let week = Schedule::new(
         "scheduler-week",
-        app.scheduler.view.clone(),
+        app.scheduler.view(),
         events(&draft),
         at(WEEK.add_days(2), time(12, 0)),
     )

@@ -39,6 +39,8 @@ mod shell;
 mod sign_in;
 #[cfg(feature = "split")]
 mod split;
+#[cfg(feature = "split")]
+pub use split::prefetch_when_ready;
 mod stats;
 
 use gpui::{
@@ -473,16 +475,24 @@ impl Render for LamAsm {
             }
         }
         let content = match app_of(&route).id {
-            _ if signed_out => sign_in::page(self, window, cx),
-            // Scheduler, Settings and AI Review in modules of their own (`split`): nothing
-            // here may call their pages directly, or the pages stay in the main module.
+            // Every page but the home screen in a part of its own (`split`): nothing here
+            // may call those pages directly, or they stay in the main module.
             #[cfg(feature = "split")]
-            "scheduler" | "ai-review" | "settings" => split::draw(self, &route, window, cx),
+            _ if signed_out => split::draw("sign-in", self, &route, window, cx),
+            #[cfg(not(feature = "split"))]
+            _ if signed_out => sign_in::page(self, window, cx),
             "" => stats::home(self, window, cx),
+            #[cfg(feature = "split")]
+            id @ ("mt-stats" | "accounts" | "scheduler" | "console" | "ai-review" | "settings") => {
+                split::draw(id, self, &route, window, cx)
+            }
+            #[cfg(not(feature = "split"))]
             "mt-stats" => stats::page(self, &route, window, cx),
+            #[cfg(not(feature = "split"))]
             "accounts" => safety::page(self, window, cx),
             #[cfg(not(feature = "split"))]
             "scheduler" => scheduler::page(self, window, cx),
+            #[cfg(not(feature = "split"))]
             "console" => console::page(self, window, cx),
             #[cfg(not(feature = "split"))]
             "ai-review" => review::page(self, window, cx),
