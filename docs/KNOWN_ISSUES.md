@@ -889,6 +889,12 @@ measurements are in HANDOFF's "Performance" section.
   start). The download is about 2.9 s of it: that link carries about 1 MB a second. The budget
   needs a module near 2 MB; the page's own part (preloads, streaming compile, the worker
   registered late) is done, and the sign-in shell is usable at about 0.4 s meanwhile.
+- **Web, lazy chunks are a prototype (`--split`, M23 stage 5).** Three of the example's pages
+  load as modules of their own; the default build is unsplit. Dioxus's splitter 0.7.10
+  zeroes strings the linker merged across a chunk boundary (split builds link without
+  string merging) and never fills its shared chunk, so chunks repeat shared code. A page
+  opened from a link waits for its module (0.55 to 0.76 s on "Fast 4G"); nothing is
+  prefetched yet.
 - **Web, a browser without WebGPU starts slowly.** The WebGL2 module is interactive in
   6.61 s on that link and CPU, and in 0.92 s on a repeat visit, at the edge of its 1 s
   budget: before the app runs, naga translates GPUI's shaders from WGSL to GLSL and the

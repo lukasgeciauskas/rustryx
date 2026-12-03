@@ -214,6 +214,18 @@ pub fn start() {
     run();
 }
 
+/// The anchor of wasm-split's splitter (`cargo xtask web --split`): it gives what wasm-bindgen
+/// generated to a function named `main` in the main module, and an app started by
+/// `#[wasm_bindgen(start)]` has none. Nothing calls it: wasm-bindgen runs only a C `main(argc,
+/// argv)` at start.
+#[cfg(all(target_family = "wasm", feature = "split"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn main() {
+    // A body of its own: an empty one is folded into another empty function, whose name
+    // the linker keeps instead.
+    std::hint::black_box("rustryx: the splitter's anchor");
+}
+
 #[cfg(not(target_family = "wasm"))]
 mod headless {
     use anyhow::Result;

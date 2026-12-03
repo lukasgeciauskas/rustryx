@@ -17,6 +17,11 @@
 //! `--page-only` assembles the page again around the modules the last build left in the
 //! dist, without building: for work on the template or an app's shell.
 //!
+//! `--split` (with `--release` and `--app`) builds the app's pages as lazy chunks: the app's
+//! `split` feature marks its split points, and the splitter moves each into a module of its
+//! own that the page fetches when the app first reaches it (`web_split`). Without it the
+//! build is as described above.
+//!
 //! The build is single-threaded (`gpui_platform` without `multithreaded`), so it runs on
 //! stable Rust and needs no cross-origin isolation headers.
 
@@ -86,6 +91,7 @@ impl App {
 
 pub fn run(args: &[String]) -> Result<()> {
     let release = args.iter().any(|a| a == "--release");
+    let split = args.iter().any(|a| a == "--split");
     let serve = !args.iter().any(|a| a == "--no-serve");
     let port = value(args, "--port")
         .map(|p| p.parse::<u16>())
@@ -97,6 +103,11 @@ pub fn run(args: &[String]) -> Result<()> {
         None | Some("gallery") => App::gallery(&root),
         Some(name) => App::example(&root, name)?,
     };
+    if split && (!release || app.pwa.is_none()) {
+        bail!(
+            "--split takes --release (the splitter reads the whole-program LTO build) and an --app"
+        );
+    }
 
     let profile = if release { RELEASE_PROFILE } else { "debug" };
     let target_dir = std::env::var_os("CARGO_TARGET_DIR")
@@ -128,12 +139,12 @@ pub fn run(args: &[String]) -> Result<()> {
     } else {
         if webgpu {
             let name = format!("{}{WEBGPU_SUFFIX}", app.bin);
-            build_module(&root, &app, &wasm, release, false, &name)?;
+            build_module(&root, &app, &wasm, release, split, false, &name)?;
             // Kept beside cargo's output for the size report.
             fs::copy(&wasm, wasm.with_file_name(format!("{name}.wasm")))?;
             modules.push(name);
         }
-        build_module(&root, &app, &wasm, release, true, &app.bin)?;
+        build_module(&root, &app, &wasm, release, split, true, &app.bin)?;
         modules.push(app.bin.clone());
     }
     match &app.pwa {
@@ -173,12 +184,14 @@ pub fn run(args: &[String]) -> Result<()> {
 const WEBGPU_SUFFIX: &str = "-webgpu";
 
 /// Builds the app (with its default features, or with none) and writes wasm-bindgen's
-/// `<name>.js` and `<name>_bg.wasm` into its dist.
+/// `<name>.js` and `<name>_bg.wasm` into its dist; split, also the split modules and their
+/// loader (`web_split`).
 fn build_module(
     root: &Path,
     app: &App,
     wasm: &Path,
     release: bool,
+    split: bool,
     default_features: bool,
     name: &str,
 ) -> Result<()> {
@@ -196,6 +209,9 @@ fn build_module(
     if !default_features {
         build.arg("--no-default-features");
     }
+    if split {
+        build.args(["--features", "split"]);
+    }
     if release {
         build.args(["--profile", RELEASE_PROFILE]);
         // The link map: every piece of the module's data with its size and symbol, for
@@ -204,6 +220,15 @@ fn build_module(
         let mut map = std::ffi::OsString::from("link-arg=--Map=");
         map.push(wasm.with_file_name(format!("{name}.map")));
         build.arg("--").arg("-C").arg(map);
+        if split {
+            // The relocations: the splitter's call graph, which wasm-opt drops afterwards.
+            // And no string merging (wasm-ld's `-O0`; rustc passes `-O2`): a merged string
+            // serves symbols on both sides of a split, and the splitter, which zeroes in the
+            // main module what only split modules use, would zero bytes the main module
+            // reads until the split module loads (measured: 62 bytes of 12 strings, which
+            // broke naga's GLSL in the WebGL2 module).
+            build.args(["-C", "link-arg=--emit-relocs", "-C", "link-arg=-O0"]);
+        }
     }
     status(&mut build, "cargo rustc")?;
 
@@ -216,7 +241,16 @@ fn build_module(
         .arg(&app.dist)
         .arg("--out-name")
         .arg(name);
-    if release {
+    if split {
+        // The splitter matches functions by name across wasm-bindgen (so they stay as rustc
+        // mangled them: wasm-bindgen would demangle the copy it writes), and finds the split
+        // points by the exports lld made; wasm-opt drops the names afterwards.
+        bindgen.args([
+            "--keep-lld-exports",
+            "--no-demangle",
+            "--remove-producers-section",
+        ]);
+    } else if release {
         // The function names and the producers: what `strip` would take, once wasm-bindgen
         // has read the module's features.
         bindgen.args(["--remove-name-section", "--remove-producers-section"]);
@@ -226,7 +260,11 @@ fn build_module(
         &mut bindgen,
         "wasm-bindgen (install: cargo install wasm-bindgen-cli --version <Cargo.lock version>)",
     )?;
-    if release {
+    // A split build's modules from before, which this build replaces or drops.
+    crate::web_split::remove_outputs(&app.dist, name)?;
+    if split {
+        crate::web_split::split(wasm, &app.dist, name)?;
+    } else if release {
         optimize(&app.dist.join(format!("{name}_bg.wasm")))?;
     }
     Ok(())
@@ -240,7 +278,7 @@ fn value<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
 }
 
 /// Binaryen's `wasm-opt`, if installed: `WASM_OPT`, else on `PATH`.
-fn wasm_opt() -> Option<PathBuf> {
+pub(crate) fn wasm_opt() -> Option<PathBuf> {
     if let Some(path) = std::env::var_os("WASM_OPT").map(PathBuf::from) {
         return path.is_file().then_some(path);
     }
@@ -269,7 +307,26 @@ fn optimize(module: &Path) -> Result<()> {
     };
     let before = fs::metadata(module)?.len();
     let optimized = module.with_extension("opt.wasm");
-    let mut command = Command::new(&wasm_opt);
+    run_wasm_opt(&wasm_opt, module, &optimized, &[])?;
+    fs::rename(&optimized, module)?;
+    let after = fs::metadata(module)?.len();
+    println!(
+        "wasm-opt -O1: {:.2} MB to {:.2} MB",
+        before as f64 / 1_048_576.,
+        after as f64 / 1_048_576.
+    );
+    Ok(())
+}
+
+/// `wasm-opt -O1` from `input` to `output`, with the WebAssembly features Rust's
+/// `wasm32-unknown-unknown` target emits, and `extra` arguments (`-g` keeps the names).
+pub(crate) fn run_wasm_opt(
+    wasm_opt: &Path,
+    input: &Path,
+    output: &Path,
+    extra: &[&str],
+) -> Result<()> {
+    let mut command = Command::new(wasm_opt);
     command
         .arg("-O1")
         .args([
@@ -280,18 +337,11 @@ fn optimize(module: &Path) -> Result<()> {
             "--enable-reference-types",
             "--enable-multivalue",
         ])
-        .arg(module)
+        .args(extra)
+        .arg(input)
         .arg("-o")
-        .arg(&optimized);
-    status(&mut command, "wasm-opt")?;
-    fs::rename(&optimized, module)?;
-    let after = fs::metadata(module)?.len();
-    println!(
-        "wasm-opt -O1: {:.2} MB to {:.2} MB",
-        before as f64 / 1_048_576.,
-        after as f64 / 1_048_576.
-    );
-    Ok(())
+        .arg(output);
+    status(&mut command, "wasm-opt")
 }
 
 fn env_or(key: &str, fallback: &str) -> String {

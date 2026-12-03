@@ -124,6 +124,11 @@ regex = "1"
 # through rustryx-regex, which uses the page's `RegExp` there.
 fancy-regex = "0.14"
 wasm-bindgen = "0.2.120"
+# Pages as lazy chunks in a browser build (`cargo xtask web --split`): Dioxus's wasm-split, MIT
+# OR Apache-2.0. The runtime marks the split points (its macros name the crate `wasm_split`);
+# xtask runs the splitter over the linked module.
+wasm-split = { package = "wasm-splitter", version = "=0.7.10" }
+wasm-split-cli = "=0.7.10"
 # WHATWG URL parsing (upstream `new URL(..)`): Markdown's heading-link base check and
 # richtext's link rules.
 url = "2.5"
@@ -155,6 +160,11 @@ proc-macro2 = { opt-level = 3 }
 taffy = { opt-level = 3 }
 resvg = { opt-level = 3 }
 serde_json = { opt-level = 3 }
+# The splitter of `cargo xtask web --split` reads and writes the whole module several times.
+walrus = { opt-level = 3 }
+wasmparser = { opt-level = 3 }
+wasm-encoder = { opt-level = 3 }
+wasm-split-cli = { opt-level = 3 }
 
 [profile.release]
 debug = "limited"

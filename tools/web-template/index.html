@@ -68,6 +68,12 @@
 
         const fallback = '{{MODULE}}';
         const webgpu = '{{MODULE_WEBGPU}}';
+        // The modules built split (cargo xtask web --split): wasm-bindgen's script imports
+        // the loader of their lazy parts, <name>.split.js, which is preloaded beside it so
+        // it is not a round trip after it. The parts themselves are fetched when the app
+        // first reaches them.
+        const split = {{SPLIT}};
+        window.__rustryxSplit = split;
         const preload = (name) => {
           const module = document.createElement('link');
           module.rel = 'preload';
@@ -79,7 +85,12 @@
           script.rel = 'modulepreload';
           script.href = './' + name + '.js';
           document.head.append(module, script);
-          return [module, script];
+          if (!split.includes(name)) return [module, script];
+          const loader = document.createElement('link');
+          loader.rel = 'modulepreload';
+          loader.href = './' + name + '.split.js';
+          document.head.append(loader);
+          return [module, script, loader];
         };
         let refused = false;
         try {
@@ -245,7 +256,8 @@
       }
 
       // The service worker, once the app runs, so its install competes with nothing. It
-      // keeps the page's small files; the module this browser loaded, its script and the
+      // keeps the page's small files; the module this browser loaded, its script (and the
+      // loader of its lazy parts, which the worker keeps as they are fetched) and the
       // fonts are added here, since only the page knows which of the two modules it was. By now both are in
       // the browser's own cache, so on a host that lets them be revalidated (an ETag or
       // Last-Modified, as static hosts send) installing the app downloads nothing twice.
@@ -256,8 +268,23 @@
           console.warn('The service worker did not register:', error);
         });
         if ('caches' in window && !navigator.serviceWorker.controller) {
-          const files = [MODULE, './' + NAME + '.js'].concat(window.__rustryxFontFiles);
+          const files = [MODULE, './' + NAME + '.js'].concat(window.__rustryxSplit.includes(NAME) ? ['./' + NAME + '.split.js'] : [], window.__rustryxFontFiles);
           caches.open(CACHE).then((cache) => cache.addAll(files)).catch(() => {});
+          // A split build's lazy parts fetched before the worker took over (one the app
+          // opened on, say) are kept too, as the worker keeps those fetched after; else that
+          // page would not open offline. From the browser's cache, so nothing downloads twice.
+          if (window.__rustryxSplit.includes(NAME)) {
+            const isPart = (url) => {
+              const file = url.split('/').pop();
+              return file.startsWith(NAME + '.') && file.endsWith('.wasm');
+            };
+            const keep = (entries) => {
+              const parts = entries.map((entry) => entry.name).filter(isPart);
+              if (parts.length) caches.open(CACHE).then((cache) => cache.addAll(parts)).catch(() => {});
+            };
+            keep(performance.getEntriesByType('resource'));
+            new PerformanceObserver((list) => keep(list.getEntries())).observe({type: 'resource'});
+          }
         }
       }
     </script>

@@ -37,6 +37,8 @@ mod scheduler;
 mod settings;
 mod shell;
 mod sign_in;
+#[cfg(feature = "split")]
+mod split;
 mod stats;
 
 use gpui::{
@@ -381,6 +383,9 @@ pub struct LamAsm {
     pub(crate) safety: safety::State,
     pub(crate) review: review::State,
     pub(crate) sign_in: sign_in::State,
+    /// The pages in modules of their own that were asked for (the `split` feature).
+    #[cfg(feature = "split")]
+    pub(crate) split: split::State,
     _route: Subscription,
 }
 
@@ -404,6 +409,8 @@ impl LamAsm {
             safety: safety::State::default(),
             review: review::State::default(),
             sign_in: sign_in::State::default(),
+            #[cfg(feature = "split")]
+            split: split::State::default(),
             accounts,
             fleet,
             _route: cx.observe_global::<Router>(|this: &mut Self, cx| {
@@ -467,12 +474,19 @@ impl Render for LamAsm {
         }
         let content = match app_of(&route).id {
             _ if signed_out => sign_in::page(self, window, cx),
+            // Scheduler, Settings and AI Review in modules of their own (`split`): nothing
+            // here may call their pages directly, or the pages stay in the main module.
+            #[cfg(feature = "split")]
+            "scheduler" | "ai-review" | "settings" => split::draw(self, &route, window, cx),
             "" => stats::home(self, window, cx),
             "mt-stats" => stats::page(self, &route, window, cx),
             "accounts" => safety::page(self, window, cx),
+            #[cfg(not(feature = "split"))]
             "scheduler" => scheduler::page(self, window, cx),
             "console" => console::page(self, window, cx),
+            #[cfg(not(feature = "split"))]
             "ai-review" => review::page(self, window, cx),
+            #[cfg(not(feature = "split"))]
             "settings" => settings::page(self, &route, window, cx),
             _ => shell::not_built(app_of(&route), window, cx),
         };

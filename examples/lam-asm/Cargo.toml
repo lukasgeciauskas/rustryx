@@ -22,6 +22,11 @@ profiler = ["rustryx/profiler"]
 # data is simulated, and the measurements in docs/HANDOFF.md are of the app without them
 # unless they say otherwise. A browser build uses the browser's own either way.
 net = ["rustryx/net"]
+# Pages as lazy chunks in a browser build: Scheduler, Settings and AI Review each become a
+# module of their own, fetched the first time the page opens (`src/split.rs`). `cargo xtask
+# web --app lam-asm --release --split` turns it on and runs the splitter; without it the
+# pages are in the one module, as before. Natively the pages are plain functions either way.
+split = ["dep:wasm-split"]
 
 [lib]
 path = "src/lib.rs"
@@ -44,6 +49,7 @@ gpui.workspace = true
 web-time.workspace = true
 # The fleet as a backend sends it (`live::start_from_api`).
 serde.workspace = true
+wasm-split = { workspace = true, optional = true }
 
 # Each platform's features, as a downstream app sets them (examples/consumer).
 [target.'cfg(target_os = "linux")'.dependencies]

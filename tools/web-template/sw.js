@@ -10,7 +10,8 @@ const CACHE = PREFIX + VERSION;
 // An app can have two modules (one draws with WebGPU only), and the page knows which this
 // browser runs: it adds that one to this cache when it registers the worker (index.html).
 // Anything else the app asks for joins the cache the first time it is served (the fetch
-// handler below).
+// handler below): fonts fetched later, and the parts of a split build
+// (<module>.<part>.wasm), which the app fetches when it first opens a page that needs one.
 const SHELL = [
   './',
   './index.html',

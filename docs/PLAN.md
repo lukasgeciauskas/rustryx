@@ -2172,6 +2172,36 @@ The remaining primitives:
     - The owner's decisions (2026-12-03): numbers, plurals, lists and units through `Intl`
       wait ("later": 17 KB); step 3 starts with a prototype: Dioxus's `wasm-split` on two
       or three of the example's pages, measured, before splitting more.
+    - Step 3, the prototype: **built** (2026-12-03). `cargo xtask web --app lam-asm --release
+      --split` turns on the example's `split` feature: Scheduler, Settings and AI Review are
+      each a module of their own (Dioxus's `wasm-split`, 0.7.10: `lazy_loader!` in
+      `examples/lam-asm/src/split.rs`, the splitter in `xtask/src/web_split.rs`), fetched
+      the first time the page opens; the page draws the app's loading state meanwhile and
+      a "could not load" state if the module never arrives. The build links with
+      `--emit-relocs` (and without string merging, below), runs wasm-bindgen with
+      `--keep-lld-exports --no-demangle`, the splitter, and `wasm-opt -O1` on each module;
+      the page preloads the chunk loader and the service worker keeps the chunks. Without
+      `--split` the build is as before. Measured against an unsplit build of the same
+      source (Fast 4G, 4x slower CPU, medians of three): the WebGPU main module 2085 to
+      1713 KB with brotli (7.49 to 6.00 MB raw; the WebGL2 one 2553 to 2187 KB), the first
+      download 2226 to 1856 KB, interactive 3.50 to 3.14 s; a repeat visit is unchanged.
+      The chunks: Scheduler 98 KB, Settings 218 KB, AI Review 294 KB; on "Fast 4G" a
+      page's module is in 0.55 to 0.76 s after its loading state first draws (0.26 s of it
+      waits behind that frame's work). Idle stays at zero frames.
+      - What moved: components 673 to 400 KB in the main module (363 KB in the chunks),
+        Markdown 66 to 3 KB, URL parsing 27 to 1 KB, i18n 65 to 29 KB, and GPUI's generic
+        instances for those pages. What stayed: GPUI's core (484 to 473 KB), charts (the
+        stats page), and lab's week view, which `scheduler::State::new()` builds at start.
+      - Found in the tools: wasm-bindgen 0.2.130 demangles names, so the splitter matched
+        60 of 23,000 functions (`--no-demangle`); the splitter wants a `main` (an empty
+        export); and it zeroes strings the linker merged between the main module and a
+        chunk, which broke naga's shaders in the WebGL2 module: string merging is off in
+        split builds (about 2 KB raw). Its shared chunk is never filled, so chunks repeat
+        shared code (Scheduler and Settings carry the same 156 KB raw).
+      - Further, estimated: split points for stats, console, accounts and the sign-in,
+        building the scheduler's view only when its page opens, prefetching chunks after
+        the first frame: another 150 to 250 KB, a first download near 1.6 to 1.7 MB. Below
+        that is GPUI, text shaping and primitives (about 1 MB): step 4.
     - Step 3, pages as lazy chunks: wasm code splitting (the split points and build step
       Leptos 0.8.5 and Dioxus 0.7 ship; `wasm_split_cli_support` is the standalone tool).
       Only the UI third can be split; perhaps 0.5 MB leaves the first download.

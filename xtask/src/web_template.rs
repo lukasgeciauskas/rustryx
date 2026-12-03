@@ -42,8 +42,31 @@ pub fn assemble(
         ),
         None => Default::default(),
     };
+    // A split build's loaders and lazy parts (`cargo xtask web --split`), by module.
+    let mut split = Vec::new();
+    let mut split_bytes = Vec::new();
+    for name in std::iter::once(module).chain(webgpu_module) {
+        if !dist.join(format!("{name}.split.js")).is_file() {
+            continue;
+        }
+        split.push(name.to_string());
+        let prefix = format!("{name}.");
+        let mut files: Vec<_> = fs::read_dir(dist)?
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+            .filter(|file| {
+                file.starts_with(&prefix)
+                    && (file.ends_with(".wasm") || file.ends_with(".split.js"))
+            })
+            .collect();
+        files.sort();
+        for file in files {
+            split_bytes.push(fs::read(dist.join(file))?);
+        }
+    }
     // The service worker's cache follows the build: a new module is a new version.
-    let version = format!("{:016x}", fnv1a(&[&wasm, &js, &webgpu_wasm, &webgpu_js]));
+    let mut parts: Vec<&[u8]> = vec![&wasm, &js, &webgpu_wasm, &webgpu_js];
+    parts.extend(split_bytes.iter().map(Vec::as_slice));
+    let version = format!("{:016x}", fnv1a(&parts));
     let fields: Vec<(&str, String)> = vec![
         ("NAME", name.clone()),
         ("SHORT_NAME", text("short_name", &name)),
@@ -116,6 +139,10 @@ pub fn assemble(
         if file == "index.html" {
             page = page
                 .replace("{{SHELL}}", shell.trim_end())
+                .replace(
+                    "{{SPLIT}}",
+                    &serde_json::to_string(&split)?.replace('<', "\\u003c"),
+                )
                 .replace("{{FONTS}}", &font_lists[0])
                 .replace("{{FONTS_LATER}}", &font_lists[1]);
         }
@@ -217,8 +244,9 @@ mod tests {
         assemble(&root, &web, &config, "app", None, &dist).unwrap();
         let page = fs::read_to_string(dist.join("index.html")).unwrap();
         assert!(page.contains("<p id=\"status\">Test &amp; App is loading</p>"));
-        // One module: the page's script has no second to choose.
+        // One module: the page's script has no second to choose, and nothing is split.
         assert!(page.contains("const fallback = 'app';") && page.contains("const webgpu = '';"));
+        assert!(page.contains("const split = [];"));
         for file in ["index.html", "sw.js", "manifest.webmanifest"] {
             let text = fs::read_to_string(dist.join(file)).unwrap();
             assert_eq!(unfilled(&text), None, "{file}");
@@ -252,6 +280,31 @@ mod tests {
         assert!(page.contains("const webgpu = 'app-webgpu';"));
         assert!(page.contains("const EXPECTED = WEBGPU_ONLY ? 5 : 4;"));
         assert_eq!(unfilled(&page), None);
+
+        // A split build (`web --split`): the page preloads the module's loader, and a new
+        // lazy part is a new version for the service worker.
+        let version = |page: &str| {
+            let cache = "const CACHE = 'app-";
+            let at = page.find(cache).unwrap() + cache.len();
+            page[at..at + 16].to_string()
+        };
+        let before = version(&page);
+        fs::write(dist.join("app-webgpu.split.js"), b"export {};").unwrap();
+        fs::write(dist.join("app-webgpu.page.wasm"), b"\0asm\x02").unwrap();
+        assemble(&root, &web, &config, "app", Some("app-webgpu"), &dist).unwrap();
+        let page = fs::read_to_string(dist.join("index.html")).unwrap();
+        assert!(page.contains("const split = [\"app-webgpu\"];"));
+        let first = version(&page);
+        assert_ne!(first, before);
+        fs::write(dist.join("app-webgpu.page.wasm"), b"\0asm\x03").unwrap();
+        assemble(&root, &web, &config, "app", Some("app-webgpu"), &dist).unwrap();
+        let page = fs::read_to_string(dist.join("index.html")).unwrap();
+        assert_ne!(version(&page), first);
+        assert_eq!(unfilled(&page), None);
+        crate::web_split::remove_outputs(&dist, "app-webgpu").unwrap();
+        assert!(!dist.join("app-webgpu.split.js").exists());
+        assert!(!dist.join("app-webgpu.page.wasm").exists());
+        assert!(dist.join("app-webgpu_bg.wasm").exists());
 
         // An app without one gets the template's: the bar and the status line.
         fs::remove_file(web.join("shell.html")).unwrap();

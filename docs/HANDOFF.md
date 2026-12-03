@@ -301,6 +301,7 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
 | Dates, times, ranges, instants, relative times and display names through `Intl` (2026-12-03; beside the row above's build, which read 4.28 s) | 2.34 MB (2542 KB transferred in all; 9.11 MB raw); the WebGL2 module 2867 KB | 3.98 s |
 | SVG and images drawn and decoded by the browser (fork patch R58; 2026-12-03; beside the zones build, which read 4.25 s) | 2.04 MB (2233 KB transferred in all; 7.75 MB raw); the WebGL2 module 2561 KB | 3.62 s |
 | Binaryen's `wasm-opt -O1` (2026-12-03; beside the row above's build, which read 3.64 s) | 2.04 MB (2226 KB transferred in all; 7.49 MB raw); the WebGL2 module 2552 KB | 3.65 s |
+| Step 3's prototype: Scheduler, Settings and AI Review as lazy chunks (`--split`; 2026-12-03; the unsplit build beside it read 3.50 s) | 1.67 MB (1856 KB transferred in all; 6.00 MB raw); chunks of 98, 218 and 294 KB; the WebGL2 module 2187 KB | 3.14 s |
 
 - **Before's times are for the same moment as now's.** The page of that commit took its
   splash away when the module's `init` returned, which is 0.2 s (0.7 s on the slow CPU)
