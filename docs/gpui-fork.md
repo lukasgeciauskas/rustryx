@@ -97,6 +97,7 @@ Each patch lands before the components that need it.
 | R55 | Ctrl+wheel is the browser's zoom (**landed**, `d1eec04`) | `Window::ctrl_wheel_zooms()` (true on the web; `set_ctrl_wheel_zooms` for an app or a test): where it holds, the scrollers of `div` and `list` leave a wheel with Ctrl alone. gpui_web prevents a plain wheel's default as before and a Ctrl+wheel's only when the app took it (stopped it or prevented its default) | Browser zoom by Ctrl+wheel and by a trackpad's pinch over a GPUI canvas, while an element that zooms its own content (a lightbox, a pinch recognizer) still can (M22 stage 5) |
 | R56 | What a touchscreen's pinch does (**landed**, `669f60b`) | `gpui_web::set_touch_zoom(TouchZoom::Page)`, called before the window opens: the canvas gets `touch-action: pinch-zoom` and the page's viewport tag loses `user-scalable`, `maximum-scale` and `minimum-scale`, so two fingers zoom the page as on any site; the app's touches are cancelled when a pinch begins. `TouchZoom::App`, the default, is the behavior so far (`touch-action: none`) | A phone's user zooming a dense dashboard (`web_start::zoom_page_on_pinch`; the owner's choice for LAM ASM, M22 stage 5) |
 | R57 | Emoji presentation without a regex (**landed**, `7cc2305`) | `svg_renderer`'s `is_emoji_presentation` reads a range table of `\p{Emoji_Presentation}` (Unicode 16.0, regex-syntax 0.8's) instead of compiling that property as a regex; a test checks the table against the regex for every code point. That one pattern linked the regex crate and its Unicode tables into every app that draws an SVG; `regex` is a dev-dependency of gpui now | A browser build with no regex engine of its own (`rustryx-regex` on the page's `RegExp`; M23 stage 5) |
+| R58 | The browser's SVG and image engines (**landed**, `f3de4d1`) | In a browser build (`target_family = "wasm"`) the page draws SVG and decodes images: `svg_renderer` is a native half (usvg and resvg, unchanged) and a browser half that decodes each distinct document once with an `<img>` (`decode()`) and draws it on an `OffscreenCanvas` at every size asked for; raster images go through `createImageBitmap` (`web_image`). An icon still decoding paints nothing and its view is drawn again when the decode settles, so nothing idles in a loop. usvg, resvg, tiny-skia, their parsers and `image`'s PNG codec are native-only dependencies | A first download nearer React's (the owner's direction of 2026-12-02, step 2: about 300 KB of the example's compressed module, M23 stage 5) |
 
 ### How each patch works
 
@@ -1108,6 +1109,47 @@ Each patch lands before the components that need it.
   format and the layout object is 0.9 µs of it. It was written to justify a faster shaping
   path and ended the idea (HANDOFF, "Lessons from the live updates"). A test only
   (`b90f977`).
+- **R58 (the browser's SVG and image engines), as built (M23 stage 5; `f3de4d1`):**
+  - Why: SVG and image decoding were the next engine a page already has: usvg, resvg,
+    tiny-skia and their parsers (roxmltree, svgtypes, simplecss) about 250 KB of the LAM ASM
+    example's compressed module, and PNG decoding (png, fdeflate, crc32fast, flate2) about
+    45 KB more.
+  - `svg_renderer.rs` keeps the shared API (`SvgSize`, `RenderSvgParams`, `SvgTextFont`,
+    `SMOOTH_SVG_SCALE_FACTOR`); `svg_renderer/native.rs` is the old file unchanged but for
+    imports and `SvgError` (= `usvg::Error`, so `ImageCacheError::Usvg` keeps its shape);
+    `svg_renderer/web.rs` is the browser's. Its documents live in a thread-local table keyed
+    by a hash of their bytes: pending (with the views waiting), ready (the `<img>` and its
+    size) or failed (remembered, never retried). `render_alpha_mask` answers `Ok(None)`
+    while one is pending, and `Window::paint_animated_svg` then registers the current view
+    once (`wait_for_decode`) and notifies it when the decode settles: no polling frames,
+    so the example's idle budget (zero animation frames) holds.
+  - Sizes follow usvg, not the page: an `<img>` gives a document with no `width` or
+    `height` 300 by 150 and rounds its natural size to whole pixels, so
+    `svg_renderer/root.rs` reads the root's `width`, `height` and `viewBox` as usvg does
+    (svgtypes' grammar, its units, the one-sided aspect rule) and writes the size on the
+    root when it was missing or a percentage; `raster_size` is `rasterize_tree`'s rule.
+    Native tests check both against usvg and resvg for eighteen documents and six sizes.
+    `em` and `ex` sizes are left to the page.
+  - The asset loaders (`ImageAssetLoader`, `ImageDecoder`) await the page on its main
+    thread (`web_image::on_main_thread`: a `SendForegroundExecutor` hop and
+    `spawn_local`, as gpui_web's fetch does), so their futures stay `Send`.
+    `Image::to_image_data`, `render_parsed` and `render_single_frame` are synchronous: in
+    a browser they answer from a finished decode or an error (`SvgError::Decoding`), and
+    `TrayIconImage::from_bytes` and `to_png` are errors (no tray, no codec).
+  - Cargo: `image` is named without codecs and again, natively only, with `png`;
+    `resvg`, `usvg` and `ttf-parser` moved to the native table; the browser table gained
+    js-sys, wasm-bindgen, wasm-bindgen-futures and web-sys's canvas, image and Blob types.
+    `image-formats` is unchanged: in a browser it still builds `image`'s codecs, which
+    nothing calls. Rustryx's `rustryx-icons` names resvg natively only and has no `tray`
+    in a browser. The example's wasm tree (`cargo tree --target wasm32-unknown-unknown
+    -e normal`, with and without default features) has no resvg, usvg, tiny-skia, svgtypes,
+    simplecss, roxmltree, png, fdeflate, crc32fast or flate2; fontdb and ttf-parser stay
+    (cosmic-text's), as does tiny-skia-path (`path_builder`).
+  - Checked: native snapshots of the gallery's Icon, Content, Media and Buttons scenes are
+    identical before and after; in headless Chrome the gallery's icons, a PNG, a JPEG with
+    its EXIF rotation and SVGs through both loaders draw as natively, with the browser's
+    antialiasing.
+  - Differences in a browser are in KNOWN_ISSUES ("SVG and pictures in a browser").
 - **R57 (emoji presentation without a regex), as built (M23 stage 5; `7cc2305`):**
   - Why: `is_emoji_presentation` compiled `\p{Emoji_Presentation}` with the regex crate,
     and that one pattern brought regex's matching engines and Unicode tables (about 230 KB

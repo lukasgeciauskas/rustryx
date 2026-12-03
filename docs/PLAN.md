@@ -2137,6 +2137,31 @@ The remaining primitives:
       still collapse two labels the port's way in both builds; `rustryx-i18n`'s
       browser-only code is exercised by the gallery, not by a Node test (the crate needs
       GPUI).
+    - Step 2, numbers, plurals, lists and units through `Intl`: **measured and held**
+      (2026-12-03). What ICU4X still links for them (`icu_decimal`, `icu_plurals`,
+      `icu_list`, `icu_experimental` with `icu_casemap` and `icu_pattern`, and
+      `regex-automata` under `icu_list`) is 17 KB of the compressed module (0.7 %), for a
+      port through `rustryx-i18n`'s number formatting, charts' and lab's. By the owner's
+      rule (a part that does not pay for itself is asked about first) it waits for the
+      owner. What stays of ICU4X in the web build otherwise: normalization and properties
+      (37 KB; URL parsing, typeahead, heading slugs), locale and provider (12 KB), calendar
+      arithmetic (10 KB) and GPUI's segmenter (9 KB).
+    - Step 2, SVG and images through the browser: **done** (2026-12-03; fork patch R58,
+      pinned at `f3de4d1`; gpui-fork.md has it as built). In a browser build GPUI hands
+      pictures to the page: an `<img>` decodes each SVG document once and a canvas draws it
+      at every size asked for (the alpha channel for icons, BGRA for images);
+      `createImageBitmap` decodes raster images for `img()` and the clipboard. A pending
+      decode paints nothing and notifies its view once when it settles, so idle stays at
+      zero frames (measured: 0 animation frames in 10 s on the console page). usvg, resvg,
+      tiny-skia, their parsers and the PNG codec are native-only (CI checks the example's
+      wasm tree); `rustryx-icons`' tray is native-only. Native pictures are pixel-
+      identical. Measured: the WebGPU module 2401 to 2092 KB with brotli (9.11 to 7.75 MB
+      raw), 2542 to 2233 KB transferred; interactive on "Fast 4G" 3.62 s, against 4.25 s
+      for the zones build beside it (the dates build read 0.3 s under the zones build in
+      its own session). What differs in a browser is in KNOWN_ISSUES (an icon a frame
+      late the first time, the browser's antialiasing, SVG text in system fonts, first
+      frames of animations). The images part was planned apart (about 45 KB); it came
+      with the SVG part, since both are GPUI's one loader.
     - Step 3, pages as lazy chunks: wasm code splitting (the split points and build step
       Leptos 0.8.5 and Dioxus 0.7 ship; `wasm_split_cli_support` is the standalone tool).
       Only the UI third can be split; perhaps 0.5 MB leaves the first download.

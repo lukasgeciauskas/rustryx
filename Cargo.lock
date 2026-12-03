@@ -592,7 +592,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 [[package]]
 name = "bench_metrics"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "anyhow",
  "criterion",
@@ -1019,7 +1019,7 @@ dependencies = [
 [[package]]
 name = "collections"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "gpui_util",
  "indexmap",
@@ -1375,7 +1375,7 @@ dependencies = [
 [[package]]
 name = "derive_refineable"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2313,7 +2313,7 @@ dependencies = [
 [[package]]
 name = "gpui"
 version = "0.2.2"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2343,6 +2343,7 @@ dependencies = [
  "image",
  "inventory",
  "itertools 0.14.0",
+ "js-sys",
  "libc",
  "log",
  "lyon_path",
@@ -2381,6 +2382,9 @@ dependencies = [
  "usvg",
  "uuid",
  "waker-fn",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
  "web-time",
  "windows 0.62.2",
  "zed-scap",
@@ -2389,7 +2393,7 @@ dependencies = [
 [[package]]
 name = "gpui_apple"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "anyhow",
  "async-task",
@@ -2428,7 +2432,7 @@ dependencies = [
 [[package]]
 name = "gpui_ios"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -2449,7 +2453,7 @@ dependencies = [
 [[package]]
 name = "gpui_linux"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -2495,7 +2499,7 @@ dependencies = [
 [[package]]
 name = "gpui_macos"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -2535,7 +2539,7 @@ dependencies = [
 [[package]]
 name = "gpui_macros"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "heck 0.5.0",
  "proc-macro2",
@@ -2546,7 +2550,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "anyhow",
  "console_error_panic_hook",
@@ -2562,7 +2566,7 @@ dependencies = [
 [[package]]
 name = "gpui_shared_string"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "schemars",
  "serde",
@@ -2572,7 +2576,7 @@ dependencies = [
 [[package]]
 name = "gpui_util"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "anyhow",
  "log",
@@ -2582,7 +2586,7 @@ dependencies = [
 [[package]]
 name = "gpui_web"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2611,7 +2615,7 @@ dependencies = [
 [[package]]
 name = "gpui_wgpu"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -2639,7 +2643,7 @@ dependencies = [
 [[package]]
 name = "gpui_windows"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -3081,7 +3085,7 @@ dependencies = [
 [[package]]
 name = "http_client"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "anyhow",
  "bytes",
@@ -3099,7 +3103,7 @@ dependencies = [
 [[package]]
 name = "http_client_tls"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "log",
  "rustls",
@@ -5687,7 +5691,7 @@ dependencies = [
 [[package]]
 name = "refineable"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "derive_refineable",
 ]
@@ -5730,7 +5734,7 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 [[package]]
 name = "reqwest_client"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "anyhow",
  "bytes",
@@ -6297,7 +6301,7 @@ dependencies = [
 [[package]]
 name = "scheduler"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "async-task",
  "backtrace",
@@ -6780,7 +6784,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "sum_tree"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "heapless",
  "rayon",
@@ -9122,7 +9126,7 @@ dependencies = [
 [[package]]
 name = "ztracing"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 dependencies = [
  "tracing",
  "ztracing_macro",
@@ -9131,7 +9135,7 @@ dependencies = [
 [[package]]
 name = "ztracing_macro"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=7cc230509c4657a10e3bfee40de65339edc2aa09#7cc230509c4657a10e3bfee40de65339edc2aa09"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=f3de4d18ca00fbaf835684037c7336336b9c90b5#f3de4d18ca00fbaf835684037c7336336b9c90b5"
 
 [[package]]
 name = "zune-core"

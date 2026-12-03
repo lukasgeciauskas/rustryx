@@ -165,6 +165,26 @@
   Spinner turns (3 s a turn) by re-rendering. The StatusDot pulse eases with CSS's own
   `ease-in-out` curve (fork patch R33). Skeleton's shimmer still redraws every frame; TabList's arrows scroll their strip at once, where upstream scrolls smoothly.
 
+- **SVG and pictures in a browser are the page's (fork patch R58).** A browser build links no
+  SVG renderer or image decoder: an `<img>` decodes each SVG document once and a canvas draws
+  it at each size; raster images go through `createImageBitmap`. What differs from native:
+  - An icon appears a frame or so after the first frame that paints it (the decode is
+    asynchronous; its view is drawn again when it settles). An app with nothing decoding
+    draws nothing.
+  - Edges are antialiased by the browser (Skia in Chrome), not tiny-skia: an icon's mask can
+    differ by a few levels at its edges (the gallery's Icon page: under 0.4 % of its pixels,
+    at most 35 of 255).
+  - Text in an SVG is set in the system's fonts: an `<img>` loads no web fonts, nor GPUI's
+    bundled IBM Plex Sans and Lilex. Nothing outside the document loads (`data:` URLs do).
+    A root `width` or `height` in `em` or `ex` takes the browser's 16 px font, not usvg's 12.
+  - An animated GIF or WebP shows its first frame. Formats are the browser's (TIFF in Safari
+    only; no PNM, QOI, TGA, DDS, EXR, HDR or farbfeld), whatever `image-formats` says, and a
+    partly transparent pixel can come back a unit or two off (the canvas premultiplies).
+  - `Image::to_image_data`, `SvgRenderer::render_parsed` and `render_single_frame` are
+    synchronous, so in a browser they answer only once the page has decoded the document
+    (`SvgError::Decoding` before); `img()` awaits it. A tray icon's `from_bytes` and
+    `to_png` are errors there (a browser has no tray).
+
 ## Components
 
 - **A press on a field's label reaches the first tab stop in its control (M25 stage 3).**
@@ -857,16 +877,16 @@ measurements are in HANDOFF's "Performance" section.
   against 3 %: within budget on a desktop, 10 % with a 4x slower CPU.
 - **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
   stage 4). Measured with the window off-screen and without the tray icon.
-- **Web, the first download: 2.48 MB with brotli (2542 KB): the 2.5 MB budget is met, the
+- **Web, the first download: 2.18 MB with brotli (2233 KB): the 2.5 MB budget is met, the
   owner's direction is not** (3.96 MB at the start; since 2026-12-02 the direction is
   toward React's 291 KB, "even just 1 MB"). Measured on the LAM ASM example in a browser with WebGPU (`tools/wasm-size.mjs`,
-  `tools/web-load.mjs`; the tables are in HANDOFF); a browser without it downloads 2.80 MB.
-  The owner's four choices are in, regular expressions run on the browser's `RegExp`, and
-  zones, dates and times come from its `Intl`. What is left is the components (686 KB
-  compressed alone), GPUI (503 KB), text shaping (458 KB), the SVG renderer (252 KB), what
-  stays of ICU4X (numbers, calendars, normalization), and 113 KB of fonts. PLAN (M23 stage 5, "The web's first load") has the steps.
-- **Web, interactive on "Fast 4G" with a 4x slower CPU: 3.98 s, against 3 s** (5.9 s at the
-  start). The download is about 3.3 s of it: that link carries about 1 MB a second. The budget
+  `tools/web-load.mjs`; the tables are in HANDOFF); a browser without it downloads 2.50 MB.
+  The owner's four choices are in, regular expressions run on the browser's `RegExp`,
+  zones, dates and times come from its `Intl`, and it draws SVG and decodes images. What
+  is left is the components (686 KB compressed alone), GPUI (503 KB), text shaping
+  (458 KB), what stays of ICU4X (numbers, calendars, normalization), and 113 KB of fonts. PLAN (M23 stage 5, "The web's first load") has the steps.
+- **Web, interactive on "Fast 4G" with a 4x slower CPU: 3.62 s, against 3 s** (5.9 s at the
+  start). The download is about 2.9 s of it: that link carries about 1 MB a second. The budget
   needs a module near 2 MB; the page's own part (preloads, streaming compile, the worker
   registered late) is done, and the sign-in shell is usable at about 0.4 s meanwhile.
 - **Web, a browser without WebGPU starts slowly.** The WebGL2 module is interactive in

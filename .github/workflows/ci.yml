@@ -132,6 +132,10 @@ jobs:
           if cargo tree -p rustryx-lam-asm-example --target wasm32-unknown-unknown -e normal | grep -E "── (fancy-regex|regex|regex-syntax) v"; then
             echo "the browser build links a regex engine" && exit 1
           fi
+          # SVG and pictures are the page's (fork patch R58): no SVG renderer or PNG decoder.
+          if cargo tree -p rustryx-lam-asm-example --target wasm32-unknown-unknown -e normal | grep -E "── (usvg|resvg|tiny-skia|png) v"; then
+            echo "the browser build links an SVG renderer or an image decoder" && exit 1
+          fi
           # Zones come from the page's Intl (rustryx-intl): no zone database in the module.
           if cargo tree -p rustryx-lam-asm-example --target wasm32-unknown-unknown -e normal | grep -E "── jiff-tzdb"; then
             echo "the browser build links jiff's zone database" && exit 1

@@ -17,6 +17,8 @@ use gpui::{AssetSource, SharedString};
 
 #[rustfmt::skip]
 mod generated;
+// Not in a browser, which has no tray (and whose build links no SVG rasterizer: fork patch R58).
+#[cfg(not(target_family = "wasm"))]
 pub mod tray;
 
 pub use generated::{CORE_ICONS, FILES};
