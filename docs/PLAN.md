@@ -2290,6 +2290,16 @@ The remaining primitives:
       - Left: Firefox and Safari (font readiness, the prefix path); the production cuts in
         gpui-fork.md's R59 entry; GPUI's generic instances behind `dyn` and the shell's
         components, which are what stand between 1.34 MB and 1 MB.
+    - Step 4, other browsers (2026-12-03; the owner had Firefox installed here, portable, and
+      Safari checked in CI). `tools/firefox-check.mjs` drives Firefox over WebDriver BiDi
+      (Firefox dropped Chrome's protocol): pages, console and errors, scripted input, prefs,
+      screenshots. Firefox 161 draws the example's text as Chrome does (it runs the WebGL2
+      module and the prefix path); under `privacy.resistFingerprinting` every glyph was
+      noise, fixed by fork patch R60 (glyphs staged to the atlas as snapshots instead of
+      read back). `tools/safari-check.mjs` drives safaridriver; CI's macOS job runs it on
+      the example (`tools/ci-macos.sh safari`, artifact `safari-screenshots`), not yet
+      required to pass. The shared host and page checks are `tools/static-host.mjs` and
+      `tools/page-check.mjs`.
     - Step 3, pages as lazy chunks: wasm code splitting (the split points and build step
       Leptos 0.8.5 and Dioxus 0.7 ship; `wasm_split_cli_support` is the standalone tool).
       Only the UI third can be split; perhaps 0.5 MB leaves the first download.

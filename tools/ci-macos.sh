@@ -2,9 +2,11 @@
 # macOS CI checks that need the screen: screenshots of the gallery and of the
 # GPUI fork's astryx_* examples (each window captured alone with screencapture),
 # and the fork's Metal renderer tests. Screenshots and logs go to
-# target/screenshots, which the workflow uploads.
+# target/screenshots, which the workflow uploads. `safari` checks the LAM ASM
+# example's web build in Safari (tools/safari-check.mjs); its pictures and
+# reports go to target/safari.
 #
-# usage: tools/ci-macos.sh gallery|fork
+# usage: tools/ci-macos.sh gallery|fork|safari
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -102,11 +104,44 @@ fork() {
         env GPUI_DISABLE_OFFSCREEN_LAYERS=1 "$examples/astryx_layers"
 }
 
+# The LAM ASM example's web build in Safari (fork patch R59: text the page shapes
+# and draws): its pages, mixed scripts typed into the search box, and a selection
+# copied. A debug build (one module that falls back to WebGL2, not split) unless
+# SAFARI_RELEASE=1, which builds as the site ships (split, both modules; slower).
+safari() {
+    local out="$root/target/safari"
+    mkdir -p "$out"
+    # wasm-bindgen's CLI must match Cargo.lock's wasm-bindgen.
+    if ! wasm-bindgen --version 2>/dev/null | grep -q " 0.2.130"; then
+        cargo install wasm-bindgen-cli --version 0.2.130 --locked || return 1
+    fi
+    local release=()
+    if [ "${SAFARI_RELEASE:-0}" = 1 ]; then release=(--release); fi
+    # (The odd expansion keeps an empty array safe under `set -u` in macOS's bash 3.2.)
+    (cd "$root" && cargo xtask web --app lam-asm ${release[@]+"${release[@]}"} --no-serve) || return 1
+    # Safari's driver works once it is enabled, which takes an administrator.
+    sudo safaridriver --enable || return 1
+    local dist="$root/target/web/lam-asm"
+    local ready="performance.getEntriesByName('rustryx:interactive').length"
+    local check=(node "$here/safari-check.mjs" --serve "$dist" --wait-for "$ready" --timeout 240000)
+    echo "PROGRESS: Safari, the example's pages"
+    "${check[@]}" --path "?signed-in" --path "?signed-in#/mt-stats" \
+        --path "?signed-in#/mt-stats/FTMO-01/history" --path "?signed-in#/console" \
+        --out-dir "$out/pages" --json "$out/pages.json" || status=1
+    echo "PROGRESS: Safari, mixed scripts in the search box"
+    "${check[@]}" --path "?signed-in#/mt-stats" --out-dir "$out/mixed" \
+        --json "$out/mixed.json" --steps '[{"click":[1100,24],"wait":800},{"type":"שלום עולם مرحبا بالعالم 你好世界 😀👍🏽🇬🇧","wait":800},{"shot":"mixed-typed.png"}]' || status=1
+    echo "PROGRESS: Safari, a selection copied"
+    "${check[@]}" --path "?signed-in#/mt-stats" --out-dir "$out/selection" \
+        --json "$out/selection.json" --steps '[{"drag":[286,110,540,110],"wait":400},{"shot":"selected.png"},{"key":"c","meta":true,"wait":500},{"eval":"window.__checkClipboard"}]' || status=1
+}
+
 case "${1:-}" in
 gallery) gallery ;;
 fork) fork ;;
+safari) safari || status=1 ;;
 *)
-    echo "usage: tools/ci-macos.sh gallery|fork" >&2
+    echo "usage: tools/ci-macos.sh gallery|fork|safari" >&2
     exit 2
     ;;
 esac

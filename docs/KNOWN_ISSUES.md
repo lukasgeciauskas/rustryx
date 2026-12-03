@@ -886,14 +886,17 @@ measurements are in HANDOFF's "Performance" section.
   images, every page but home is a lazy part, and it shapes and draws the text. What the
   main module still holds is mostly GPUI (472 KB compressed alone), the components the
   shell draws on every route (347 KB) and primitives (152 KB), plus 113 KB of fonts. PLAN (M23 stage 5, "The web's first load") has the steps.
-- **Web, text drawn by the browser is tested in Chrome only (fork patch R59, M23 stage 5).**
-  The LAM ASM example's web build lets the page shape and draw text (`browser-text`).
-  Firefox and Safari are unchecked: a font made from bytes may not be ready at once there
-  (a re-layout on readiness is not built), and they take the prefix-measured path. What
-  differs from the cosmic-text build in Chrome: grayscale antialiasing; contextual forms
-  are lost where a cluster is drawn alone (JetBrains Mono's code ligatures); a text-heavy
-  page's first draw costs more on a slow CPU (glyph images read back from a canvas); the
-  glyph table never shrinks.
+- **Web, text drawn by the browser (fork patches R59, R60; M23 stage 5).** The LAM ASM
+  example's web build lets the page shape and draw text (`browser-text`). Checked in
+  Chrome 158 and Firefox 161; Safari runs in CI's macOS job, not yet required to pass.
+  What differs from the cosmic-text build: grayscale antialiasing (Firefox's text carries
+  2 to 5 % more ink than Chrome's); contextual forms are lost where a cluster is drawn
+  alone (JetBrains Mono's code ligatures); a text-heavy page's first draw costs more on a
+  slow CPU (glyph images read back from a canvas); the glyph table never shrinks. Under
+  Firefox's `resistFingerprinting` text draws (R60), but icons and images are noise (R58
+  reads them back from a canvas). Under a browser's device-pixel-ratio emulation the
+  canvas's backing store does not follow the ratio (both text systems; unchecked on a
+  real high-density screen).
 - **Web, lazy parts (M23 stage 5).** The example's pages but home load as wasm parts of
   their own, prefetched after the first frame. Dioxus's splitter 0.7.10 zeroes strings
   the linker merged across a part boundary (split builds link without string merging)

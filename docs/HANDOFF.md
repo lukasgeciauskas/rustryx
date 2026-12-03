@@ -26,7 +26,7 @@ _Last updated: 2026-12-02 (late), after regular expressions moved to the browser
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `36c280e0d7367fdb69306cd3163c08c521e2d0d1` (patches R1 to R3 and R5 to R59 on Zed `06e8349`,
+  `ff20a41baadf1564ad3c5f2e4ca6baf88e090f3f` (patches R1 to R3 and R5 to R60 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -1148,9 +1148,11 @@ time:
   frame: 2227 to 1649 KB, interactive 3.59 to 2.90 s on "Fast 4G", both budgets met.
   Step 4 is researched and its design (b) built and kept (fork patch R59): the browser
   shapes and draws text in the example's web build, 1649 to 1336 KB, interactive 2.62 s.
-  Next, by the owner's word: check browser text in Firefox (installed portable here, the
-  headless tools taught WebDriver BiDi) and Safari (CI's macOS runner, safaridriver),
-  then R59's production cuts. What stands between 1.34 MB and 1 MB is GPUI's generic
+  Firefox is checked (installed portable at `C:\Users\lukas\tools\firefox-161.0.1\app\core\
+  firefox.exe`; `tools/firefox-check.mjs`): it draws as Chrome does, and fork patch R60
+  fixed text under its fingerprinting protection. Safari runs in CI's macOS job
+  (`tools/safari-check.mjs`, artifact `safari-screenshots`, not yet required to pass):
+  read its first results, then make it required. Then R59's production cuts. What stands between 1.34 MB and 1 MB is GPUI's generic
   instances (behind `dyn`) and the components the shell draws on every route (PLAN).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,

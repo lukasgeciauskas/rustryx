@@ -203,3 +203,18 @@ jobs:
           name: macos-screenshots
           path: target/screenshots
           if-no-files-found: warn
+      # The LAM ASM example's web build in Safari through safaridriver (fork patch R59: the
+      # page shapes and draws the text): its pages, mixed scripts typed and a selection
+      # copied, with the console's errors and panics (tools/safari-check.mjs). The pictures
+      # and reports are the `safari-screenshots` artifact. Allowed to fail while it is new.
+      - name: Safari, the example's web build
+        continue-on-error: true
+        timeout-minutes: 60
+        run: tools/ci-macos.sh safari
+      - name: Upload the Safari screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: safari-screenshots
+          path: target/safari
+          if-no-files-found: warn

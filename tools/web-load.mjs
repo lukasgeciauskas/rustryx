@@ -7,10 +7,10 @@
 //   node tools/web-load.mjs --serve target/web/lam-asm --network fast4g --cpu 4 --runs 3
 //   node tools/web-load.mjs --serve apps/gallery/dist --gpu --json load.json
 //
-// The directory is served as a static host serves it: brotli for every text and wasm file
-// (quality 11, kept in a cache folder beside the directory between runs), the right MIME
-// types, revalidated caching. Each run starts a fresh Chrome profile, so the first load
-// is cold: no HTTP cache and no service worker.
+// The directory is served as a static host serves it (tools/static-host.mjs): brotli for
+// every text and wasm file (quality 11, kept in a cache folder beside the directory between
+// runs), the right MIME types, revalidated caching. Each run starts a fresh Chrome profile,
+// so the first load is cold: no HTTP cache and no service worker.
 //
 // What is measured, in milliseconds from the start of the navigation:
 // - firstPaint, firstContentfulPaint: the page's own HTML and CSS (the shell).
@@ -62,12 +62,10 @@
 //                      --enable-blink-features=ExtendedTextMetrics
 
 import { spawn } from 'node:child_process';
-import { createServer } from 'node:http';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, extname, join, relative, resolve } from 'node:path';
-import zlib from 'node:zlib';
+import { join } from 'node:path';
+import { staticHost } from './static-host.mjs';
 
 const argv = process.argv.slice(2);
 const opts = { runs: 3, port: 8090, quality: 11, timeout: 120000, network: 'none', cpu: 1, path: '/', repeats: 2, repeatDelay: 3000 };
@@ -131,80 +129,19 @@ const NETWORKS = {
 if (!(opts.network in NETWORKS)) fail('--network takes ' + Object.keys(NETWORKS).join(', '));
 
 // ---------------------------------------------------------------- the static host
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.wasm': 'application/wasm', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.otf': 'font/otf',
-  '.woff2': 'font/woff2', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.map': 'application/json' };
-// What a host compresses; woff2 and PNG already are.
-const COMPRESSED = new Set(['.html', '.js', '.mjs', '.wasm', '.css', '.svg', '.ttf', '.otf', '.json', '.webmanifest']);
-const root = resolve(opts.serve);
-const cacheDir = join(dirname(root), '.web-load-cache', basename(root));
-mkdirSync(cacheDir, { recursive: true });
-
-/// A file's bytes and its brotli form, compressed once per content.
-const files = new Map();
-function load(path) {
-  const stat = statSync(path);
-  const key = path + ':' + stat.size + ':' + stat.mtimeMs;
-  const hit = files.get(path);
-  if (hit && hit.key === key) return hit;
-  const body = readFileSync(path);
-  const entry = { key, body, etag: '"' + createHash('sha1').update(body).digest('hex').slice(0, 16) + '"', br: null };
-  if (COMPRESSED.has(extname(path)) && body.length > 256) {
-    const cached = join(cacheDir, createHash('sha1').update(body).update('q' + opts.quality).digest('hex') + '.br');
-    if (existsSync(cached)) entry.br = readFileSync(cached);
-    else {
-      entry.br = zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: opts.quality, [zlib.constants.BROTLI_PARAM_LGWIN]: 24, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: body.length } });
-      writeFileSync(cached, entry.br);
-    }
-  }
-  files.set(path, entry);
-  return entry;
-}
-function walk(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) walk(full, out);
-    else out.push(full);
-  }
-  return out;
-}
-const sizes = [];
-for (const path of walk(root)) {
-  const entry = load(path);
-  sizes.push({ file: relative(root, path).replace(/\\/g, '/'), bytes: entry.body.length, brotli: entry.br ? entry.br.length : entry.body.length });
-}
-
 // The empty page --floor times.
 const FLOOR = '__web-load-floor.html';
-const server = createServer((req, res) => {
-  let path = decodeURIComponent(req.url.split(/[?#]/)[0]).replace(/^\/+/, '') || 'index.html';
-  if (path === FLOOR) {
+const { root, sizes, server, origin } = await staticHost({
+  dir: opts.serve,
+  port: opts.port,
+  quality: opts.quality,
+  extra: (path, req, res) => {
+    if (path !== FLOOR) return false;
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end('<!doctype html><html><head><meta charset="utf-8"><title>floor</title></head><body><p>floor</p></body></html>');
-    return;
-  }
-  if (path.split('/').includes('..')) { res.writeHead(403).end(); return; }
-  let file = join(root, path);
-  // A route of the app (/mt-stats) is the page, as a host's single-page fallback serves it.
-  if (!existsSync(file) && !extname(file)) file = join(root, 'index.html');
-  let entry;
-  try {
-    entry = load(file);
-  } catch {
-    res.writeHead(404).end('not found');
-    return;
-  }
-  const headers = { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'public, max-age=0, must-revalidate', ETag: entry.etag, Vary: 'Accept-Encoding' };
-  if (req.headers['if-none-match'] === entry.etag) { res.writeHead(304, headers).end(); return; }
-  const br = entry.br && /\bbr\b/.test(req.headers['accept-encoding'] ?? '');
-  const body = br ? entry.br : entry.body;
-  if (br) headers['Content-Encoding'] = 'br';
-  headers['Content-Length'] = body.length;
-  res.writeHead(200, headers);
-  res.end(body);
+    return true;
+  },
 });
-await new Promise((r) => server.listen(opts.port, '127.0.0.1', r));
-const origin = 'http://127.0.0.1:' + opts.port;
 
 // ---------------------------------------------------------------- Chrome
 function findChrome() {

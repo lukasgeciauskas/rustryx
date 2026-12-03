@@ -99,6 +99,7 @@ Each patch lands before the components that need it.
 | R57 | Emoji presentation without a regex (**landed**, `7cc2305`) | `svg_renderer`'s `is_emoji_presentation` reads a range table of `\p{Emoji_Presentation}` (Unicode 16.0, regex-syntax 0.8's) instead of compiling that property as a regex; a test checks the table against the regex for every code point. That one pattern linked the regex crate and its Unicode tables into every app that draws an SVG; `regex` is a dev-dependency of gpui now | A browser build with no regex engine of its own (`rustryx-regex` on the page's `RegExp`; M23 stage 5) |
 | R58 | The browser's SVG and image engines (**landed**, `f3de4d1`) | In a browser build (`target_family = "wasm"`) the page draws SVG and decodes images: `svg_renderer` is a native half (usvg and resvg, unchanged) and a browser half that decodes each distinct document once with an `<img>` (`decode()`) and draws it on an `OffscreenCanvas` at every size asked for; raster images go through `createImageBitmap` (`web_image`). An icon still decoding paints nothing and its view is drawn again when the decode settles, so nothing idles in a loop. usvg, resvg, tiny-skia, their parsers and `image`'s PNG codec are native-only dependencies | A first download nearer React's (the owner's direction of 2026-12-02, step 2: about 300 KB of the example's compressed module, M23 stage 5) |
 | R59 | Text shaped and drawn by the browser (**landed**, `36c280e`) | gpui_web's `browser-text` feature (and gpui_platform's, forwarding to it; off by default): a second web `PlatformTextSystem` in which the page's own text engine shapes and draws. `layout_line` splits a line into unicode-bidi runs and font runs and gives one pseudo-glyph per grapheme cluster with its byte index and x position (`TextMetrics.getTextClusters` where the browser has it, else prefixes measured word by word); `rasterize_glyph` draws the cluster with `fillText` on an OffscreenCanvas and reads the alpha back (words in joining scripts drawn whole; emoji in colour); fonts are `FontFace`s under aliases, one per OpenType feature set (`tnum`), with line metrics read from the font's tables. Missing glyphs fall back to the system's fonts | A first download nearer React's (the owner's direction of 2026-12-02, step 4: 322 KB of the LAM ASM example's compressed main module; M23 stage 5) |
+| R60 | Browser text without canvas readback (**landed**, `ff20a41`) | Where canvas readback is randomized (Firefox's `privacy.resistFingerprinting`: Tor Browser, Mullvad Browser, LibreWolf), R59's text canvas notices (two known pixels) and stages each glyph as an `ImageBitmap` snapshot, which gpui_wgpu's atlas copies into the tile on the GPU (`enable_staged_atlas_uploads`, `stage_atlas_upload`, `copy_external_image_to_texture`; atlas textures are render attachments in that mode only). Elsewhere nothing changes | Browser text in a privacy-hardened browser (M23 stage 5) |
 
 ### How each patch works
 
@@ -1151,6 +1152,16 @@ Each patch lands before the components that need it.
     its EXIF rotation and SVGs through both loaders draw as natively, with the browser's
     antialiasing.
   - Differences in a browser are in KNOWN_ISSUES ("SVG and pictures in a browser").
+- **R60 (browser text without canvas readback), as built (M23 stage 5; `ff20a41`):**
+  - Found by the Firefox check (`tools/firefox-check.mjs --pref privacy.resistFingerprinting=true`):
+    every glyph was noise, since `getImageData` and WebGL's `readPixels` are randomized
+    there and R59 read each glyph back. An image uploaded to a texture is not touched.
+  - A snapshot, not the live canvas: WebGL2 runs `copy_external_image_to_texture` when the
+    queue is submitted, after the canvas has drawn the frame's other glyphs, so copying
+    the canvas itself showed every glyph as the frame's last.
+  - Chrome 158 and Firefox 161 (default settings) are pixel-identical before and after on
+    nine of the example's pages. Icons and images (R58's `web_image` readback) are still
+    noise under `resistFingerprinting`; the same staging would fix them.
 - **R59 (text shaped and drawn by the browser), as built (M23 stage 5; `36c280e`):**
   - Why: text shaping and rasterizing (cosmic-text, harfrust, swash, skrifa, read-fonts,
     fontdb, yazi, zeno and gpui_wgpu's cosmic system) were 379 KB of the example's
@@ -1168,7 +1179,10 @@ Each patch lands before the components that need it.
     counters (`window.__gpuiTextStats()`) are still in; a production version removes them,
     bounds the glyph table, batches glyph readback, and handles TTC collections and
     variable-font weight ranges.
-  - Tested in Chrome 158 only (both position paths); Firefox and Safari are next.
+  - Tested in Chrome 158 (both position paths) and Firefox 161 (headless, the WebGL2
+    module: its `navigator.gpu` gives no adapter there; the prefix path): layout matches
+    on nine pages, fonts built from bytes are ready at once, selection copies the same
+    text; Firefox's text carries 2 to 5 % more ink. Safari runs in CI's macOS job.
 - **R57 (emoji presentation without a regex), as built (M23 stage 5; `7cc2305`):**
   - Why: `is_emoji_presentation` compiled `\p{Emoji_Presentation}` with the regex crate,
     and that one pattern brought regex's matching engines and Unicode tables (about 230 KB
