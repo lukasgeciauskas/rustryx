@@ -28,6 +28,12 @@ net = ["rustryx/net"]
 # (`web/app.json`'s "split") and runs the splitter; `--no-split` builds the one module, as
 # before. Natively the pages are plain functions either way.
 split = ["dep:wasm-split", "dep:js-sys"]
+# Text shaped and drawn by the browser (fork patch R59, gpui_web's `browser-text`): the page's
+# canvas measures and draws each cluster, the app's fonts become the page's `FontFace`s, and
+# the module links no cosmic-text, harfrust, swash or font-reading crate. `cargo xtask web
+# --app lam-asm` turns it on (`web/app.json`'s "features"); `--without browser-text` builds
+# the module with GPUI's own text system, for comparison. Natively it changes nothing.
+browser-text = ["gpui_platform/browser-text"]
 
 [lib]
 path = "src/lib.rs"

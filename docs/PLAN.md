@@ -2269,6 +2269,27 @@ The remaining primitives:
         where a browser does it poorly. The decision is the owner's: text would look like
         the browser's, not the native build's, and Firefox and Safari would get the
         prefix-measured path.
+    - Step 4, the prototype of design (b): **built and kept** (2026-12-03; the owner chose the
+      prototype, then to keep it on in the example's web build and to test Firefox here and
+      Safari in CI next). Fork patch R59 (gpui-fork.md): gpui_web's `browser-text`, off by
+      default, on in the example through `web/app.json`'s new `features` (`cargo xtask web
+      --without browser-text` builds the cosmic-text way; `--features` adds others, e.g.
+      `gpui_platform/browser-text` for a gallery build). Measured, both builds split as the
+      default (Fast 4G, 4x slower CPU, medians of three): the WebGPU main module 1506 to
+      1192 KB with brotli (5.18 to 4.05 MB raw; harfrust 135, skrifa 90, swash 51,
+      cosmic-text 39, gpui_wgpu's text 36, read-fonts 35 KB left; gpui_web grew 23), the
+      first download 1649 to 1336 KB, interactive 2.89 to 2.62 s; idle stays at zero
+      frames. In Chrome 158 the pictures match the cosmic-text build in layout, truncation,
+      wrapping, kerning and `tnum` columns; selection copies the same text and carets sit
+      in the same places; Hebrew, Arabic and Chinese draw with the system's fonts where the
+      canvas build drew boxes. Costs: the first draw of a text-heavy page is slower on the
+      4x slower CPU (the stats page: 57 ms of layout and 51 ms of glyph drawing in the
+      first frame; a navigation's frame 272 ms against 246), most of it reading glyph
+      images back; antialiasing is grayscale; per-cluster drawing loses contextual forms
+      (JetBrains Mono's code ligatures).
+      - Left: Firefox and Safari (font readiness, the prefix path); the production cuts in
+        gpui-fork.md's R59 entry; GPUI's generic instances behind `dyn` and the shell's
+        components, which are what stand between 1.34 MB and 1 MB.
     - Step 3, pages as lazy chunks: wasm code splitting (the split points and build step
       Leptos 0.8.5 and Dioxus 0.7 ship; `wasm_split_cli_support` is the standalone tool).
       Only the UI third can be split; perhaps 0.5 MB leaves the first download.

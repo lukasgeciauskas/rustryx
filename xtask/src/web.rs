@@ -17,6 +17,11 @@
 //! `--page-only` assembles the page again around the modules the last build left in the
 //! dist, without building: for work on the template or an app's shell.
 //!
+//! An app's `web/app.json` may name features of its own that every browser build turns on
+//! (`"features"`; the LAM ASM example's `browser-text`: text shaped and drawn by the page,
+//! fork patch R59). `--without <feature>` leaves one of them out, for comparison, and
+//! `--features <a,b>` adds others (`--features gpui_platform/browser-text` on the gallery).
+//!
 //! An app whose `web/app.json` sets `"split": true` has its pages built as lazy chunks in a
 //! release build: the app's `split` feature marks its split points, and the splitter moves
 //! each into a module of its own that the page fetches when the app first reaches it
@@ -51,6 +56,8 @@ struct App {
     webgpu_module: bool,
     /// Whether a release build splits the app's pages into lazy chunks (`"split": true`).
     split: bool,
+    /// Features every browser build of the app turns on (`"features"`).
+    features: Vec<String>,
 }
 
 impl App {
@@ -62,6 +69,7 @@ impl App {
             pwa: None,
             webgpu_module: false,
             split: false,
+            features: Vec::new(),
         }
     }
 
@@ -89,6 +97,15 @@ impl App {
             dist: root.join("target/web").join(name),
             webgpu_module: config["webgpu_module"].as_bool().unwrap_or(false),
             split: config["split"].as_bool().unwrap_or(false),
+            features: config["features"]
+                .as_array()
+                .map(|features| {
+                    features
+                        .iter()
+                        .filter_map(|feature| feature.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default(),
             pwa: Some((web, config)),
         })
     }
@@ -105,10 +122,26 @@ pub fn run(args: &[String]) -> Result<()> {
         .context("--port takes a number")?
         .unwrap_or(8080);
     let root = workspace_root();
-    let app = match value(args, "--app") {
+    let mut app = match value(args, "--app") {
         None | Some("gallery") => App::gallery(&root),
         Some(name) => App::example(&root, name)?,
     };
+    let without: Vec<&str> = args
+        .windows(2)
+        .filter(|pair| pair[0] == "--without")
+        .map(|pair| pair[1].as_str())
+        .collect();
+    app.features
+        .retain(|feature| !without.contains(&feature.as_str()));
+    if let Some(extra) = value(args, "--features") {
+        app.features.extend(
+            extra
+                .split(',')
+                .map(str::trim)
+                .filter(|feature| !feature.is_empty())
+                .map(str::to_string),
+        );
+    }
     if force_split && (!release || app.pwa.is_none() || no_split) {
         bail!(
             "--split takes --release (the splitter reads the whole-program LTO build) and an --app, and not --no-split"
@@ -216,8 +249,12 @@ fn build_module(
     if !default_features {
         build.arg("--no-default-features");
     }
+    let mut features = app.features.clone();
     if split {
-        build.args(["--features", "split"]);
+        features.push("split".into());
+    }
+    if !features.is_empty() {
+        build.args(["--features", &features.join(",")]);
     }
     if release {
         build.args(["--profile", RELEASE_PROFILE]);

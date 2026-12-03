@@ -58,6 +58,8 @@
 //                      cold run: the shell, while the module still downloads
 //   --json FILE        write the report as JSON
 //   --chrome PATH      Chrome's executable (default: the usual install paths, or $CHROME)
+//   --chrome-flag FLAG one more command-line flag for Chrome (repeatable), such as
+//                      --enable-blink-features=ExtendedTextMetrics
 
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -102,6 +104,7 @@ for (let i = 0; i < argv.length; i++) {
     case '--shot-shell': opts.shotShell = next(); break;
     case '--json': opts.json = next(); break;
     case '--chrome': opts.chrome = next(); break;
+    case '--chrome-flag': (opts.chromeFlags ??= []).push(next()); break;
     case '-h': case '--help':
       console.log(readFileSync(new URL(import.meta.url)).toString().split('\n').filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n'));
       process.exit(0);
@@ -378,7 +381,7 @@ async function run(shellShot = null, floor = false) {
   // which reads as Chrome quitting: keep it in the process this tool watches.
   '--do-not-de-elevate',
     '--window-size=1300,900', '--enable-unsafe-webgpu', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
-    '--disable-backgrounding-occluded-windows', ...angle, 'about:blank',
+    '--disable-backgrounding-occluded-windows', ...angle, ...(opts.chromeFlags ?? []), 'about:blank',
   ], { stdio: 'ignore' });
   try {
     const port = await devtoolsPort(profile, chrome);

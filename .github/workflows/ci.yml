@@ -125,12 +125,13 @@ jobs:
           if cargo tree -p rustryx-lam-asm-example --target wasm32-unknown-unknown --no-default-features -e normal | grep -E "naga v|wgpu-core v|wgpu-hal v"; then
             echo "the WebGPU-only module links the WebGL2 path" && exit 1
           fi
-      # Its pages as lazy chunks (`split`, which `cargo xtask web --app lam-asm --release` turns
-      # on: web/app.json's "split"), in both modules.
+      # Its pages as lazy chunks and its text drawn by the page (`split` and `browser-text`,
+      # which `cargo xtask web --app lam-asm --release` turns on: web/app.json's "split" and
+      # "features"; fork patch R59), in both modules.
       - name: Check the example's split build
         run: |
-          cargo check -p rustryx-lam-asm-example --target wasm32-unknown-unknown --features split
-          cargo check -p rustryx-lam-asm-example --target wasm32-unknown-unknown --no-default-features --features split
+          cargo check -p rustryx-lam-asm-example --target wasm32-unknown-unknown --features split,browser-text
+          cargo check -p rustryx-lam-asm-example --target wasm32-unknown-unknown --no-default-features --features split,browser-text
       # Regular expressions run on the page's RegExp (rustryx-regex; fork patch R57): no
       # regex engine in the browser build.
       - name: Check the example links no regex engine in the browser

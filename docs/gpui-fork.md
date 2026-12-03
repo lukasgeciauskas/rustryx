@@ -98,6 +98,7 @@ Each patch lands before the components that need it.
 | R56 | What a touchscreen's pinch does (**landed**, `669f60b`) | `gpui_web::set_touch_zoom(TouchZoom::Page)`, called before the window opens: the canvas gets `touch-action: pinch-zoom` and the page's viewport tag loses `user-scalable`, `maximum-scale` and `minimum-scale`, so two fingers zoom the page as on any site; the app's touches are cancelled when a pinch begins. `TouchZoom::App`, the default, is the behavior so far (`touch-action: none`) | A phone's user zooming a dense dashboard (`web_start::zoom_page_on_pinch`; the owner's choice for LAM ASM, M22 stage 5) |
 | R57 | Emoji presentation without a regex (**landed**, `7cc2305`) | `svg_renderer`'s `is_emoji_presentation` reads a range table of `\p{Emoji_Presentation}` (Unicode 16.0, regex-syntax 0.8's) instead of compiling that property as a regex; a test checks the table against the regex for every code point. That one pattern linked the regex crate and its Unicode tables into every app that draws an SVG; `regex` is a dev-dependency of gpui now | A browser build with no regex engine of its own (`rustryx-regex` on the page's `RegExp`; M23 stage 5) |
 | R58 | The browser's SVG and image engines (**landed**, `f3de4d1`) | In a browser build (`target_family = "wasm"`) the page draws SVG and decodes images: `svg_renderer` is a native half (usvg and resvg, unchanged) and a browser half that decodes each distinct document once with an `<img>` (`decode()`) and draws it on an `OffscreenCanvas` at every size asked for; raster images go through `createImageBitmap` (`web_image`). An icon still decoding paints nothing and its view is drawn again when the decode settles, so nothing idles in a loop. usvg, resvg, tiny-skia, their parsers and `image`'s PNG codec are native-only dependencies | A first download nearer React's (the owner's direction of 2026-12-02, step 2: about 300 KB of the example's compressed module, M23 stage 5) |
+| R59 | Text shaped and drawn by the browser (**landed**, `36c280e`) | gpui_web's `browser-text` feature (and gpui_platform's, forwarding to it; off by default): a second web `PlatformTextSystem` in which the page's own text engine shapes and draws. `layout_line` splits a line into unicode-bidi runs and font runs and gives one pseudo-glyph per grapheme cluster with its byte index and x position (`TextMetrics.getTextClusters` where the browser has it, else prefixes measured word by word); `rasterize_glyph` draws the cluster with `fillText` on an OffscreenCanvas and reads the alpha back (words in joining scripts drawn whole; emoji in colour); fonts are `FontFace`s under aliases, one per OpenType feature set (`tnum`), with line metrics read from the font's tables. Missing glyphs fall back to the system's fonts | A first download nearer React's (the owner's direction of 2026-12-02, step 4: 322 KB of the LAM ASM example's compressed main module; M23 stage 5) |
 
 ### How each patch works
 
@@ -1150,6 +1151,24 @@ Each patch lands before the components that need it.
     its EXIF rotation and SVGs through both loaders draw as natively, with the browser's
     antialiasing.
   - Differences in a browser are in KNOWN_ISSUES ("SVG and pictures in a browser").
+- **R59 (text shaped and drawn by the browser), as built (M23 stage 5; `36c280e`):**
+  - Why: text shaping and rasterizing (cosmic-text, harfrust, swash, skrifa, read-fonts,
+    fontdb, yazi, zeno and gpui_wgpu's cosmic system) were 379 KB of the example's
+    compressed main module after steps 1 to 3, and no browser API gives glyph ids, so the
+    platform's layout is per grapheme cluster: GPUI's wrapping, selection (R54), boxed
+    values (R53) and letter spacing (R38) need nothing finer. A cluster's x is its prefix's
+    end less its own width, which keeps kerning ("AV") exact.
+  - Weight: the browser thickens white text and GPUI's shader adds contrast of its own, so
+    masks are drawn in black (46 % less thickening); the result matches the cosmic-text
+    build's weight. Antialiasing is grayscale (the cosmic-text build drew LCD subpixel).
+  - The font crates stay in the dependency tree (gpui_wgpu depends on cosmic-text) but are
+    not linked; dropping them from the tree would need a default-on feature every app
+    names, as `webgl` is.
+  - The prototype's switches (`gpui-text=word`, `gpui-text=prefix` in the address) and
+    counters (`window.__gpuiTextStats()`) are still in; a production version removes them,
+    bounds the glyph table, batches glyph readback, and handles TTC collections and
+    variable-font weight ranges.
+  - Tested in Chrome 158 only (both position paths); Firefox and Safari are next.
 - **R57 (emoji presentation without a regex), as built (M23 stage 5; `7cc2305`):**
   - Why: `is_emoji_presentation` compiled `\p{Emoji_Presentation}` with the regex crate,
     and that one pattern brought regex's matching engines and Unicode tables (about 230 KB

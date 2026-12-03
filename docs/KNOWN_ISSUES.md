@@ -877,16 +877,23 @@ measurements are in HANDOFF's "Performance" section.
   against 3 %: within budget on a desktop, 10 % with a 4x slower CPU.
 - **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
   stage 4). Measured with the window off-screen and without the tray icon.
-- **Web, the first download: 1.61 MB with brotli (1649 KB): the 2.5 MB budget is met, the
+- **Web, the first download: 1.30 MB with brotli (1336 KB): the 2.5 MB budget is met, the
   owner's direction is not** (3.96 MB at the start; since 2026-12-02 the direction is
   toward React's 291 KB, "even just 1 MB"). Measured on the LAM ASM example in a browser
   with WebGPU (`tools/wasm-size.mjs`, `tools/web-load.mjs`; the tables are in HANDOFF); a
   browser without it downloads a 1.93 MB main module. The owner's four choices are in,
   regular expressions, zones, dates and times are the browser's, it draws SVG and decodes
-  images, and every page but home is a lazy part. What the main module still holds is
-  GPUI (472 KB compressed alone), text shaping (379 KB), the components the shell draws on
-  every route (347 KB), primitives (152 KB) and 113 KB of fonts: step 4's research is what
-  could go further. PLAN (M23 stage 5, "The web's first load") has the steps.
+  images, every page but home is a lazy part, and it shapes and draws the text. What the
+  main module still holds is mostly GPUI (472 KB compressed alone), the components the
+  shell draws on every route (347 KB) and primitives (152 KB), plus 113 KB of fonts. PLAN (M23 stage 5, "The web's first load") has the steps.
+- **Web, text drawn by the browser is tested in Chrome only (fork patch R59, M23 stage 5).**
+  The LAM ASM example's web build lets the page shape and draw text (`browser-text`).
+  Firefox and Safari are unchecked: a font made from bytes may not be ready at once there
+  (a re-layout on readiness is not built), and they take the prefix-measured path. What
+  differs from the cosmic-text build in Chrome: grayscale antialiasing; contextual forms
+  are lost where a cluster is drawn alone (JetBrains Mono's code ligatures); a text-heavy
+  page's first draw costs more on a slow CPU (glyph images read back from a canvas); the
+  glyph table never shrinks.
 - **Web, lazy parts (M23 stage 5).** The example's pages but home load as wasm parts of
   their own, prefetched after the first frame. Dioxus's splitter 0.7.10 zeroes strings
   the linker merged across a part boundary (split builds link without string merging)

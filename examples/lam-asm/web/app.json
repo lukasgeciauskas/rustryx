@@ -8,6 +8,7 @@
   "bin": "lam-asm-example",
   "webgpu_module": true,
   "split": true,
+  "features": ["browser-text"],
   "theme_color": "#1b1b1b",
   "background_color": "#1b1b1b",
   "accent": "#22d3ee",

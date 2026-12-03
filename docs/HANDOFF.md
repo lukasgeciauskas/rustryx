@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-12-02 (late), after regular expressions moved to the browser's `RegExp` in the web build (`rustryx-regex`, fork patch R57; GPUI at R57), the first part of step 2 of the owner's direction for the web's first load. Left: the rest of step 2 (`Intl`, SVG, images), steps 3 and 4, and item 6 (phones: needs devices). Then time zones, dates and times through the browser's `Intl` (`rustryx-intl`), which also fixed local times that read as UTC in a browser, and SVG and images through the browser (fork patch R58; GPUI at R58). Then step 3: every page but home is a lazy wasm part (Dioxus's wasm-split). The download is 1.61 MB (1649 KB), interactive in 2.90 s on throttled "Fast 4G" (both budgets met), against React's 291 KB and the owner's "even just 1 MB"._
+_Last updated: 2026-12-02 (late), after regular expressions moved to the browser's `RegExp` in the web build (`rustryx-regex`, fork patch R57; GPUI at R57), the first part of step 2 of the owner's direction for the web's first load. Left: the rest of step 2 (`Intl`, SVG, images), steps 3 and 4, and item 6 (phones: needs devices). Then time zones, dates and times through the browser's `Intl` (`rustryx-intl`), which also fixed local times that read as UTC in a browser, and SVG and images through the browser (fork patch R58; GPUI at R58). Then step 3: every page but home is a lazy wasm part (Dioxus's wasm-split). Then step 4: text shaped and drawn by the browser (fork patch R59; GPUI at R59). The download is 1.30 MB (1336 KB), interactive in 2.62 s on throttled "Fast 4G" (both budgets met), against React's 291 KB and the owner's "even just 1 MB"._
 
 ## State
 
@@ -26,7 +26,7 @@ _Last updated: 2026-12-02 (late), after regular expressions moved to the browser
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `f3de4d18ca00fbaf835684037c7336336b9c90b5` (patches R1 to R3 and R5 to R58 on Zed `06e8349`,
+  `36c280e0d7367fdb69306cd3163c08c521e2d0d1` (patches R1 to R3 and R5 to R59 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -269,11 +269,11 @@ machine's GPU (the app picks WebGPU there).
 
 | Measure | The React PWA today | Before | Now, a browser with WebGPU | Budget |
 |---|---|---|---|---|
-| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 1.61 MB, 1649 KB (the main module 1.47 MB, 5.18 MB raw, its pages in lazy parts; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
+| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 1.30 MB, 1336 KB (the main module 1.16 MB, 4.05 MB raw, its pages in lazy parts, its text the browser's; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
 | First paint of the shell | 616 ms cold, 60 to 212 ms warm | 400 ms | 380 to 480 ms, where an empty page paints at 304 to 396 ms in the same browser | ≤ 300 ms |
 | Interactive, a 50 Mbit/s connection | | | 1.07 s | ≤ 1.5 s |
 | Interactive, no network limit | | 0.63 s | 0.54 s | |
-| Interactive, "Fast 4G" with a 4x slower CPU | | about 5.9 s | 2.90 s (the app; the sign-in shell is usable at about 0.4 s) | ≤ 3 s |
+| Interactive, "Fast 4G" with a 4x slower CPU | | about 5.9 s | 2.62 s (the app; the sign-in shell is usable at about 0.4 s) | ≤ 3 s |
 | Interactive, repeat visit | | 0.16 s (0.54 s with the 4x slower CPU) | 0.12 s (0.39 s) | ≤ 1 s |
 
 A browser without WebGPU loads the other module, which keeps the WebGL2 fallback: 3.36 MB to
@@ -303,6 +303,7 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
 | Binaryen's `wasm-opt -O1` (2026-12-03; beside the row above's build, which read 3.64 s) | 2.04 MB (2226 KB transferred in all; 7.49 MB raw); the WebGL2 module 2552 KB | 3.65 s |
 | Step 3's prototype: Scheduler, Settings and AI Review as lazy chunks (`--split`; 2026-12-03; the unsplit build beside it read 3.50 s) | 1.67 MB (1856 KB transferred in all; 6.00 MB raw); chunks of 98, 218 and 294 KB; the WebGL2 module 2187 KB | 3.14 s |
 | Step 3: every page but home as a lazy part, prefetched after the first frame (the default build; 2026-12-03; `--no-split` beside it read 3.59 s) | 1.47 MB (1649 KB transferred in all; 5.18 MB raw); parts of 62 to 331 KB; the WebGL2 module 1981 KB | 2.90 s |
+| Step 4: text shaped and drawn by the browser (fork patch R59, the example's `browser-text`; 2026-12-03; the cosmic-text build beside it read 2.89 s) | 1.16 MB (1336 KB transferred in all; 4.05 MB raw); the WebGL2 module 1666 KB | 2.62 s |
 
 - **Before's times are for the same moment as now's.** The page of that commit took its
   splash away when the module's `init` returned, which is 0.2 s (0.7 s on the slow CPU)
@@ -1145,10 +1146,12 @@ time:
   word) took 7 KB more. Step 3 is done: every page but home is a lazy wasm part
   (Dioxus's wasm-split, the example's default web build), prefetched after the first
   frame: 2227 to 1649 KB, interactive 3.59 to 2.90 s on "Fast 4G", both budgets met.
-  Next is step 4, research: text shaping and glyph rasterization by the browser (the main
-  module is now mostly GPUI, 472 KB, and text shaping, 379 KB). Smaller candidates are in
-  PLAN (the shell's dialogs and palette as parts, about 60 to 80 KB raw; the numbers part
-  of `Intl`, 17 KB).
+  Step 4 is researched and its design (b) built and kept (fork patch R59): the browser
+  shapes and draws text in the example's web build, 1649 to 1336 KB, interactive 2.62 s.
+  Next, by the owner's word: check browser text in Firefox (installed portable here, the
+  headless tools taught WebDriver BiDi) and Safari (CI's macOS runner, safaridriver),
+  then R59's production cuts. What stands between 1.34 MB and 1 MB is GPUI's generic
+  instances (behind `dyn`) and the components the shell draws on every route (PLAN).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

@@ -21,6 +21,14 @@
 //   --gpu                the real GPU (--use-angle=d3d11 on Windows, default ANGLE elsewhere);
 //                        otherwise SwiftShader, Chrome's software renderer
 //   --chrome PATH        Chrome's executable (default: the usual install paths, or $CHROME)
+//   --chrome-flag FLAG   one more command-line flag for Chrome (repeatable), such as
+//                        --enable-blink-features=ExtendedTextMetrics
+//   --cpu RATE           slow the page's main thread RATE times (Chrome's CPU throttling)
+//   --dpr N              the device pixel ratio (a 2 shows text as a high-density screen draws it)
+//   --init JS            run a script in the page before any of its own (repeatable)
+//   --steps JSON         input after the wait, before sampling and the screenshot: a JSON array
+//                        (or a file holding one) of {"drag": [x1, y1, x2, y2]}, {"click": [x, y]},
+//                        {"key": "c", "ctrl": true}, {"type": "text"}, {"wait": ms}
 //   --size WxH           the window (default 1300x900)
 //   --wait MS            time after load before sampling (default 4000)
 //   --sample MS          how long to sample frames (default 3000)
@@ -67,6 +75,11 @@ for (let i = 0; i < argv.length; i++) {
     case '--port': opts.port = Number(next()); break;
     case '--gpu': opts.gpu = true; break;
     case '--chrome': opts.chrome = next(); break;
+    case '--chrome-flag': (opts.chromeFlags ??= []).push(next()); break;
+    case '--cpu': opts.cpu = Number(next()); break;
+    case '--dpr': opts.dpr = Number(next()); break;
+    case '--init': (opts.init ??= []).push(next()); break;
+    case '--steps': { const v = next(); opts.steps = JSON.parse(existsSync(v) ? readFileSync(v, 'utf8') : v); break; }
     case '--size': opts.size = next(); break;
     case '--wait': opts.wait = Number(next()); break;
     case '--sample': opts.sample = Number(next()); break;
@@ -202,6 +215,37 @@ function stats(intervals) {
   };
 }
 
+// One step of --steps, dispatched as the user's input.
+async function inputStep(cdp, step) {
+  const mouse = (type, x, y, extra = {}) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', ...extra });
+  if (step.drag) {
+    const [x1, y1, x2, y2] = step.drag;
+    await mouse('mouseMoved', x1, y1, { button: 'none' });
+    await mouse('mousePressed', x1, y1, { buttons: 1, clickCount: 1 });
+    for (let i = 1; i <= 8; i++) {
+      await mouse('mouseMoved', x1 + ((x2 - x1) * i) / 8, y1 + ((y2 - y1) * i) / 8, { buttons: 1 });
+      await sleep(16);
+    }
+    await mouse('mouseReleased', x2, y2, { buttons: 0, clickCount: 1 });
+  } else if (step.click) {
+    const [x, y] = step.click;
+    await mouse('mouseMoved', x, y, { button: 'none' });
+    await mouse('mousePressed', x, y, { buttons: 1, clickCount: 1 });
+    await mouse('mouseReleased', x, y, { buttons: 0, clickCount: 1 });
+  } else if (step.key) {
+    const key = step.key;
+    const upper = key.length === 1 ? key.toUpperCase() : key;
+    const modifiers = (step.ctrl ? 2 : 0) | (step.shift ? 8 : 0);
+    const code = key.length === 1 ? 'Key' + upper : key;
+    const keyCode = key.length === 1 ? upper.charCodeAt(0) : ({ Enter: 13, Backspace: 8, ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35 })[key] ?? 0;
+    await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: keyCode, modifiers });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode, modifiers });
+  } else if (step.type) {
+    await cdp.send('Input.insertText', { text: step.type });
+  }
+  await sleep(step.wait ?? 150);
+}
+
 async function checkPage(port, url, shot) {
   const target = await (await fetch('http://127.0.0.1:' + port + '/json/new?' + encodeURIComponent('about:blank'), { method: 'PUT' })).json();
   const cdp = new Cdp(target.webSocketDebuggerUrl);
@@ -231,12 +275,19 @@ async function checkPage(port, url, shot) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   }
+  if (opts.cpu) await cdp.send('Emulation.setCPUThrottlingRate', { rate: opts.cpu });
+  if (opts.dpr && !opts.pinch) {
+    const [w, h] = (opts.size ?? '1300x900').split('x').map(Number);
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: opts.dpr, mobile: false });
+  }
+  for (const source of opts.init ?? []) await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source });
   const loaded = new Promise((r) => cdp.on((m) => { if (m.method === 'Page.loadEventFired') r(); }));
   const started = Date.now();
   await cdp.send('Page.navigate', { url });
   await Promise.race([loaded, sleep(60000)]);
   report.loadMs = Date.now() - started;
   await sleep(waitMs);
+  for (const step of opts.steps ?? []) await inputStep(cdp, step);
   const sampled = await cdp.send('Runtime.evaluate', {
     expression: '(' + function (ms) {
       return new Promise((resolve) => {
@@ -342,7 +393,7 @@ const chrome = spawn(findChrome(), [
   '--window-size=' + width + ',' + height, '--enable-unsafe-webgpu', '--disable-background-timer-throttling',
   '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...angle,
   // A desktop Chrome zooms the page under a touch pinch only when told to.
-  ...(opts.pinch ? ['--enable-pinch', '--touch-events=enabled', '--enable-viewport'] : []), 'about:blank',
+  ...(opts.pinch ? ['--enable-pinch', '--touch-events=enabled', '--enable-viewport'] : []), ...(opts.chromeFlags ?? []), 'about:blank',
 ], { stdio: 'ignore' });
 
 let failed = false;
