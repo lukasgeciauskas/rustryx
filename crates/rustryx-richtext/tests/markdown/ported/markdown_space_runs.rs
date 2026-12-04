@@ -137,10 +137,12 @@ fn exports_3000_paragraphs_with_double_spaces_at_the_direct_export_time() {
         let transformers = default_transformers();
         let mut direct = f64::INFINITY;
         let mut linear = f64::INFINITY;
-        for round in 0..6 {
+        let time_direct = || {
             let start = web_time::Instant::now();
             convert_to_markdown_string(cx, &transformers, None, false);
-            let d = start.elapsed().as_secs_f64() * 1000.0;
+            start.elapsed().as_secs_f64() * 1000.0
+        };
+        let time_linear = || {
             let start = web_time::Instant::now();
             let ecx = ExportCx::new(cx);
             convert_to_markdown_keeping_time_linear(
@@ -148,14 +150,28 @@ fn exports_3000_paragraphs_with_double_spaces_at_the_direct_export_time() {
                 &transformers,
                 MdNode::Node(cx.get_root()),
             );
-            let l = start.elapsed().as_secs_f64() * 1000.0;
+            start.elapsed().as_secs_f64() * 1000.0
+        };
+        // The fastest of eight rounds after two warm-ups, in alternating order, so neither
+        // export always runs on a warmer cache. The bound is loose on purpose: CI's shared
+        // macOS runners swing by more than 2x between runs (this failed there twice with a
+        // sound export, under "2x + 5 ms"), while what it guards against, an export that
+        // grows quadratically with the space runs, is hundreds of times slower here.
+        for round in 0..10 {
+            let (d, l) = if round % 2 == 0 {
+                let d = time_direct();
+                (d, time_linear())
+            } else {
+                let l = time_linear();
+                (time_direct(), l)
+            };
             if round >= 2 {
                 direct = direct.min(d);
                 linear = linear.min(l);
             }
         }
         assert!(
-            linear < direct * 2.0 + 5.0,
+            linear < direct * 4.0 + 25.0,
             "linear {linear} ms, direct {direct} ms"
         );
     });
