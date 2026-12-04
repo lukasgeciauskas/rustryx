@@ -17,6 +17,11 @@
 //! - **Windows**: the app's identity (`set_app_identity`), without which Windows shows no
 //!   toast, and the notification activator ([`register_activation`]), which brings a click
 //!   on a toast in the notification center, or after the app quit, back to the app.
+//! - **One instance**: `main` claims the app ([`instance_id`],
+//!   [`rustryx::primitives::single_instance`]) before anything starts, so a second start (the
+//!   Start menu, a shortcut) hands its command line over and ends; [`second_launch`] brings
+//!   the window forward, or opens it again from the tray, as `main.go`'s
+//!   `SingleInstanceLock` and `secondInstance` do.
 //!
 //! `rustryx docs desktop` explains each part; `tests/desktop.rs` checks them on GPUI's test
 //! platform, which records the tray and the notifications instead of showing them.
@@ -30,6 +35,8 @@ use gpui::{
 };
 use rustryx::icons::tray::{StatusBadge, TrayPicture};
 use rustryx::primitives::notify::{Alert, AlertHandle, notify};
+use rustryx::primitives::route::{self, Route};
+use rustryx::primitives::single_instance::Launch;
 use rustryx::theme::{Appearance, Tokens};
 
 use crate::LamAsm;
@@ -221,6 +228,30 @@ pub fn show_window(cx: &mut App) {
     {
         cx.activate(true);
     }
+}
+
+/// The name the app claims to run once per user
+/// ([`rustryx::primitives::single_instance::claim`]): its identity. An off-screen run
+/// (`LAM_ASM_HEADLESS=1`, for measurements and tests) claims a name of its own, so it neither
+/// hands over to the app the person has open nor takes its starts.
+pub fn instance_id(offscreen: bool) -> String {
+    if offscreen {
+        format!("{APP_ID}.Offscreen")
+    } else {
+        APP_ID.to_string()
+    }
+}
+
+/// A later start of the running app, handed over by
+/// [`rustryx::primitives::single_instance`]: `--route <path>` opens that page, and the window
+/// comes forward, or opens again where the app hid in the tray. A start for a notification's
+/// click (`--gpui-notification-activated`) is the same: the click itself reaches the app's
+/// own activator.
+pub fn second_launch(launch: Launch, cx: &mut App) {
+    if let Some(path) = launch.value_of("--route") {
+        route::navigate(Route::parse(path), cx);
+    }
+    show_window(cx);
 }
 
 /// Tells the desktop side the connector's state: the icon and its tooltip follow, and, with

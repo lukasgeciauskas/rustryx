@@ -355,3 +355,35 @@ fn the_real_app_view_opens_and_is_kept(cx: &mut TestAppContext) {
     });
     assert_eq!(again, first, "the same app, its route and settings kept");
 }
+
+#[gpui::test]
+fn a_later_start_opens_the_window_again_on_its_route(cx: &mut TestAppContext) {
+    use rustryx::primitives::route::{self, Route};
+    use rustryx::primitives::single_instance::Launch;
+
+    cx.update(|cx: &mut App| {
+        rustryx_lam_asm_example::init(cx);
+        desktop::install(cx);
+        desktop::show_window(cx);
+    });
+    cx.run_until_parked();
+    // Hidden in the tray, as after the window's close button.
+    close_window(cx);
+    assert!(cx.update(|cx| cx.windows().is_empty()));
+    cx.update(|cx| {
+        desktop::second_launch(
+            Launch {
+                args: vec!["--route".into(), "/mt-stats".into()],
+                cwd: None,
+            },
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    assert_eq!(cx.update(|cx| cx.windows().len()), 1, "the window is back");
+    assert_eq!(cx.update(|cx| route::route(cx)), Route::parse("/mt-stats"));
+    // Another start with the window open brings it forward: still one window.
+    cx.update(|cx| desktop::second_launch(Launch::default(), cx));
+    cx.run_until_parked();
+    assert_eq!(cx.update(|cx| cx.windows().len()), 1);
+}

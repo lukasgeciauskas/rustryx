@@ -2341,6 +2341,16 @@ The remaining primitives:
       where canvas readback is randomized. Load unchanged (2.60 s), 5 KB more module.
     - `docs/LAM_ASM.md` brought up to date, with each of LAM ASM's bridges mapped to the
       Rustryx API that replaces it.
+    - The native window within budget: 226 to 164 ms (fork patch R66, DirectX devices made
+      while the platform starts; the release example a GUI program, not a console one);
+      HANDOFF has the breakdown.
+    - Single instance (bridge B-01): `rustryx::primitives::single_instance::claim(app_id)`
+      gives `Primary` (whose `listen` hears later launches on the main thread, with their
+      arguments and working directory) or `Secondary` (the running instance was told). A
+      named pipe per user and session on Windows (owner checked, `AllowSetForegroundWindow`),
+      a lock file and a Unix socket on macOS and Linux, nothing on the web. The example's
+      second launch brings its window forward or reopens it from the tray. Tested with two
+      processes on Windows and Linux (WSL).
 - **M24 1.0 as a library.**
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,

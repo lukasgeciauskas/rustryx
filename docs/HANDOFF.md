@@ -26,7 +26,7 @@ _Last updated: 2026-12-02 (late), after regular expressions moved to the browser
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `50f1f1a625bb6ccb147ad8165853c86d4312ddcf` (patches R1 to R3 and R5 to R65 on Zed `06e8349`,
+  `b4f963a88e6269c207ed480b0aa65800ab23b45d` (patches R1 to R3 and R5 to R66 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -84,7 +84,7 @@ an app that woke 195 times a second. The tool also says what the compositor is d
 | Measure | Before (debug, the only build there was) | Now (release) | Budget |
 |---|---|---|---|
 | `cargo build --release` | rustc ran out of memory in `rustryx-theme` and died (0xc0000409) | builds: about 7½ min from clean with 8 jobs (2 min 10 s for the dependencies, 5 min 13 s for the workspace's crates and the link), 1 min 41 s after an edit to the app, at most 3.6 GB per rustc (the gallery: 7 min more, 6.3 GB) | builds |
-| Time to the window | 597 ms (570 to 650) | 216 ms (200 to 297) | ≤ 200 ms |
+| Time to the window | 597 ms (570 to 650) | 164 ms (162 to 186) since 2026-12-04 (fork patch R66 and the release build as a GUI program; 226 ms before in the same session) | ≤ 200 ms |
 | Idle memory, working set | 71.6 MB | 57 to 60 MB | ≤ 60 MB |
 | Idle memory, private bytes | 76.7 MB | 75 MB | |
 | Idle CPU, share of one core | 2.9 % | 0.025 % since fork patch R51 (M20 stage 2). Before it, in release: 0.34 % by the same counter in the same session (the compositor at 62 Hz), and 3.0 to 4.5 % by the CPU clock at 144 Hz | ≤ 1 % (the study); ≤ 0.2 % (M20 stage 2) |
@@ -102,9 +102,15 @@ an app that woke 195 times a second. The tool also says what the compositor is d
   (`DwmFlush`) and invalidated every window (`RedrawWindow`), so the main thread took a
   `WM_PAINT` at the display's rate to find nothing to draw. Now a window asks for its
   frames and the vsync thread sleeps otherwise ("Idle and live updates" below).
-- **Time to the window misses by 16 ms.** Not profiled yet (M23 stage 4's remainder). R51
-  did not move it (243 ms after and 245 ms before, medians in one session with a game
-  running in front; 216 ms on a quiet machine).
+- **Time to the window: 164 ms, within its 200 ms budget** (2026-12-04; 226 ms before in the
+  same session). Where it went (`LAM_ASM_STARTUP=<file>` logs each step): DirectX device
+  creation, about 130 ms a process in NVIDIA's driver, now made on its own thread while
+  the platform starts (fork patch R66, about 26 ms); the console Windows started for a
+  console program, about 21 ms before `main` (the release example is a GUI program now:
+  `windows_subsystem = "windows"` in release; headless runs attach to the parent's console
+  to print); GPUI's drag-and-drop helper, 20 ms, now beside the devices. The main thread
+  still waits about 100 ms for the devices; the first frame takes 18 ms to draw and 37 ms
+  to present.
 - **The release picture is the debug picture:** `--snap --scene stats` writes the same PNG,
   byte for byte, from both builds.
 
@@ -1157,9 +1163,10 @@ time:
   `wrangler dev`, lazy pages that retry, `tools/wasm-guard.mjs`, `docs/LAM_ASM.md` brought
   up to date (with LAM ASM's bridges mapped), and browser text made ready for production
   with pictures fixed under fingerprinting protection (fork patches R61 to R65) are in
-  (PLAN); next the budget misses (window time, the native tick) and the optional items (single instance, toward
-  1 MB, icons under fingerprinting protection, the WebGL2 start); testing on devices
-  waits. What stands between 1.34 MB and 1 MB is GPUI's generic
+  (PLAN). The window's budget is met (164 ms, fork patch R66) and apps have single
+  instance (`rustryx::primitives::single_instance`). Next: toward 1 MB (the shell's dialogs
+  as lazy parts, numbers through `Intl`, GPUI's generic code), the WebGL2 start, and the
+  native tick; testing on devices waits. What stands between 1.34 MB and 1 MB is GPUI's generic
   instances (behind `dyn`) and the components the shell draws on every route (PLAN).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,

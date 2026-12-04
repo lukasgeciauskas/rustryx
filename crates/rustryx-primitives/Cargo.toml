@@ -53,7 +53,9 @@ wasm-bindgen-futures = "0.4"
 # The system's accessibility settings (`system`): SystemParametersInfoW's contrast
 # theme, GetSysColor, the transparency setting in the registry and the hidden window
 # that hears setting changes.
-windows = { workspace = true, features = ["Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_UI_Accessibility"] }
+# `single_instance`: the named pipe per user and session, its security descriptor, the check
+# that its server runs as this user, and AllowSetForegroundWindow.
+windows = { workspace = true, features = ["Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_LibraryLoader", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_RemoteDesktop", "Win32_System_Threading", "Win32_UI_Accessibility"] }
 windows-core.workspace = true
 
 # NSSpellChecker and NSHapticFeedbackManager; NSWorkspace's accessibility display

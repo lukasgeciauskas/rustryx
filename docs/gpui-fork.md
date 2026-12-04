@@ -105,6 +105,7 @@ Each patch lands before the components that need it.
 | R63 | Browser text without the prototype's switches (**landed**, `50f1f1a`) | No `gpui-text` address switches; the counters (`window.__gpuiTextStats()`) only with gpui_web's `browser-text-stats` feature | Shipping R59 |
 | R64 | Code ligatures in browser text (**landed**, `50f1f1a`) | In a monospaced font with no letter spacing, a run of two or more code symbols is drawn as one image, so JetBrains Mono's ligatures show | Code in LAM ASM's console and Strategy Lab |
 | R65 | Icons and images without canvas readback where it is randomized (**landed**, `50f1f1a`) | R58's pictures under Firefox's `resistFingerprinting`: one shared readback probe; icon masks staged as canvas snapshots, images copied from the browser's bitmap into the atlas | Privacy-hardened browsers (Tor Browser, Mullvad Browser, LibreWolf) |
+| R66 | DirectX devices made while the Windows platform starts (**landed**, `b4f963a`) | The Windows platform creates its DirectX devices on a thread of their own from the moment it is made; GPUI waits for them (or makes them on the main thread if that thread failed) when it needs them; a headless platform makes none. Device creation is about 130 ms a process in NVIDIA's driver; the drag-and-drop helper now starts beside it | The native window within 200 ms (LAM ASM's budget; M23 stage 4) |
 
 ### How each patch works
 

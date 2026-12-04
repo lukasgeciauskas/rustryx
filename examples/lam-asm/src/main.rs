@@ -3,14 +3,32 @@
 //! `--tree`, `--a11y`, `--script`; `--list-scenes`), as the gallery does.
 
 #![cfg_attr(target_family = "wasm", no_main)]
+// A desktop program, as LAM ASM's Windows app is: no console window when it starts. (A console
+// program gets one, which also takes about 20 ms before `main` runs.) Debug builds keep theirs
+// for the log; `--snap` and the other headless switches print to the console they were
+// started from (`headless::attach_console`).
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use gpui::{App, Bounds, WindowBounds, WindowOptions, px, size};
+use rustryx::primitives::single_instance::Primary;
 use rustryx_lam_asm_example::{LamAsm, assets, init};
 
-fn run() {
-    application().with_assets(assets()).run(|cx: &mut App| {
+/// Runs the app; `instance` hears its later starts (natively).
+fn run(instance: Option<Primary>) {
+    let app = application();
+    startup::mark("platform made");
+    app.with_assets(assets()).run(move |cx: &mut App| {
+        startup::mark("running (DirectX ready)");
         init(cx);
         start_switches(cx);
+        startup::mark("app set up");
+        // The app's later starts, which `main` handed to this one.
+        #[cfg(not(target_family = "wasm"))]
+        if let Some(instance) = instance {
+            hear_later_starts(instance, cx);
+        }
+        #[cfg(target_family = "wasm")]
+        drop(instance);
         // Natively the fonts are in the binary and the window opens at once.
         #[cfg(not(target_family = "wasm"))]
         open(cx);
@@ -113,10 +131,32 @@ fn start_switches(cx: &mut App) {
             cx,
         );
     }
+    // `--route /mt-stats` on the command line does the same (a later start's too:
+    // `desktop::second_launch`).
     #[cfg(not(target_family = "wasm"))]
-    if let Ok(route) = std::env::var("LAM_ASM_ROUTE") {
+    if let Some(route) = std::env::var("LAM_ASM_ROUTE").ok().or_else(|| {
+        rustryx::primitives::single_instance::Launch::current()
+            .value_of("--route")
+            .map(str::to_owned)
+    }) {
         rustryx::primitives::route::navigate(rustryx::primitives::route::Route::parse(&route), cx);
     }
+}
+
+/// Each later start of the app, on the main thread: the window comes forward (or opens again
+/// from the tray) on the page `--route` names. A window nobody sees (`LAM_ASM_HEADLESS=1`)
+/// never takes the foreground: GPUI's activation on Windows presses Alt, which would reach the
+/// app in front. The start is only reported then.
+#[cfg(not(target_family = "wasm"))]
+fn hear_later_starts(instance: Primary, cx: &mut App) {
+    let offscreen = offscreen();
+    instance.listen(cx, move |launch, cx| {
+        if offscreen {
+            eprintln!("lam-asm-example: a later start: {:?}", launch.args);
+        } else {
+            rustryx_lam_asm_example::desktop::second_launch(launch, cx);
+        }
+    });
 }
 
 /// A start switch: an environment variable natively, a parameter of the address in a
@@ -148,7 +188,7 @@ fn open(cx: &mut App) {
         rustryx_lam_asm_example::desktop::start(cx);
     }
     let bounds = Bounds::centered(None, size(px(1400.), px(900.)), cx);
-    cx.open_window(
+    let opened = cx.open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             focus: !headless,
@@ -156,6 +196,7 @@ fn open(cx: &mut App) {
             ..Default::default()
         },
         |window, cx| {
+            startup::mark("window shown");
             // In a browser: the page takes its shell away when this frame is drawn.
             rustryx::primitives::web_start::announce_first_frame(window);
             // The app's HTTP client, for anything fetched (remote images, a backend): the
@@ -165,6 +206,7 @@ fn open(cx: &mut App) {
             // not wait for.
             window.on_next_frame(|window, _| {
                 window.on_next_frame(|_, cx| {
+                    startup::mark("first frame presented");
                     rustryx::primitives::net::install_http_client(
                         concat!("lam-asm-example/", env!("CARGO_PKG_VERSION")),
                         cx,
@@ -177,8 +219,9 @@ fn open(cx: &mut App) {
             });
             LamAsm::view(cx)
         },
-    )
-    .expect("failed to open the window");
+    );
+    startup::mark("first frame drawn");
+    opened.expect("failed to open the window");
     if !headless {
         cx.activate(true);
     }
@@ -208,10 +251,24 @@ fn application() -> gpui::Application {
 
 #[cfg(not(target_family = "wasm"))]
 fn main() {
+    use rustryx::primitives::single_instance::{self, Claim};
+
+    startup::mark("main");
     if let Some(code) = headless::main() {
         std::process::exit(code);
     }
-    run();
+    // One app per user, as LAM ASM's Windows app: a second start hands its command line to the
+    // running one, which comes forward, and ends here before anything opens.
+    let id = rustryx_lam_asm_example::desktop::instance_id(offscreen());
+    let instance = match single_instance::claim(&id) {
+        Claim::Primary(instance) => instance,
+        Claim::Secondary => return,
+    };
+    startup::mark("single instance claimed");
+    if let Some(why) = instance.unavailable() {
+        eprintln!("lam-asm-example: running without the single-instance lock: {why}");
+    }
+    run(Some(instance));
 }
 
 #[cfg(target_family = "wasm")]
@@ -221,7 +278,7 @@ pub fn start() {
     // The owner's choice for phones: two fingers zoom the page, as on any website, so a
     // dense table can be read.
     rustryx::primitives::web_start::zoom_page_on_pinch();
-    run();
+    run(None);
 }
 
 /// The anchor of wasm-split's splitter (`cargo xtask web --split`): it gives what wasm-bindgen
@@ -236,6 +293,79 @@ pub extern "C" fn main() {
     std::hint::black_box("rustryx: the splitter's anchor");
 }
 
+/// `LAM_ASM_STARTUP=startup.log`: when each step of the start happened, appended to the file
+/// in milliseconds since the process was created (on Windows; elsewhere since `main`). It
+/// splits what `tools/measure-native.ps1` reports as one number, the time to the window:
+/// `main` (what Windows did before it), the single instance claimed, the platform made,
+/// running (GPUI's platform has its DirectX devices: fork patch R66 makes them beside the
+/// platform's own start), the app set up (`init`, fonts, theme), the window shown, and its
+/// first frame drawn and presented.
+mod startup {
+    #[cfg(not(target_family = "wasm"))]
+    pub fn mark(step: &str) {
+        use std::io::Write as _;
+        use std::sync::OnceLock;
+
+        use web_time::Instant;
+
+        static START: OnceLock<(Instant, f64)> = OnceLock::new();
+        let Some(path) = std::env::var_os("LAM_ASM_STARTUP") else {
+            return;
+        };
+        let (start, before) = *START.get_or_init(|| (Instant::now(), since_creation()));
+        let millis = before + start.elapsed().as_secs_f64() * 1000.0;
+        if let Ok(mut log) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let _ = writeln!(log, "{millis:8.1} ms  {step}");
+        }
+    }
+
+    /// Milliseconds since the process was created.
+    #[cfg(windows)]
+    fn since_creation() -> f64 {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentProcess() -> isize;
+            fn GetProcessTimes(
+                process: isize,
+                created: *mut u64,
+                exited: *mut u64,
+                kernel: *mut u64,
+                user: *mut u64,
+            ) -> i32;
+            fn GetSystemTimePreciseAsFileTime(now: *mut u64);
+        }
+        let (mut created, mut exited, mut kernel, mut user, mut now) = (0, 0, 0, 0, 0);
+        // SAFETY: each call writes FILETIMEs (100 ns units) to live u64s; the process handle
+        // is the pseudo handle, which needs no closing.
+        unsafe {
+            if GetProcessTimes(
+                GetCurrentProcess(),
+                &mut created,
+                &mut exited,
+                &mut kernel,
+                &mut user,
+            ) == 0
+            {
+                return 0.0;
+            }
+            GetSystemTimePreciseAsFileTime(&mut now);
+        }
+        now.saturating_sub(created) as f64 / 10_000.0
+    }
+
+    #[cfg(not(any(windows, target_family = "wasm")))]
+    fn since_creation() -> f64 {
+        0.0
+    }
+
+    #[cfg(target_family = "wasm")]
+    pub fn mark(_step: &str) {}
+}
+
 #[cfg(not(target_family = "wasm"))]
 mod headless {
     use anyhow::Result;
@@ -248,6 +378,7 @@ mod headless {
         let args = match Args::from_env() {
             Ok(args) => args,
             Err(error) => {
+                attach_console();
                 eprintln!("lam-asm-example: {error:#}");
                 return Some(2);
             }
@@ -255,11 +386,36 @@ mod headless {
         if !args.is_headless() {
             return None;
         }
+        attach_console();
         match rustryx::headless::run(&args, assets(), &mut Scenes) {
             Ok(()) => Some(0),
             Err(error) => {
                 eprintln!("lam-asm-example: {error:#}");
                 Some(1)
+            }
+        }
+    }
+
+    /// A release build on Windows has no console of its own (`windows_subsystem`): a headless
+    /// run started from one prints there. Output a shell captures (Git Bash, CI) goes where it
+    /// went before.
+    fn attach_console() {
+        #[cfg(all(windows, not(debug_assertions)))]
+        {
+            #[link(name = "kernel32")]
+            unsafe extern "system" {
+                fn GetStdHandle(which: u32) -> isize;
+                fn AttachConsole(process_id: u32) -> i32;
+            }
+            // (DWORD)-12 and (DWORD)-1.
+            const STD_ERROR_HANDLE: u32 = 0xFFFF_FFF4;
+            const ATTACH_PARENT_PROCESS: u32 = 0xFFFF_FFFF;
+            // SAFETY: both take plain values; AttachConsole fails harmlessly where there is no
+            // console to attach to.
+            unsafe {
+                if matches!(GetStdHandle(STD_ERROR_HANDLE), 0 | -1) {
+                    AttachConsole(ATTACH_PARENT_PROCESS);
+                }
             }
         }
     }

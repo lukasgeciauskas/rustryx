@@ -875,8 +875,12 @@ measurements are in HANDOFF's "Performance" section.
   planned points at 3 to 4 ms, not 2. Where a few rows change (four of forty), kept rows
   bring a tick's frame from 7.2 to 4.5 ms. In a browser the same page is 2.0 % of the main thread
   against 3 %: within budget on a desktop, 10 % with a 4x slower CPU.
-- **Native, time to the window: 216 ms in release, against 200 ms.** Not profiled yet (M23
-  stage 4). Measured with the window off-screen and without the tray icon.
+- **Native, one unexplained crash of the example's headless tests (2026-12-04).** In one
+  `cargo test --workspace` run, just after fork patch R66 (DirectX devices made on a thread
+  while the Windows platform starts), `rustryx-lam-asm-example`'s `headless` test binary
+  died with an access violation; four runs of that binary alone and the next full run
+  passed. Not reproduced; if it comes back, look at R66 first (the headless platform is
+  meant to make no devices there).
 - **Web, the first download: 1.30 MB with brotli (1336 KB): the 2.5 MB budget is met, the
   owner's direction is not** (3.96 MB at the start; since 2026-12-02 the direction is
   toward React's 291 KB, "even just 1 MB"). Measured on the LAM ASM example in a browser

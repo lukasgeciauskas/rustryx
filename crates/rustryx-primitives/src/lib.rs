@@ -36,6 +36,7 @@ pub mod route;
 pub mod save_file;
 pub mod scroll_area;
 pub mod selection;
+pub mod single_instance;
 pub mod size;
 pub mod spell;
 pub mod storage;

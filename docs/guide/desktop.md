@@ -1,9 +1,10 @@
-# The desktop: the tray, notifications and hiding to the tray
+# The desktop: the tray, notifications, hiding to the tray and one instance
 
 A desktop app built on Rustryx can do more than open windows. It can show an icon in the system tray with a menu. It can tell the person about something through a desktop notification. It can also keep running in the tray once its window closes. GPUI's fork adds the platform parts: the tray is R47 and notifications are R48 (`docs/gpui-fork.md`). Rustryx adds two helpers on top:
 
 - `rustryx::icons::tray` draws the tray's picture: an icon or the app's logo, with a status dot or a tint in a token colour, at the tray's sizes.
 - `rustryx::primitives::notify` shows an app alert in one call. It is a desktop notification where the app may show one, and a Toast in the window where it may not.
+- `rustryx::primitives::single_instance` keeps one instance of the app per user: a second start hands its command line to the running one and ends.
 
 LAM ASM's Windows app is the worked example. `examples/lam-asm/src/desktop.rs` rebuilds its Go tray and alerts (`connector/cmd/lamasm-desktop`: `tray.go`, `alerts.go`), and `examples/lam-asm/tests/desktop.rs` tests them.
 
@@ -140,6 +141,44 @@ gpui_platform::register_notification_activation(&gpui_platform::NotificationActi
   - Treat the two arguments as an ordinary start. Rustryx's headless argument parser ignores them.
 - **Packaged apps.** An MSIX app declares its activator in its manifest and registers nothing.
 
+## One instance per user
+
+An app that is started again (from the Start menu, a shortcut or the taskbar) should bring its running window forward rather than start a second copy. `rustryx::primitives::single_instance` does this; LAM ASM's Go app has it from Wails (`SingleInstanceLock`).
+
+```rust
+use rustryx::primitives::single_instance::{self, Claim};
+
+fn main() {
+    // First thing, before the platform starts and before anything shows.
+    let instance = match single_instance::claim("Company.Product") {
+        Claim::Primary(instance) => instance,
+        Claim::Secondary => return,                // the running instance has this start now
+    };
+    gpui_platform::application().run(move |cx| {
+        instance.listen(cx, |launch, cx| {        // each later start, on the main thread
+            if let Some(path) = launch.value_of("--route") { /* open that page */ }
+            show_window(cx);                       // bring it forward, or open it from the tray
+        });
+        // ... open the window
+    });
+}
+```
+
+- **What is handed over.** A `Launch`: the later start's arguments (without the program's name) and its working directory. `launch.value_of("--route")` reads `--route /x` or `--route=/x`, and `launch.has("--tray")` a switch. Starts that arrive while the first instance is still starting wait, and come in order once it listens.
+- **The id.** One per app, the same in every version; the app's identity (`Company.Product`) is a good one. Each user has their own instance, and on Windows each sign-in session too (a Remote Desktop session runs its own).
+- **Windows.** A named pipe per user and session is both the lock and the line: `\\.\pipe\rustryx-single-instance.<id>.<SID>.<session>`.
+  - Only the first start can create it (`FILE_FLAG_FIRST_PIPE_INSTANCE`). It admits this user and nobody over the network, as LAM ASM's connector pipe does.
+  - A later start checks that the pipe's server runs as the same user in the same session, then calls `AllowSetForegroundWindow` for it. Windows lets the program the person just started take the foreground, and that right passes to the running instance, whose `activate_window` then brings it forward.
+  - The lock goes with the process, however it ends.
+- **macOS and Linux.** A lock file (`flock`) and a Unix socket beside it, in `$XDG_RUNTIME_DIR` on Linux and the per-user `$TMPDIR` on macOS.
+  - On macOS an app bundle started from the Finder or the Dock is single already: a second open goes to `cx.on_reopen`. The socket covers a binary started directly.
+  - On Wayland the compositor decides whether a window may take the focus.
+- **The web.** There is nothing to claim: `claim` returns a primary whose `listen` does nothing.
+- **When the running instance can't be told** within 5 seconds (it hangs, or another user's process holds the name), the start runs on its own rather than not at all. `instance.is_single()` is false then, and `instance.unavailable()` says why.
+- **Idle.** A thread waits on the pipe or socket and runs only when a start arrives.
+- **Notifications.** A toast's click while the app runs reaches the app's activator, not a new process. If Windows does start one (`--gpui-notification-activated`), it hands over like any start: show the window.
+- **Headless and off-screen runs.** Claim after the headless switches (`--snap` is a tool, not the app). Give an off-screen run an id of its own, so a measurement neither hands over to the app the person has open nor takes its starts (the example's `desktop::instance_id`). Never activate a window nobody sees: GPUI's activation on Windows presses Alt, which reaches the app in front.
+
 ## macOS and Linux
 
 - **macOS:**
@@ -173,13 +212,15 @@ gpui_platform::register_notification_activation(&gpui_platform::NotificationActi
 ## What Rustryx leaves to the app
 
 - **Starting at sign-in.** On Windows, LAM ASM's installer adds a `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value (or a Startup shortcut). macOS uses a login item (`SMAppService`), and Linux uses `~/.config/autostart/<app>.desktop`. Start into the tray with no window through an argument of the app's own (LAM ASM's `--tray`).
-- **A single instance.** A second start should hand over to the first, for example to show its window, and then exit. Use a named mutex or a local socket or pipe, through an ordinary crate. A notification click doesn't need this: a running app's activator receives it in place.
+- **No console window on Windows.** A console program opens a console window when started from Explorer, and starts about 20 ms later (Windows starts its console first). Build the release app as a desktop program, as the example does: `#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]`. A headless run started from a console can attach to it (`AttachConsole(ATTACH_PARENT_PROCESS)`) to print there; a shell that captures the output (Git Bash, CI) needs nothing.
 - **The alert policy.** The app decides which events alert and when. `alerts.go` waits for three failed checks, for 90 seconds of an account not reporting, and for 2 minutes offline. It says when things recover, and it keeps the Notifications setting.
 - **The rest of the installer.** That covers shortcuts, the activator's registration and the uninstaller.
 
 ## Testing without showing anything
 
 GPUI's test platform records instead of showing. Test tray and notification code only there: the real platform would put an icon or a toast on the screen. Never call `register_notification_activation` from a test, because it writes the registry.
+
+- **One instance.** The lock needs no window: `cargo test -p rustryx-primitives single_instance` starts the test binary again as the second start, and `cargo test -p rustryx-lam-asm-example --test single_instance` holds the example's off-screen id and starts the example's binary, which hands over and ends before anything opens. `desktop::second_launch` is tested on the test platform (`tests/desktop.rs`).
 
 - **The tray.** `cx.tray_icon()` is the icon shown, `tray_icon_history()` lists every change, and `simulate_tray_event(TrayEvent::MenuItem(id))` makes a choice. `set_tray_supported(false)` takes the tray away.
 - **Notifications.** `shown_system_notifications()`, `delivered_system_notifications()` and `dismissed_system_notifications()` list them. `simulate_system_notification_response(..)` clicks one. `set_notification_permission(..)` sets the answer, and `notification_permission_requests()` counts the questions. Like Windows, the test platform records notifications only after `set_app_identity`.
@@ -196,6 +237,7 @@ GPUI's test platform records instead of showing. Test tray and notification code
 | `systray`'s Open LAM ASM, Open dashboard, Close the window | `TrayMenuItem`s: Open LAM ASM, Open dashboard, Notifications, Quit (plus the example's Simulate) |
 | `SetOnClick`: show the window | `TrayEvent::Click`: `desktop::show_window` |
 | the window closing to the tray | `QuitMode::Default` with a tray icon; the view is kept |
+| `options.SingleInstanceLock` with `OnSecondInstanceLaunch: a.secondInstance` (show the window) | `single_instance::claim(&desktop::instance_id(..))` in `main`, then `listen` with `desktop::second_launch` |
 | `toast.SetAppData` (AppID, GUID, activation exe, icon) | `register_notification_activation` and `set_app_identity` (`desktop::start`) |
 | `toast.SetActivationCallback`: show the window | `notify`'s response callback (and `on_system_notification_response` after a restart) |
 | `alerter.notify` with `AppSettings().Alerts` | `notify(Alert::new(..))`, gated by the Notifications check item |

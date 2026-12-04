@@ -145,7 +145,7 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   the example and the gallery in release on Windows for every push, and each binary draws a
   frame headless. LAM ASM's own workspace needs nothing special: the crash the study met was
   one function in `rustryx-theme`, fixed there (KNOWN_ISSUES, Tooling).
-- **The native example in release:** its window in 216 ms, 57 to 60 MB of working set, a
+- **The native example in release:** its window in 164 ms (budget 200), 57 to 60 MB of working set, a
   36.8 MB executable. The example links GPUI's `test-support` for its headless mode
   (`rustryx`'s `headless` feature); an app that ships without `--snap` leaves it out.
 - **It idles at zero** (2026-12-01, fork patch R51). A window draws when something asks:
@@ -328,7 +328,7 @@ rules). What Rustryx gives each:
 
 | Bridge | What the Rustryx UI does | In Rustryx |
 |---|---|---|
-| B-01 the Windows app (Wails, systray, go-toast) | one Rustryx native app linking the connector's crates | the tray (R47, `rustryx::icons::tray`), notifications and their activation (R48, `primitives::notify`), `rustryx docs desktop`; single instance is the app's for now |
+| B-01 the Windows app (Wails, systray, go-toast) | one Rustryx native app linking the connector's crates | the tray (R47, `rustryx::icons::tray`), notifications and their activation (R48, `primitives::notify`), `rustryx docs desktop`; single instance (`primitives::single_instance`) |
 | B-02 the app shells out to `lamasm-connector app` | call the connector's functions in process | nothing needed: a native Rustryx app links any crate |
 | B-03 to B-06, B-12, B-13 rules copied into the page | call `lamasm-core` from the web app | the web build links any wasm32 crate; `tools/wasm-guard.mjs` keeps its size honest |
 | B-07 polling every 2 s | `primitives::live` fed by `/ws/view` frames, polling only what has none | `live` (mirrors `store.ts`), `net::listen` for the WebSocket, `live::set_data` |
