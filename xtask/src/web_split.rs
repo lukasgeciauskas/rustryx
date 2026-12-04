@@ -13,7 +13,9 @@
 //! - the shared chunks a module needs, `<name>.chunk-<n>.wasm` (none with this version: its
 //!   chunking leaves code that two split points share in both);
 //! - their loader, `<name>.split.js`, which wasm-bindgen's `<name>.js` imports: each split
-//!   point's `load` import fetches and instantiates its module the first time the app asks.
+//!   point's `load` import fetches and instantiates its module the first time the app asks,
+//!   and fetches it again until it arrives when the network fails (its `rustryxParts` say
+//!   which parts are waiting for the connection: `examples/lam-asm/src/split.rs`).
 //!
 //! Each output goes through `wasm-opt -O1` (which also packs the main module's memory, so the
 //! data the split modules took away leaves it). A copy that keeps the function names is left
@@ -58,7 +60,7 @@ pub fn split(original: &Path, dist: &Path, name: &str) -> Result<()> {
         write_optimized(&modules.chunks[*idx].bytes, &dist.join(&file), &analysis)?;
         writeln!(
             glue,
-            "const chunk{idx} = makeLoad(new URL('./{file}', import.meta.url), []);"
+            "const chunk{idx} = makeLoad(new URL('./{file}', import.meta.url), [], 'chunk-{idx}');"
         )?;
     }
     let mut files = Vec::new();
@@ -79,11 +81,14 @@ pub fn split(original: &Path, dist: &Path, name: &str) -> Result<()> {
             .iter()
             .map(|idx| format!("chunk{idx}"))
             .collect();
+        // The part's name (its split point's `extern "…"`), which the app asks the loader
+        // about while it waits.
         writeln!(
             glue,
-            "export const __wasm_split_load_{}_{hash}_{function} = makeLoad(new URL('./{file}', import.meta.url), [{}]);",
+            "export const __wasm_split_load_{}_{hash}_{function} = makeLoad(new URL('./{file}', import.meta.url), [{}], {});",
             module.module_name,
-            deps.join(", ")
+            deps.join(", "),
+            serde_json::to_string(&module.module_name)?
         )?;
         files.push(file);
     }
@@ -175,39 +180,120 @@ const LOADER: &str = r#"// The split modules of {{MODULE}} (cargo xtask web --sp
 // app reaches it. wasm-bindgen's {{MODULE}}.js imports this file, and the main module calls
 // each export below with a callback when its split point is first reached. Adapted from
 // wasm-split-cli 0.7.10's __wasm_split.js (makeLoad), Copyright Dioxus Labs, MIT OR
-// Apache-2.0. Unlike it, a module is fetched once however often it is asked for, and a
-// failure (offline, say, before the page was ever opened) answers the app instead of
-// leaving it waiting.
+// Apache-2.0. Unlike it, a module is fetched once however often it is asked for, and one
+// that does not arrive (offline, the server out of reach) is fetched again until it does:
+// the app hears only that a part is in, since its answer is final (the main module keeps
+// it), and a page whose part failed opens once the network is back, with no reload. Only a
+// part that cannot run (bytes of another build, after a new version replaced the files)
+// is reported as failed; the app offers a reload then.
 import {initSync} from './{{MODULE}}.js';
 
 // The exports of the split modules loaded so far, which later ones may import.
 const fused = {};
 
-function makeLoad(url, deps) {
+// What the app reads while it waits (examples/lam-asm/src/split.rs): the names of the
+// parts whose download has failed for a moment and is being tried again, with a
+// 'rustryx:parts' event on the window at each change; and retry(), which tries every one
+// of them again now (the app calls it when the visitor opens a page that needs one).
+const wakes = new Set();
+const parts = (globalThis.rustryxParts = {
+  waiting: [],
+  retry() {
+    for (const wake of [...wakes]) wake();
+  },
+});
+const setWaiting = (name, on) => {
+  if (parts.waiting.includes(name) === on) return;
+  parts.waiting = on ? parts.waiting.concat(name) : parts.waiting.filter((other) => other !== name);
+  globalThis.dispatchEvent(new Event('rustryx:parts'));
+};
+// How long a part's download keeps failing before the app is told: a failure the first
+// retry mends shows nothing, and a slow download never counts (it has not failed).
+const NOTICE_MS = 1500;
+// The pauses between tries while the browser says it is online.
+const PAUSES = [500, 1000, 2000, 4000, 8000, 15000, 30000];
+
+// Resolves when the next try is due: when the browser comes back online or the app asks
+// (retry), or after `ms`; offline (navigator.onLine false) only those two, so nothing
+// spins while there is no network.
+const due = (ms) =>
+  new Promise((resolve) => {
+    let timer;
+    const wake = () => {
+      clearTimeout(timer);
+      globalThis.removeEventListener('online', wake);
+      wakes.delete(wake);
+      resolve();
+    };
+    globalThis.addEventListener('online', wake);
+    wakes.add(wake);
+    if (navigator.onLine !== false) timer = setTimeout(wake, ms);
+  });
+
+// A failure no retry mends.
+class Broken extends Error {}
+
+function makeLoad(url, deps, name) {
   let loading;
+  // One try: fetch the module and run it.
+  const attempt = async (priority) => {
+    const response = await fetch(url, {priority});
+    if (!response.ok) {
+      // A file the server does not have, or refuses, is not coming back; anything else may.
+      const lasting = response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429;
+      const message = response.status + ' ' + response.statusText;
+      throw lasting ? new Broken(message) : new Error(message);
+    }
+    // The main module's exports: its memory, table and globals, which the split
+    // module imports, and every function it calls back into.
+    const main = initSync(undefined);
+    const shared = {};
+    for (const key in main) shared[key] = main[key];
+    Object.assign(shared, fused);
+    const imports = {env: {memory: main.memory}, __wasm_split: shared};
+    let instance;
+    try {
+      // Compiled as it downloads; a host that answers with another type (a single-page
+      // fallback serving the page for a file it no longer has) is read whole first, so its
+      // bytes fail as bytes rather than as a type, which would be tried again for ever.
+      if (/^application\/wasm\b/i.test(response.headers.get('Content-Type') || '')) {
+        ({instance} = await WebAssembly.instantiateStreaming(response, imports));
+      } else {
+        ({instance} = await WebAssembly.instantiate(await response.arrayBuffer(), imports));
+      }
+    } catch (error) {
+      if (error instanceof WebAssembly.CompileError || error instanceof WebAssembly.LinkError || error instanceof WebAssembly.RuntimeError) {
+        throw new Broken(String(error));
+      }
+      throw error;
+    }
+    Object.assign(fused, instance.exports);
+    // When the part was in, for tools/web-load.mjs and the browser's own timeline.
+    performance.mark('rustryx:part ' + String(url).split('/').pop());
+  };
   const start = async (priority) => {
     const ready = await Promise.all(deps.map((dep) => dep()));
     if (!ready.every(Boolean)) return false;
-    try {
-      const response = await fetch(url, {priority});
-      if (!response.ok) throw new Error(response.status + ' ' + response.statusText);
-      // The main module's exports: its memory, table and globals, which the split
-      // module imports, and every function it calls back into.
-      const main = initSync(undefined);
-      const shared = {};
-      for (const name in main) shared[name] = main[name];
-      Object.assign(shared, fused);
-      const {instance} = await WebAssembly.instantiateStreaming(response, {
-        env: {memory: main.memory},
-        __wasm_split: shared,
-      });
-      Object.assign(fused, instance.exports);
-      // When the part was in, for tools/web-load.mjs and the browser's own timeline.
-      performance.mark('rustryx:part ' + String(url).split('/').pop());
-      return true;
-    } catch (error) {
-      console.error('A part of the app could not load:', String(url), error);
-      return false;
+    let notice;
+    for (let tries = 0; ; tries++) {
+      try {
+        await attempt(priority);
+        clearTimeout(notice);
+        setWaiting(name, false);
+        return true;
+      } catch (error) {
+        if (error instanceof Broken) {
+          clearTimeout(notice);
+          setWaiting(name, false);
+          console.error('A part of the app could not load:', String(url), error);
+          return false;
+        }
+        if (tries === 0) {
+          console.warn('A part of the app did not arrive; fetching it again when it can:', String(url), String(error));
+          notice = setTimeout(() => setWaiting(name, true), NOTICE_MS);
+        }
+        await due(PAUSES[Math.min(tries, PAUSES.length - 1)]);
+      }
     }
   };
   // The app's background fetch of parts it has not opened yet asks for a low priority

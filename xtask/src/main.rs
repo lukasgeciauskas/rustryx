@@ -11,7 +11,9 @@
 //!   page) for the browser and serve it on localhost; `--release` builds the size-tuned
 //!   `wasm-release` profile and runs `wasm-opt` when it is installed; an example whose
 //!   `app.json` sets `"split": true` has its pages built as lazy chunks (`--no-split` builds
-//!   it whole; `--split` splits one that does not ask).
+//!   it whole; `--split` splits one that does not ask); the server forwards the paths of the
+//!   app's `"dev_proxy"` to its backend (`--proxy <url>`, `--proxy-paths /a,/b`,
+//!   `--no-proxy`).
 //! - `deploy --scope <team> [--preview]`: publish the browser gallery to Vercel.
 
 mod codegen;

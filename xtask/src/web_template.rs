@@ -8,11 +8,16 @@
 //! page fetches beside the module (the faces the first screen draws with), and
 //! `fonts_later`, which it fetches when the app asks, once it has drawn
 //! (`rustryx_primitives::web_start`). They are copied to the page's `fonts/`.
+//!
+//! `network_only` lists the paths under the app's base that are its server rather than its
+//! files (an API, sign-in, sockets, downloads: `["/api", "/auth", "/ws"]`). The service
+//! worker leaves them to the network: it never answers them from its cache nor keeps them,
+//! and a page there gets no offline fallback. Each takes the path and everything under it.
 
 use std::fs;
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
 /// Writes the page around the module `<module>.js` / `<module>_bg.wasm` in `dist`, and
@@ -121,6 +126,8 @@ pub fn assemble(
         font_lists.push(serde_json::to_string(&urls)?.replace('<', "\\u003c"));
     }
 
+    let network_only = network_only(config)?;
+
     // The shell is HTML of the app's own (or the template's): it goes in as written, before
     // the fields, so it can use them too.
     let shell = [web.join("shell.html"), template.join("shell.html")]
@@ -146,6 +153,12 @@ pub fn assemble(
                 .replace("{{FONTS}}", &font_lists[0])
                 .replace("{{FONTS_LATER}}", &font_lists[1]);
         }
+        if file == "sw.js" {
+            page = page.replace(
+                "{{NETWORK_ONLY}}",
+                &serde_json::to_string(&network_only)?.replace('<', "\\u003c"),
+            );
+        }
         for (key, value) in &fields {
             page = page.replace(&format!("{{{{{key}}}}}"), &escape(value));
         }
@@ -166,6 +179,37 @@ pub fn assemble(
     }
     println!("assembled the web template's page, manifest, service worker and icons");
     Ok(())
+}
+
+/// The paths the service worker leaves to the network (`network_only` in app.json), as it
+/// matches them: each under the app's base, with one leading slash and none at the end.
+fn network_only(config: &Value) -> Result<Vec<String>> {
+    let list = &config["network_only"];
+    if list.is_null() {
+        return Ok(Vec::new());
+    }
+    let entries = list
+        .as_array()
+        .context("`network_only` in app.json is a list of paths")?;
+    let mut paths = Vec::new();
+    for entry in entries {
+        let path = entry
+            .as_str()
+            .context("`network_only` in app.json lists paths, as strings")?;
+        let trimmed = path.trim().trim_matches('/');
+        if trimmed.is_empty() {
+            bail!(
+                "`network_only` in app.json lists {path:?}: the whole app would never be cached (list the server's paths, such as \"/api\")"
+            );
+        }
+        if trimmed.contains(['?', '#', '*', ' ', '\\']) {
+            bail!(
+                "`network_only` in app.json lists {path:?}: a path, without a query, a fragment or a wildcard (\"/api\" takes everything under it)"
+            );
+        }
+        paths.push(format!("/{trimmed}"));
+    }
+    Ok(paths)
 }
 
 /// FNV-1a over the parts, for a short version string.
@@ -247,6 +291,9 @@ mod tests {
         // One module: the page's script has no second to choose, and nothing is split.
         assert!(page.contains("const fallback = 'app';") && page.contains("const webgpu = '';"));
         assert!(page.contains("const split = [];"));
+        // No `network_only`: the worker leaves nothing of the site to the network.
+        let worker = fs::read_to_string(dist.join("sw.js")).unwrap();
+        assert!(worker.contains("const NETWORK_ONLY = [];"));
         for file in ["index.html", "sw.js", "manifest.webmanifest"] {
             let text = fs::read_to_string(dist.join(file)).unwrap();
             assert_eq!(unfilled(&text), None, "{file}");
@@ -313,6 +360,69 @@ mod tests {
         assert!(page.contains("id=\"fill\"") && page.contains("id=\"status\""));
         assert_eq!(unfilled(&page), None);
         fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn the_worker_carries_the_apps_network_only_paths() {
+        let root = crate::workspace_root();
+        let dir = std::env::temp_dir().join(format!(
+            "rustryx-web-template-network-{}",
+            std::process::id()
+        ));
+        let (web, dist) = (dir.join("web"), dir.join("dist"));
+        fs::create_dir_all(&web).unwrap();
+        fs::create_dir_all(&dist).unwrap();
+        fs::write(dist.join("app_bg.wasm"), b"\0asm").unwrap();
+        fs::write(dist.join("app.js"), b"export default function init() {}").unwrap();
+        // Written as an app might: each becomes one leading slash and none at the end.
+        let config = serde_json::json!({
+            "name": "App",
+            "network_only": ["/api", "auth/", "/download/", " /ws "],
+        });
+        assemble(&root, &web, &config, "app", None, &dist).unwrap();
+        let worker = fs::read_to_string(dist.join("sw.js")).unwrap();
+        assert!(
+            worker.contains(r#"const NETWORK_ONLY = ["/api","/auth","/download","/ws"];"#),
+            "{worker}"
+        );
+        // The fetch handler leaves those paths alone, and keeps no private response.
+        assert!(worker.contains("if (networkOnly(url.pathname)) return;"));
+        assert!(worker.contains("&& keepable(response)) cache.put("));
+        assert_eq!(unfilled(&worker), None);
+
+        // The whole app, a pattern or a non-list is refused rather than half applied.
+        for bad in [
+            serde_json::json!({"network_only": ["/"]}),
+            serde_json::json!({"network_only": ["/api/*"]}),
+            serde_json::json!({"network_only": ["/api?x"]}),
+            serde_json::json!({"network_only": "/api"}),
+            serde_json::json!({"network_only": [42]}),
+        ] {
+            assert!(network_only(&bad).is_err(), "{bad}");
+        }
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The LAM ASM example lists what LAM ASM's own worker keeps off its cache
+    /// (`frontend/public/sw.js`: bridge B-10).
+    #[test]
+    fn the_example_keeps_lam_asms_server_off_the_cache() {
+        let path = crate::workspace_root().join("examples/lam-asm/web/app.json");
+        let config: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+        assert_eq!(
+            network_only(&config).unwrap(),
+            [
+                "/api",
+                "/auth",
+                "/ws",
+                "/_internal",
+                "/push",
+                "/billing",
+                "/download",
+                "/device",
+                "/stripe"
+            ]
+        );
     }
 
     #[test]

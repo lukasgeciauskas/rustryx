@@ -165,6 +165,11 @@ gpui_platform::register_notification_activation(&gpui_platform::NotificationActi
   - Call `rustryx::primitives::web_start::announce_first_frame(window)` in `open_window`'s build closure. It is the event the page waits for, and it does nothing natively.
   - Give the app its own frame as `web/shell.html` (`examples/lam-asm/web/shell.html`), with elements `#fill` (the bar) and `#status` (the text); without one the page shows the icon, the name and a bar.
   - `node tools/web-load.mjs --serve target/web/<app> --network fast4g --cpu 4` measures the load: first paint, interactive (that first frame), bytes, and the repeat visit.
+- **The app's server on the same site** (`web/app.json`):
+  - `"network_only": ["/api", "/auth", "/ws"]` lists the paths under the app's base that the service worker leaves to the network. It never answers them from its cache or keeps them, and a page there gets no offline fallback, so a download that fails fails. It also keeps no response marked `no-store` or `private`, on any path.
+  - `"dev_proxy": {"target": "http://127.0.0.1:8787", "paths": ["/api", "/ws"]}` makes `cargo xtask web --app <example>` forward those paths to the backend running locally (`wrangler dev`'s address by default): every method with its headers and body, answers streamed, WebSockets passed through. `--proxy <url>` names another target and `--no-proxy` turns it off.
+- **Keep the browser build small** when the app links crates of its own: `node tools/wasm-guard.mjs --package <pkg>` fails when one brings back a regex engine, jiff's zone database, `icu_datetime`, the SVG renderer or a PNG decoder. It says why each is out, what to use instead (`rustryx_regex`, `rustryx_intl`) and who pulls it in. Add `--no-default-features --webgpu-only` for a WebGPU-only module, which must not link naga, wgpu-core or wgpu-hal.
+
 ## What Rustryx leaves to the app
 
 - **Starting at sign-in.** On Windows, LAM ASM's installer adds a `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value (or a Startup shortcut). macOS uses a login item (`SMAppService`), and Linux uses `~/.config/autostart/<app>.desktop`. Start into the tray with no window through an argument of the app's own (LAM ASM's `--tray`).

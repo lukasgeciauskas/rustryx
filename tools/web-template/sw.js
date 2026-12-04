@@ -12,6 +12,8 @@ const CACHE = PREFIX + VERSION;
 // Anything else the app asks for joins the cache the first time it is served (the fetch
 // handler below): fonts fetched later, and the parts of a split build
 // (<module>.<part>.wasm), which the app fetches when it first opens a page that needs one.
+// What is not the app's files never does (NETWORK_ONLY, and a response its server marks
+// `no-store` or `private`).
 const SHELL = [
   './',
   './index.html',
@@ -21,6 +23,23 @@ const SHELL = [
   './icons/icon-512.png',
   './icons/maskable-512.png',
 ];
+
+// The app's server, not its files: paths under the app's base (web/app.json's
+// "network_only", such as an API, sign-in, sockets, downloads) that the worker leaves to the
+// network. It never answers them from its cache nor keeps a copy, so a GET of an account's
+// data is never served stale, and a page there gets no offline fallback: a download that
+// fails must fail, not be the app's page saved as a file. Each entry takes the path itself
+// and everything under it ('/api' takes /api and /api/..., not /apiary).
+const NETWORK_ONLY = {{NETWORK_ONLY}};
+const BASE = new URL(self.registration.scope).pathname;
+const networkOnly = (path) =>
+  NETWORK_ONLY.some((entry) => {
+    const prefix = BASE + entry.slice(1);
+    return path === prefix || path.startsWith(prefix + '/');
+  });
+// A response its server says is not to be stored, or is for this visitor alone, is not kept,
+// whatever its path.
+const keepable = (response) => !/\b(no-store|private)\b/i.test(response.headers.get('Cache-Control') || '');
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -47,19 +66,22 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   // Other sites (a bot check, the app's server) are the network's.
   if (url.origin !== self.location.origin) return;
+  // So is the app's own server on this site, a page there or not.
+  if (networkOnly(url.pathname)) return;
   if (request.mode === 'navigate') {
     // The page: the network first, for a new version; the cached one offline.
     event.respondWith(fetch(request).catch(() => caches.match('./index.html')));
     return;
   }
   // The app's files: this version's from the cache; anything else from the network, kept
-  // for the next time (fonts and other files an app loads after it starts).
+  // for the next time (fonts and other files an app loads after it starts) unless its
+  // server says otherwise.
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(request);
       if (hit) return hit;
       const response = await fetch(request);
-      if (response.ok && response.type === 'basic') cache.put(request, response.clone()).catch(() => {});
+      if (response.ok && response.type === 'basic' && keepable(response)) cache.put(request, response.clone()).catch(() => {});
       return response;
     }),
   );

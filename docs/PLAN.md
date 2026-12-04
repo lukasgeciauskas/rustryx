@@ -2311,6 +2311,29 @@ The remaining primitives:
       renderer, GPUI and text are 1.4 MB by themselves.
     - The native app is untouched by all of it: each step is `cfg(target_family = "wasm")`
       behind the API the desktop build keeps.
+  - **LAM ASM's bridges, Rustryx's side (2026-12-04; the owner's list: items 1 to 6 first,
+    then the budget misses and optional items, device testing later).** From LAM ASM's
+    `docs/RUSTRYX_BRIDGES.md` and `UI_CONTRACT.md` (read only), what Rustryx itself owed:
+    - The service worker's never-cache list (bridge B-10): `web/app.json`'s
+      `network_only` (paths under the app's base) are left to the network, navigations
+      included (no offline fallback to the page), and no answer marked `no-store` or
+      `private` is kept on any path; the example carries LAM ASM's list. Before, the
+      template's worker kept every same-origin GET, which would have served LAM ASM's
+      `/api` answers stale. Checked in headless Chrome (`tools/checks/sw-network-only.json`).
+    - The dev server's proxy (bridge B-08): `web/app.json`'s `dev_proxy` (or `--proxy`,
+      `--proxy-paths`, `--no-proxy`) forwards paths to `wrangler dev`, every method with
+      its body, answers streamed, WebSocket upgrades pumped both ways; std-only.
+    - Lazy pages that fail to load: the loader retries with backoff and on `online`, so
+      the app's one-shot load only sees success; a page waiting says so after 1.5 s and
+      offers a reload; the prefetch goes past a failing part and comes back for it.
+      Checked offline and with a part blocked (`tools/checks/split-*.json`).
+    - `tools/wasm-guard.mjs`: an app's wasm dependency tree checked against what the web
+      build leaves out (regex engines, jiff's zone database, `icu_datetime`, the SVG
+      renderer and PNG decoder; naga and wgpu-core for a WebGPU-only module), with who
+      pulls each in; CI's web job runs it on both modules. For LAM ASM linking
+      `lamasm-core` into its web app.
+    - The release web build after these: 1340 KB transferred (1336 before), interactive
+      2.61 s, idle zero frames.
 - **M24 1.0 as a library.**
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,

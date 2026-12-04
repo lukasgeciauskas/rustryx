@@ -9,6 +9,11 @@
   "webgpu_module": true,
   "split": true,
   "features": ["browser-text"],
+  "network_only": ["/api", "/auth", "/ws", "/_internal", "/push", "/billing", "/download", "/device", "/stripe"],
+  "dev_proxy": {
+    "target": "http://127.0.0.1:8787",
+    "paths": ["/api", "/auth", "/billing", "/push", "/ws"]
+  },
   "theme_color": "#1b1b1b",
   "background_color": "#1b1b1b",
   "accent": "#22d3ee",

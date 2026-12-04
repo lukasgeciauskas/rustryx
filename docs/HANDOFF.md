@@ -1152,8 +1152,13 @@ time:
   firefox.exe`; `tools/firefox-check.mjs`): it draws as Chrome does, and fork patch R60
   fixed text under its fingerprinting protection. Safari 27.2 passes in CI's macOS job
   (`tools/safari-check.mjs` on the release build, artifact `safari-screenshots`, now
-  required). Next: R59's production cuts (gpui-fork.md), then what stands between
-  1.34 MB and 1 MB. What stands between 1.34 MB and 1 MB is GPUI's generic
+  required). The owner's list for LAM ASM (2026-12-04): Rustryx's side of LAM ASM's
+  bridges first: the service worker's never-cache list, the dev server's proxy to
+  `wrangler dev`, lazy pages that retry, and `tools/wasm-guard.mjs` are in (PLAN);
+  next R59's production cuts and `docs/LAM_ASM.md` brought up to date, then the budget
+  misses (window time, the native tick) and the optional items (single instance, toward
+  1 MB, icons under fingerprinting protection, the WebGL2 start); testing on devices
+  waits. What stands between 1.34 MB and 1 MB is GPUI's generic
   instances (behind `dyn`) and the components the shell draws on every route (PLAN).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,

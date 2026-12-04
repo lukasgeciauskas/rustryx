@@ -903,8 +903,9 @@ measurements are in HANDOFF's "Performance" section.
   the linker merged across a part boundary (split builds link without string merging)
   and never fills its shared chunk, so parts repeat shared code (384 KB in all, none of it
   on the first load). A page opened by its address before the prefetch waits for its part
-  (0.55 to 0.76 s on "Fast 4G"); a part that fails to load stays failed until a reload,
-  and the prefetch stops at the first failure.
+  (0.55 to 0.76 s on "Fast 4G"); one whose part cannot arrive is retried until the
+  network is back. Parts' file names carry no version: a page left open across a deploy
+  can fetch the newer build's part (a missing or broken one fails cleanly with a reload).
 - **Web, a browser without WebGPU starts slowly.** The WebGL2 module is interactive in
   6.61 s on that link and CPU, and in 0.92 s on a repeat visit, at the edge of its 1 s
   budget: before the app runs, naga translates GPUI's shaders from WGSL to GLSL and the

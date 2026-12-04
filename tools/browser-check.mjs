@@ -17,7 +17,16 @@
 //   --all-pages          every page the gallery lists (read from its ?list=pages output)
 //   --theme T --mode M --scroll PX --section S --dir rtl --backend webgl|webgpu
 //                        appended to each page's query
-//   --serve DIR          serve DIR on --port (default 8080) for the run
+//   --serve DIR          serve DIR on --port (default 8080) for the run, every file no-store
+//   --host DIR           serve DIR on --port as a static host does (tools/static-host.mjs:
+//                        brotli, ETags, revalidated caching, a route is the page), so a
+//                        service worker keeps what it would keep in production
+//   --counter PREFIX     with --serve or --host: answer every path under PREFIX (repeatable;
+//                        api/ is /api/, which Git Bash would rewrite as a path) with the number
+//                        of requests that path has had, so a page can tell a fresh answer from
+//                        a kept one; Cache-Control is the request's ?cache= value, else no-cache
+//   --block PATTERN      requests to a URL pattern fail from the start, for the page and its
+//                        service workers (repeatable; the "block" step changes it)
 //   --gpu                the real GPU (--use-angle=d3d11 on Windows, default ANGLE elsewhere);
 //                        otherwise SwiftShader, Chrome's software renderer
 //   --chrome PATH        Chrome's executable (default: the usual install paths, or $CHROME)
@@ -25,10 +34,21 @@
 //                        --enable-blink-features=ExtendedTextMetrics
 //   --cpu RATE           slow the page's main thread RATE times (Chrome's CPU throttling)
 //   --dpr N              the device pixel ratio (a 2 shows text as a high-density screen draws it)
-//   --init JS            run a script in the page before any of its own (repeatable)
+//   --init JS            run a script in the page before any of its own (repeatable; or a file
+//                        holding one)
 //   --steps JSON         input after the wait, before sampling and the screenshot: a JSON array
 //                        (or a file holding one) of {"drag": [x1, y1, x2, y2]}, {"click": [x, y]},
-//                        {"key": "c", "ctrl": true}, {"type": "text"}, {"wait": ms}
+//                        {"key": "c", "ctrl": true}, {"type": "text"}, {"wait": ms}, and:
+//                          {"offline": true|false}  the network gone or back, for the page and
+//                                                   its service workers (navigator.onLine follows)
+//                          {"block": ["*.stats.wasm"]}  requests to those URL patterns fail, for
+//                                                   the page and its workers; [] lets them through
+//                          {"eval": "JS"}           run an expression (a promise is awaited)
+//                          {"check": "JS", "name": "..."}  fail the page unless it is truthy
+//                          {"until": "JS", "timeout": ms}  wait until it is truthy (default 15 s),
+//                                                   and fail the page if it never is
+//                          {"shot": "file.png"}     a screenshot now
+//                        each followed by "wait" ms (default 150). Kept checks: tools/checks/*.json
 //   --size WxH           the window (default 1300x900)
 //   --wait MS            time after load before sampling (default 4000)
 //   --sample MS          how long to sample frames (default 3000)
@@ -48,12 +68,27 @@
 //                        promise is awaited): fill and send a form, then say what the page
 //                        shows
 //   --quiet              print only the summary lines
+//
+// Kept checks of the web template on the LAM ASM example (after cargo xtask web --app lam-asm
+// --release --no-serve; each with --host target/web/lam-asm --port 8090 --sample 0 --url
+// "http://127.0.0.1:8090/?signed-in", and --gpu for the real GPU; screenshots go to
+// target/checks/):
+//   the service worker leaves the app's server to the network (web/app.json's network_only):
+//     --counter api/ --counter count/ --steps tools/checks/sw-network-only.json
+//   a page opened offline waits for the connection and draws when it is back, with no reload
+//   (Save-Data keeps the background fetch away; the other script counts the parts' fetches):
+//     --init tools/checks/split-init.js --init tools/checks/save-data.js
+//     --steps tools/checks/split-offline.json
+//   a part the background fetch could not bring does not stop it, and opens later:
+//     --init tools/checks/split-init.js --block "*.stats.wasm"
+//     --steps tools/checks/split-prefetch-fails.json
 
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { extname, join, resolve } from 'node:path';
+import { dirname, extname, join, resolve } from 'node:path';
+import { staticHost } from './static-host.mjs';
 
 const argv = process.argv.slice(2);
 const opts = { urls: [], pages: [] };
@@ -72,13 +107,16 @@ for (let i = 0; i < argv.length; i++) {
     case '--theme': case '--mode': case '--scroll': case '--section': case '--dir': case '--backend':
       (opts.query ??= []).push([a.slice(2), next()]); break;
     case '--serve': opts.serve = next(); break;
+    case '--host': opts.host = next(); break;
+    case '--counter': (opts.counters ??= []).push(next()); break;
+    case '--block': (opts.block ??= []).push(next()); break;
     case '--port': opts.port = Number(next()); break;
     case '--gpu': opts.gpu = true; break;
     case '--chrome': opts.chrome = next(); break;
     case '--chrome-flag': (opts.chromeFlags ??= []).push(next()); break;
     case '--cpu': opts.cpu = Number(next()); break;
     case '--dpr': opts.dpr = Number(next()); break;
-    case '--init': (opts.init ??= []).push(next()); break;
+    case '--init': { const v = next(); (opts.init ??= []).push(existsSync(v) ? readFileSync(v, 'utf8') : v); break; }
     case '--steps': { const v = next(); opts.steps = JSON.parse(existsSync(v) ? readFileSync(v, 'utf8') : v); break; }
     case '--size': opts.size = next(); break;
     case '--wait': opts.wait = Number(next()); break;
@@ -132,9 +170,22 @@ function findChrome() {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.json': 'application/json', '.png': 'image/png',
   '.webmanifest': 'application/manifest+json' };
+// --counter: a path whose answer changes with every request.
+const counts = new Map();
+function counter(path, req, res) {
+  if (!(opts.counters ?? []).some((prefix) => path.startsWith('/' + prefix.replace(/^\/+/, '')))) return false;
+  const n = (counts.get(path) ?? 0) + 1;
+  counts.set(path, n);
+  const cache = new URL(req.url, 'http://host').searchParams.get('cache');
+  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': cache ?? 'no-cache' });
+  res.end(path + ' ' + n);
+  return true;
+}
+
 function serve(dir) {
   const root = resolve(dir);
   const server = createServer((req, res) => {
+    if (counter(req.url.split(/[?#]/)[0], req, res)) return;
     let path = decodeURIComponent(req.url.split(/[?#]/)[0]).replace(/^\/+/, '') || 'index.html';
     if (path.split('/').includes('..')) { res.writeHead(403).end(); return; }
     const file = join(root, path);
@@ -172,13 +223,99 @@ class Cdp {
       this.ws.addEventListener('error', reject, { once: true });
     });
   }
-  send(method, params = {}) {
+  send(method, params = {}, sessionId) {
     const id = ++this.id;
-    this.ws.send(JSON.stringify({ id, method, params }));
+    this.ws.send(JSON.stringify(sessionId ? { id, method, params, sessionId } : { id, method, params }));
     return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
   }
   on(fn) { this.listeners.push(fn); }
   close() { try { this.ws.close(); } catch {} }
+}
+
+// The network as the page and its service workers see it (--block, and the offline and
+// block steps). A worker's fetches are its own, not the page's, so each service worker is
+// attached over the browser's own connection and given the same conditions as it starts.
+class Network {
+  constructor(page) {
+    this.page = page;
+    this.offline = false;
+    this.blocked = opts.block ?? [];
+    this.sessions = new Set();
+  }
+  async start(port) {
+    const version = await (await fetch('http://127.0.0.1:' + port + '/json/version')).json();
+    this.browser = new Cdp(version.webSocketDebuggerUrl);
+    await this.browser.open();
+    this.browser.on((msg) => {
+      if (msg.method === 'Target.targetCreated' && msg.params.targetInfo.type === 'service_worker') {
+        this.attach(msg.params.targetInfo.targetId).catch(() => {});
+      } else if (msg.method === 'Target.detachedFromTarget') {
+        this.sessions.delete(msg.params.sessionId);
+      }
+    });
+    await this.browser.send('Target.setDiscoverTargets', { discover: true });
+    await this.apply((method, params) => this.page.send(method, params));
+  }
+  async attach(targetId) {
+    const { sessionId } = await this.browser.send('Target.attachToTarget', { targetId, flatten: true });
+    this.sessions.add(sessionId);
+    await this.apply((method, params) => this.browser.send(method, params, sessionId));
+  }
+  async apply(send) {
+    await send('Network.enable').catch(() => {});
+    await send('Network.emulateNetworkConditions', { offline: this.offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await send('Network.setBlockedURLs', { urls: this.blocked });
+  }
+  async set(change) {
+    Object.assign(this, change);
+    // The workers first: the page hears 'online' when its worker can fetch again.
+    for (const sessionId of this.sessions) {
+      await this.apply((method, params) => this.browser.send(method, params, sessionId)).catch(() => {});
+    }
+    await this.apply((method, params) => this.page.send(method, params));
+  }
+  close() {
+    this.browser?.close();
+  }
+}
+
+// A step of --steps that is not input: the network, a script, a check, a screenshot.
+async function pageStep(cdp, net, step, report) {
+  const evaluate = async (expression) => {
+    const answer = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }).catch((e) => ({ error: e.message }));
+    if (answer.error) return { error: answer.error };
+    if (answer.exceptionDetails) return { error: answer.exceptionDetails.exception?.description ?? answer.exceptionDetails.text };
+    return { value: answer.result?.value };
+  };
+  if ('offline' in step || 'block' in step) {
+    await net.set('offline' in step ? { offline: Boolean(step.offline) } : { blocked: step.block });
+    report.steps.push({ step: 'offline' in step ? (step.offline ? 'offline' : 'online') : 'block ' + JSON.stringify(step.block), ok: true });
+  } else if (step.eval !== undefined) {
+    const answer = await evaluate(step.eval);
+    report.steps.push({ step: 'eval', name: step.name ?? step.eval, value: answer.error ?? answer.value, ok: !answer.error });
+  } else if (step.check !== undefined) {
+    const answer = await evaluate(step.check);
+    report.steps.push({ step: 'check', name: step.name ?? step.check, value: answer.error ?? answer.value, ok: !answer.error && Boolean(answer.value) });
+  } else if (step.until !== undefined) {
+    const started = Date.now();
+    const end = started + (step.timeout ?? 15000);
+    let answer;
+    for (;;) {
+      answer = await evaluate(step.until);
+      if ((!answer.error && answer.value) || Date.now() > end) break;
+      await sleep(100);
+    }
+    report.steps.push({ step: 'until', name: step.name ?? step.until, value: answer.error ?? answer.value, ms: Date.now() - started, ok: !answer.error && Boolean(answer.value) });
+  } else if (step.shot) {
+    mkdirSync(dirname(resolve(step.shot)), { recursive: true });
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(step.shot, Buffer.from(data, 'base64'));
+    report.steps.push({ step: 'shot', name: step.shot, ok: true });
+  } else {
+    return false;
+  }
+  await sleep(step.wait ?? 150);
+  return true;
 }
 
 async function devtoolsPort(profile, child) {
@@ -250,7 +387,7 @@ async function checkPage(port, url, shot) {
   const target = await (await fetch('http://127.0.0.1:' + port + '/json/new?' + encodeURIComponent('about:blank'), { method: 'PUT' })).json();
   const cdp = new Cdp(target.webSocketDebuggerUrl);
   await cdp.open();
-  const report = { url, console: [], exceptions: [], panics: [] };
+  const report = { url, console: [], exceptions: [], panics: [], steps: [] };
   cdp.on((msg) => {
     if (msg.method === 'Runtime.consoleAPICalled') {
       const text = msg.params.args.map((a) => a.value ?? a.description ?? '').join(' ');
@@ -281,13 +418,17 @@ async function checkPage(port, url, shot) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: opts.dpr, mobile: false });
   }
   for (const source of opts.init ?? []) await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source });
+  const network = (opts.steps ?? []).some((step) => 'offline' in step || 'block' in step) || opts.block?.length ? new Network(cdp) : null;
+  await network?.start(port);
   const loaded = new Promise((r) => cdp.on((m) => { if (m.method === 'Page.loadEventFired') r(); }));
   const started = Date.now();
   await cdp.send('Page.navigate', { url });
   await Promise.race([loaded, sleep(60000)]);
   report.loadMs = Date.now() - started;
   await sleep(waitMs);
-  for (const step of opts.steps ?? []) await inputStep(cdp, step);
+  for (const step of opts.steps ?? []) {
+    if (!(await pageStep(cdp, network, step, report))) await inputStep(cdp, step);
+  }
   const sampled = await cdp.send('Runtime.evaluate', {
     expression: '(' + function (ms) {
       return new Promise((resolve) => {
@@ -368,11 +509,13 @@ async function checkPage(port, url, shot) {
     report.screenshot = shot;
   }
   cdp.close();
+  network?.close();
   await fetch('http://127.0.0.1:' + port + '/json/close/' + target.id).catch(() => {});
   return report;
 }
 
-const server = opts.serve ? await serve(opts.serve) : null;
+const host = opts.host ? await staticHost({ dir: opts.host, port, extra: (path, req, res) => counter('/' + path, req, res) }) : null;
+const server = opts.serve ? await serve(opts.serve) : host?.server ?? null;
 let urls = [...opts.urls];
 if (opts.allPages) {
   const listed = await fetch(base + 'pages.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -412,12 +555,17 @@ try {
     const wheelWrong = report.wheel && (report.wheel.plainPrevented !== true || report.wheel.ctrlPrevented !== false);
     const zoomed = report.pinch && report.pinch.scale > 1.2;
     const pinchWrong = report.pinch && (opts.pinch === 'page') !== zoomed;
-    report.ok = !report.panics.length && !report.exceptions.length && !slow && !missing.length && !wheelWrong && !pinchWrong;
+    const stepsFailed = report.steps.some((step) => !step.ok);
+    report.ok = !report.panics.length && !report.exceptions.length && !slow && !missing.length && !wheelWrong && !pinchWrong && !stepsFailed;
     failed ||= !report.ok;
     reports.push(report);
     console.log((report.ok ? 'ok   ' : 'FAIL ') + url + '  frames ' + (t.frames ?? 0) + ', mean ' + t.mean + ' ms, p95 ' + t.p95 +
       ' ms, max ' + t.max + ' ms' + (report.panics.length ? ', PANIC' : '') + (report.exceptions.length ? ', ' + report.exceptions.length + ' exceptions' : '') +
-      (slow ? ', slow' : ''));
+      (slow ? ', slow' : '') + (stepsFailed ? ', a step failed' : ''));
+    for (const s of report.steps) {
+      const value = s.value === undefined ? '' : ': ' + (typeof s.value === 'string' ? s.value : JSON.stringify(s.value));
+      log('  ' + (s.ok ? 'step ' : 'STEP FAILED ') + (s.step === 'eval' || s.step === 'check' || s.step === 'until' ? s.step + ' ' + s.name : s.step === 'shot' ? 'shot ' + s.name : s.step) + (s.ms !== undefined ? ' (' + s.ms + ' ms)' : '') + value.slice(0, 400));
+    }
     for (const e of report.expected) log('  ' + (e.count ? 'found ' : 'MISSING ') + e.count + ' x ' + e.selector);
     if (report.wheel) log('  ' + (wheelWrong ? 'WRONG ' : '') + 'wheel: the app ' + (report.wheel.plainPrevented ? 'took' : 'left') + ' a plain wheel and ' + (report.wheel.ctrlPrevented ? 'took' : 'left') + ' a Ctrl+wheel');
     for (const p of report.panics) log('  panic: ' + p.split('\n')[0]);

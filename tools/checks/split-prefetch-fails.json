@@ -1,0 +1,12 @@
+[
+  {"until":"performance.getEntriesByName('rustryx:interactive').length > 0","timeout":60000,"name":"the app drew its home screen"},
+  {"eval":"window.__sameDocument = true","name":"mark the document"},
+  {"until":"['small', 'scheduler', 'settings', 'review'].every((part) => performance.getEntriesByType('mark').some((m) => m.name.endsWith('.' + part + '.wasm')))","timeout":60000,"name":"the background fetch went past the part that failed"},
+  {"check":"!performance.getEntriesByType('mark').some((m) => m.name.endsWith('.stats.wasm')) && rustryxParts.waiting.includes('stats') && JSON.stringify(__partFetches)","name":"MT5 Account Stats' part is waiting, fetched again"},
+  {"block":[]},
+  {"eval":"location.hash = '#/mt-stats'","name":"open MT5 Account Stats","wait":0},
+  {"until":"performance.getEntriesByType('mark').some((m) => m.name.endsWith('.stats.wasm'))","timeout":5000,"name":"opened, its part arrives at once"},
+  {"wait":1500},
+  {"check":"window.__sameDocument === true && rustryxParts.waiting.length === 0 && 'the same document, nothing waiting'","name":"the page drew without a reload"},
+  {"shot":"target/checks/split-prefetch-fails-stats.png"}
+]

@@ -1,0 +1,18 @@
+[
+  {"until":"performance.getEntriesByName('rustryx:interactive').length > 0","timeout":60000,"name":"the app drew its home screen"},
+  {"eval":"window.__sameDocument = true","name":"mark the document"},
+  {"wait":2000},
+  {"check":"!performance.getEntriesByType('mark').some((m) => m.name.startsWith('rustryx:part')) && 'none'","name":"Save-Data: no part was fetched in the background"},
+  {"offline":true,"wait":300},
+  {"check":"navigator.onLine === false","name":"the browser says it is offline"},
+  {"eval":"location.hash = '#/console'","name":"open the System Console","wait":3000},
+  {"check":"rustryxParts.waiting.includes('small') && rustryxParts.waiting","name":"its part is waiting for the connection"},
+  {"shot":"target/checks/split-offline-1-waiting.png"},
+  {"wait":4000},
+  {"check":"__partFetches.small === 1 && JSON.stringify(__partFetches)","name":"offline, one try and no more"},
+  {"offline":false},
+  {"until":"performance.getEntriesByType('mark').some((m) => /^rustryx:part .*\\.small\\.wasm$/.test(m.name))","timeout":10000,"name":"back online, the part arrives"},
+  {"wait":1000},
+  {"check":"window.__sameDocument === true && rustryxParts.waiting.length === 0 && 'the same document, nothing waiting'","name":"the page drew without a reload"},
+  {"shot":"target/checks/split-offline-2-console.png"}
+]

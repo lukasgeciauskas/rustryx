@@ -118,13 +118,10 @@ jobs:
       # whose pictures land in target/headless/lam-asm and upload with the gallery's.
       - name: Build the LAM ASM example for the browser
         run: cargo build -p rustryx-lam-asm-example --target wasm32-unknown-unknown
-      # Its second module (fork patch R50): no WebGL2 fallback, so no wgpu-core and no naga.
+      # Its second module (fork patch R50): no WebGL2 fallback, so no wgpu-core and no naga
+      # (tools/wasm-guard.mjs --webgpu-only, in the step below).
       - name: Check the example's WebGPU-only module
-        run: |
-          cargo check -p rustryx-lam-asm-example --target wasm32-unknown-unknown --no-default-features
-          if cargo tree -p rustryx-lam-asm-example --target wasm32-unknown-unknown --no-default-features -e normal | grep -E "naga v|wgpu-core v|wgpu-hal v"; then
-            echo "the WebGPU-only module links the WebGL2 path" && exit 1
-          fi
+        run: cargo check -p rustryx-lam-asm-example --target wasm32-unknown-unknown --no-default-features
       # Its pages as lazy chunks and its text drawn by the page (`split` and `browser-text`,
       # which `cargo xtask web --app lam-asm --release` turns on: web/app.json's "split" and
       # "features"; fork patch R59), in both modules.
@@ -132,26 +129,18 @@ jobs:
         run: |
           cargo check -p rustryx-lam-asm-example --target wasm32-unknown-unknown --features split,browser-text
           cargo check -p rustryx-lam-asm-example --target wasm32-unknown-unknown --no-default-features --features split,browser-text
-      # Regular expressions run on the page's RegExp (rustryx-regex; fork patch R57): no
-      # regex engine in the browser build.
-      - name: Check the example links no regex engine in the browser
+      # What the browser build leaves out stays out (tools/wasm-guard.mjs, which says why
+      # and who pulls a crate in): no regex engine (the page's RegExp: rustryx-regex, fork
+      # patch R57), no SVG renderer or PNG decoder (the page's: fork patch R58), no zone
+      # database and no icu_datetime (the page's Intl: rustryx-intl), and in the WebGPU-only
+      # module no WebGL2 path (naga, wgpu-core, wgpu-hal: fork patch R50). Each module with
+      # its default features and as `cargo xtask web --app lam-asm --release` builds it.
+      - name: Check what the example links in the browser
         run: |
-          if cargo tree -p rustryx-lam-asm-example --target wasm32-unknown-unknown -e normal | grep -E "── (fancy-regex|regex|regex-syntax) v"; then
-            echo "the browser build links a regex engine" && exit 1
-          fi
-          # SVG and pictures are the page's (fork patch R58): no SVG renderer or PNG decoder.
-          if cargo tree -p rustryx-lam-asm-example --target wasm32-unknown-unknown -e normal | grep -E "── (usvg|resvg|tiny-skia|png) v"; then
-            echo "the browser build links an SVG renderer or an image decoder" && exit 1
-          fi
-          # Zones come from the page's Intl (rustryx-intl): no zone database in the module.
-          if cargo tree -p rustryx-lam-asm-example --target wasm32-unknown-unknown -e normal | grep -E "── jiff-tzdb"; then
-            echo "the browser build links jiff's zone database" && exit 1
-          fi
-          # So do dates, times, instants, ranges, relative times and display names: no
-          # icu_datetime and no exported date tables in the module.
-          if cargo tree -p rustryx-lam-asm-example --target wasm32-unknown-unknown -e normal | grep -E "── (icu_datetime|icu_time) v"; then
-            echo "the browser build links icu_datetime" && exit 1
-          fi
+          node tools/wasm-guard.mjs --package rustryx-lam-asm-example
+          node tools/wasm-guard.mjs --package rustryx-lam-asm-example --features split,browser-text
+          node tools/wasm-guard.mjs --package rustryx-lam-asm-example --no-default-features --webgpu-only
+          node tools/wasm-guard.mjs --package rustryx-lam-asm-example --no-default-features --features split,browser-text --webgpu-only
       # The web halves of rustryx-regex and rustryx-intl, and upstream's grammars, in Node's
       # RegExp and Intl; a TZ away from UTC proves the zone is the user's. The runner must
       # match Cargo.lock's wasm-bindgen.
