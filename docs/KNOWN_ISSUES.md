@@ -886,18 +886,16 @@ measurements are in HANDOFF's "Performance" section.
   images, every page but home is a lazy part, and it shapes and draws the text. What the
   main module still holds is mostly GPUI (472 KB compressed alone), the components the
   shell draws on every route (347 KB) and primitives (152 KB), plus 113 KB of fonts. PLAN (M23 stage 5, "The web's first load") has the steps.
-- **Web, text drawn by the browser (fork patches R59, R60; M23 stage 5).** The LAM ASM
+- **Web, text drawn by the browser (fork patches R59 to R65; M23 stage 5).** The LAM ASM
   example's web build lets the page shape and draw text (`browser-text`). Checked in
   Chrome 158, Firefox 161 and Safari 27.2 (CI's macOS job, on the release build: a debug
-  build never drew there, its page's process ending under naga's DEBUG logging).
-  What differs from the cosmic-text build: grayscale antialiasing (Firefox's text carries
-  2 to 5 % more ink than Chrome's); contextual forms are lost where a cluster is drawn
-  alone (JetBrains Mono's code ligatures); a text-heavy page's first draw costs more on a
-  slow CPU (glyph images read back from a canvas); the glyph table never shrinks. Under
-  Firefox's `resistFingerprinting` text draws (R60), but icons and images are noise (R58
-  reads them back from a canvas). Under a browser's device-pixel-ratio emulation the
-  canvas's backing store does not follow the ratio (both text systems; unchecked on a
-  real high-density screen).
+  build never drew there, its page's process ending under naga's DEBUG logging). What
+  differs from the cosmic-text build: grayscale antialiasing (Firefox's text carries 2 to
+  5 % more ink than Chrome's); a wrap inside a run of code symbols or a joined Arabic word
+  draws the whole run on its first line; a text-heavy page's first draw still costs a
+  little more on a slow CPU (a navigation's frame 249 ms against 246). Under a browser's
+  device-pixel-ratio emulation the canvas's backing store does not follow the ratio (both
+  text systems; unchecked on a real high-density screen).
 - **Web, lazy parts (M23 stage 5).** The example's pages but home load as wasm parts of
   their own, prefetched after the first frame. Dioxus's splitter 0.7.10 zeroes strings
   the linker merged across a part boundary (split builds link without string merging)

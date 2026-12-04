@@ -26,7 +26,7 @@ _Last updated: 2026-12-02 (late), after regular expressions moved to the browser
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `ff20a41baadf1564ad3c5f2e4ca6baf88e090f3f` (patches R1 to R3 and R5 to R60 on Zed `06e8349`,
+  `50f1f1a625bb6ccb147ad8165853c86d4312ddcf` (patches R1 to R3 and R5 to R65 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -1154,9 +1154,10 @@ time:
   (`tools/safari-check.mjs` on the release build, artifact `safari-screenshots`, now
   required). The owner's list for LAM ASM (2026-12-04): Rustryx's side of LAM ASM's
   bridges first: the service worker's never-cache list, the dev server's proxy to
-  `wrangler dev`, lazy pages that retry, and `tools/wasm-guard.mjs` are in (PLAN);
-  next R59's production cuts and `docs/LAM_ASM.md` brought up to date, then the budget
-  misses (window time, the native tick) and the optional items (single instance, toward
+  `wrangler dev`, lazy pages that retry, `tools/wasm-guard.mjs`, `docs/LAM_ASM.md` brought
+  up to date (with LAM ASM's bridges mapped), and browser text made ready for production
+  with pictures fixed under fingerprinting protection (fork patches R61 to R65) are in
+  (PLAN); next the budget misses (window time, the native tick) and the optional items (single instance, toward
   1 MB, icons under fingerprinting protection, the WebGL2 start); testing on devices
   waits. What stands between 1.34 MB and 1 MB is GPUI's generic
   instances (behind `dyn`) and the components the shell draws on every route (PLAN).

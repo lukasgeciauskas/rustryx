@@ -2334,6 +2334,13 @@ The remaining primitives:
       `lamasm-core` into its web app.
     - The release web build after these: 1340 KB transferred (1336 before), interactive
       2.61 s, idle zero frames.
+    - Browser text for production and pictures under fingerprinting protection: fork
+      patches R61 to R65 (gpui-fork.md): a bounded glyph table, batched glyph drawing
+      (34 to 15 ms of glyph drawing opening the stats page on a 4x slower CPU), the
+      prototype's switches gone, code ligatures, and icons and images staged to the atlas
+      where canvas readback is randomized. Load unchanged (2.60 s), 5 KB more module.
+    - `docs/LAM_ASM.md` brought up to date, with each of LAM ASM's bridges mapped to the
+      Rustryx API that replaces it.
 - **M24 1.0 as a library.**
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,

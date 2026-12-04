@@ -100,6 +100,11 @@ Each patch lands before the components that need it.
 | R58 | The browser's SVG and image engines (**landed**, `f3de4d1`) | In a browser build (`target_family = "wasm"`) the page draws SVG and decodes images: `svg_renderer` is a native half (usvg and resvg, unchanged) and a browser half that decodes each distinct document once with an `<img>` (`decode()`) and draws it on an `OffscreenCanvas` at every size asked for; raster images go through `createImageBitmap` (`web_image`). An icon still decoding paints nothing and its view is drawn again when the decode settles, so nothing idles in a loop. usvg, resvg, tiny-skia, their parsers and `image`'s PNG codec are native-only dependencies | A first download nearer React's (the owner's direction of 2026-12-02, step 2: about 300 KB of the example's compressed module, M23 stage 5) |
 | R59 | Text shaped and drawn by the browser (**landed**, `36c280e`) | gpui_web's `browser-text` feature (and gpui_platform's, forwarding to it; off by default): a second web `PlatformTextSystem` in which the page's own text engine shapes and draws. `layout_line` splits a line into unicode-bidi runs and font runs and gives one pseudo-glyph per grapheme cluster with its byte index and x position (`TextMetrics.getTextClusters` where the browser has it, else prefixes measured word by word); `rasterize_glyph` draws the cluster with `fillText` on an OffscreenCanvas and reads the alpha back (words in joining scripts drawn whole; emoji in colour); fonts are `FontFace`s under aliases, one per OpenType feature set (`tnum`), with line metrics read from the font's tables. Missing glyphs fall back to the system's fonts | A first download nearer React's (the owner's direction of 2026-12-02, step 4: 322 KB of the LAM ASM example's compressed main module; M23 stage 5) |
 | R60 | Browser text without canvas readback (**landed**, `ff20a41`) | Where canvas readback is randomized (Firefox's `privacy.resistFingerprinting`: Tor Browser, Mullvad Browser, LibreWolf), R59's text canvas notices (two known pixels) and stages each glyph as an `ImageBitmap` snapshot, which gpui_wgpu's atlas copies into the tile on the GPU (`enable_staged_atlas_uploads`, `stage_atlas_upload`, `copy_external_image_to_texture`; atlas textures are render attachments in that mode only). Elsewhere nothing changes | Browser text in a privacy-hardened browser (M23 stage 5) |
+| R61 | A bounded glyph table for browser text (**landed**, `50f1f1a`, one commit with R62-R65) | One-character clusters are their own ids; longer texts get never-reused ids in a table of at most 8192, whose least recently used entries (never the last frame's) are forgotten at a frame's start, after which GPUI drops them from its raster bounds and the window's atlas and lays text out again (`PlatformTextSystem::forget_unused_glyphs`; nothing natively) | Browser text in a long-running dashboard of changing numbers (LAM ASM) |
+| R62 | Batched glyph drawing (**landed**, `50f1f1a`) | A frame's new glyph masks are drawn on one canvas and read back once, when the atlas uploads the frame's tiles (gpui's `atlas_staging`): glyph drawing 34 to 15 ms opening the example's stats page on a 4x slower CPU | A text-heavy page's first draw on a phone |
+| R63 | Browser text without the prototype's switches (**landed**, `50f1f1a`) | No `gpui-text` address switches; the counters (`window.__gpuiTextStats()`) only with gpui_web's `browser-text-stats` feature | Shipping R59 |
+| R64 | Code ligatures in browser text (**landed**, `50f1f1a`) | In a monospaced font with no letter spacing, a run of two or more code symbols is drawn as one image, so JetBrains Mono's ligatures show | Code in LAM ASM's console and Strategy Lab |
+| R65 | Icons and images without canvas readback where it is randomized (**landed**, `50f1f1a`) | R58's pictures under Firefox's `resistFingerprinting`: one shared readback probe; icon masks staged as canvas snapshots, images copied from the browser's bitmap into the atlas | Privacy-hardened browsers (Tor Browser, Mullvad Browser, LibreWolf) |
 
 ### How each patch works
 
@@ -1152,6 +1157,21 @@ Each patch lands before the components that need it.
     its EXIF rotation and SVGs through both loaders draw as natively, with the browser's
     antialiasing.
   - Differences in a browser are in KNOWN_ISSUES ("SVG and pictures in a browser").
+- **R61 to R65 (browser text for production; pictures without readback), as built (`50f1f1a`):**
+  - R61's protocol: a forgotten id never comes back for other text, and no layout keeps one,
+    because GPUI lays text out again when ids are forgotten, as it does when fonts are
+    added. A simulation of 600 frames of ticking prices, new accented and Arabic words and
+    code through GPUI's caches checks every line's images against its own text, and fails
+    ("rasterize_glyph asked for an id whose text is gone") with the invalidation removed.
+  - R62: emoji and masks larger than the batch canvas still go one at a time. Pictures are
+    pixel-identical to R59's in Chrome and Firefox.
+  - R64's limit: a wrap inside a run of code symbols draws the whole run on its first line,
+    as joined Arabic words already do.
+  - R65: the PNG and JPEG path through `createImageBitmap` is not checked under
+    `resistFingerprinting` (nothing local shows one without a network); it is the SVG image
+    path's mechanism.
+  - Measured on the example (Fast 4G, 4x slower CPU): load unchanged (2.60 s, 1344 KB), the
+    main module 5 KB larger, idle zero frames.
 - **R60 (browser text without canvas readback), as built (M23 stage 5; `ff20a41`):**
   - Found by the Firefox check (`tools/firefox-check.mjs --pref privacy.resistFingerprinting=true`):
     every glyph was noise, since `getImageData` and WebGL's `readPixels` are randomized
