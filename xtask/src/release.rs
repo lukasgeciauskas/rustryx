@@ -160,7 +160,7 @@ fn built_on(cargo: &str, upstream: &str, toolchain: &str) -> String {
         .and_then(|l| l.strip_suffix('"'))
         .unwrap_or("?");
     format!(
-        "Built on: the GPUI fork (`lukasgeciauskas/zed`) at `{rev}` on Zed `{}`; Rust {channel}; upstream Astryx `{}`. Apps pin the same GPUI revision, copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.",
+        "Built on: the GPUI fork (`lukasgeciauskas/zed`) at `{rev}` on Zed `{}`; Rust {channel}; upstream Astryx `{}`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.",
         &base[..base.len().min(7)],
         &astryx[..astryx.len().min(7)]
     )

@@ -1,13 +1,11 @@
 //! Rustryx: Meta's Astryx design system for GPUI.
 //!
-//! This facade re-exports every Rustryx crate. Most apps depend on this crate
-//! only:
+//! This facade re-exports every Rustryx crate, and GPUI with its platform at the revision
+//! Rustryx is built on ([`gpui`], [`gpui_platform`]). Apps depend on this crate only, and
+//! name no GPUI crate of their own:
 //!
 //! ```no_run
-//! # // A stand-in with the real crate's signature: `gpui_platform` is a dependency of
-//! # // your binary, not of this library.
-//! # mod gpui_platform { pub fn application() -> gpui::Application { unreachable!() } }
-//! gpui_platform::application()
+//! rustryx::gpui_platform::application()
 //!     .with_assets(rustryx::Assets::new())
 //!     .run(|cx| {
 //!         rustryx::init(cx);
@@ -17,6 +15,19 @@
 //! ```
 
 #![deny(missing_docs)]
+
+/// GPUI, Zed's UI framework, from the fork at the revision Rustryx is built on (README, "Using
+/// Rustryx in your app"). Use it from here, never as a dependency of your own: a second copy
+/// at another revision builds, but its types do not mix with Rustryx's. GPUI's derive macros
+/// (`IntoElement`, `Render`, `Action`), `actions!` and `#[gpui::test]` write `gpui::` paths,
+/// which `use rustryx::gpui;` in the module resolves.
+pub use gpui;
+/// GPUI's platforms: `application()` natively, `web_init()` and
+/// `application_with_web_backend(..)` in a browser, Windows' notification activator. Each
+/// platform's needs are on (Wayland and X11 on Linux, Core Text on macOS); the optional parts
+/// are this crate's features `webgl` (a default), `browser-text`, `gtk-pickers` and
+/// `runtime-shaders`.
+pub use gpui_platform;
 
 #[cfg(feature = "charts")]
 pub use rustryx_charts as charts;

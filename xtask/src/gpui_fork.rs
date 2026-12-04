@@ -5,9 +5,10 @@
 //!   while writing renderer patches, through a marked `[patch]` block in the
 //!   workspace Cargo.toml. Turn it off before committing.
 //! - `bump-gpui <rev>`: pin the fork revision everywhere the workspace names
-//!   it, after pushing the fork: the manifest, README's snippet and UPSTREAM's table.
+//!   it, after pushing the fork: the manifest, README and UPSTREAM's table.
 //! - `check-pins`: fail when those disagree or a `gpui-local` block is in the manifest
-//!   (CI runs it).
+//!   (CI runs it). README's snippet for apps names no revision (apps take GPUI through
+//!   `rustryx::gpui`), but any README names must be the pinned one.
 //! - `patch-check`: fail when Zed's workspace patches a crate our graph has and we don't
 //!   (patches apply only at a workspace root, so ours and every app's must repeat Zed's),
 //!   when ours point elsewhere, or when README's snippet for apps differs (CI runs it).
@@ -85,8 +86,8 @@ pub fn bump(args: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// The files that name the fork's revision: the manifest, README's snippet for apps and
-/// UPSTREAM's table.
+/// The files that name the fork's revision: the manifest, README (which may name none: its
+/// snippet for apps takes GPUI through `rustryx`) and UPSTREAM's table.
 const PIN_FILES: [&str; 3] = ["Cargo.toml", "README.md", "UPSTREAM.md"];
 /// How UPSTREAM.md's GPUI row names the fork's revision.
 const UPSTREAM_ROW: &str = "| GPUI |";
@@ -176,7 +177,8 @@ fn lock_problems(lock: &str, pin: &str) -> Vec<String> {
 }
 
 /// What is wrong with the pins: a committed `gpui-local` block, the manifest's fork crates
-/// at different revisions, README's snippet or UPSTREAM's table naming another one, or the
+/// at different revisions, README or UPSTREAM's table naming another one (or UPSTREAM's
+/// naming none; README may, since apps take GPUI through `rustryx::gpui`), or the
 /// lockfile's fork crates from a local path or another revision.
 fn pin_problems(cargo: &str, readme: &str, upstream: &str, lock: &str) -> Vec<String> {
     let mut problems = Vec::new();
@@ -199,9 +201,12 @@ fn pin_problems(cargo: &str, readme: &str, upstream: &str, lock: &str) -> Vec<St
         ));
     }
     problems.extend(lock_problems(lock, pin));
-    for (file, text) in [("README.md", readme), ("UPSTREAM.md", upstream)] {
+    for (file, text, required) in [
+        ("README.md", readme, false),
+        ("UPSTREAM.md", upstream, true),
+    ] {
         let named = revs(text);
-        if named.is_empty() {
+        if required && named.is_empty() {
             problems.push(format!("{file} names no revision of the fork"));
         }
         for rev in named.into_iter().filter(|rev| *rev != pin) {
@@ -489,6 +494,12 @@ mod tests {
             pin_problems(&cargo(A), &readme(A), &upstream(A), &lock(A)),
             Vec::<String>::new()
         );
+        // README's snippet for apps names no revision: they take GPUI through `rustryx`.
+        let snippet = "```toml\n[dependencies]\nrustryx = { git = \"x\", tag = \"v0.1.0\" }\n```\n";
+        assert_eq!(
+            pin_problems(&cargo(A), snippet, &upstream(A), &lock(A)),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
@@ -499,6 +510,12 @@ mod tests {
 
         let stale_readme = pin_problems(&cargo(A), &readme(B), &upstream(A), &lock(A));
         assert!(stale_readme[0].starts_with("README.md names the fork at bbbb"));
+
+        // UPSTREAM's table must name the revision; README's snippet need not (apps take GPUI
+        // through `rustryx::gpui`), but one it names must agree.
+        let no_upstream = pin_problems(&cargo(A), &readme(A), "| GPUI | the fork |\n", &lock(A));
+        assert_eq!(no_upstream.len(), 1, "{no_upstream:?}");
+        assert!(no_upstream[0].starts_with("UPSTREAM.md names no revision"));
 
         let split = pin_problems(
             &cargo(A).replacen(A, B, 1),

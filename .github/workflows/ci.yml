@@ -81,6 +81,13 @@ jobs:
       - name: Headless gallery
         shell: bash
         run: tools/ci-headless.sh
+      # An app outside this workspace, depending on Rustryx as README says (`rustryx new` with
+      # a path to this checkout, in the runner's temp directory): built, its test run and its
+      # window drawn headless (target/headless/outside-app.png), on this target directory's
+      # compiled crates; then how its Cargo.lock differs from ours (xtask/src/outside_app.rs).
+      - name: An app outside the workspace
+        if: runner.os == 'Linux'
+        run: cargo xtask outside-app --snap
       - name: Upload the headless pictures
         if: always()
         uses: actions/upload-artifact@v4
@@ -129,6 +136,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build the gallery for the browser
         run: cargo build -p rustryx-gallery --target wasm32-unknown-unknown
+      # The app outside the workspace (the check job builds it natively), for the browser.
+      - name: An app outside the workspace, for the browser
+        run: cargo xtask outside-app --wasm-only
       # The LAM ASM-like example (M25), as LAM ASM's hosted web app builds; natively it
       # builds, lints and runs its headless snapshot tests in the jobs above (`--workspace`),
       # whose pictures land in target/headless/lam-asm and upload with the gallery's.

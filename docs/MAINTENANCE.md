@@ -74,6 +74,7 @@ cargo xtask codegen --check
 cargo xtask licenses --check
 cargo xtask check-pins
 cargo xtask patch-check
+cargo xtask outside-app --wasm --snap
 cargo build -p rustryx-gallery --target wasm32-unknown-unknown
 cargo build --release -p rustryx-lam-asm-example
 ```
@@ -113,6 +114,9 @@ version.
 - commits its `Cargo.lock`, seeded from Rustryx's at that tag;
 - commits a `rust-toolchain.toml` copied from it;
 - repeats README's `[patch.crates-io]` block.
+
+`rustryx new <dir>` writes all three for a new app (its lock and toolchain are the CLI's commit's),
+and `cargo xtask outside-app` builds such an app outside the repository, as CI does.
 
 A pinned app keeps building as it is. Move it to a newer tag deliberately, when it needs a fix
 or a component, and test it then. CHANGELOG.md says what each version asks of it.

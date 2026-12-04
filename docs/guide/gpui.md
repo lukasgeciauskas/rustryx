@@ -119,7 +119,9 @@ from another version may not exist here.
 ## Running and testing
 
 - App: `gpui_platform::application().with_assets(rustryx::Assets::new()).run(|cx| ..)`;
-  on the web, call `gpui_platform::web_init()` first inside `#[wasm_bindgen(start)]`.
+  on the web, call `gpui_platform::web_init()` first inside `#[wasm_bindgen(start)]`. An app
+  outside this workspace writes `rustryx::gpui_platform` and `rustryx::gpui` and names no GPUI
+  crate (README, "Using Rustryx in your app"; `rustryx new` writes one).
 - Tests: `#[gpui::test] fn t(cx: &mut TestAppContext)`, with
   `gpui = { workspace = true, features = ["test-support"] }` in dev-dependencies.
   - Views: `let (view, cx) = cx.add_window_view(|window, cx| V { .. });`, then

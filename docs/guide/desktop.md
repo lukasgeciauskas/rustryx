@@ -124,7 +124,7 @@ handle.dismiss(cx);
 
 ```rust
 #[cfg(target_os = "windows")]
-gpui_platform::register_notification_activation(&gpui_platform::NotificationActivation {
+rustryx::gpui_platform::register_notification_activation(&rustryx::gpui_platform::NotificationActivation {
     app_identifier: "LAM ASM".into(),      // the identity's identifier
     display_name: "LAM ASM".into(),
     icon: Some(icon_png_path),             // an absolute .png or .ico path for its toasts
@@ -154,7 +154,7 @@ fn main() {
         Claim::Primary(instance) => instance,
         Claim::Secondary => return,                // the running instance has this start now
     };
-    gpui_platform::application().run(move |cx| {
+    rustryx::gpui_platform::application().run(move |cx| {
         instance.listen(cx, |launch, cx| {        // each later start, on the main thread
             if let Some(path) = launch.value_of("--route") { /* open that page */ }
             show_window(cx);                       // bring it forward, or open it from the tray

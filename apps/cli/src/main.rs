@@ -5,6 +5,7 @@
 
 mod commands;
 mod manifest;
+mod new;
 mod templates;
 
 use std::process::ExitCode;
@@ -22,6 +23,9 @@ USAGE
   rustryx template --list                  upstream's page templates (ported ones marked *)
   rustryx template <name>                  a page template's doc and its Rust source
   rustryx parity [--missing]               how much of upstream is ported; fails on unmapped props
+  rustryx new <dir> [--path <checkout>]    a starter app in a new directory: README's dependency,
+                                           patches and toolchain, Rustryx's lock, a window, --snap,
+                                           a test and CI; --path takes rustryx from a checkout
 ";
 
 fn main() -> ExitCode {
@@ -39,7 +43,7 @@ fn main() -> ExitCode {
         for arg in args.iter().skip(1) {
             if skip {
                 skip = false;
-            } else if matches!(arg.as_str(), "--theme" | "--mode" | "--package") {
+            } else if matches!(arg.as_str(), "--theme" | "--mode" | "--package" | "--path") {
                 skip = true;
             } else if !arg.starts_with("--") {
                 out.push(arg.as_str());
@@ -67,6 +71,7 @@ fn main() -> ExitCode {
             None => Err("template needs a name, or --list".into()),
         },
         Some("parity") => commands::parity(flag("--missing")),
+        Some("new") => new::run(positional.first().copied(), option("--path")),
         Some("help" | "--help" | "-h") | None => {
             print!("{HELP}");
             Ok(())

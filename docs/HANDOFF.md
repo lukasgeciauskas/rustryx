@@ -1203,9 +1203,10 @@ time:
   (`cargo xtask check-pins`, the lockfile check in CI, `bump-gpui` rewriting UPSTREAM's row,
   MAINTENANCE corrected), and step 2 (Zed's patches of khronos-egl, async-process and
   windows-capture repeated; `cargo xtask patch-check`), and step 3 (releases: the owner
-  chose 0.MINOR.PATCH and v0.1.0 now; CHANGELOG.md, `cargo xtask release`). Also chosen: GPUI
-  re-exported from the facade, cargo-deny, weekly scheduled jobs. Next: step 4 (an app
-  outside the workspace in CI, the re-export, a starter template).
+  chose 0.MINOR.PATCH and v0.1.0 now; CHANGELOG.md, `cargo xtask release`; v0.1.0 is out),
+  and step 4 (GPUI re-exported, `rustryx new`, `cargo xtask outside-app` in CI). Also
+  chosen: cargo-deny and weekly scheduled jobs (step 5). README describes the re-export,
+  which v0.1.0 lacks: the next release carries it.
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

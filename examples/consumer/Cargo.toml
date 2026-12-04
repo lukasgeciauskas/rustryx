@@ -7,18 +7,9 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-rustryx.workspace = true
-gpui.workspace = true
-
-# Each platform's features, as a downstream app sets them: Wayland, X11 and GTK 4's
-# native date and time pickers on Linux, the Core Text text system on macOS (without
-# it macOS draws no text).
-[target.'cfg(target_os = "linux")'.dependencies]
-gpui_platform = { workspace = true, features = ["wayland", "x11", "gtk-pickers"] }
-
-[target.'cfg(target_os = "macos")'.dependencies]
-gpui_platform = { workspace = true, features = ["font-kit"] }
-
-# `webgl`: in a browser, the WebGL2 fallback where there is no WebGPU (fork patch R50).
-[target.'cfg(not(any(target_os = "linux", target_os = "macos")))'.dependencies]
-gpui_platform = { workspace = true, features = ["webgl"] }
+# Rustryx only, as README tells an app: GPUI and its platform come through it
+# (`rustryx::gpui`, `rustryx::gpui_platform`) at the revision it is built on, with what each
+# platform needs (Wayland and X11 on Linux, Core Text on macOS). Its `gtk-pickers` feature adds
+# GTK 4's native date and time pickers on Linux; `webgl`, a default, the browser's WebGL2
+# fallback where there is no WebGPU (fork patch R50).
+rustryx = { workspace = true, features = ["gtk-pickers"] }

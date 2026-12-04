@@ -1,0 +1,66 @@
+# CI for an app on Rustryx, as `rustryx new` writes it: the native build, its tests and a
+# picture drawn headless on Linux, Windows and macOS, and the browser build. Every step uses
+# the committed Cargo.lock as it is (`--locked`): move it only with a new Rustryx tag.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  # Rustryx and its GPUI fork come from git.
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  # No debug info: it is most of `target`, which the Linux runner's disk runs out of room for.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Free disk space
+        if: runner.os == 'Linux'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@v4
+      # GPUI's Linux platform, Rustryx's media engine (GStreamer), and Mesa's software Vulkan
+      # for the headless picture.
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc g++ clang lld libfontconfig-dev libglib2.0-dev \
+            libssl-dev libvulkan1 libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libzstd-dev \
+            mesa-vulkan-drivers libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+      # The toolchain is rust-toolchain.toml's, which rustup installs on first use.
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --locked
+      - name: Test
+        run: cargo test --locked
+      - name: A picture, headless
+        shell: bash
+        run: |
+          mkdir -p target/headless
+          cargo run --locked -- --snap target/headless/home.png
+      - name: Upload the picture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: headless-${{ runner.os }}
+          path: target/headless
+          if-no-files-found: warn
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - name: Build for the browser
+        run: cargo build --locked --target wasm32-unknown-unknown

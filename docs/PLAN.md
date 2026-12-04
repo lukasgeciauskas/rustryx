@@ -2430,7 +2430,22 @@ The remaining primitives:
       tag, commits and tags), `check-pins` failing on a README tag other than the workspace's
       version, the policy in MAINTENANCE.md and README. The owner's other answers: GPUI
       re-exported from the facade (step 4), cargo-deny installed (step 5), weekly scheduled
-      jobs (steps 5 and 6).
+      jobs (steps 5 and 6). v0.1.0 is tagged and pushed (5e0a484). Its first CI run failed on
+      macOS in rich text's export timing test (2x + 5 ms on a shared runner), which now
+      takes eight alternating rounds under 4x + 25 ms (54dd39d).
+    - Step 4 (2026-12-04): GPUI re-exported (`rustryx::gpui`, `rustryx::gpui_platform`; the
+      facade sets what each platform needs and forwards `webgl`, now a default,
+      `browser-text`, `gtk-pickers` and `runtime-shaders`); README's snippet names rustryx
+      and the patches only, and `check-pins` lets README name no fork revision;
+      `examples/consumer` uses only the facade; `rustryx new <dir> [--path]` writes a starter
+      app from README's snippet, our toolchain, our lock (embedded, so the CLI needs no
+      checkout), a window with a headless test and `--snap`, and a CI workflow for three
+      platforms and wasm32; `cargo xtask outside-app` builds that app outside the repository
+      on this target directory (120 s cold, 16 s warm here; natively with its test and a
+      picture on Linux CI, for wasm32 in the web job) and reports its lock against ours: 0
+      packages at a version or source ours lacks. The gallery and lam-asm still name GPUI
+      themselves, which works (the same crate). v0.1.0 predates the re-export, so README's
+      snippet asks for the next tag.
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
     `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks

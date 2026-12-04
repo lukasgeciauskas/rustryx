@@ -8,7 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [features]
-default = ["themes", "locales", "collation", "image-formats", "bundled-fonts"]
+default = ["themes", "locales", "collation", "image-formats", "bundled-fonts", "webgl"]
 # The font files in the binary: the fallback faces every font stack ends in (Figtree and
 # JetBrains Mono) and each enabled theme's own. Without it an app brings its fonts
 # (`rustryx::theme::fonts::add_fonts`, `set_fallback_families`): a browser build fetches them
@@ -47,6 +47,24 @@ richtext = ["dep:rustryx-richtext"]
 # platform's renderer and a virtual clock, with scripted input, pictures and element trees.
 # Native targets only; it builds GPUI's `test-support`.
 headless = ["dep:rustryx-headless"]
+# GPUI's platform (`rustryx::gpui_platform`): an app sets its features here rather than
+# naming the crate itself. What each platform always needs is on without one (the target
+# tables below): Wayland and X11 on Linux, the Core Text text system on macOS.
+#
+# In a browser, the WebGL2 fallback where there is no WebGPU (fork patch R50). Without it a
+# browser build draws with WebGPU only and is about 0.3 MB smaller compressed: a second module
+# for browsers that have WebGPU (`examples/lam-asm`). Natively it changes nothing.
+webgl = ["gpui_platform/webgl"]
+# In a browser, text shaped and drawn by the page's own text engine (fork patch R59): the
+# module links no cosmic-text, harfrust or swash. Natively it changes nothing.
+browser-text = ["gpui_platform/browser-text"]
+# GTK 4's native date and time pickers on Linux (fork patch R16), which need libgtk-4-dev to
+# build; without it the native picker modes fall back to Astryx's own. Elsewhere it changes
+# nothing.
+gtk-pickers = ["gpui_platform/gtk-pickers"]
+# macOS: GPUI's Metal shaders compiled when the app starts, rather than by Xcode's `metal`
+# compiler when it builds (gpui_platform's `runtime_shaders`).
+runtime-shaders = ["gpui_platform/runtime_shaders"]
 # Frame times by phase (`rustryx::primitives::frame_times`), from GPUI's profiler: for a
 # build that measures an app, not for one that ships.
 profiler = ["rustryx-primitives/profiler"]
@@ -56,6 +74,9 @@ net = ["rustryx-primitives/net"]
 
 [dependencies]
 gpui.workspace = true
+# Re-exported with GPUI (`rustryx::gpui_platform`), so an app's graph has the one revision
+# Rustryx is built on. Its features: the per-target tables below and the features above.
+gpui_platform.workspace = true
 rustryx-theme.workspace = true
 rustryx-syntax.workspace = true
 rustryx-markdown.workspace = true
@@ -72,3 +93,11 @@ rustryx-richtext = { workspace = true, optional = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 rustryx-headless = { workspace = true, optional = true }
+
+# What each platform always needs from GPUI's: Wayland and X11 on Linux, and on macOS the Core
+# Text text system (font-kit), without which macOS draws no text.
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { workspace = true, features = ["wayland", "x11"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui_platform = { workspace = true, features = ["font-kit"] }

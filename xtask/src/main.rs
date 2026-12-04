@@ -11,6 +11,10 @@
 //!   Zed's workspace that our graph needs, or points elsewhere.
 //! - `release <X.Y.Z>`: a release apps can pin: the version, CHANGELOG, README's snippet, a
 //!   commit and an annotated tag, once CI has passed for HEAD (docs/MAINTENANCE.md, step 5).
+//! - `outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap]`: write the app `rustryx new`
+//!   writes, with a path to this checkout, outside the repository, and build it there as README
+//!   says an app depends on Rustryx: natively with its test, for the browser, a headless
+//!   picture; then report how its Cargo.lock differs from ours.
 //! - `install-dx`: install Dioxus CLI 0.7.10 with our Windows hot-patch fix.
 //! - `web [--release] [--split|--no-split] [--no-serve] [--page-only] [--port N] [--app <example>]`: build the gallery (or an
 //!   example with a `web/app.json`, into `target/web/<example>` with the web template's
@@ -31,6 +35,7 @@ mod gpui_fork;
 mod gpui_src;
 mod install_dx;
 mod licenses;
+mod outside_app;
 mod release;
 mod web;
 mod web_split;
@@ -44,7 +49,7 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some((task, rest)) = args.split_first() else {
         bail!(
-            "usage: cargo xtask <codegen|dev|deploy|gpui-src|gpui-local|bump-gpui|check-pins|patch-check|install-dx|licenses|release|web> [options]"
+            "usage: cargo xtask <codegen|dev|deploy|gpui-src|gpui-local|bump-gpui|check-pins|patch-check|install-dx|licenses|outside-app|release|web> [options]"
         );
     };
     match task.as_str() {
@@ -58,6 +63,7 @@ fn main() -> Result<()> {
         "patch-check" => gpui_fork::patch_check(rest),
         "install-dx" => install_dx::run(rest),
         "licenses" => licenses::run(rest),
+        "outside-app" => outside_app::run(rest),
         "release" => release::run(rest),
         "web" => web::run(rest),
         other => bail!("unknown task `{other}`"),

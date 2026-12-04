@@ -7,11 +7,37 @@ anything an app must act on (an API change, a GPUI revision, a toolchain, a new
 `[patch.crates-io]` entry) and PATCH is a fix that keeps all of those.
 
 Each release says what it is built on: the GPUI fork's revision, the Rust toolchain and the
-upstream Astryx commit. An app pins that GPUI revision, copies `rust-toolchain.toml` and repeats
-README's `[patch.crates-io]` block, and commits its `Cargo.lock`, moving it only with a new
-release.
+upstream Astryx commit. An app takes GPUI through `rustryx::gpui` (one that still names `gpui`
+pins that revision), copies `rust-toolchain.toml`, repeats README's `[patch.crates-io]` block,
+and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
+
+### Added
+
+- GPUI re-exported from the facade: `rustryx::gpui` and `rustryx::gpui_platform`, at the
+  revision Rustryx is built on, so an app names no GPUI crate of its own. `rustryx` sets what
+  each platform needs (Wayland and X11 on Linux, Core Text on macOS) and forwards the optional
+  parts as features: `webgl` (now a default), `browser-text`, `gtk-pickers` and
+  `runtime-shaders` (gpui_platform's `runtime_shaders`). An app that still names `gpui` at
+  the same revision keeps working: it is the same crate.
+- `rustryx new <dir> [--path <checkout>]`: a starter app with its own workspace, README's
+  dependency and `[patch.crates-io]`, Rustryx's toolchain, build profiles and `Cargo.lock`
+  (embedded in the CLI when it is built), a window with Rustryx's components, `--snap` for a
+  headless picture, a test, and a CI workflow (build, test and a picture on Linux, Windows and
+  macOS; the browser build).
+- `cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap]`: that app, written
+  outside the repository with a path to the checkout, built natively and for the browser on
+  this repository's target directory, its test run and its window drawn headless; then how its
+  `Cargo.lock` differs from ours. CI runs it on Linux (natively, with the picture) and in the
+  web job (for the browser).
+
+### Changed
+
+- README's snippet for apps: `rustryx` at the tag and the `[patch.crates-io]` block, with no
+  `gpui` or `gpui_platform` lines; apps write `rustryx::gpui`. `cargo xtask check-pins` lets
+  README name no fork revision (one it names must still be the pinned one).
+- `examples/consumer` depends on `rustryx` alone.
 
 ## [0.1.0] - 2026-12-04
 

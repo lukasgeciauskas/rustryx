@@ -6124,6 +6124,7 @@ name = "rustryx"
 version = "0.1.0"
 dependencies = [
  "gpui",
+ "gpui_platform",
  "rustryx-charts",
  "rustryx-components",
  "rustryx-effects",
@@ -6202,8 +6203,6 @@ dependencies = [
 name = "rustryx-consumer-example"
 version = "0.1.0"
 dependencies = [
- "gpui",
- "gpui_platform",
  "rustryx",
 ]
 

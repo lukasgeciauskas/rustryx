@@ -41,9 +41,11 @@ and in the browser (WebAssembly), with no React or web view.
 
 ## Using Rustryx in your app
 
-GPUI is not published on crates.io at a current version, so Rustryx depends on
-Zed's git repository at one pinned revision. **Your app must use the same
-revision**, or Cargo builds two copies of GPUI whose types do not mix.
+GPUI is not published on crates.io at a current version, so Rustryx depends on our fork of
+Zed's git repository at one pinned revision, and **re-exports it**: write `rustryx::gpui`
+and `rustryx::gpui_platform`, and never name `gpui` or `gpui_platform` in your own
+`Cargo.toml`. A copy of your own at another revision would build, but its types would not
+mix with Rustryx's.
 
 Pin a release tag (`CHANGELOG.md` lists them, each with the GPUI revision, toolchain and
 patches it is built on). Rustryx follows 0.MINOR.PATCH until 1.0: a MINOR release asks
@@ -54,11 +56,8 @@ its own, so without that its dependencies can come out newer than anything Rustr
 
 ```toml
 [dependencies]
+# GPUI comes with it (`rustryx::gpui`, `rustryx::gpui_platform`). Features: see below.
 rustryx = { git = "https://github.com/lukasgeciauskas/rustryx", tag = "v0.1.0" } # or path = "../rustryx/crates/rustryx"
-gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "ceb7972ffba77eb0638f5834c0add0a718eb58b7" }
-# `default-features = false` leaves out `multithreaded`, which needs nightly Rust for the
-# browser; `webgl` keeps the browser's WebGL2 fallback for browsers without WebGPU.
-gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "ceb7972ffba77eb0638f5834c0add0a718eb58b7", default-features = false, features = ["webgl"] }
 
 # Zed patches these crates for GPUI. Patches apply only at a workspace root,
 # so your app must repeat them, exactly as Rustryx's Cargo.toml does.
@@ -70,17 +69,40 @@ async-process = { git = "https://github.com/zed-industries/async-process.git", r
 windows-capture = { git = "https://github.com/zed-industries/windows-capture.git", rev = "f0d6c1b6691db75461b732f6d5ff56eed002eeb9" }
 ```
 
+(Rustryx 0.1.0 predates the re-export: an app pinned to `v0.1.0` names `gpui` and
+`gpui_platform` itself, at the same revision, as that tag's README shows.)
+
+**Features** of `rustryx`, set on that line (`features = ["charts", "headless"]`):
+
+- On by default: every theme with its fonts (`themes`, `bundled-fonts`), the translated
+  catalogs (`locales`), each locale's sort order (`collation`), every image format beyond
+  PNG (`image-formats`), and `webgl`. To ship fewer fonts, turn off default features and
+  pick `theme-neutral` (or any other `theme-*`).
+- The optional packages: `charts`, `lab`, `richtext`; `headless` (native targets: runs
+  with no window, `rustryx docs headless`); `net` (the native HTTP and WebSocket clients);
+  `json-themes`.
+- GPUI's platform: what each platform needs is always on (Wayland and X11 on Linux, the Core
+  Text text system on macOS). `webgl` keeps the browser's WebGL2 fallback for browsers
+  without WebGPU; `browser-text` has the page shape and draw the text, for a smaller browser
+  build; `gtk-pickers` gives the native date and time pickers on Linux (GTK 4; without it
+  the native picker modes fall back to Astryx's own); `runtime-shaders` compiles the Metal
+  shaders when a macOS app starts rather than with Xcode's `metal` when it builds.
+
 A browser build can be made smaller by leaving parts out (`docs/LAM_ASM.md`, "Performance",
 and `examples/lam-asm/Cargo.toml`): `rustryx` without its default features (the translated
 catalogs, ICU's sort tables, every image format beyond PNG, the themes you don't use), and a
 second module without `webgl` for browsers that have WebGPU.
 
-Then set up Rustryx when the app starts:
+Then set up Rustryx when the app starts. GPUI's derive macros (`IntoElement`, `Render`,
+`Action`), `actions!` and `#[gpui::test]` write `gpui::` paths, which `use rustryx::gpui;`
+resolves in the modules that use them:
 
 ```rust
-gpui_platform::application()
+use rustryx::gpui;
+
+rustryx::gpui_platform::application()
     .with_assets(rustryx::Assets::new()) // serves the icons; wrap your own source with `with_fallback`
-    .run(|cx| {
+    .run(|cx: &mut gpui::App| {
         rustryx::init(cx);
         rustryx::theme::set_theme(rustryx::themes::neutral::theme(), cx);
         rustryx::theme::set_mode(rustryx::theme::ThemeMode::System, cx);
@@ -88,21 +110,31 @@ gpui_platform::application()
     });
 ```
 
-Optional packages are cargo features of `rustryx`: `charts`, `lab`, `richtext` and
-`headless` (native targets).
+In a browser, call `rustryx::gpui_platform::web_init()` first (panics and logs to the
+console).
 
-The `rustryx` crate enables every theme by default. To ship fewer fonts, turn
-off default features and enable `theme-neutral` (or any other `theme-*`).
+Use the Rust toolchain in [`rust-toolchain.toml`](rust-toolchain.toml); it matches the
+pinned Zed revision. Linux builds also need GStreamer for media playback and, with
+`gtk-pickers`, GTK 4: on Debian and Ubuntu, `libgstreamer1.0-dev
+libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+gstreamer1.0-libav libgtk-4-dev`. `examples/consumer` is an app that uses `rustryx` alone.
 
-Use the Rust toolchain in [`rust-toolchain.toml`](rust-toolchain.toml); it
-matches the pinned Zed revision. On Linux, enable `gpui_platform`'s `wayland`
-and `x11` features, and `gtk-pickers` for the native date and time pickers (GTK 4;
-without it the native picker modes fall back to Astryx's own); on macOS, its
-`font-kit` feature (GPUI's Core Text text system: without it macOS draws no text).
-`examples/consumer/Cargo.toml` shows both. Linux builds also need GStreamer for media
-playback and, with `gtk-pickers`, GTK 4: on Debian and Ubuntu,
-`libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base
-gstreamer1.0-plugins-good gstreamer1.0-libav libgtk-4-dev`.
+### A starter app: `rustryx new`
+
+The `rustryx` CLI writes an app set up as this section says, with a window, a headless
+`--snap`, a test and a CI workflow:
+
+```sh
+cargo run -q -p rustryx-cli -- new ../my-app                # from a Rustryx checkout: rustryx at the tag above
+cargo run -q -p rustryx-cli -- new ../my-app --path .       # rustryx from this checkout instead
+cd ../my-app && cargo run                                   # settles Cargo.lock; commit it
+```
+
+It writes `Cargo.toml` (its own `[workspace]`, the dependency and `[patch.crates-io]` above,
+Rustryx's build profiles), `rust-toolchain.toml`, `Cargo.lock` (Rustryx's, as the CLI was
+built with it), `.gitignore`, `src/main.rs` and `.github/workflows/ci.yml` (build, test and
+a headless picture on Linux, Windows and macOS, and the browser build). `cargo xtask
+outside-app` builds such an app outside this repository, as CI does.
 
 ## Accessibility and right to left
 
@@ -141,7 +173,8 @@ Windows release builds compile GPUI's shaders with `fxc.exe` from the Windows
 
 macOS builds compile GPUI's Metal shaders with Xcode's `metal` compiler (in Xcode 26
 the Metal Toolchain component: `xcodebuild -downloadComponent MetalToolchain`);
-`gpui_platform`'s `runtime_shaders` feature compiles them at run time instead.
+`rustryx`'s `runtime-shaders` feature (`gpui_platform`'s `runtime_shaders`) compiles them at
+run time instead.
 
 ## License
 
