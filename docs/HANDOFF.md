@@ -1202,9 +1202,10 @@ time:
   are untested; the web pipeline works only for examples here. Step 1 is done
   (`cargo xtask check-pins`, the lockfile check in CI, `bump-gpui` rewriting UPSTREAM's row,
   MAINTENANCE corrected), and step 2 (Zed's patches of khronos-egl, async-process and
-  windows-capture repeated; `cargo xtask patch-check`). Next: step 3 (releases), which
-  starts with the owner's decisions (the plan lists six; the version scheme and first tag
-  come first).
+  windows-capture repeated; `cargo xtask patch-check`), and step 3 (releases: the owner
+  chose 0.MINOR.PATCH and v0.1.0 now; CHANGELOG.md, `cargo xtask release`). Also chosen: GPUI
+  re-exported from the facade, cargo-deny, weekly scheduled jobs. Next: step 4 (an app
+  outside the workspace in CI, the re-export, a starter template).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

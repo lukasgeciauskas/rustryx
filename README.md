@@ -45,6 +45,13 @@ GPUI is not published on crates.io at a current version, so Rustryx depends on
 Zed's git repository at one pinned revision. **Your app must use the same
 revision**, or Cargo builds two copies of GPUI whose types do not mix.
 
+Pin a release tag (`CHANGELOG.md` lists them, each with the GPUI revision, toolchain and
+patches it is built on). Rustryx follows 0.MINOR.PATCH until 1.0: a MINOR release asks
+something of your app (a new GPUI revision, toolchain or patch, or an API change), a PATCH
+release does not. Commit your app's `Cargo.lock`, starting from Rustryx's at the tag, and a
+`rust-toolchain.toml` copied from it, and move both only with a new tag: an app's lock is
+its own, so without that its dependencies can come out newer than anything Rustryx tested.
+
 ```toml
 [dependencies]
 rustryx = { git = "<this repository>", branch = "main" } # or path = "../rustryx/crates/rustryx"

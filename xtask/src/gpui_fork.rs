@@ -219,12 +219,9 @@ pub fn check_pins(_args: &[String]) -> Result<()> {
     let root = workspace_root();
     let read =
         |file: &str| fs::read_to_string(root.join(file)).with_context(|| format!("reading {file}"));
-    let problems = pin_problems(
-        &read("Cargo.toml")?,
-        &read("README.md")?,
-        &read("UPSTREAM.md")?,
-        &read("Cargo.lock")?,
-    );
+    let (cargo, readme) = (read("Cargo.toml")?, read("README.md")?);
+    let mut problems = pin_problems(&cargo, &readme, &read("UPSTREAM.md")?, &read("Cargo.lock")?);
+    problems.extend(crate::release::tag_problems(&cargo, &readme));
     if problems.is_empty() {
         println!("the fork's pins agree in Cargo.toml, Cargo.lock, README.md and UPSTREAM.md");
         return Ok(());

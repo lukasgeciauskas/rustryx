@@ -83,12 +83,36 @@ xtask web` for the browser) in light and dark.
 
 ## 5. Release
 
-Rustryx has no release tags yet: the versioning policy, the CHANGELOG and `cargo xtask
-release` are stage 3 of the stability plan (PLAN, M24). Until then this is the intended
-routine:
+**Versions** (the owner's choice, 2026-12-04): 0.MINOR.PATCH until 1.0.
 
-Commit, push, wait for CI to pass, then tag (`git tag vX.Y && git push --tags`).
+- MINOR is anything an app must act on: an API change, a new GPUI fork revision (GPUI's types
+  are in Rustryx's API, and apps move their own GPUI pin with it), a new toolchain, a new
+  `[patch.crates-io]` entry.
+- PATCH is a fix that keeps the API, the GPUI revision, the toolchain and the patches.
+- Every change of note goes under CHANGELOG.md's `## [Unreleased]` as it lands.
 
-Apps depend on a tag, not a branch, and commit their `Cargo.lock` and a
-`rust-toolchain.toml`. A pinned app keeps building as it is; move it to a newer
-tag deliberately when it needs a fix or a component, and test it then.
+**Steps:**
+
+1. Push, and wait for CI to pass on that commit.
+2. `cargo xtask release X.Y.Z`. It refuses a dirty tree, a tag that exists, a HEAD whose CI
+   run has not passed (`gh run list --commit`), and pins that disagree (`check-pins`,
+   `patch-check`). Then it:
+   - sets the workspace version;
+   - moves the Unreleased notes under `## [X.Y.Z] - <date>`, with what the release is built
+     on (the fork's revision, Zed's base, the toolchain, upstream Astryx's commit);
+   - points README's snippet at the tag;
+   - commits, and makes the annotated tag `vX.Y.Z`.
+3. `git push origin main vX.Y.Z`: publishing, so the owner's yes each time.
+4. Wait for CI on the release commit.
+
+`check-pins` also fails when README's snippet names a tag other than the workspace's
+version.
+
+**Apps** depend on a tag, not a branch. Each app:
+
+- commits its `Cargo.lock`, seeded from Rustryx's at that tag;
+- commits a `rust-toolchain.toml` copied from it;
+- repeats README's `[patch.crates-io]` block.
+
+A pinned app keeps building as it is. Move it to a newer tag deliberately, when it needs a fix
+or a component, and test it then. CHANGELOG.md says what each version asks of it.

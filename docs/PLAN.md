@@ -2423,6 +2423,14 @@ The remaining primitives:
       `cargo xtask patch-check` compares our block with the fork's at the pinned revision
       and README's with ours, and fails on a missing, differing, stale or unused patch; CI
       runs it on Linux.
+    - Step 3 (2026-12-04): the owner chose 0.MINOR.PATCH until 1.0 and v0.1.0 now.
+      CHANGELOG.md (Keep a Changelog; each release says what it is built on), `cargo xtask
+      release X.Y.Z` (refuses a dirty tree, an existing tag, a HEAD without a green CI run,
+      disagreeing pins; sets the version, moves the Unreleased notes, points README at the
+      tag, commits and tags), `check-pins` failing on a README tag other than the workspace's
+      version, the policy in MAINTENANCE.md and README. The owner's other answers: GPUI
+      re-exported from the facade (step 4), cargo-deny installed (step 5), weekly scheduled
+      jobs (steps 5 and 6).
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
     `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks
