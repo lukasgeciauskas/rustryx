@@ -1196,6 +1196,14 @@ time:
   301 to 310 KB with the push test. `push-check` found that a screen reader's press misses a
   control outside the visible part of a scrolled page (KNOWN_ISSUES): a fork patch to come. What stands between 1.34 MB and 1 MB is GPUI's generic
   instances (behind `dyn`) and the components the shell draws on every route (PLAN).
+- **Rustryx as a dependency for other repositories (2026-12-04; PLAN, M24 stage 0, and the
+  stability plan at https://claude.ai/artifact/VFvgbPfPpDRYJnVSwfaEvR).** No release tags yet;
+  Zed patches three crates in our graph that we take unpatched; apps outside the workspace
+  are untested; the web pipeline works only for examples here. Step 1 is done
+  (`cargo xtask check-pins`, the lockfile check in CI, `bump-gpui` rewriting UPSTREAM's row,
+  MAINTENANCE corrected). Next: step 2 (mirror khronos-egl, async-process and
+  windows-capture; `patch-check`), then step 3 (releases), each with the owner's decisions
+  first (the plan lists six).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

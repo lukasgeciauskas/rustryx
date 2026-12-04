@@ -4,7 +4,9 @@
 //! - `dev`: run the gallery with hot-patching (needs `dx` 0.7.10).
 //! - `gpui-src`: print where the pinned GPUI source is checked out.
 //! - `gpui-local on|off`: build against the local GPUI fork checkout.
-//! - `bump-gpui <rev>`: pin a new GPUI fork revision.
+//! - `bump-gpui <rev>`: pin a new GPUI fork revision (Cargo.toml, README.md, UPSTREAM.md).
+//! - `check-pins`: fail when those name different revisions, or a `gpui-local` block is in
+//!   Cargo.toml.
 //! - `install-dx`: install Dioxus CLI 0.7.10 with our Windows hot-patch fix.
 //! - `web [--release] [--split|--no-split] [--no-serve] [--page-only] [--port N] [--app <example>]`: build the gallery (or an
 //!   example with a `web/app.json`, into `target/web/<example>` with the web template's
@@ -37,7 +39,7 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some((task, rest)) = args.split_first() else {
         bail!(
-            "usage: cargo xtask <codegen|dev|deploy|gpui-src|gpui-local|bump-gpui|install-dx|licenses|web> [options]"
+            "usage: cargo xtask <codegen|dev|deploy|gpui-src|gpui-local|bump-gpui|check-pins|install-dx|licenses|web> [options]"
         );
     };
     match task.as_str() {
@@ -47,6 +49,7 @@ fn main() -> Result<()> {
         "gpui-src" => gpui_src::run(rest),
         "gpui-local" => gpui_fork::local(rest),
         "bump-gpui" => gpui_fork::bump(rest),
+        "check-pins" => gpui_fork::check_pins(rest),
         "install-dx" => install_dx::run(rest),
         "licenses" => licenses::run(rest),
         "web" => web::run(rest),

@@ -6,7 +6,9 @@ months can mean real conflict work. An agent can run this whole page.
 
 ## 1. Rebase the GPUI fork
 
-In `../zed-astryx` (branch `astryx`, one commit per patch, R1 to R27):
+In `../zed-astryx` (branch `astryx`: Zed main plus patches R1 to R3 and R5 to R69, listed in
+[`gpui-fork.md`](gpui-fork.md)). Most patches are one commit, but some span several commits and
+some commits hold several patches, so a conflict is traced through `git range-diff`:
 
 1. Once: `git remote add upstream https://github.com/zed-industries/zed.git`
    (the clone has only `origin`, the fork). Then each month:
@@ -19,7 +21,9 @@ In `../zed-astryx` (branch `astryx`, one commit per patch, R1 to R27):
 2. Run the fork's own GPUI tests (`cargo test -p gpui -p gpui_platform --features
    gpui_platform/test-support --lib`, which includes the Windows headless renderer's pixel
    tests) and its examples for the patches (`crates/gpui/examples/astryx_*.rs`).
-3. `git push --force-with-lease origin astryx`, then `git push origin astryx-<date>`.
+3. Review the rebase patch by patch: `git range-diff astryx-<date>...astryx`.
+4. `git push origin astryx-<date>` first (the tag keeps the old revisions fetchable), then
+   `git push --force-with-lease origin astryx`.
 
 If one patch conflicts month after month, that is the time to offer it to Zed
 as a pull request; otherwise keep carrying it.
@@ -29,7 +33,12 @@ as a pull request; otherwise keep carrying it.
 1. `cargo xtask bump-gpui <new rev>` (rewrites every GPUI pin), then `cargo update -p gpui`
    for the lockfile.
 2. Make sure `cargo xtask gpui-local off` is in effect: no local `[patch]`
-   block may be committed.
+   block may be committed. `gpui-local on` also rewrites Cargo.lock with path entries:
+   `git checkout Cargo.lock` after turning it off, then `cargo update -p gpui` again.
+3. `cargo xtask check-pins`: it fails when Cargo.toml, Cargo.lock, README's snippet and
+   UPSTREAM's table name different revisions, when the lock takes a fork crate from a path,
+   or when a gpui-local block is in Cargo.toml (CI runs it too, after checking the lockfile
+   is current with `cargo metadata --locked`).
 
 ## 3. Re-export upstream Astryx
 
@@ -48,19 +57,29 @@ as a pull request; otherwise keep carrying it.
 
 ## 4. The gate
 
+CLAUDE.md's "Before you finish", in full, plus the pins:
+
 ```
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+cargo clippy -p rustryx-primitives -p rustryx-lam-asm-example --features rustryx-primitives/profiler,rustryx-primitives/net,rustryx-lam-asm-example/profiler,rustryx-lam-asm-example/net --all-targets -- -D warnings
+cargo test -p rustryx-primitives --features net --lib net::
 cargo xtask codegen --check
+cargo xtask licenses --check
+cargo xtask check-pins
 cargo build -p rustryx-gallery --target wasm32-unknown-unknown
-cargo fmt --all -- --check
+cargo build --release -p rustryx-lam-asm-example
 ```
 
-Then look over the gallery (`cargo run -p rustryx-gallery`, and `cargo xtask
-web` for the browser) in light and dark.
+Then look over the gallery headless (`target/debug/rustryx-gallery.exe --snap`, and `cargo
+xtask web` for the browser) in light and dark.
 
 ## 5. Release
+
+Rustryx has no release tags yet: the versioning policy, the CHANGELOG and `cargo xtask
+release` are stage 3 of the stability plan (PLAN, M24). Until then this is the intended
+routine:
 
 Commit, push, wait for CI to pass, then tag (`git tag vX.Y && git push --tags`).
 

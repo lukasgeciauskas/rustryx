@@ -37,6 +37,12 @@ jobs:
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav ffmpeg \
             libgtk-4-dev
       - uses: Swatinem/rust-cache@v2
+      # Every later step builds with the committed lockfile: one that needs updating (a
+      # manifest changed without it, or entries left by gpui-local) fails here rather than
+      # being rewritten on the runner.
+      - name: The lockfile is current
+        shell: bash
+        run: cargo metadata --locked --format-version 1 > /dev/null
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
@@ -55,6 +61,11 @@ jobs:
       - name: Generated code is up to date
         if: runner.os == 'Linux'
         run: cargo xtask codegen --check
+      # One GPUI fork revision in Cargo.toml, Cargo.lock, README's snippet for apps and
+      # UPSTREAM's table, and no gpui-local block (xtask/src/gpui_fork.rs).
+      - name: The GPUI fork's pins agree
+        if: runner.os == 'Linux'
+        run: cargo xtask check-pins
       - name: Third-party licenses are up to date
         if: runner.os == 'Linux'
         run: cargo xtask licenses --check

@@ -90,6 +90,8 @@ Measured on the dev machine (Windows, debug): an edit in `rustryx-theme` or
     --all-targets -- -D warnings` and `cargo test -p rustryx-primitives --features net --lib
     net::`;
   - `cargo xtask codegen --check`;
+  - `cargo xtask check-pins` (one fork revision in Cargo.toml, Cargo.lock, README and
+    UPSTREAM; no `gpui-local` block);
   - `cargo xtask licenses --check` (after a dependency change, `cargo xtask licenses`
     rewrites `licenses/THIRD_PARTY_LICENSES.md`);
   - `cargo build -p rustryx-gallery --target wasm32-unknown-unknown`;

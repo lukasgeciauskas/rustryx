@@ -5,7 +5,9 @@ a fork of Zed with renderer patches:
 
 - Repository: https://github.com/lukasgeciauskas/zed (public, so the patches
   can also go upstream as pull requests).
-- Branch: `astryx`. It is Zed main plus our patches, one commit per feature.
+- Branch: `astryx`. It is Zed main plus our patches. Most patches are one commit; some span
+  several commits and some commits hold several patches (a map of the two is stage 6 of the
+  stability plan, PLAN M24).
 - Base: Zed `06e8349`, 2026-11-29 (rebased from `2b248e6` in M18). Each rebase first tags the
   old tip (`astryx-<date>`), so revisions apps pinned stay fetchable.
 

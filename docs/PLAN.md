@@ -2395,6 +2395,25 @@ The remaining primitives:
       table, the rest of the shell) needs a large fork patch each and would reach about
       3 ms together (HANDOFF). Stopped there.
 - **M24 1.0 as a library.**
+  - Stage 0, a dependency other repositories can rely on (2026-12-04; the stability plan,
+    https://claude.ai/artifact/VFvgbPfPpDRYJnVSwfaEvR, holds the reasoning and the facts). Eight
+    steps: (1) the docs' stale facts and CI guards; (2) Zed's `[patch.crates-io]` entries in our
+    graph mirrored (khronos-egl, async-process, windows-capture) with a `patch-check`;
+    (3) a versioning policy, CHANGELOG, `cargo xtask release` and the first tag;
+    (4) an app outside the workspace built in CI as README says, GPUI re-exported from the
+    facade if the owner agrees, a starter template; (5) lockfile guidance, `lock-check`, exact
+    pins where a tool must match, a weekly latest-dependencies build, cargo-deny if agreed;
+    (6) a patch-to-commit map for the fork, the monthly rebase, weekly fork tests in CI, a
+    reachability check of every pinned revision, patches to offer Zed; (7) the web pipeline in
+    the `rustryx` CLI for apps in other repositories; (8) the stages below.
+    - Step 1 done (2026-12-04): `cargo xtask check-pins` fails when Cargo.toml, Cargo.lock,
+      README's snippet and UPSTREAM's table name different fork revisions, when the lock
+      takes a fork crate from a local path, or when a `gpui-local` block is in Cargo.toml;
+      `bump-gpui` now rewrites UPSTREAM's row too (it matched only lines with the fork's URL
+      and `rev = "`, so the row had stayed at `669f60b`, R56); CI checks the lockfile is
+      current (`cargo metadata --locked`, exit 101 on a stale lock) before anything builds,
+      and runs `check-pins`; MAINTENANCE.md has the patch range, the range-diff review, the
+      tag pushed before the force-push, and the full gate.
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
     `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks
