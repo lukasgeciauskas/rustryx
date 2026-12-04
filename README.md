@@ -54,7 +54,7 @@ its own, so without that its dependencies can come out newer than anything Rustr
 
 ```toml
 [dependencies]
-rustryx = { git = "<this repository>", branch = "main" } # or path = "../rustryx/crates/rustryx"
+rustryx = { git = "https://github.com/lukasgeciauskas/rustryx", tag = "v0.1.0" } # or path = "../rustryx/crates/rustryx"
 gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "ceb7972ffba77eb0638f5834c0add0a718eb58b7" }
 # `default-features = false` leaves out `multithreaded`, which needs nightly Rust for the
 # browser; `webgl` keeps the browser's WebGL2 fallback for browsers without WebGPU.
