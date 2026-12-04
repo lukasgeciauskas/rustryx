@@ -2,8 +2,9 @@
 
 Rustryx is the UI layer of LAM ASM's Rust rewrite (`C:/Users/lukas/Desktop/CodingProjects/LAM ASM`):
 the Windows desktop app and the hosted web app/PWA, both in Rust (the owner's choice,
-2026-11-30). This file says what LAM ASM's UI needs, what Rustryx covers, what M25 adds and
-what is left for later. Keep it current as M25 lands.
+2026-11-30). This file says what LAM ASM's UI needs, what Rustryx covers, what M25 added,
+how each of LAM ASM's temporary UI connections (its `docs/RUSTRYX_BRIDGES.md`) is replaced,
+and what is left. Updated 2026-12-04, after the web build's work for LAM ASM (M23 stage 5).
 
 ## What LAM ASM's UI is today
 
@@ -34,7 +35,8 @@ what is left for later. Keep it current as M25 lands.
 | Sidebar, top bar, page header | AppShell, SideNav, TopNav, Layout |
 | Lucide icons; Inter and JetBrains Mono | rustryx-icons (Lucide); the example draws in Inter and JetBrains Mono, its own files with Latin, Greek and Cyrillic (M23 stage 5, "Performance" below) |
 | Accent and LIVE colour customization | Themes built at run time (`define_theme`); the ColorPicker comes in M25 |
-| Local storage, clipboard, time zones, `Intl` dates and numbers | `rustryx_primitives::storage`, GPUI's clipboard, jiff, rustryx-i18n |
+| Local storage, clipboard, time zones, `Intl` dates and numbers | `rustryx_primitives::storage`, GPUI's clipboard, `rustryx::intl` zones (the browser's own zone on the web), rustryx-i18n (dates and times from the browser's `Intl` on the web) |
+| Regular expressions (search, Markdown, code) | `rustryx::regex` (JavaScript's syntax; the browser's `RegExp` on the web) |
 
 Rustryx has much more than LAM ASM uses today, for its UI upgrade: PowerSearch filters,
 Schedule, Stat, TreeList, rich text, themes with light and dark modes, high contrast and
@@ -59,6 +61,9 @@ forced colours, right to left, and screen-reader support on native platforms.
 | A press on a field's label focuses (or presses) its control | Field and FieldLabel | done (M25 stage 3): the browser's `<label for>` for every Field-built control |
 
 ### The browser build's size (M25 stage 3)
+
+(History: the build profile chosen on 2026-11-30. What the build is now is under
+"Performance" below: 1.30 MB to start, from 3.94 MB here.)
 
 What a phone downloads is wasm-bindgen's module (`*_bg.wasm`), served compressed. Measured
 2026-11-30 (MB are MiB; gzip at level 9 and brotli at quality 11 by Node's zlib), each
@@ -121,9 +126,11 @@ a server, and are worth doing once before LAM ASM ships:
 - Turnstile with a real site key, and Tab into and out of its frame in a real browser.
 - Password managers' save prompt after a real sign-in (the form leaving the page is the
   signal; nothing stores a `PasswordCredential`).
-- A screen reader (NVDA, VoiceOver, TalkBack) over the web build, and on phones the frame rate
-  and memory of the release build (the gallery's and the example's pages draw in about 5 ms
-  at rest in headless Chrome on SwiftShader).
+- A screen reader (NVDA, VoiceOver, TalkBack) over the web build.
+- Phones (the performance program's item 6): which renderer a mid-range Android and an iPhone
+  pick, frame time while a long table scrolls, memory after ten minutes of live data, the
+  installed PWA's launch to interactive, text drawn by the browser on a phone, and touch
+  selection (not built; pinch-zoomed pages are soft).
 
 ## Performance: what LAM ASM can rely on
 
@@ -229,17 +236,49 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   and keep rows as `Rc`s through `live::share_rows`. What is left is Rustryx's and the
   fork's (HANDOFF, "Performance"): the example still draws its whole window as one view,
   and the shell around a page is 1.7 ms of every frame.
-- **The browser build is over its budget:** 2.90 MB with brotli to start in a browser with
-  WebGPU (3.96 at the start; 3.36 MB in a browser without it), against 2.5 MB. It is
-  interactive in 1.1 s on a 50 Mbit/s connection and in 0.12 s on a repeat visit, both
-  within budget, and in 4.35 s on Chrome's "Fast 4G" with a 4x slower CPU, against 3 s: that
-  link carries about 1 MB a second, so the budget needs a module near 2 MB.
+- **The browser build meets its budgets** (2026-12-04): 1.30 MB with brotli to start (1340 KB
+  transferred) in a browser with WebGPU, against 2.5 MB; interactive in 2.6 s on Chrome's
+  "Fast 4G" with a 4x slower CPU (budget 3 s), about 0.7 s on broadband and 0.4 s on a
+  repeat visit; zero animation frames at idle. The sign-in form, as the page's HTML, is
+  usable at about 0.4 s. React's sign-in is 291 KB; the owner's direction is toward 1 MB
+  (PLAN, "The web's first load"). The steps and their numbers are in HANDOFF's
+  "Performance". Checked in Chrome, Firefox and Safari (CI's macOS job).
 - **Build as the example does** (`examples/lam-asm/Cargo.toml`): `rustryx` with
   `default-features = false` and the one theme, without `locales` (the 30 translated
   catalogs) and without `collation` (ICU's sort tables, 1 MB of data: tables then sort by
   `rustryx::i18n::plain_compare`, letters with accents and case set aside, the same in every
   locale), and without `image-formats` (only PNG decodes). Dates and numbers still follow
   the reader's region.
+- **What the web build borrows from the browser** (each behind `cfg(target_family = "wasm")`,
+  the desktop unchanged): regular expressions (`rustryx::regex::Pattern`, written in
+  JavaScript's syntax and flags: upstream's patterns as they are), time zones
+  (`rustryx::intl::Zone`), dates, times, ranges, relative times and display names
+  (rustryx-i18n over `rustryx-intl`), SVG and images (GPUI, fork patch R58), and text
+  shaping and glyphs (fork patch R59, the app's `browser-text` feature). Use them, not the
+  crates they replace: `node tools/wasm-guard.mjs --package <your web crate>` fails when the
+  build links `regex`, `fancy-regex`, jiff's zone database, `icu_datetime`, usvg, resvg
+  or a PNG decoder, and says who pulls each in. Run it in LAM ASM's CI once `lamasm-core`
+  is linked into the web app (bridges B-03 to B-06, B-12, B-13): a core crate that turns on
+  jiff's zone features would bring 76 KB back.
+- **Pages as lazy parts:** give the app a `split` feature, mark each page that is not the
+  first screen with `wasm_split::lazy_loader!` (the example's `src/split.rs` is the pattern:
+  a page drawn through a loader, the app's loading state until its part is in, a prefetch
+  after the first frame), and set `"split": true` in `web/app.json`; `cargo xtask web
+  --release` then splits (`--no-split` builds whole). A part that cannot arrive is retried
+  until the network is back, and the page says it is waiting. The example's eight lazy
+  pages took the first download from 2227 to 1649 KB.
+- **Text drawn by the browser:** `"features": ["browser-text"]` in `web/app.json` with an app
+  feature forwarding to `gpui_platform/browser-text` (the example's `Cargo.toml`): 313 KB
+  off, and Chinese, Arabic and Hebrew draw with the system's fonts where the canvas drew
+  boxes. Text is antialiased in grayscale and looks like the browser's (KNOWN_ISSUES).
+- **The service worker and the API:** list the paths the worker must never answer from its
+  cache in `web/app.json`'s `network_only` (the example carries LAM ASM's: `/api`, `/auth`,
+  `/ws`, `/push`, `/billing`, `/download`, `/device`, `/stripe`, `/_internal`). Answers
+  marked `no-store` or `private` are never kept.
+- **Developing against the Worker:** `web/app.json`'s `dev_proxy` (`{"target":
+  "http://127.0.0.1:8787", "paths": ["/api", "/auth", "/billing", "/push", "/ws"]}`) makes
+  `cargo xtask web --app <name>` forward those paths to `wrangler dev`, WebSockets
+  included (`--proxy`, `--no-proxy`).
 - **Bring LAM ASM's fonts** as the example does (`examples/lam-asm/src/fonts.rs`): build
   without `bundled-fonts`, fetch Inter and JetBrains Mono with Latin, Greek and Cyrillic
   (`node tools/fetch-fonts.mjs --family Inter --weights 400,500,600,700 --out <dir>`; 39
@@ -280,6 +319,28 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   the example has (`LAM_ASM_HEADLESS`: `WindowOptions { focus: false, offscreen: true, .. }`,
   no `cx.activate`, no tray), so measuring never puts a window on screen.
 
+## LAM ASM's bridges: what replaces each
+
+LAM ASM's `docs/RUSTRYX_BRIDGES.md` lists every temporary UI connection its Rust rewrite
+leaves for the Rustryx UI, and `docs/UI_CONTRACT.md` every call the UI makes (166 HTTP calls,
+59 polled resources, 32 methods and 4 events of the Windows app, the service worker's
+rules). What Rustryx gives each:
+
+| Bridge | What the Rustryx UI does | In Rustryx |
+|---|---|---|
+| B-01 the Windows app (Wails, systray, go-toast) | one Rustryx native app linking the connector's crates | the tray (R47, `rustryx::icons::tray`), notifications and their activation (R48, `primitives::notify`), `rustryx docs desktop`; single instance is the app's for now |
+| B-02 the app shells out to `lamasm-connector app` | call the connector's functions in process | nothing needed: a native Rustryx app links any crate |
+| B-03 to B-06, B-12, B-13 rules copied into the page | call `lamasm-core` from the web app | the web build links any wasm32 crate; `tools/wasm-guard.mjs` keeps its size honest |
+| B-07 polling every 2 s | `primitives::live` fed by `/ws/view` frames, polling only what has none | `live` (mirrors `store.ts`), `net::listen` for the WebSocket, `live::set_data` |
+| B-08 the dev server's proxy to Python | proxy `/api`, `/auth`, `/billing`, `/push`, `/ws` to `wrangler dev` | `web/app.json`'s `dev_proxy` |
+| B-09 two copies of the design tokens | one theme for web and native | `define_theme` and the token system; the example's theme |
+| B-10 the hand-written service worker | the web template's worker with the same never-cache list | `tools/web-template`, `network_only`, push display and click focus |
+| B-11 about 170 hand-typed fetch calls | typed client functions over shared serde types | `net::get_json` and `send_json` over the app's HTTP client, both platforms; the types are LAM ASM's |
+
+Before porting an app, record its traffic once and keep the tape
+(`net::tape::record`, `--net-replay`): LAM ASM's plan asks for a scripted test per app, and
+its frontend has none today.
+
 ## Later (planned, documented, not needed for LAM ASM)
 
 M25 went first; these stay planned in [PLAN.md](PLAN.md) and follow it. None of them blocks
@@ -296,7 +357,8 @@ LAM ASM.
   forced-colours borders; letter spacing beyond LogStream and Sankey.
 - **M19 stage 3:** hot-patching on Linux (needs a display in WSL).
 - **M22:** system media controls and native dictation.
-- **M23:** the performance program above (the download, phones, record and replay).
+- **M23:** what is left of the performance program: phones (item 6), the native window's
+  16 ms over budget and the native live tick (PLAN, HANDOFF).
 - **M24:** the renames and the 1.0 release.
 - **Smaller items found during M25:** a `Layout` set to fill inside AppShell's scroller grows
   with its content; headless `--tree` doesn't list a text field's text; the touch keyboard's
