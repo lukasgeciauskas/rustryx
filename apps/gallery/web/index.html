@@ -16,6 +16,16 @@
     </style>
   </head>
   <body>
+    <script>
+      // A browser that will draw with WebGL2 compiles GPUI's shader programs while the module
+      // downloads, all at once, and the renderer finds them in its program cache (fork patch
+      // R67; cargo xtask web copies the two files from GPUI). Nothing waits for it.
+      if (!navigator.gpu || /[?&]backend=webgl\b/.test(location.search)) {
+        Promise.all([import('./gpui-webgl-prewarm.js'), fetch('./gpui-webgl-programs.json').then((response) => (response.ok ? response.json() : null))])
+          .then(([module, file]) => file && module.prewarm(file))
+          .catch(() => {});
+      }
+    </script>
     <script type="module">
       import init from './rustryx-gallery.js';
       await init();

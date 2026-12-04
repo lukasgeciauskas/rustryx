@@ -92,12 +92,34 @@
           document.head.append(loader);
           return [module, script, loader];
         };
+        // A browser that will draw with WebGL2 compiles GPUI's shader programs while the
+        // module downloads, all at once, and keeps them in its program cache, where the
+        // renderer finds them when it starts instead of compiling them one after another
+        // (fork patch R67: gpui-webgl-prewarm.js and the programs, which cargo xtask web
+        // copies from GPUI). Nothing waits for it; a browser without that cache loses nothing.
+        // Once is enough for a version: the browser keeps the programs between visits, and a
+        // repeat visit's start has no download to hide the work behind.
+        const prewarm = () => {
+          try {
+            if (localStorage.getItem('rustryx:webgl-prewarmed') === '{{VERSION}}') return;
+          } catch {}
+          Promise.all([import('./gpui-webgl-prewarm.js'), fetch('./gpui-webgl-programs.json').then((response) => (response.ok ? response.json() : null))])
+            .then(([module, file]) => file && module.prewarm(file))
+            .then((done) => {
+              if (!done) return;
+              performance.mark('rustryx:webgl-prewarmed');
+              localStorage.setItem('rustryx:webgl-prewarmed', '{{VERSION}}');
+            })
+            .catch(() => {});
+        };
         let refused = false;
         try {
           refused = localStorage.getItem('rustryx:webgpu-failed') === '{{VERSION}}';
         } catch {}
         if (!webgpu || refused || !navigator.gpu) {
           preload(fallback);
+          // Where WebGPU can start, a module with the fallback draws with it.
+          if (refused || !navigator.gpu) prewarm();
           window.__rustryxModule = Promise.resolve(fallback);
           return;
         }
@@ -106,6 +128,7 @@
           if (adapter) return webgpu;
           for (const link of started) link.remove();
           preload(fallback);
+          prewarm();
           return fallback;
         });
       })();

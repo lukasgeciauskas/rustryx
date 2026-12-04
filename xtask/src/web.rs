@@ -203,6 +203,7 @@ pub fn run(args: &[String]) -> Result<()> {
         build_module(&root, &app, &wasm, release, split, true, &app.bin)?;
         modules.push(app.bin.clone());
     }
+    copy_webgl_prewarm(&app.dist)?;
     match &app.pwa {
         Some((web, config)) => crate::web_template::assemble(
             &root,
@@ -232,6 +233,33 @@ pub fn run(args: &[String]) -> Result<()> {
 
     if serve {
         serve_dir(&app.dist, port, proxy)?;
+    }
+    Ok(())
+}
+
+/// GPUI's WebGL2 programs and what compiles them ahead (fork patch R67, gpui_wgpu's `web/`):
+/// a page about to load a module with the WebGL2 fallback compiles the programs while it
+/// downloads (`gpui-webgl-prewarm.js` with `gpui-webgl-programs.json`), and the renderer
+/// finds them in the browser's program cache. A GPUI without the files leaves the page's
+/// prewarm nothing to fetch, which it lets pass.
+fn copy_webgl_prewarm(dist: &Path) -> Result<()> {
+    let dir = crate::gpui_src::package_dir("gpui_wgpu")?.map(|dir| dir.join("web"));
+    for (from, to) in [
+        ("webgl_prewarm.js", "gpui-webgl-prewarm.js"),
+        ("webgl_programs.json", "gpui-webgl-programs.json"),
+    ] {
+        match dir
+            .as_ref()
+            .map(|dir| dir.join(from))
+            .filter(|path| path.exists())
+        {
+            Some(source) => {
+                fs::copy(&source, dist.join(to))?;
+            }
+            None => {
+                let _ = fs::remove_file(dist.join(to));
+            }
+        }
     }
     Ok(())
 }

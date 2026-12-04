@@ -2379,6 +2379,14 @@ The remaining primitives:
       about 9 KB. Not worth carrying through Zed's monthly rebases; offering the Drawable
       change upstream would give the native 3 % without the fork carrying it. What is
       left of the main module beyond GPUI and text is the components the shell draws.
+    - The WebGL2 module's slow start (2026-12-04; fork patch R67): of a 4.8 s start on
+      "Fast 4G" with a 4x slower CPU, 1.6 s was the browser compiling and linking GPUI's
+      ten programs one after another (naga's translation was 0.2 s, and wgpu's GLSL
+      passthrough skips the bindings WebGL2 needs, so translating at build time could not
+      replace it). The page now compiles the exact programs in parallel on a throwaway
+      context while the module downloads, so wgpu's links hit Chrome's program cache:
+      4.82 to 3.83 s interactive, the repeat visit unchanged (0.9 s), the WebGPU module
+      unchanged. `cargo xtask web` copies the prewarm and the programs from gpui_wgpu.
 - **M24 1.0 as a library.**
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,

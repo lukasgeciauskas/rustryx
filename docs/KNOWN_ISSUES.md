@@ -908,12 +908,12 @@ measurements are in HANDOFF's "Performance" section.
   (0.55 to 0.76 s on "Fast 4G"); one whose part cannot arrive is retried until the
   network is back. Parts' file names carry no version: a page left open across a deploy
   can fetch the newer build's part (a missing or broken one fails cleanly with a reload).
-- **Web, a browser without WebGPU starts slowly.** The WebGL2 module is interactive in
-  6.61 s on that link and CPU, and in 0.92 s on a repeat visit, at the edge of its 1 s
-  budget: before the app runs, naga translates GPUI's shaders from WGSL to GLSL and the
-  browser compiles them, on the main thread, at every start (2.5 s on the 4x slower CPU
-  after a download, 0.9 s from the cache; the WebGPU module takes 0.13 s). Translating at
-  build time, or keeping the translated shaders between visits, would remove it; not done.
+- **Web, a browser without WebGPU starts more slowly.** The WebGL2 module is interactive in
+  3.83 s on "Fast 4G" with a 4x slower CPU (4.82 s before fork patch R67, which compiles
+  GPUI's programs in parallel while the module downloads so wgpu's links hit the
+  browser's cache), against 2.6 s for the WebGPU module; 0.9 s on a repeat visit. What is
+  left: the first frame (0.55 s), the cached links (about 0.4 s: wgpu checks each program
+  before linking the next) and naga's translation (about 0.2 s).
 - **Web, first paint: 380 to 480 ms, against 300 ms.** The shell paints with the page; a
   cold navigation in headless Chrome takes about 350 ms to paint even an empty page
   (`web-load --floor`), so the budget can't be judged there. It needs a real device.

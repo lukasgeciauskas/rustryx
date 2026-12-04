@@ -26,7 +26,7 @@ _Last updated: 2026-12-02 (late), after regular expressions moved to the browser
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `b4f963a88e6269c207ed480b0aa65800ab23b45d` (patches R1 to R3 and R5 to R66 on Zed `06e8349`,
+  `f5de5bef0f7c6f173fed365b475b08603ba5f15c` (patches R1 to R3 and R5 to R67 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -1168,7 +1168,8 @@ time:
   instance (`rustryx::primitives::single_instance`). Next: toward 1 MB (the shell's dialogs
   as lazy parts, numbers through `Intl`, GPUI's generic code), the WebGL2 start, and the
   native tick; testing on devices waits. The shell's dialogs and numbers through `Intl`
-  are in: 1268 KB. What stands between 1.34 MB and 1 MB is GPUI's generic
+  are in: 1268 KB. GPUI's generic code was measured and not landed (6.7 KB). A browser
+  without WebGPU starts about 1 s sooner (fork patch R67). Left: the native tick. What stands between 1.34 MB and 1 MB is GPUI's generic
   instances (behind `dyn`) and the components the shell draws on every route (PLAN).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
