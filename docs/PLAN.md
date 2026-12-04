@@ -2366,6 +2366,19 @@ The remaining primitives:
       upstream's `useGrouping: false`), and CLDR versions (Arabic percent marks, French
       spaces, a few plurals). Fixed fraction digits round half-to-even on the web to match
       native (`roundingMode`, Chrome 106, Safari 15.4, Firefox 116).
+    - GPUI's generic instances: **measured, not landed** (2026-12-04). Each family's cost
+      on the wire in the main module, if every copy vanished: 124 KB of 1123 in all
+      (render_view 46, Drawable's methods 24, spawn 16, on_mouse_event 12,
+      update_window_id 11, update_entity 10, use_keyed_state 8). But Zed already splits
+      the shared bodies of update_entity, update_window_id, spawn and the views' layout
+      and paint; render_view is one line, its size the components' own render code
+      inlined; what is left to share is Drawable's bookkeeping and use_keyed_state's.
+      Drawable rebuilt on a non-generic frame (a 690-line change to a file the fork
+      already patches) took 6.7 KB with brotli off the main module (67 KB raw; 3 % off the
+      native executable), native frame times unchanged; the ceiling of the whole idea is
+      about 9 KB. Not worth carrying through Zed's monthly rebases; offering the Drawable
+      change upstream would give the native 3 % without the fork carrying it. What is
+      left of the main module beyond GPUI and text is the components the shell draws.
 - **M24 1.0 as a library.**
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
