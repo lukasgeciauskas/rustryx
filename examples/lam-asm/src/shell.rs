@@ -3,8 +3,8 @@
 //! the command palette, and the keyboard shortcuts with the dialog that lists them.
 
 use gpui::{
-    AnyElement, App, ElementId, IntoElement, Keystroke, ParentElement, SharedString, Styled,
-    Window, div, prelude::*, px,
+    AnyElement, App, Context, ElementId, Hsla, IntoElement, Keystroke, ParentElement, Render,
+    SharedString, Styled, Window, div, prelude::*, px,
 };
 use rustryx::components::app_shell::AppShell;
 use rustryx::components::breadcrumbs::{BreadcrumbItem, Breadcrumbs};
@@ -30,6 +30,11 @@ use rustryx::primitives::route::{self, Route};
 use crate::{APPS, AppDef, Group, Handle, LamAsm, app_of, href, icons};
 
 /// The shell around a screen.
+///
+/// The sidebar and the top bar are views of their own, kept between frames (fork patch R68:
+/// kept views laid out by their content): a frame that draws the page again, such as a
+/// tick of live data, reuses them. Each is handed what it draws from, and drawn again in
+/// the frame that changes it.
 pub(crate) fn shell(
     app: &LamAsm,
     route: &Route,
@@ -37,8 +42,12 @@ pub(crate) fn shell(
     _window: &mut Window,
     cx: &mut gpui::Context<LamAsm>,
 ) -> AnyElement {
-    let nav_route = route.clone();
-    let top = TopBar {
+    // The saved accent reaches them through the theme's tokens (`LamAsm::render`).
+    let accent = app.settings.saved.accent.to_hsla();
+    let nav_stale = app
+        .nav
+        .update(cx, |nav, _| nav.hand(app_of(route).id, accent));
+    let top_bar = TopBar {
         route: route.clone(),
         accounts: app
             .accounts
@@ -48,14 +57,16 @@ pub(crate) fn shell(
         current: app.current,
         handle: LamAsm::handle(cx),
     };
+    let top_stale = app.top.update(cx, |top, _| top.hand(top_bar, accent));
+    let (nav, top) = (app.nav.clone(), app.top.clone());
     // A LIVE account's pages get the 3 px LIVE edge (DESIGN.md 5.2).
     let live_edge =
         app_of(route).id == "mt-stats" && route.segment(1).is_some() && app.account().live;
     let live = app.settings.saved.live.to_hsla();
     AppShell::new("lam-shell")
         .content_padding(SpacingStep::S0)
-        .side_nav(move || sidebar(&nav_route))
-        .top_nav(move || top.render())
+        .side_nav(move || nav.clone().kept().stale(nav_stale))
+        .top_nav(move || top.clone().kept().stale(top_stale))
         .child(
             div()
                 .id("lam-content")
@@ -66,10 +77,70 @@ pub(crate) fn shell(
         .into_any_element()
 }
 
+/// The sidebar as a kept view: the app it marks as current, and the accent it draws in.
+pub(crate) struct Nav {
+    app: &'static str,
+    accent: Hsla,
+}
+
+impl Nav {
+    pub(crate) fn new() -> Self {
+        Self {
+            app: "",
+            accent: Hsla::default(),
+        }
+    }
+
+    /// Hands it what it draws from: true when that changed, so it is drawn again.
+    fn hand(&mut self, app: &'static str, accent: Hsla) -> bool {
+        let changed = self.app != app || self.accent != accent;
+        self.app = app;
+        self.accent = accent;
+        changed
+    }
+}
+
+impl Render for Nav {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        sidebar(self.app)
+    }
+}
+
+/// The top bar as a kept view.
+pub(crate) struct Top {
+    bar: Option<TopBar>,
+    accent: Hsla,
+}
+
+impl Top {
+    pub(crate) fn new() -> Self {
+        Self {
+            bar: None,
+            accent: Hsla::default(),
+        }
+    }
+
+    /// Hands it what it draws from: true when that changed, so it is drawn again.
+    fn hand(&mut self, bar: TopBar, accent: Hsla) -> bool {
+        let changed = self.bar.as_ref() != Some(&bar) || self.accent != accent;
+        self.bar = Some(bar);
+        self.accent = accent;
+        changed
+    }
+}
+
+impl Render for Top {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        self.bar
+            .as_ref()
+            .expect("handed before it is drawn")
+            .render()
+    }
+}
+
 /// The sidebar: Home, then Monitor, Operations, Testing and System, then Settings and the
 /// version (DESIGN.md 5.1).
-fn sidebar(route: &Route) -> SideNav {
-    let current = app_of(route).id;
+fn sidebar(current: &str) -> SideNav {
     let item = |a: &AppDef| {
         SideNavItem::new(
             ElementId::Name(format!("nav-{}", if a.id.is_empty() { "home" } else { a.id }).into()),
@@ -122,6 +193,15 @@ struct TopBar {
     accounts: Vec<(SharedString, bool, &'static str)>,
     current: usize,
     handle: Handle,
+}
+
+impl PartialEq for TopBar {
+    /// The same bar: the handle is always the app's.
+    fn eq(&self, other: &Self) -> bool {
+        self.route == other.route
+            && self.accounts == other.accounts
+            && self.current == other.current
+    }
 }
 
 impl TopBar {

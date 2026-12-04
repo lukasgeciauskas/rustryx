@@ -388,6 +388,9 @@ pub struct LamAsm {
     /// The pages in modules of their own that were asked for (the `split` feature).
     #[cfg(feature = "split")]
     pub(crate) split: split::State,
+    /// The shell's sidebar and top bar, kept between frames (`shell::shell`).
+    pub(crate) nav: Entity<shell::Nav>,
+    pub(crate) top: Entity<shell::Top>,
     _route: Subscription,
 }
 
@@ -415,6 +418,8 @@ impl LamAsm {
             split: split::State::default(),
             accounts,
             fleet,
+            nav: cx.new(|_| shell::Nav::new()),
+            top: cx.new(|_| shell::Top::new()),
             _route: cx.observe_global::<Router>(|this: &mut Self, cx| {
                 this.follow_route(cx);
                 cx.notify();

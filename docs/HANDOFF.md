@@ -26,7 +26,7 @@ _Last updated: 2026-12-02 (late), after regular expressions moved to the browser
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `f5de5bef0f7c6f173fed365b475b08603ba5f15c` (patches R1 to R3 and R5 to R67 on Zed `06e8349`,
+  `ceb7972ffba77eb0638f5834c0add0a718eb58b7` (patches R1 to R3 and R5 to R69 on Zed `06e8349`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
@@ -150,7 +150,7 @@ the page as first ported: the whole window one view, every row built.
 
 | Measure | The React dashboard | Before | Now (rows windowed and kept, values in boxes) | Budget |
 |---|---|---|---|---|
-| Native, CPU a tick (all threads, cycle counter) | | 12.7 ms | 9.4 ms (0.94 % of one core at one tick a second); 5.2 ms when four of the forty move | ≤ 2 ms |
+| Native, CPU a tick (all threads, cycle counter) | | 12.7 ms | 6.2 ms since 2026-12-04 (the shell kept, fork patch R68; numbers composed, R69; 8.6 ms before in the same session); 3.8 ms when four of the forty move | ≤ 2 ms |
 | Native, the frame a tick draws | | 11.5 ms: render 3.6, layout 6.2, paint 1.5 | 7.7 ms: render 1.7, layout 4.4 (the kept rows are drawn there), paint 1.3; present 0.15. 4.2 ms when four of the forty move | |
 | Native, the page redrawn with nothing changed (a hover) | | 4.7 ms: render 2.6, layout 0.7, paint 1.3 | | |
 | Native, Home with the same feed (four tiles change) | | 2.6 ms a frame | | |
@@ -235,6 +235,20 @@ the page as first ported: the whole window one view, every row built.
   time its chart is drawn. `Chart::max_points(900)` thins it once, in 1.7 ms, and the
   layout is then 65 µs (`cargo test -p rustryx-charts --release --lib -- --ignored
   thinning_cost --nocapture`).
+- **The shell kept, numbers composed (2026-12-04; fork patches R68 and R69).** The sidebar
+  and top bar are kept views sized by their content (`Entity::kept()`), handed the inputs
+  they draw from and marked stale when those change: the shell alone 1.66 to 0.74 ms a
+  frame. On Windows a line of only digits, separators and a sign is composed from glyphs
+  shaped once (24 % of a tick's busy time was DirectWrite shaping). All forty moving:
+  CPU a tick 8.62 to 6.17 ms, the frame 7.48 to 5.14 ms (render 1.03, layout 2.73, paint
+  1.10); four moving 4.85 to 3.82 ms; the browser's tick 1.9 to 1.7 % of the main thread.
+  What is left between 6.2 ms and 2 ms (about 1 ms is present and driver time outside the
+  frame): a changed row draws all its cells again (about 2.5 ms; GPUI would have to
+  replay a reused parent around a child drawn again, or cells be kept views exempt from
+  the rule that drawing a cached view draws everything cached inside it), the page laid
+  out again for the tiles' numbers (0.7 ms; a box that lays out again only when its text's
+  width changes), the table (1 ms) and the rest of the shell (0.3 ms). Even with all of
+  them, a tick would be near 3 ms.
 - **The 2 ms budget is not met and the cuts so far say what it would take.** Done: rows
   windowed, rows kept, values in boxes (12.7 to 9.4 ms of CPU a tick; 5.2 ms when few rows
   change). What is left, largest first:
@@ -1169,7 +1183,11 @@ time:
   as lazy parts, numbers through `Intl`, GPUI's generic code), the WebGL2 start, and the
   native tick; testing on devices waits. The shell's dialogs and numbers through `Intl`
   are in: 1268 KB. GPUI's generic code was measured and not landed (6.7 KB). A browser
-  without WebGPU starts about 1 s sooner (fork patch R67). Left: the native tick. What stands between 1.34 MB and 1 MB is GPUI's generic
+  without WebGPU starts about 1 s sooner (fork patch R67). The native tick is 28 % cheaper
+  (8.6 to 6.2 ms: the shell kept as content-sized views, R68, and numbers composed from
+  glyphs shaped once, R69); 2 ms needs more large fork patches (below), so it stops here.
+  What is left for LAM ASM is testing on devices (phones, a real tray and toasts, Web
+  Push, Turnstile, password managers, screen readers). What stands between 1.34 MB and 1 MB is GPUI's generic
   instances (behind `dyn`) and the components the shell draws on every route (PLAN).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,

@@ -867,14 +867,12 @@
 What misses a budget of the LAM ASM performance program (PLAN, M23), with the reason. The
 measurements are in HANDOFF's "Performance" section.
 
-- **Native, forty rows updating every second: 9.7 ms of CPU a tick, against 2 ms** (12.7 ms
-  before the rows were windowed; M20 stage 2; HANDOFF has the split). A number that
-  changes is laid out again: GPUI keeps its layout between frames, a text whose string
-  changed dirties its row, and the row's grid is computed again (about 180 µs a row; shaping
-  the text is 14 µs of it). Then the whole window is one view that is drawn again. What is
-  planned points at 3 to 4 ms, not 2. Where a few rows change (four of forty), kept rows
-  bring a tick's frame from 7.2 to 4.5 ms. In a browser the same page is 2.0 % of the main thread
-  against 3 %: within budget on a desktop, 10 % with a 4x slower CPU.
+- **Native, forty rows updating every second: 6.2 ms of CPU a tick, against 2 ms** (12.7 ms
+  at first; 8.6 ms before fork patches R68 and R69, 2026-12-04). Under 1 % of one core at
+  one tick a second; 3.8 ms when four of forty change; the browser's tick is 1.7 % of its
+  main thread against 3 %. What is left and what it would take is in HANDOFF ("The shell
+  kept, numbers composed"): each remaining cut is a large fork patch, and all of them
+  together would reach about 3 ms.
 - **Native, one unexplained crash of the example's headless tests (2026-12-04).** In one
   `cargo test --workspace` run, just after fork patch R66 (DirectX devices made on a thread
   while the Windows platform starts), `rustryx-lam-asm-example`'s `headless` test binary

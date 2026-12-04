@@ -39,17 +39,17 @@ publish = false
 # GPUI's own default features are named here, all but `image-formats` (fork patch R49: every
 # raster format beyond PNG), which is `rustryx`'s feature of the same name: on by default,
 # and an app that shows no photos leaves the decoders out of its binary.
-gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "f5de5bef0f7c6f173fed365b475b08603ba5f15c", default-features = false, features = ["font-kit", "wayland", "x11", "windows-manifest"] }
+gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "ceb7972ffba77eb0638f5834c0add0a718eb58b7", default-features = false, features = ["font-kit", "wayland", "x11", "windows-manifest"] }
 # `multithreaded` (the default) needs nightly Rust for wasm; we stay on stable. Its other
 # default, `webgl` (fork patch R50: the browser's WebGL2 fallback), is each app's to turn on.
-gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "f5de5bef0f7c6f173fed365b475b08603ba5f15c", default-features = false }
+gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "ceb7972ffba77eb0638f5834c0add0a718eb58b7", default-features = false }
 # Browser files (fork patch R8), for wasm builds only.
-gpui_web = { git = "https://github.com/lukasgeciauskas/zed", rev = "f5de5bef0f7c6f173fed365b475b08603ba5f15c", default-features = false }
+gpui_web = { git = "https://github.com/lukasgeciauskas/zed", rev = "ceb7972ffba77eb0638f5834c0add0a718eb58b7", default-features = false }
 # The native network clients of rustryx-primitives' `net` feature (the owner's choice,
 # 2026-12-01: the stack Zed ships): reqwest on rustls behind GPUI's `HttpClient`, and the
 # TLS configuration its WebSocket shares. Both are Apache-2.0 crates of the fork.
-reqwest_client = { git = "https://github.com/lukasgeciauskas/zed", rev = "f5de5bef0f7c6f173fed365b475b08603ba5f15c" }
-http_client_tls = { git = "https://github.com/lukasgeciauskas/zed", rev = "f5de5bef0f7c6f173fed365b475b08603ba5f15c" }
+reqwest_client = { git = "https://github.com/lukasgeciauskas/zed", rev = "ceb7972ffba77eb0638f5834c0add0a718eb58b7" }
+http_client_tls = { git = "https://github.com/lukasgeciauskas/zed", rev = "ceb7972ffba77eb0638f5834c0add0a718eb58b7" }
 
 # The media engine on Linux (rustryx-primitives' `media`): GStreamer's bindings. The
 # libraries themselves (1.14 or later, LGPL, linked dynamically) and their plugins come

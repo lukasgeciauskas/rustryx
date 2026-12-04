@@ -2387,6 +2387,13 @@ The remaining primitives:
       context while the module downloads, so wgpu's links hit Chrome's program cache:
       4.82 to 3.83 s interactive, the repeat visit unchanged (0.9 s), the WebGPU module
       unchanged. `cargo xtask web` copies the prewarm and the programs from gpui_wgpu.
+    - The native live tick (2026-12-04; fork patches R68 and R69): the example's sidebar
+      and top bar kept as views sized by their content, and numbers on Windows composed
+      from glyphs shaped once: CPU a tick 8.62 to 6.17 ms with forty accounts moving, 4.85
+      to 3.82 ms with four. The 2 ms budget is still missed: what remains (a changed row's
+      unchanged cells drawn again, the page laid out again for the tiles' numbers, the
+      table, the rest of the shell) needs a large fork patch each and would reach about
+      3 ms together (HANDOFF). Stopped there.
 - **M24 1.0 as a library.**
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,

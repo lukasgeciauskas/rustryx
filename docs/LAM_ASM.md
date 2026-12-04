@@ -226,9 +226,9 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   box is the column's width and a line high whatever it says, so a new value lays nothing
   out. It is placed by the column's `align`, and it neither wraps nor truncates, so the
   column must be wide enough for its largest value.
-- **What an update costs today:** forty accounts changing every second take 9.4 ms of CPU
-  a tick natively, under 1 % of one core (the budget is 2 ms), 5.2 ms when four of them
-  change, and 2.0 % of a browser's main thread (the budget is 3 %, which is also what the
+- **What an update costs today:** forty accounts changing every second take 6.2 ms of CPU
+  a tick natively, under 1 % of one core (the budget is 2 ms), 3.8 ms when four of them
+  change, and 1.7 % of a browser's main thread (the budget is 3 %, which is also what the
   React dashboard takes for one poll every 2 s). Four things an app does about it, all in
   the example's fleet page: window a long table (`use_table_rows_virtualization`, with
   `fixed_height()` on every column that has its own `render_cell`, inside a parent with a

@@ -107,6 +107,8 @@ Each patch lands before the components that need it.
 | R65 | Icons and images without canvas readback where it is randomized (**landed**, `50f1f1a`) | R58's pictures under Firefox's `resistFingerprinting`: one shared readback probe; icon masks staged as canvas snapshots, images copied from the browser's bitmap into the atlas | Privacy-hardened browsers (Tor Browser, Mullvad Browser, LibreWolf) |
 | R66 | DirectX devices made while the Windows platform starts (**landed**, `b4f963a`) | The Windows platform creates its DirectX devices on a thread of their own from the moment it is made; GPUI waits for them (or makes them on the main thread if that thread failed) when it needs them; a headless platform makes none. Device creation is about 130 ms a process in NVIDIA's driver; the drag-and-drop helper now starts beside it | The native window within 200 ms (LAM ASM's budget; M23 stage 4) |
 | R67 | GPUI's WebGL2 programs compiled ahead (**landed**, `f5de5be`) | gpui_wgpu ships `web/webgl_programs.json` (the exact GLSL naga writes for wgpu's ten programs; a test keeps it current, `GPUI_UPDATE_WEBGL_PROGRAMS=1` regenerates it) and `web/webgl_prewarm.js`, which a page runs while its module downloads: the programs compiled in parallel (`KHR_parallel_shader_compile`) on a throwaway context with glow's extension set, so wgpu's links later hit the browser's program cache. No Rust changes outside tests | A browser without WebGPU starting about 1 s sooner on a slow phone (M23 stage 5) |
+| R68 | A kept view sized by its content (**landed**, `ceb7972`, one commit with R69) | `Entity::kept()` and `AnyView::kept()`: a view cached like `cached(style)` but laid out by its content. A frame that draws it puts its content in its parent's layout as an uncached view's; a frame that reuses it hands its parent the layout subtree of its last draw, kept without being requested again (its nodes, measure functions, baselines and Taffy's cached sizes), so the parent sizes and places it as before. Moved or given other bounds, it is drawn again on the layout its parent has just computed; `stale` (R52) works with it | The shell's sidebar and top bar kept while a live page draws again (LAM ASM's tick; M20 stage 2) |
+| R69 | Numbers composed from glyphs shaped once (**landed**, `ceb7972`) | gpui_windows: a line made only of digits, `.`, `,`, `%` and a sign is put together from a table of the font's glyphs and their advances before each other character, built once a font and size has shaped 32 such lines; the table is only used when lines holding every pair of those characters, in two orders and after each leading sign, come out of DirectWrite exactly as the table puts them together. A character the font substitutes in context (Inter's figure-height signs) is composed only at a line's start | A changing number costs its line's shaping, 12 to 15 µs in `IDWriteTextLayout`; LAM ASM's fleet changes about ninety a second (M20 stage 2) |
 
 ### How each patch works
 
@@ -1118,6 +1120,50 @@ Each patch lands before the components that need it.
   format and the layout object is 0.9 µs of it. It was written to justify a faster shaping
   path and ended the idea (HANDOFF, "Lessons from the live updates"). A test only
   (`b90f977`).
+- **R68 (a kept view sized by its content), as built (M20 stage 2; `ceb7972`):**
+  - Why: `AnyView::cached` lays its view out from a style its parent gives, so a view whose
+    size comes from its content (AppShell's sidebar, whose width it animates, and the top bar)
+    could not be kept, and the shell was drawn again on every frame of every page (1.7 ms of
+    the live fleet's tick).
+  - `ViewElement` has a `kept` mode. `request_layout_kept`: when nothing it depends on
+    changed (not dirty, not stale, no refresh, the same inherited text style, direction and rem
+    size) it calls `TaffyLayoutEngine::keep_subtree` on the root its last draw requested,
+    which marks every node under it kept for this frame (re-stamping baselines and `display:
+    contents` children), and returns that root as its layout id; it carries forward the
+    element states and line layouts its last render used while layout was requested
+    (`Window::reuse_layout_records`, kept in an `Option<KeptLayout>` element state). Else
+    it renders and requests its content's layout in place. `prepaint_kept` reuses its
+    prepaint when the cache key (bounds, clip, opacity and the rest) matches; when it does
+    not, it renders again: the request reuses the kept nodes by ordinal and, if the root is the
+    same and not dirty, the layout its parent just computed holds. A view whose content
+    changed with nothing notifying it is laid out in the box it was given and drawn again in
+    the next frame (`request_animation_frame`).
+  - Eviction keeps a node kept in the frame (`CachedNode::kept`) after the requested ones of
+    its scope; a kept node's children are kept with it, so the invariant that freed nodes have
+    no live parent holds.
+  - Tests (`view::astryx_tests`): a kept view is sized by its content, kept while its parent
+    draws again and drawn again when notified, its parent laid out around its new size; moved,
+    it is drawn again in place with no extra frame; stale draws it again; its element state
+    lives through kept frames; the layout node count is stable over kept frames; a content
+    change without a notify is corrected in the next frame. gpui's 691 tests pass.
+- **R69 (numbers composed from glyphs shaped once), as built (M20 stage 2; `ceb7972`):**
+  - Why: a sampled profile of the fleet's tick (40 rows at 20 Hz) put 24 % of the main
+    thread's busy time in `DirectWriteState::layout_line`, 80 % of it in the lazy layout
+    `GetLineMetrics` triggers: the shaping of ninety changed numbers.
+  - `ComposedGlyphs::shape` shapes each of 16 characters alone, then a de Bruijn line holding
+    every ordered pair and its reverse (with the renderer's raw advances: `RawGlyph`); a
+    character whose glyph or offsets change anywhere is not free; each such character is
+    shaped before every free one at a line's start (Inter: `+`, `-`, `−` take a
+    figure-height glyph beside a figure); then every pair of free characters in two orders and
+    each leading character before each free one must compose bit for bit as DirectWrite shapes
+    them, or the table is refused. Composing adds the same f32 advances in the same order as the
+    renderer callback, and reports the font id GPUI keeps for the face at that moment.
+  - The table is built once a font and size has shaped 32 composable lines, so a window's first
+    frames pay nothing for it (about 60 platform layouts, once).
+  - Tests: `composed_numbers_are_the_lines_directwrite_shapes` (600 numbers, Consolas, Segoe
+    UI and Arial at three sizes, with and without `tnum`; `SHAPING_FONT_FILE` adds a face:
+    Inter 400, 600 and 700 compose all 600, signs included) and
+    `numbers_are_composed_once_a_font_has_shaped_enough_of_them`.
 - **R58 (the browser's SVG and image engines), as built (M23 stage 5; `f3de4d1`):**
   - Why: SVG and image decoding were the next engine a page already has: usvg, resvg,
     tiny-skia and their parsers (roxmltree, svgtypes, simplecss) about 250 KB of the LAM ASM
