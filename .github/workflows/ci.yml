@@ -208,7 +208,6 @@ jobs:
       # copied, with the console's errors and panics (tools/safari-check.mjs). The pictures
       # and reports are the `safari-screenshots` artifact. Allowed to fail while it is new.
       - name: Safari, the example's web build
-        continue-on-error: true
         timeout-minutes: 75
         # The release build: split, with browser text, and without a debug build's logging
         # (the first run's debug module never drew in Safari, its console full of naga's

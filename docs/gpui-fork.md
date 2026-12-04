@@ -1182,7 +1182,9 @@ Each patch lands before the components that need it.
   - Tested in Chrome 158 (both position paths) and Firefox 161 (headless, the WebGL2
     module: its `navigator.gpu` gives no adapter there; the prefix path): layout matches
     on nine pages, fonts built from bytes are ready at once, selection copies the same
-    text; Firefox's text carries 2 to 5 % more ink. Safari runs in CI's macOS job.
+    text; Firefox's text carries 2 to 5 % more ink. Safari 27.2 (CI's macOS job,
+    `tools/safari-check.mjs`, the release build) draws the same pages, mixed scripts in
+    bidi order and copies the same selection.
 - **R57 (emoji presentation without a regex), as built (M23 stage 5; `7cc2305`):**
   - Why: `is_emoji_presentation` compiled `\p{Emoji_Presentation}` with the regex crate,
     and that one pattern brought regex's matching engines and Unicode tables (about 230 KB

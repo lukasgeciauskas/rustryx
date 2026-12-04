@@ -1150,9 +1150,10 @@ time:
   shapes and draws text in the example's web build, 1649 to 1336 KB, interactive 2.62 s.
   Firefox is checked (installed portable at `C:\Users\lukas\tools\firefox-161.0.1\app\core\
   firefox.exe`; `tools/firefox-check.mjs`): it draws as Chrome does, and fork patch R60
-  fixed text under its fingerprinting protection. Safari runs in CI's macOS job
-  (`tools/safari-check.mjs`, artifact `safari-screenshots`, not yet required to pass):
-  read its first results, then make it required. Then R59's production cuts. What stands between 1.34 MB and 1 MB is GPUI's generic
+  fixed text under its fingerprinting protection. Safari 27.2 passes in CI's macOS job
+  (`tools/safari-check.mjs` on the release build, artifact `safari-screenshots`, now
+  required). Next: R59's production cuts (gpui-fork.md), then what stands between
+  1.34 MB and 1 MB. What stands between 1.34 MB and 1 MB is GPUI's generic
   instances (behind `dyn`) and the components the shell draws on every route (PLAN).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
