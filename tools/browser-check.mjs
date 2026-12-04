@@ -67,6 +67,8 @@
 //   --eval JS            run an expression in the page after the wait and print its value (a
 //                        promise is awaited): fill and send a form, then say what the page
 //                        shows
+//   --grant PERMISSION   grant the page's origin a permission without asking (repeatable):
+//                        notifications, so a Web Push test subscribes in headless Chrome
 //   --quiet              print only the summary lines
 //
 // Kept checks of the web template on the LAM ASM example (after cargo xtask web --app lam-asm
@@ -91,6 +93,10 @@
 //     --steps tools/checks/split-overlays-offline.json
 //   the background fetch brings the overlays after the pages, and the palette opens at once:
 //     --init tools/checks/split-init.js --steps tools/checks/split-overlays-prefetch.json
+//   the diagnostics readout (?diag) names the renderer, the module, the marks, the frames and
+//   the memory, copies itself and folds on a tap (--url "http://127.0.0.1:8090/?diag&signed-in&live=40#/mt-stats"):
+//     --steps tools/checks/diag.json
+//   without diag there is none: --steps '[{"check":"!document.getElementById(\"rustryx-diag\")"}]'
 
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -138,6 +144,7 @@ for (let i = 0; i < argv.length; i++) {
     case '--wheel': opts.wheel = true; break;
     case '--eval': opts.eval = next(); break;
     case '--pinch': opts.pinch = next(); if (!['page', 'app'].includes(opts.pinch)) fail('--pinch takes page or app'); break;
+    case '--grant': (opts.grant ??= []).push(next()); break;
     case '--quiet': opts.quiet = true; break;
     case '-h': case '--help':
       console.log(readFileSync(new URL(import.meta.url)).toString().split('\n').filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n'));
@@ -427,6 +434,7 @@ async function checkPage(port, url, shot) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: opts.dpr, mobile: false });
   }
   for (const source of opts.init ?? []) await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source });
+  if (opts.grant?.length) await cdp.send('Browser.grantPermissions', { origin: new URL(url).origin, permissions: opts.grant });
   const network = (opts.steps ?? []).some((step) => 'offline' in step || 'block' in step) || opts.block?.length ? new Network(cdp) : null;
   await network?.start(port);
   const loaded = new Promise((r) => cdp.on((m) => { if (m.method === 'Page.loadEventFired') r(); }));

@@ -14,7 +14,9 @@
 //!   it whole; `--split` splits one that does not ask); the server forwards the paths of the
 //!   app's `"dev_proxy"` to its backend (`--proxy <url>`, `--proxy-paths /a,/b`,
 //!   `--no-proxy`).
-//! - `deploy --scope <team> [--preview]`: publish the browser gallery to Vercel.
+//! - `deploy --scope <team> [--preview] [--app <example>] [--no-deploy]`: publish the browser
+//!   gallery (or an example's web build, for testing on real devices) to Vercel;
+//!   `--no-deploy` only assembles the site and lists it.
 
 mod codegen;
 mod deploy;

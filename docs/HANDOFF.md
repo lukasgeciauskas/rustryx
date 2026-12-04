@@ -1187,7 +1187,14 @@ time:
   (8.6 to 6.2 ms: the shell kept as content-sized views, R68, and numbers composed from
   glyphs shaped once, R69); 2 ms needs more large fork patches (below), so it stops here.
   What is left for LAM ASM is testing on devices (phones, a real tray and toasts, Web
-  Push, Turnstile, password managers, screen readers). What stands between 1.34 MB and 1 MB is GPUI's generic
+  Push, Turnstile, password managers, screen readers). Its hooks are in (2026-12-04): `?diag`
+  (the web template's readout, for a phone with no inspector), `cargo xtask deploy --app
+  lam-asm --preview` (HTTPS for a phone), the example's `?turnstile=` and `?vapid=`
+  switches, `tools/push-test.mjs` (keys and a push, Node's built-ins) and
+  `tools/push-check.mjs` (the push test end to end in headless Chrome: all nine checks
+  pass; FCM takes the push, which headless Chrome never receives). The Settings part grew
+  301 to 310 KB with the push test. `push-check` found that a screen reader's press misses a
+  control outside the visible part of a scrolled page (KNOWN_ISSUES): a fork patch to come. What stands between 1.34 MB and 1 MB is GPUI's generic
   instances (behind `dyn`) and the components the shell draws on every route (PLAN).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,

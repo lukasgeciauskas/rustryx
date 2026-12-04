@@ -26,6 +26,8 @@ pub mod data;
 /// The tray and the alerts, natively (`rustryx docs desktop`).
 #[cfg(not(target_family = "wasm"))]
 pub mod desktop;
+/// Start switches for testing on real devices: a real Turnstile key, a Web Push test.
+pub mod device_test;
 pub mod fonts;
 pub mod icons;
 pub mod live;

@@ -4,7 +4,8 @@
 //! - **On the web** it is email and password as real credential fields (fork patch R45), so
 //!   the browser and password managers fill them, offer to save them and generate a new
 //!   password on sign-up, then Cloudflare Turnstile's bot check (R46; Cloudflare's test key,
-//!   which always passes, in this example).
+//!   which always passes, in this example, unless `?turnstile=<site key>` gives a real one:
+//!   `device_test`).
 //! - **In the desktop app** it is email and password with no bot check (LAM ASM's D74: the
 //!   PC's key proves the device), and "Sign in with the browser instead" shows the device
 //!   flow's code to approve on the web (`/device/start`).
@@ -16,7 +17,7 @@ use gpui::{
 };
 use rustryx::components::button::{Button, ButtonVariant};
 use rustryx::components::containers::Card;
-use rustryx::components::dom_host::{TURNSTILE_TEST_SITE_KEY, Turnstile, TurnstileSize};
+use rustryx::components::dom_host::{Turnstile, TurnstileSize};
 use rustryx::components::feedback::{Banner, BannerStatus};
 use rustryx::components::field::InputStatus;
 use rustryx::components::icon::{Icon, IconColor};
@@ -298,9 +299,10 @@ pub(crate) fn page(
         }
         field
     });
+    let site_key = crate::device_test::turnstile_site_key(cx);
     let bot_check = web.then(|| {
         let handle = handle.clone();
-        Turnstile::new("sign-in-check", TURNSTILE_TEST_SITE_KEY)
+        Turnstile::new("sign-in-check", site_key)
             .size(TurnstileSize::Flexible)
             .action(match s.mode {
                 Mode::SignUp => "sign-up",

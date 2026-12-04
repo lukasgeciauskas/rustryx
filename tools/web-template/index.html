@@ -159,6 +159,12 @@
     </div>
     <script type="module">
       const NAME = await window.__rustryxModule;
+      // ?diag (or &diag) in the address: the diagnostics readout (diag.js), for testing on a
+      // device. It goes in before the module starts, so it sees the context the app draws
+      // with; without the switch nothing is fetched and nothing more runs.
+      const diag = new URLSearchParams(location.search).has('diag')
+        ? await import('./diag.js').then((module) => module.install(NAME)).catch((error) => console.warn('The diagnostics readout did not load:', error))
+        : null;
       const WEBGPU_ONLY = NAME !== '{{MODULE}}';
       const MODULE = './' + NAME + '_bg.wasm';
       // The module's size, written in when the page was assembled.
@@ -258,8 +264,9 @@
         // With a service worker in charge the module came from its cache: nothing to follow.
         const cached = Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
         if (!cached && response.body) follow(response.clone()).catch(() => {});
-        await init({module_or_path: response});
+        const exports = await init({module_or_path: response});
         performance.mark('rustryx:started');
+        if (diag) diag.started(exports);
         started = true;
         if (status) status.textContent = 'Starting…';
         await Promise.race([drawn, frames(2).then(() => new Promise((resolve) => setTimeout(resolve, 1000)))]);

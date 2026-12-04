@@ -3,15 +3,21 @@
 //! a contrast check, a preview and a reset. Every section is a draft; the save bar appears
 //! while anything is unsaved (DESIGN.md section 6), and Save applies it (the accent colors
 //! the whole app).
+//!
+//! On the web, a device test's Web Push check sits under Notifications when the address
+//! gives a VAPID key (`?vapid=`, `device_test`): it subscribes this browser and shows the
+//! subscription to send pushes to.
 
 use gpui::{
-    AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
+    AnyElement, App, ClipboardItem, Context, IntoElement, ParentElement, SharedString, Styled,
+    Window, div, px,
 };
 use rustryx::components::button::{Button, ButtonVariant};
 use rustryx::components::choice::Switch;
 use rustryx::components::color_picker::{ColorPicker, ColorSwatch, RgbColor};
 use rustryx::components::containers::Card;
 use rustryx::components::date_input::DateInput;
+use rustryx::components::feedback::{Banner, BannerStatus};
 use rustryx::components::field::InputStatus;
 use rustryx::components::icon::Icon;
 use rustryx::components::input::{NumberInput, TextInput};
@@ -23,13 +29,14 @@ use rustryx::components::overlay::{ToastOptions, show_toast};
 use rustryx::components::selector::Selector;
 use rustryx::components::status::Badge;
 use rustryx::components::tabs::{Tab, TabList};
-use rustryx::components::text::{Heading, HeadingLevel, Text, TextType};
+use rustryx::components::text::{Heading, HeadingLevel, Text, TextType, WordBreak};
 use rustryx::components::time_input::TimeInput;
 use rustryx::i18n::date::{HourFormat, PlainDate, PlainTime};
 use rustryx::primitives::route::{self, Route};
+use rustryx::primitives::web_push::{self, PushError};
 use rustryx::theme::TokenValue;
 
-use crate::{LamAsm, icons, page_header};
+use crate::{Handle, LamAsm, icons, page_header};
 
 /// LAM ASM's default accent (cyan) and LIVE color (violet).
 pub(crate) const DEFAULT_ACCENT: RgbColor = RgbColor::from_u32(0x00a0d0);
@@ -54,6 +61,19 @@ pub(crate) struct Settings {
 pub(crate) struct State {
     pub saved: Settings,
     pub draft: Settings,
+    /// The Web Push test (`?vapid=`), which saves nothing.
+    pub push: PushTest,
+}
+
+/// The Web Push test's state.
+#[derive(Default)]
+pub(crate) struct PushTest {
+    /// A subscription, or its end, is under way.
+    pub busy: bool,
+    /// The subscription's JSON, while this browser is subscribed.
+    pub subscription: Option<SharedString>,
+    /// What the last attempt came to, in a sentence.
+    pub outcome: Option<(BannerStatus, SharedString)>,
 }
 
 impl State {
@@ -83,6 +103,7 @@ impl State {
         State {
             draft: saved.clone(),
             saved,
+            push: PushTest::default(),
         }
     }
 
@@ -187,7 +208,7 @@ pub(crate) fn page(
             route::navigate(Route::from_segments(["settings", tab.as_ref()]), cx)
         });
     let body = match section.as_str() {
-        "display" => display(app, cx),
+        "display" => display(app, window, cx),
         "customize" => customize(app, window, cx),
         _ => general(app, cx),
     };
@@ -300,7 +321,7 @@ fn general(app: &mut LamAsm, cx: &mut Context<LamAsm>) -> AnyElement {
     )
 }
 
-fn display(app: &mut LamAsm, cx: &mut Context<LamAsm>) -> AnyElement {
+fn display(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) -> AnyElement {
     let handle = LamAsm::handle(cx);
     let d = app.settings.draft.clone();
     let timezone = {
@@ -393,9 +414,174 @@ fn display(app: &mut LamAsm, cx: &mut Context<LamAsm>) -> AnyElement {
                         .gap(SpacingStep::S4)
                         .child(div().w(px(220.)).child(start))
                         .child(div().w(px(160.)).child(report)),
-                ),
+                )
+                .children(push_test(app, window, cx)),
         ))
         .into_any_element()
+}
+
+/// Why the push test could not subscribe (or, `stopping`, end the subscription), in a
+/// sentence that says what to do.
+pub(crate) fn push_problem(error: &PushError, stopping: bool) -> String {
+    match error {
+        PushError::Denied => "Notifications are blocked for this site, and the browser won't ask again. Allow them in the site's settings (the icon beside the address), then try again.".into(),
+        PushError::Unsupported => "This browser can't receive push notifications here: it has no service worker, Push API or notifications. On an iPhone or iPad, add LAM ASM to the Home Screen and open it from there.".into(),
+        PushError::InvalidKey => "The VAPID public key in the address isn't valid. Use the public key that node tools/push-test.mjs keys prints: 87 characters of base64url.".into(),
+        PushError::Failed(message) => format!(
+            "The browser couldn't {} the subscription: {}.",
+            if stopping { "end" } else { "make" },
+            message.trim_end_matches('.')
+        ),
+    }
+}
+
+/// The Web Push test, for a device test: on the web, when the address gave a VAPID public
+/// key. It subscribes this browser and shows the subscription's JSON, which the sender
+/// needs (`node tools/push-test.mjs send --sub <json>`).
+fn push_test(app: &LamAsm, window: &Window, cx: &mut Context<LamAsm>) -> Option<AnyElement> {
+    let key = crate::device_test::vapid_public_key(cx)?;
+    // The web's: where the page hosts DOM elements, never natively (a test says which).
+    if !rustryx::primitives::dom_overlays_supported(window, cx) {
+        return None;
+    }
+    let handle = LamAsm::handle(cx);
+    let push = &app.settings.push;
+    let valid = web_push::decode_vapid_key(&key).is_ok();
+    let outcome = if valid {
+        push.outcome.clone()
+    } else {
+        Some((
+            BannerStatus::Error,
+            push_problem(&PushError::InvalidKey, false).into(),
+        ))
+    };
+    let subscribe = {
+        let handle = handle.clone();
+        Button::new("push-test-subscribe", "Send test pushes to this browser")
+            .disabled(push.busy || !valid)
+            .on_click(move |_, _, cx| subscribe_for_test(&handle, key.clone(), cx))
+    };
+    let stop = push.subscription.is_some().then(|| {
+        Button::new("push-test-stop", "Stop test pushes")
+            .variant(ButtonVariant::Ghost)
+            .disabled(push.busy)
+            .on_click(move |_, _, cx| stop_test_pushes(&handle, cx))
+    });
+    Some(
+        Stack::vertical()
+            .gap(SpacingStep::S3)
+            .child(
+                Stack::vertical()
+                    .gap(SpacingStep::S1)
+                    .child(Heading::new(HeadingLevel::H3, "Web Push test"))
+                    .child(
+                        Text::new(
+                            "A device test with the VAPID key from the address: this browser subscribes, and a push sent to it arrives with the tab closed too. Send JSON with a title, a body and a url (./#/mt-stats).",
+                        )
+                        .text_type(TextType::Supporting),
+                    ),
+            )
+            .children(
+                outcome.map(|(status, text)| Banner::new("push-test-outcome", status, text)),
+            )
+            .child(
+                Stack::horizontal()
+                    .gap(SpacingStep::S2)
+                    .v_align(StackAlign::Center)
+                    .child(subscribe)
+                    .children(stop),
+            )
+            // Plain monospace text with a Copy button: a code block's highlighter would add
+            // about 40 KB to the Settings part every visitor fetches, for a test.
+            .children(push.subscription.clone().map(|json| {
+                let copy = {
+                    let json = json.clone();
+                    Button::new("push-subscription-copy", "Copy subscription")
+                        .variant(ButtonVariant::Secondary)
+                        .on_click(move |_, _, cx| {
+                            cx.write_to_clipboard_async(ClipboardItem::new_string(json.to_string()))
+                                .detach();
+                        })
+                };
+                Stack::vertical()
+                    .gap(SpacingStep::S2)
+                    .child(
+                        Card::new().child(
+                            Text::new(json)
+                                .id("push-subscription")
+                                .text_type(TextType::Code)
+                                .word_break(WordBreak::BreakAll),
+                        ),
+                    )
+                    .child(div().child(copy))
+            }))
+            .into_any_element(),
+    )
+}
+
+/// Subscribes this browser for the push test, and says what came of it.
+fn subscribe_for_test(handle: &Handle, key: SharedString, cx: &mut App) {
+    handle.update(cx, |this, _| {
+        this.settings.push.busy = true;
+        this.settings.push.outcome = None;
+    });
+    let handle = handle.clone();
+    cx.spawn(async move |cx| {
+        let subscribed = web_push::subscribe(&key).await;
+        cx.update(|cx| {
+            handle.update(cx, |this, _| {
+                let push = &mut this.settings.push;
+                push.busy = false;
+                push.outcome = Some(match subscribed {
+                    Ok(subscription) => {
+                        push.subscription = Some(subscription.json.into());
+                        (
+                            BannerStatus::Success,
+                            "This browser is subscribed. Send a push to the subscription below: the service worker shows it.".into(),
+                        )
+                    }
+                    Err(error) => (BannerStatus::Error, push_problem(&error, false).into()),
+                });
+            })
+        });
+    })
+    .detach();
+}
+
+/// Ends the push test's subscription, and says what came of it.
+fn stop_test_pushes(handle: &Handle, cx: &mut App) {
+    handle.update(cx, |this, _| {
+        this.settings.push.busy = true;
+        this.settings.push.outcome = None;
+    });
+    let handle = handle.clone();
+    cx.spawn(async move |cx| {
+        let ended = web_push::unsubscribe().await;
+        cx.update(|cx| {
+            handle.update(cx, |this, _| {
+                let push = &mut this.settings.push;
+                push.busy = false;
+                push.outcome = Some(match ended {
+                    Ok(had) => {
+                        push.subscription = None;
+                        if had {
+                            (
+                                BannerStatus::Success,
+                                "Test pushes stopped: this browser's subscription has ended, and pushes to it fail from now on.".into(),
+                            )
+                        } else {
+                            (
+                                BannerStatus::Info,
+                                "This browser had no subscription to end.".into(),
+                            )
+                        }
+                    }
+                    Err(error) => (BannerStatus::Error, push_problem(&error, true).into()),
+                });
+            })
+        });
+    })
+    .detach();
 }
 
 fn customize(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) -> AnyElement {
@@ -534,6 +720,22 @@ fn customize(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_push_problem_says_what_happened_and_what_to_do() {
+        let denied = push_problem(&PushError::Denied, false);
+        assert!(denied.contains("won't ask again") && denied.contains("site's settings"));
+        assert!(push_problem(&PushError::Unsupported, false).contains("can't receive push"));
+        assert!(push_problem(&PushError::InvalidKey, false).contains("isn't valid"));
+        assert_eq!(
+            push_problem(
+                &PushError::Failed("AbortError: no push service.".into()),
+                false
+            ),
+            "The browser couldn't make the subscription: AbortError: no push service."
+        );
+        assert!(push_problem(&PushError::Failed("x".into()), true).contains("couldn't end"));
+    }
 
     #[test]
     fn the_accent_must_read_on_the_dark_surface() {

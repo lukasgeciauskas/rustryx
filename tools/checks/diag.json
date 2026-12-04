@@ -1,0 +1,17 @@
+[
+  {"until":"performance.getEntriesByName('rustryx:interactive').length > 0","timeout":60000,"name":"the app drew"},
+  {"until":"!!document.getElementById('rustryx-diag')","timeout":5000,"name":"the readout is on the page"},
+  {"wait":2500},
+  {"check":"(document.getElementById('rustryx-diag').innerText.match(/^renderer (webgpu|webgl2).*/m) || [false])[0]","name":"it names the context the app drew with"},
+  {"check":"(document.getElementById('rustryx-diag').innerText.match(/^module lam-asm-example(-webgpu)?_bg\\.wasm.*/m) || [false])[0]","name":"the module"},
+  {"check":"(document.getElementById('rustryx-diag').innerText.match(/^marks .*interactive \\d+.*/m) || [false])[0]","name":"the load marks"},
+  {"check":"(document.getElementById('rustryx-diag').innerText.match(/^frames [1-9]\\d* in the last 10 s.*/m) || [false])[0]","name":"frames, while the live fleet draws"},
+  {"check":"(document.getElementById('rustryx-diag').innerText.match(/^memory wasm \\d+\\.\\d MB.*/m) || [false])[0]","name":"the module's memory"},
+  {"check":"(() => { const r = document.getElementById('rustryx-diag').getBoundingClientRect(); return r.left >= 0 && r.bottom <= innerHeight && r.width > 100 && r.width <= 420 && JSON.stringify([r.left, r.bottom, r.width, r.height].map(Math.round)); })()","name":"in its corner, on screen"},
+  {"shot":"target/checks/diag.png"},
+  {"eval":"navigator.clipboard.writeText = (text) => { window.__copied = text; return Promise.resolve(); }; [...document.querySelectorAll('#rustryx-diag button')].find((b) => b.textContent === 'Copy').click(); 'Copy pressed'"},
+  {"check":"typeof window.__copied === 'string' && /^renderer /m.test(window.__copied) && /^frames /m.test(window.__copied) && window.__copied.split('\\n').length + ' lines copied'","name":"Copy takes the readout as plain text"},
+  {"eval":"document.getElementById('rustryx-diag').click(), 'tapped'"},
+  {"check":"document.getElementById('rustryx-diag').children[1].style.display === 'none' && document.getElementById('rustryx-diag').getBoundingClientRect().height < 40 && 'one line'","name":"a tap folds it"},
+  {"shot":"target/checks/diag-folded.png"}
+]

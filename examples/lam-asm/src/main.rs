@@ -83,7 +83,23 @@ fn sign_in_from_the_shell(cx: &mut App) {
 /// natively `LAM_ASM_ROUTE=mt-stats` opens on a page, as the address does in a browser.
 /// A build with the `profiler` feature logs its frames' cost to `LAM_ASM_FRAMES=<file>`.
 fn start_switches(cx: &mut App) {
+    use rustryx_lam_asm_example::device_test;
     use rustryx_lam_asm_example::live::{self, Feed};
+
+    // Device tests (docs/LAM_ASM.md): `?turnstile=<site key>` (`LAM_ASM_TURNSTILE`) gives the
+    // sign-in's bot check a real widget's key in place of Cloudflare's test key, and
+    // `?vapid=<public key>` (`LAM_ASM_VAPID`) offers a Web Push test in Settings, Display.
+    // Both are the web's: natively the sign-in has no bot check and Settings no push test.
+    if let Some(key) = switch("LAM_ASM_TURNSTILE", "turnstile")
+        && !device_test::use_turnstile_site_key(&key, cx)
+    {
+        eprintln!("lam-asm-example: {key:?} is no Turnstile site key; the test key stays");
+    }
+    if let Some(key) = switch("LAM_ASM_VAPID", "vapid")
+        && !device_test::offer_push_test(&key, cx)
+    {
+        eprintln!("lam-asm-example: {key:?} is no VAPID public key; no push test");
+    }
 
     // `LAM_ASM_NET_RECORD=tape.json`: the app's HTTP exchanges and WebSocket sessions are
     // written to the file as they happen. `LAM_ASM_NET_REPLAY=tape.json`: they are

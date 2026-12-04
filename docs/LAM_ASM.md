@@ -132,6 +132,32 @@ a server, and are worth doing once before LAM ASM ships:
   installed PWA's launch to interactive, text drawn by the browser on a phone, and touch
   selection (not built; pinch-zoomed pages are soft).
 
+A device test plan goes through these with four hooks:
+
+- `cargo xtask deploy --app lam-asm --preview --scope lamit` publishes the example's release
+  web build to the Vercel project `rustryx-lam-asm` (`--no-deploy` only assembles
+  `target/site/rustryx-lam-asm` and lists it). Its `vercel.json` serves `.wasm` as
+  `application/wasm` and has `index.html` and `sw.js` revalidated on every load.
+- `?diag` in the address shows the web template's readout in a corner: the context the app
+  drew with and the GPU adapter, the module, the screen, the load marks, the frames of the
+  last 10 s and their cost, the wasm and JS memory, the battery and the time since load. Copy
+  takes it as text; a tap folds it. Without `diag` the page fetches and runs none of it.
+- `?turnstile=<site key>` (`LAM_ASM_TURNSTILE`) gives the sign-in's bot check a real
+  widget's key in place of Cloudflare's test key. The page's HTML sign-in shell has no bot
+  check; the app's sign-in page has (`?signed-in&turnstile=<key>#/sign-in` opens on it).
+- `?vapid=<public key>` (`LAM_ASM_VAPID`) adds a Web Push test under Settings, Display,
+  Notifications, on the web: it subscribes this browser and shows the subscription's JSON
+  to send pushes to, and "Stop test pushes" ends it. `node tools/push-test.mjs keys` makes a
+  key pair (`target/push-test/vapid.json`) and prints the public key; `node
+  tools/push-test.mjs send --sub <file, JSON or clipboard>` sends one push (JSON `{title,
+  body, url, urgent}`, encrypted and signed with Node's built-ins). `node
+  tools/push-check.mjs` runs the test end to end in headless Chrome: the app's button
+  subscribes through FCM, FCM takes a push (headless Chrome never receives it; a real
+  browser does), the service worker shows one DevTools hands it, and the subscription ends.
+
+For example, `?diag&signed-in&live=40&vapid=<key>#/settings/display`. Natively the
+two variables change nothing the desktop app shows.
+
 ## Performance: what LAM ASM can rely on
 
 A study of LAM ASM (`../lamasm-perf-study`, 2026-12-01) measured Rustryx against today's

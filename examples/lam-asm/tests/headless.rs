@@ -10,7 +10,7 @@ use std::sync::{Mutex, MutexGuard};
 use gpui::{px, size};
 use rustryx::headless::Headless;
 use rustryx::primitives::route::{self, Route};
-use rustryx_lam_asm_example::{LamAsm, SCENES, assets, init, scene_route};
+use rustryx_lam_asm_example::{LamAsm, SCENES, assets, device_test, init, scene_route};
 
 /// Headless apps take turns: each makes its own GPU device and text system.
 static TURN: Mutex<()> = Mutex::new(());
@@ -28,11 +28,17 @@ fn open(scene: &str) -> Headless {
 /// The app at `scene`, as the web shows it (`web`: credential fields as real inputs and the
 /// bot check hosted over the canvas) or as the desktop app does.
 fn open_on(scene: &str, web: bool) -> Headless {
+    open_with(scene, web, |_| {})
+}
+
+/// The app at `scene` on the web or not, after `setup` (a start switch) once it is set up.
+fn open_with(scene: &str, web: bool, setup: impl FnOnce(&mut gpui::App)) -> Headless {
     let route = scene_route(scene).unwrap_or_else(|| panic!("no scene {scene}"));
     let mut h = Headless::new(assets());
     h.update(|cx| {
         init(cx);
         rustryx::primitives::set_dom_overlays_supported(Some(web), cx);
+        setup(cx);
         route::navigate(route, cx);
     });
     h.open(size(px(1400.), px(900.)), 1.0, |_, cx| LamAsm::view(cx))
@@ -49,6 +55,20 @@ fn route_of(h: &mut Headless) -> String {
 /// Whether the tree or the painted text names `text`.
 fn shows(h: &mut Headless, text: &str) -> bool {
     h.tree().find(text).is_some() || h.elements().find(text).is_some()
+}
+
+/// Whether a name in the tree, or a painted text, contains `part`.
+fn mentions(h: &mut Headless, part: &str) -> bool {
+    h.tree()
+        .nodes
+        .iter()
+        .any(|node| node.name.as_deref().is_some_and(|name| name.contains(part)))
+        || h.elements().elements.iter().any(|element| {
+            element
+                .text
+                .as_deref()
+                .is_some_and(|text| text.contains(part))
+        })
 }
 
 /// The center of the text field named `name` (not its label).
@@ -464,6 +484,60 @@ fn the_web_sign_in_has_a_bot_check_and_needs_its_token() {
         "no token from the bot check (nothing loads here): the button stays disabled"
     );
     snapshot(&mut h, "flow-web-sign-in");
+}
+
+/// A VAPID public key as `node tools/push-test.mjs keys` prints one.
+const VAPID_KEY: &str =
+    "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U";
+const PUSH_TEST: &str = "Send test pushes to this browser";
+
+#[test]
+fn the_push_test_is_offered_on_the_web_when_the_address_gives_a_key() {
+    let _turn = turn();
+    let offer = |key: &'static str| {
+        move |cx: &mut gpui::App| assert!(device_test::offer_push_test(key, cx))
+    };
+    let mut h = open_on("display", true);
+    assert!(shows(&mut h, "Notifications"));
+    assert!(!shows(&mut h, PUSH_TEST), "no key, no test");
+    let mut h = open_with("display", false, offer(VAPID_KEY));
+    assert!(!shows(&mut h, PUSH_TEST), "the desktop app has none");
+
+    let mut h = open_with("display", true, offer(VAPID_KEY));
+    assert!(shows(&mut h, "Web Push test"));
+    assert!(shows(&mut h, PUSH_TEST));
+    assert!(!shows(&mut h, "Stop test pushes"), "nothing to stop yet");
+    // GPUI's test platform has no Push API: the page says so in a sentence, and nothing
+    // is subscribed.
+    h.click("push-test-subscribe").unwrap();
+    h.advance(0.5, 30.);
+    h.settle(5);
+    assert!(mentions(&mut h, "can't receive push notifications here"));
+    assert!(!shows(&mut h, "Subscription"));
+    snapshot(&mut h, "flow-push-test");
+
+    // A key that is no P-256 key says so before anything is asked.
+    let mut h = open_with("display", true, offer("not-a-vapid-key"));
+    assert!(mentions(
+        &mut h,
+        "VAPID public key in the address isn't valid"
+    ));
+}
+
+#[test]
+fn the_turnstile_switch_keeps_the_bot_check() {
+    let _turn = turn();
+    let mut h = open_with("sign-in", true, |cx| {
+        assert!(device_test::use_turnstile_site_key(
+            "1x00000000000000000000BB",
+            cx
+        ))
+    });
+    assert!(h.tree().find("Bot check").is_some(), "Turnstile's host");
+    assert_eq!(
+        h.update(|cx| device_test::turnstile_site_key(cx)).as_ref(),
+        "1x00000000000000000000BB"
+    );
 }
 
 #[test]

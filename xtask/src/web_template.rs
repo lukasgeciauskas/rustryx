@@ -1,6 +1,8 @@
 //! Assembles an app's web page from the template (`tools/web-template`): the host page, the
 //! web app manifest, the service worker and the icons, with the app's `web/app.json` (its
-//! name, description, language, colors and module) written into their `{{...}}` fields.
+//! name, description, language, colors and module) written into their `{{...}}` fields, and
+//! the diagnostics readout (`diag.js`), which the page loads only when its address has
+//! `diag`.
 //! An app's own `web/icons` replaces the template's, and its `web/shell.html` (the app's
 //! frame as plain HTML and CSS, painted while the module downloads) the template's shell.
 //!
@@ -68,8 +70,12 @@ pub fn assemble(
             split_bytes.push(fs::read(dist.join(file))?);
         }
     }
+    // The diagnostics readout, copied as it is. The worker keeps it once a page with `diag`
+    // fetched it, so a new readout is a new version too.
+    let diag = fs::read(template.join("diag.js")).context("the template's diag.js")?;
+    fs::write(dist.join("diag.js"), &diag)?;
     // The service worker's cache follows the build: a new module is a new version.
-    let mut parts: Vec<&[u8]> = vec![&wasm, &js, &webgpu_wasm, &webgpu_js];
+    let mut parts: Vec<&[u8]> = vec![&wasm, &js, &webgpu_wasm, &webgpu_js, &diag];
     parts.extend(split_bytes.iter().map(Vec::as_slice));
     let version = format!("{:016x}", fnv1a(&parts));
     let fields: Vec<(&str, String)> = vec![
@@ -298,6 +304,9 @@ mod tests {
             let text = fs::read_to_string(dist.join(file)).unwrap();
             assert_eq!(unfilled(&text), None, "{file}");
         }
+        // The diagnostics readout is beside the page, which loads it only with `diag`.
+        assert!(dist.join("diag.js").is_file());
+        assert!(page.contains("has('diag')") && page.contains("import('./diag.js')"));
 
         // Fonts: copied beside the page, and their addresses in its script.
         fs::create_dir_all(dir.join("fonts")).unwrap();
