@@ -17,16 +17,11 @@ rustryx-primitives.workspace = true
 rustryx-syntax.workspace = true
 rustryx-theme.workspace = true
 gpui.workspace = true
-icu_decimal.workspace = true
-icu_experimental.workspace = true
-icu_list.workspace = true
-icu_locale.workspace = true
 jiff.workspace = true
-# Zones and Schedule's hours, instants and zone names: jiff and ICU4X natively, the
-# browser's Intl on the web.
+# Zones, Schedule's hours, instants and zone names, lists and spoken durations: jiff and
+# ICU4X natively, the browser's Intl on the web.
 rustryx-intl.workspace = true
 web-time.workspace = true
-writeable.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

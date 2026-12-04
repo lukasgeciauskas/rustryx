@@ -1,0 +1,10 @@
+[
+  {"until":"performance.getEntriesByName('rustryx:interactive').length > 0","timeout":60000,"name":"the app drew its home screen"},
+  {"until":"performance.getEntriesByType('mark').some((m) => /\\.overlays\\.wasm$/.test(m.name))","timeout":60000,"name":"the background fetch brought the overlays' part after the pages"},
+  {"check":"['stats', 'small', 'scheduler', 'settings', 'review'].every((part) => performance.getEntriesByType('mark').some((m) => m.name.endsWith('.' + part + '.wasm'))) && 'the pages first'","name":"after every page's part"},
+  {"wait":500},
+  {"key":"k","ctrl":true,"wait":0},
+  {"until":"!!document.querySelector('[role=dialog], [role=alertdialog]')","timeout":1000,"name":"Ctrl+K opens the palette at once"},
+  {"wait":600},
+  {"shot":"target/checks/split-overlays-prefetched.png"}
+]

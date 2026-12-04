@@ -881,7 +881,7 @@ measurements are in HANDOFF's "Performance" section.
   died with an access violation; four runs of that binary alone and the next full run
   passed. Not reproduced; if it comes back, look at R66 first (the headless platform is
   meant to make no devices there).
-- **Web, the first download: 1.30 MB with brotli (1336 KB): the 2.5 MB budget is met, the
+- **Web, the first download: 1.24 MB with brotli (1268 KB): the 2.5 MB budget is met, the
   owner's direction is not** (3.96 MB at the start; since 2026-12-02 the direction is
   toward React's 291 KB, "even just 1 MB"). Measured on the LAM ASM example in a browser
   with WebGPU (`tools/wasm-size.mjs`, `tools/web-load.mjs`; the tables are in HANDOFF); a

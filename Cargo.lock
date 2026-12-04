@@ -6123,10 +6123,6 @@ name = "rustryx-charts"
 version = "0.1.0"
 dependencies = [
  "gpui",
- "icu_decimal",
- "icu_experimental",
- "icu_list",
- "icu_locale",
  "jiff",
  "rustryx-components",
  "rustryx-effects",
@@ -6138,7 +6134,6 @@ dependencies = [
  "rustryx-themes",
  "unicode-segmentation",
  "web-time",
- "writeable",
 ]
 
 [[package]]
@@ -6234,19 +6229,14 @@ dependencies = [
  "gpui",
  "icu_calendar",
  "icu_collator",
- "icu_decimal",
- "icu_experimental",
- "icu_list",
  "icu_locale",
  "icu_normalizer",
- "icu_plurals",
  "icu_properties",
  "jiff",
  "rustryx-intl",
  "rustryx-primitives",
  "unicode-segmentation",
  "web-time",
- "writeable",
 ]
 
 [[package]]
@@ -6266,7 +6256,9 @@ dependencies = [
  "icu_datetime",
  "icu_decimal",
  "icu_experimental",
+ "icu_list",
  "icu_locale",
+ "icu_plurals",
  "icu_properties",
  "icu_time",
  "jiff",
@@ -6281,10 +6273,6 @@ name = "rustryx-lab"
 version = "0.1.0"
 dependencies = [
  "gpui",
- "icu_decimal",
- "icu_experimental",
- "icu_list",
- "icu_locale",
  "jiff",
  "rustryx-charts",
  "rustryx-components",
@@ -6298,7 +6286,6 @@ dependencies = [
  "rustryx-themes",
  "serde_json",
  "web-time",
- "writeable",
 ]
 
 [[package]]

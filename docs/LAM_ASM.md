@@ -236,7 +236,7 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   and keep rows as `Rc`s through `live::share_rows`. What is left is Rustryx's and the
   fork's (HANDOFF, "Performance"): the example still draws its whole window as one view,
   and the shell around a page is 1.7 ms of every frame.
-- **The browser build meets its budgets** (2026-12-04): 1.30 MB with brotli to start (1340 KB
+- **The browser build meets its budgets** (2026-12-04): 1.24 MB with brotli to start (1268 KB
   transferred) in a browser with WebGPU, against 2.5 MB; interactive in 2.6 s on Chrome's
   "Fast 4G" with a 4x slower CPU (budget 3 s), about 0.7 s on broadband and 0.4 s on a
   repeat visit; zero animation frames at idle. The sign-in form, as the page's HTML, is

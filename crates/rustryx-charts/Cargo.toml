@@ -15,16 +15,12 @@ rustryx-icons.workspace = true
 rustryx-primitives.workspace = true
 rustryx-theme.workspace = true
 gpui.workspace = true
-icu_decimal = { workspace = true, features = ["unstable"] }
-icu_experimental.workspace = true
-icu_list.workspace = true
-icu_locale.workspace = true
 jiff.workspace = true
-# The system's zone: jiff's natively, the browser's Intl on the web.
+# The system's zone, and numbers and lists (`format`): jiff and ICU4X natively, the
+# browser's Intl on the web.
 rustryx-intl.workspace = true
 unicode-segmentation.workspace = true
 web-time.workspace = true
-writeable.workspace = true
 
 [dev-dependencies]
 # The tests draw in the bundled fallback faces, whatever features the test run unifies.

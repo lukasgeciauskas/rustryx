@@ -22,13 +22,24 @@
 //!
 //! What the app builds when it starts must not reach a page's code, or that code stays in
 //! the main module: the scheduler's week view is made when its page first draws.
+//!
+//! The shell's overlays that are closed nearly always (the command palette, the keyboard
+//! shortcuts dialog and the safety confirmations, with their `HoldButton`) are a part of
+//! their own too ([`overlays`]): a key or a button that opens one starts its download,
+//! and it opens when the part is in, at once when the background fetch brought it after
+//! the pages.
 
 use gpui::{AnyElement, App, Context, IntoElement, ParentElement, Styled, Window, div, px};
-use rustryx::components::button::Button;
+use rustryx::components::button::{Button, ButtonVariant};
 use rustryx::components::containers::EmptyState;
-use rustryx::components::layout::{Layout, LayoutContent, LayoutHeader, LayoutHeight, SpacingStep};
+use rustryx::components::layout::{
+    Layout, LayoutContent, LayoutHeader, LayoutHeight, SpacingStep, Stack, StackAlign,
+};
 use rustryx::components::status::{Spinner, SpinnerSize};
+use rustryx::components::text::{Text, TextType};
+use rustryx::primitives::Hotkey;
 use rustryx::primitives::route::Route;
+use rustryx::theme::ThemeStyled as _;
 use wasm_split::LazyLoader;
 
 use crate::{LamAsm, app_of, page_header};
@@ -92,14 +103,43 @@ enum Part {
 /// How many parts there are.
 const PARTS: usize = 5;
 
-/// The order the background fetch takes: the pages a visitor opens most, first.
+/// What the background fetch brings: a page's part, or the shell's overlays.
 #[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
-const PREFETCH: [Part; PARTS] = [
-    Part::Stats,
-    Part::Small,
-    Part::Scheduler,
-    Part::Settings,
-    Part::Review,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fetch {
+    Page(Part),
+    Overlays,
+}
+
+#[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
+impl Fetch {
+    /// Its split point's name.
+    fn name(self) -> &'static str {
+        match self {
+            Fetch::Page(part) => part.name(),
+            Fetch::Overlays => OVERLAYS_PART,
+        }
+    }
+
+    /// Waits for its part: true when it is in.
+    async fn load(self) -> bool {
+        match self {
+            Fetch::Page(part) => part.loader().load().await,
+            Fetch::Overlays => OVERLAYS.load().await,
+        }
+    }
+}
+
+/// The order the background fetch takes: the pages a visitor opens most, first, then the
+/// shell's overlays.
+#[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
+const PREFETCH: [Fetch; PARTS + 1] = [
+    Fetch::Page(Part::Stats),
+    Fetch::Page(Part::Small),
+    Fetch::Page(Part::Scheduler),
+    Fetch::Page(Part::Settings),
+    Fetch::Page(Part::Review),
+    Fetch::Overlays,
 ];
 
 impl Part {
@@ -221,6 +261,9 @@ pub(crate) struct State {
     failed: [bool; PARTS],
     /// Whether the app draws again when a part starts or stops waiting for the connection.
     watching: bool,
+    /// Whether the shell's overlays' part was asked for, and whether it cannot be used.
+    overlays_requested: bool,
+    overlays_failed: bool,
 }
 
 /// Where a page whose part is not in stands.
@@ -367,10 +410,255 @@ fn loading(page: Page, route: &Route, wait: Wait) -> AnyElement {
         .into_any_element()
 }
 
-/// Fetches the parts in the background, so a page opened later draws at once. Call it when
-/// the window's first frame is drawn and again when the fonts fetched after it are in: on
-/// the second call it waits for a moment the browser is idle, then brings the parts in one
-/// at a time, each at a low fetch priority after another idle moment, without drawing
+// ---------------------------------------------------------------------------------------
+// The shell's overlays.
+
+/// An overlay of the shell that is closed nearly always, drawn from a part of its own
+/// (`extern "overlays"`): fetched when one first opens, or in the background after the
+/// pages. Until it is in, an open overlay is a notice where it will appear; from then on
+/// every overlay is drawn on every frame, open or closed, exactly as without the feature.
+///
+/// A safety confirmation's action runs only from its dialog's own buttons, which are in
+/// the part: until the dialog is drawn nothing can confirm, and cancelling the notice
+/// closes the confirmation as the dialog's Cancel does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Overlay {
+    /// The command palette (Ctrl+K, `/`, the top bar's search button).
+    Palette,
+    /// The keyboard shortcuts dialog (`?`).
+    Shortcuts,
+    /// A safety tier's confirmation (T2, T3 and the typed step-up).
+    Confirm,
+}
+
+impl Overlay {
+    const ALL: [Overlay; 3] = [Overlay::Palette, Overlay::Shortcuts, Overlay::Confirm];
+
+    fn is_open(self, app: &LamAsm) -> bool {
+        match self {
+            Overlay::Palette => app.palette_open,
+            Overlay::Shortcuts => app.shortcuts_open,
+            Overlay::Confirm => app.safety.open.is_some(),
+        }
+    }
+
+    /// Closes it, as its own close does: nothing is left waiting to open.
+    fn close(self, app: &mut LamAsm) {
+        match self {
+            Overlay::Palette => app.palette_open = false,
+            Overlay::Shortcuts => app.shortcuts_open = false,
+            Overlay::Confirm => app.safety.open = None,
+        }
+    }
+
+    /// Its name at the start of a sentence.
+    fn title(self) -> &'static str {
+        match self {
+            Overlay::Palette => "Search",
+            Overlay::Shortcuts => "The keyboard shortcuts",
+            Overlay::Confirm => "The confirmation",
+        }
+    }
+
+    /// What the notice says while its part downloads.
+    fn opening(self) -> &'static str {
+        match self {
+            Overlay::Palette => "Opening search…",
+            Overlay::Shortcuts => "Opening the keyboard shortcuts…",
+            Overlay::Confirm => "Opening the confirmation…",
+        }
+    }
+}
+
+/// The overlays' split point; the name names its module and its entry in the loader's
+/// `rustryxParts.waiting`.
+const OVERLAYS_PART: &str = "overlays";
+
+static OVERLAYS: LazyLoader<*mut OverlayCall, ()> =
+    wasm_split::lazy_loader!(extern "overlays" fn overlays_part(call: *mut OverlayCall));
+
+/// What an overlay is drawn with, as [`PageCall`] is for a page.
+struct OverlayCall {
+    overlay: Overlay,
+    app: *mut LamAsm,
+    window: *mut Window,
+    cx: *mut Context<'static, LamAsm>,
+    element: Option<AnyElement>,
+}
+
+/// The references [`overlays`] made a call from.
+struct OverlayParts<'a> {
+    overlay: Overlay,
+    element: &'a mut Option<AnyElement>,
+    app: &'a mut LamAsm,
+    window: &'a mut Window,
+    cx: &'a mut Context<'a, LamAsm>,
+}
+
+impl OverlayCall {
+    /// # Safety
+    ///
+    /// `call` is the one [`overlays`] passed, during that call.
+    unsafe fn parts<'a>(call: *mut OverlayCall) -> OverlayParts<'a> {
+        // SAFETY: the caller's promise: every pointer is a live, unaliased reference of
+        // `overlays`'s for the length of the call.
+        unsafe {
+            let call = &mut *call;
+            OverlayParts {
+                overlay: call.overlay,
+                element: &mut call.element,
+                app: &mut *call.app,
+                window: &mut *call.window,
+                cx: &mut *call.cx.cast::<Context<'a, LamAsm>>(),
+            }
+        }
+    }
+}
+
+// SAFETY: only `overlays` calls the loader, with a call of its own.
+fn overlays_part(call: *mut OverlayCall) {
+    let p = unsafe { OverlayCall::parts(call) };
+    let handle = LamAsm::handle(p.cx);
+    *p.element = Some(match p.overlay {
+        Overlay::Palette => crate::shell::palette(p.app, &handle).into_any_element(),
+        Overlay::Shortcuts => crate::shell::shortcuts_dialog(p.app, &handle).into_any_element(),
+        Overlay::Confirm => crate::safety::dialogs(p.app, &handle, p.window, p.cx),
+    });
+}
+
+/// The shell's overlays for this frame, and Escape for a notice that stands in for one.
+pub(crate) struct Overlays {
+    pub elements: Vec<AnyElement>,
+    pub escape: Option<Hotkey>,
+}
+
+/// Draws the shell's overlays: each from the overlays' part once it is in. Before that,
+/// nothing while they are closed, and for an open one a notice in its place (Escape or
+/// Cancel closes it), the part's download started the first time.
+pub(crate) fn overlays(
+    app: &mut LamAsm,
+    window: &mut Window,
+    cx: &mut Context<LamAsm>,
+) -> Overlays {
+    let mut elements = Vec::with_capacity(Overlay::ALL.len());
+    let mut pending = None;
+    for overlay in Overlay::ALL {
+        let mut call = OverlayCall {
+            overlay,
+            app: &raw mut *app,
+            window: &raw mut *window,
+            cx: (&raw mut *cx).cast(),
+            element: None,
+        };
+        if OVERLAYS.call(&raw mut call).is_ok()
+            && let Some(element) = call.element
+        {
+            elements.push(element);
+        } else if pending.is_none() && overlay.is_open(app) {
+            pending = Some(overlay);
+        }
+    }
+    let Some(overlay) = pending else {
+        return Overlays {
+            elements,
+            escape: None,
+        };
+    };
+    if !std::mem::replace(&mut app.split.overlays_requested, true) {
+        // A part the background fetch left waiting is tried again now that it is wanted.
+        web::retry();
+        watch(app, cx);
+        cx.spawn(async move |this, cx| {
+            let loaded = OVERLAYS.load().await;
+            this.update(cx, |app, cx| {
+                app.split.overlays_failed = !loaded;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+    let wait = if app.split.overlays_failed {
+        Wait::Failed
+    } else if web::waiting(OVERLAYS_PART) {
+        Wait::Connection
+    } else {
+        Wait::Loading
+    };
+    elements.push(overlay_notice(overlay, wait, window, cx));
+    let handle = LamAsm::handle(cx);
+    let escape = Hotkey::new("escape", move |_, _, cx| {
+        handle.update(cx, |app, _| overlay.close(app))
+    })
+    .allow_in_inputs(true);
+    Overlays {
+        elements,
+        escape: Some(escape),
+    }
+}
+
+/// A card at the top of the window where an overlay will open, while its part is not in:
+/// a spinner while it downloads, why it waits otherwise, and Cancel.
+fn overlay_notice(
+    overlay: Overlay,
+    wait: Wait,
+    window: &mut Window,
+    cx: &mut Context<LamAsm>,
+) -> AnyElement {
+    let theme = rustryx::theme::current(window, cx);
+    let t = theme.tokens();
+    let handle = LamAsm::handle(cx);
+    let cancel = Button::new("overlay-cancel", "Cancel")
+        .variant(ButtonVariant::Secondary)
+        .on_click(move |_, _, cx| handle.update(cx, |app, _| overlay.close(app)));
+    let reload =
+        || Button::new("overlay-reload", "Reload the page").on_click(|_, _, _| web::reload());
+    let title = overlay.title();
+    let mut row = Stack::horizontal()
+        .gap(SpacingStep::S3)
+        .v_align(StackAlign::Center);
+    row = match wait {
+        Wait::Loading => row.child(Spinner::new("overlay-loading").label(overlay.opening())),
+        // Still: nothing turns while there is nothing to do but wait.
+        Wait::Connection => row
+            .child(
+                Text::new(format!("{title} will open as soon as the network is back."))
+                    .text_type(TextType::Body),
+            )
+            .child(reload()),
+        Wait::Failed => row
+            .child(
+                Text::new(format!(
+                    "{title} could not load here; a newer version may be out."
+                ))
+                .text_type(TextType::Body),
+            )
+            .child(reload()),
+    };
+    div()
+        .absolute()
+        .top(px(16.))
+        .left_0()
+        .right_0()
+        .flex()
+        .justify_center()
+        .child(
+            div()
+                .p(t.spacing.s3)
+                .rounded(t.radius.container)
+                .bg(t.color.background_popover)
+                .border_1()
+                .border_color(t.color.border_emphasized)
+                .shadow_token(&t.shadow.high)
+                .child(row.child(cancel)),
+        )
+        .into_any_element()
+}
+
+/// Fetches the parts in the background, so a page or an overlay opened later draws at
+/// once. Call it when the window's first frame is drawn and again when the fonts fetched
+/// after it are in: on the second call it waits for a moment the browser is idle, then
+/// brings the parts in one at a time (the pages, then the shell's overlays), each at a low fetch priority after another idle moment, without drawing
 /// anything. Offline it waits for the network first. A part whose download fails is left
 /// to the loader, which fetches it again, and the fetch goes on to the next; once through,
 /// it waits for those, so each is in when its page opens. A failure poisons nothing: a
@@ -391,17 +679,16 @@ pub fn prefetch_when_ready(cx: &mut App) {
         }
         cx.spawn(async move |_| {
             let mut waiting = Vec::new();
-            for part in PREFETCH {
+            for fetch in PREFETCH {
                 web::idle().await;
                 while web::offline() {
                     web::next_event("online").await;
                     web::idle().await;
                 }
-                let loader = part.loader();
                 // The first poll starts the download (the loader's JavaScript import): at a
                 // low priority while the flag is up.
                 web::low_priority(true);
-                let mut load = std::pin::pin!(loader.load());
+                let mut load = std::pin::pin!(fetch.load());
                 let first =
                     std::future::poll_fn(|task| Poll::Ready(load.as_mut().poll(task))).await;
                 web::low_priority(false);
@@ -410,7 +697,7 @@ pub fn prefetch_when_ready(cx: &mut App) {
                 }
                 // In (or failed for good), or its download failing: either way on to the
                 // next part, while the loader keeps fetching a failed one.
-                let mut failing = std::pin::pin!(web::until_waiting(part.name()));
+                let mut failing = std::pin::pin!(web::until_waiting(fetch.name()));
                 let arrived = std::future::poll_fn(|task| {
                     if load.as_mut().poll(task).is_ready() {
                         Poll::Ready(true)
@@ -422,14 +709,14 @@ pub fn prefetch_when_ready(cx: &mut App) {
                 })
                 .await;
                 if !arrived {
-                    waiting.push(part);
+                    waiting.push(fetch);
                 }
                 // `load` goes here: a part being fetched again is held by no one, so the
                 // page that wants it is not kept behind this task.
             }
             // Those that failed, one at a time: each is in for its page when it arrives.
-            for part in waiting {
-                part.loader().load().await;
+            for fetch in waiting {
+                fetch.load().await;
             }
         })
         .detach();

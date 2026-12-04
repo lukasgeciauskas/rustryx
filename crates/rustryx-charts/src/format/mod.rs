@@ -3,10 +3,11 @@
 //! Each value formatter is a [`ChartValueFormat`]. A null or missing value returns
 //! `None` to ask for the chart's default text. Non-finite numbers (NaN, ±Infinity)
 //! and unparseable values pass through as-is rather than producing garbage like
-//! "InfinityB", and no input panics. Numbers and dates are written with ICU4X's
-//! CLDR data, the data behind upstream's `Intl` formatters, so output is
-//! locale-aware and rounding is correct across the full magnitude range (K, M, B,
-//! T and beyond).
+//! "InfinityB", and no input panics. Numbers, lists and dates are written by
+//! `rustryx-intl` with upstream's option bags: ICU4X's CLDR data natively, the data
+//! behind upstream's `Intl` formatters, and the page's own `Intl` in a browser, so
+//! output is locale-aware and rounding is correct across the full magnitude range (K,
+//! M, B, T and beyond).
 
 pub mod date;
 
@@ -16,15 +17,11 @@ use std::fmt;
 use std::rc::Rc;
 
 use gpui::SharedString;
-use icu_decimal::input::{Decimal, FloatPrecision};
-use icu_decimal::{CompactDecimalFormatter, DecimalFormatter};
-use icu_experimental::dimension::percent::formatter::PercentFormatter;
-use icu_list::ListFormatter;
-use icu_list::options::{ListFormatterOptions, ListLength};
-use icu_locale::Locale;
 use rustryx_i18n::CalendarSystem;
 use rustryx_i18n::date::{DateStyle, format_date};
-use writeable::Writeable as _;
+use rustryx_intl::{
+    FractionDigits, ListFormat, ListStyle, ListType, NumberFormat, NumberOptions, NumberStyle,
+};
 
 use crate::ChartValue;
 
@@ -120,10 +117,7 @@ where
     let values: Vec<I::Item> = values.into_iter().collect();
     let formats = formats(locale);
     match formats.list() {
-        Some(list) => list
-            .format(values.iter().map(AsRef::as_ref))
-            .write_to_string()
-            .into_owned(),
+        Some(list) => list.format(values.iter().map(AsRef::as_ref)),
         None => values
             .iter()
             .map(AsRef::as_ref)
@@ -261,62 +255,58 @@ fn string_of(value: &ChartValue) -> SharedString {
 
 /// One locale's formatters, built on first use: upstream's `byLocale` cache.
 struct LocaleFormats {
-    locale: Locale,
-    compact: OnceCell<Option<CompactDecimalFormatter>>,
-    percent: OnceCell<Option<PercentFormatter<DecimalFormatter>>>,
-    decimal: OnceCell<Option<DecimalFormatter>>,
-    list: OnceCell<Option<ListFormatter>>,
+    locale: String,
+    compact: OnceCell<Option<NumberFormat>>,
+    percent: OnceCell<Option<NumberFormat>>,
+    decimal: OnceCell<Option<NumberFormat>>,
+    list: OnceCell<Option<ListFormat>>,
 }
 
 impl LocaleFormats {
-    /// `Intl.NumberFormat(locale, {notation: 'compact'})`: CLDR's short compact
-    /// patterns, grouped only from five digits.
-    fn compact(&self) -> Option<&CompactDecimalFormatter> {
+    /// `Intl.NumberFormat(locale, {notation: 'compact', maximumFractionDigits: 1})`:
+    /// CLDR's short compact patterns, grouped only from five digits. The number is scaled
+    /// to the compact pattern its magnitude takes and rounded to one fraction digit; when
+    /// rounding carries it into a magnitude with another pattern (999.95K), it is scaled and
+    /// rounded again (1M), as ICU does.
+    fn compact(&self) -> Option<&NumberFormat> {
         self.compact
             .get_or_init(|| {
-                CompactDecimalFormatter::try_new_short((&self.locale).into(), Default::default())
-                    .or_else(|_| {
-                        CompactDecimalFormatter::try_new_short(
-                            Default::default(),
-                            Default::default(),
-                        )
-                    })
-                    .ok()
+                let options = NumberOptions::default()
+                    .compact(true)
+                    .fraction_digits(FractionDigits::UpTo(1));
+                NumberFormat::new(&self.locale, options)
             })
             .as_ref()
     }
 
-    /// `Intl.NumberFormat(locale, {style: 'percent'})`.
-    fn percent(&self) -> Option<&PercentFormatter<DecimalFormatter>> {
+    /// `Intl.NumberFormat(locale, {style: 'percent', maximumFractionDigits: 1})`: the ratio
+    /// times 100, rounded to one fraction digit.
+    fn percent(&self) -> Option<&NumberFormat> {
         self.percent
             .get_or_init(|| {
-                PercentFormatter::try_new((&self.locale).into(), Default::default())
-                    .or_else(|_| PercentFormatter::try_new(Default::default(), Default::default()))
-                    .ok()
+                let options = NumberOptions::default()
+                    .style(NumberStyle::Percent)
+                    .fraction_digits(FractionDigits::UpTo(1));
+                NumberFormat::new(&self.locale, options)
             })
             .as_ref()
     }
 
-    /// `Intl.NumberFormat(locale)`.
-    fn decimal(&self) -> Option<&DecimalFormatter> {
+    /// `Intl.NumberFormat(locale)`, as `n.toLocaleString(locale)` writes: up to three
+    /// fraction digits, grouped as the locale groups.
+    fn decimal(&self) -> Option<&NumberFormat> {
         self.decimal
             .get_or_init(|| {
-                DecimalFormatter::try_new((&self.locale).into(), Default::default())
-                    .or_else(|_| DecimalFormatter::try_new(Default::default(), Default::default()))
-                    .ok()
+                let options = NumberOptions::default().fraction_digits(FractionDigits::UpTo(3));
+                NumberFormat::new(&self.locale, options)
             })
             .as_ref()
     }
 
     /// `Intl.ListFormat(locale, {style: 'long', type: 'conjunction'})`.
-    fn list(&self) -> Option<&ListFormatter> {
+    fn list(&self) -> Option<&ListFormat> {
         self.list
-            .get_or_init(|| {
-                let options = ListFormatterOptions::default().with_length(ListLength::Wide);
-                ListFormatter::try_new_and((&self.locale).into(), options)
-                    .or_else(|_| ListFormatter::try_new_and(Default::default(), options))
-                    .ok()
-            })
+            .get_or_init(|| ListFormat::new(&self.locale, ListType::Conjunction, ListStyle::Long))
             .as_ref()
     }
 }
@@ -326,7 +316,7 @@ thread_local! {
 }
 
 /// The formatters of a locale tag, one set per tag. A malformed tag reads as the
-/// root locale.
+/// root locale natively and as English in a browser.
 fn formats(locale: &str) -> Rc<LocaleFormats> {
     FORMATS.with(|cache| {
         cache
@@ -334,7 +324,7 @@ fn formats(locale: &str) -> Rc<LocaleFormats> {
             .entry(locale.to_string())
             .or_insert_with(|| {
                 Rc::new(LocaleFormats {
-                    locale: locale.parse().unwrap_or(Locale::UNKNOWN),
+                    locale: locale.to_string(),
                     compact: OnceCell::new(),
                     percent: OnceCell::new(),
                     decimal: OnceCell::new(),
@@ -345,82 +335,30 @@ fn formats(locale: &str) -> Rc<LocaleFormats> {
     })
 }
 
-/// A finite number as an exact decimal: the shortest digits that read back as it,
-/// as `Intl.NumberFormat` takes a number.
-fn decimal_of(n: f64) -> Option<Decimal> {
-    Decimal::try_from_f64(n, FloatPrecision::RoundTrip).ok()
-}
-
-/// Rounds to at most `digits` fraction digits, halves away from zero (`Intl`'s
-/// default `halfExpand`), and drops the trailing zeros (a minimum of none).
-fn round_fraction(d: &mut Decimal, digits: i16) {
-    let position = -digits;
-    if d.absolute.digit_at(position - 1) >= 5 {
-        d.absolute.expand(position);
-    } else {
-        d.absolute.trunc(position);
-    }
-    d.absolute.trim_start();
-    d.absolute.trim_end();
-}
-
 /// `Intl.NumberFormat(locale, {notation: 'compact', maximumFractionDigits: 1})`.
-///
-/// The number is scaled to the compact pattern its magnitude takes and rounded to
-/// one fraction digit; when rounding carries it into a magnitude with another
-/// pattern (999.95K), it is scaled and rounded again (1M), as ICU does.
 fn compact_text(locale: &str, n: f64) -> String {
-    let formats = formats(locale);
-    let (Some(formatter), Some(mut d)) = (formats.compact(), decimal_of(n)) else {
-        return plain_text(n);
-    };
-    let mut exponent = 0;
-    if d.absolute.is_zero() {
-        round_fraction(&mut d, 1);
-    } else {
-        let magnitude = d.absolute.nonzero_magnitude_start();
-        exponent = formatter.compact_exponent_for_magnitude(magnitude);
-        d.absolute.multiply_pow10(-i16::from(exponent));
-        round_fraction(&mut d, 1);
-        if !d.absolute.is_zero()
-            && d.absolute.nonzero_magnitude_start() != magnitude - i16::from(exponent)
-        {
-            let next = formatter.compact_exponent_for_magnitude(magnitude + 1);
-            if next != exponent {
-                d.absolute
-                    .multiply_pow10(i16::from(exponent) - i16::from(next));
-                round_fraction(&mut d, 1);
-                exponent = next;
-            }
-        }
-    }
-    match formatter.format_with_exponent(&d, exponent) {
-        Ok(text) => text.write_to_string().into_owned(),
-        Err(_) => formatter.format(&d).write_to_string().into_owned(),
+    match formats(locale).compact() {
+        Some(formatter) => formatter.format(n),
+        None => plain_text(n),
     }
 }
 
 /// `Intl.NumberFormat(locale, {style: 'percent', maximumFractionDigits: 1})`: the
 /// ratio times 100, rounded to one fraction digit.
 fn percent_text(locale: &str, n: f64) -> String {
-    let formats = formats(locale);
-    let (Some(formatter), Some(mut d)) = (formats.percent(), decimal_of(n)) else {
-        return format!("{}%", plain_text(n * 100.));
-    };
-    d.absolute.multiply_pow10(2);
-    round_fraction(&mut d, 1);
-    formatter.format(&d).write_to_string().into_owned()
+    match formats(locale).percent() {
+        Some(formatter) => formatter.format(n),
+        None => format!("{}%", plain_text(n * 100.)),
+    }
 }
 
 /// `n.toLocaleString(locale)`: up to three fraction digits, grouped as the locale
 /// groups.
 fn locale_number_text(locale: &str, n: f64) -> String {
-    let formats = formats(locale);
-    let (Some(formatter), Some(mut d)) = (formats.decimal(), decimal_of(n)) else {
-        return plain_text(n);
-    };
-    round_fraction(&mut d, 3);
-    formatter.format_to_string(&d)
+    match formats(locale).decimal() {
+        Some(formatter) => formatter.format(n),
+        None => plain_text(n),
+    }
 }
 
 /// `String(n)`, for a formatter that could not be built.

@@ -13,12 +13,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use icu_decimal::DecimalFormatter;
-use icu_decimal::input::Decimal;
-use icu_decimal::options::{DecimalFormatterOptions, GroupingStrategy};
-use rustryx_intl::IsoDate;
+use rustryx_intl::{IsoDate, NumberFormat, NumberOptions};
 use unicode_segmentation::UnicodeSegmentation as _;
-use writeable::Writeable;
 
 pub use rustryx_intl::{DatePart, DateStyle, PartKind, Width};
 
@@ -47,7 +43,7 @@ fn is_month_code_number(text: &str) -> bool {
 }
 
 thread_local! {
-    static DECIMALS: RefCell<HashMap<String, Option<Rc<DecimalFormatter>>>> =
+    static DECIMALS: RefCell<HashMap<String, Option<Rc<NumberFormat>>>> =
         RefCell::new(HashMap::new());
 }
 
@@ -299,21 +295,12 @@ pub fn format_day_number(value: i64, locale: &str) -> String {
             .borrow_mut()
             .entry(locale.to_string())
             .or_insert_with(|| {
-                let parsed = crate::locale::parse_locale(locale);
-                DecimalFormatter::try_new(
-                    (&parsed).into(),
-                    DecimalFormatterOptions::from(GroupingStrategy::Never),
-                )
-                .ok()
-                .map(Rc::new)
+                NumberFormat::new(locale, NumberOptions::default().grouping(false)).map(Rc::new)
             })
             .clone()
     });
     match decimal {
-        Some(f) => f
-            .format(&Decimal::from(value))
-            .write_to_string()
-            .into_owned(),
+        Some(f) => f.format(value as f64),
         None => value.to_string(),
     }
 }

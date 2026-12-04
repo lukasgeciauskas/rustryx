@@ -275,7 +275,7 @@ machine's GPU (the app picks WebGPU there).
 
 | Measure | The React PWA today | Before | Now, a browser with WebGPU | Budget |
 |---|---|---|---|---|
-| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 1.30 MB, 1336 KB (the main module 1.16 MB, 4.05 MB raw, its pages in lazy parts, its text the browser's; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
+| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 1.24 MB, 1268 KB (the main module 1.10 MB, 3.79 MB raw, its pages and closed dialogs in lazy parts, its text the browser's; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
 | First paint of the shell | 616 ms cold, 60 to 212 ms warm | 400 ms | 380 to 480 ms, where an empty page paints at 304 to 396 ms in the same browser | ≤ 300 ms |
 | Interactive, a 50 Mbit/s connection | | | 1.07 s | ≤ 1.5 s |
 | Interactive, no network limit | | 0.63 s | 0.54 s | |
@@ -310,6 +310,7 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
 | Step 3's prototype: Scheduler, Settings and AI Review as lazy chunks (`--split`; 2026-12-03; the unsplit build beside it read 3.50 s) | 1.67 MB (1856 KB transferred in all; 6.00 MB raw); chunks of 98, 218 and 294 KB; the WebGL2 module 2187 KB | 3.14 s |
 | Step 3: every page but home as a lazy part, prefetched after the first frame (the default build; 2026-12-03; `--no-split` beside it read 3.59 s) | 1.47 MB (1649 KB transferred in all; 5.18 MB raw); parts of 62 to 331 KB; the WebGL2 module 1981 KB | 2.90 s |
 | Step 4: text shaped and drawn by the browser (fork patch R59, the example's `browser-text`; 2026-12-03; the cosmic-text build beside it read 2.89 s) | 1.16 MB (1336 KB transferred in all; 4.05 MB raw); the WebGL2 module 1666 KB | 2.62 s |
+| The shell's closed dialogs as a lazy part; numbers, plurals, lists and units through `Intl` (2026-12-04; the build before read 2.74 s that day) | 1.10 MB (1268 KB transferred in all; 3.79 MB raw) | 2.62 s |
 
 - **Before's times are for the same moment as now's.** The page of that commit took its
   splash away when the module's `init` returned, which is 0.2 s (0.7 s on the slow CPU)
@@ -1166,7 +1167,8 @@ time:
   (PLAN). The window's budget is met (164 ms, fork patch R66) and apps have single
   instance (`rustryx::primitives::single_instance`). Next: toward 1 MB (the shell's dialogs
   as lazy parts, numbers through `Intl`, GPUI's generic code), the WebGL2 start, and the
-  native tick; testing on devices waits. What stands between 1.34 MB and 1 MB is GPUI's generic
+  native tick; testing on devices waits. The shell's dialogs and numbers through `Intl`
+  are in: 1268 KB. What stands between 1.34 MB and 1 MB is GPUI's generic
   instances (behind `dyn`) and the components the shell draws on every route (PLAN).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,

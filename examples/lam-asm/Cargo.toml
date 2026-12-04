@@ -24,7 +24,9 @@ profiler = ["rustryx/profiler"]
 net = ["rustryx/net"]
 # Pages as lazy chunks in a browser build: every page but the home screen is in a module of
 # its own (or shares one), fetched when the page first opens or in the background once the
-# app has drawn (`src/split.rs`). `cargo xtask web --app lam-asm --release` turns it on
+# app has drawn (`src/split.rs`); so are the shell's overlays (the command palette, the
+# shortcuts dialog and the safety confirmations), fetched when one first opens or after the
+# pages. `cargo xtask web --app lam-asm --release` turns it on
 # (`web/app.json`'s "split") and runs the splitter; `--no-split` builds the one module, as
 # before. Natively the pages are plain functions either way.
 split = ["dep:wasm-split", "dep:js-sys"]

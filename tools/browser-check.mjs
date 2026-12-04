@@ -82,6 +82,15 @@
 //   a part the background fetch could not bring does not stop it, and opens later:
 //     --init tools/checks/split-init.js --block "*.stats.wasm"
 //     --steps tools/checks/split-prefetch-fails.json
+//   the shell's overlays are a part of their own: Ctrl+K fetches it and the palette opens,
+//   picks and closes as before; a safety confirmation acts only from its dialog:
+//     --init tools/checks/split-init.js --init tools/checks/save-data.js
+//     --steps tools/checks/split-overlays.json
+//   an overlay opened offline is a notice until the connection is back, then opens:
+//     --init tools/checks/split-init.js --init tools/checks/save-data.js
+//     --steps tools/checks/split-overlays-offline.json
+//   the background fetch brings the overlays after the pages, and the palette opens at once:
+//     --init tools/checks/split-init.js --steps tools/checks/split-overlays-prefetch.json
 
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';

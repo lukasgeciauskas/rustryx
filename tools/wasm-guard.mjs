@@ -3,8 +3,9 @@
 // (normal dependencies, with the features the build turns on) and fails when a crate the
 // web build leaves out on purpose is back, saying why it is out, what to use instead and who
 // pulls it in (`cargo tree -i`). So an app that links crates of its own (LAM ASM's
-// lamasm-core, say) does not bring back a regex engine, a zone database, an SVG renderer or,
-// in a WebGPU-only module, the WebGL2 path. Node's built-ins only.
+// lamasm-core, say) does not bring back a regex engine, a zone database, ICU4X's date or
+// number formatting, an SVG renderer or, in a WebGPU-only module, the WebGL2 path. Node's
+// built-ins only.
 //
 //   node tools/wasm-guard.mjs --package <pkg> [--features a,b] [--no-default-features]
 //        [--webgpu-only] [--manifest-path Cargo.toml] [--max-brotli <bytes> --module <file>]
@@ -50,6 +51,11 @@ const DENY = [
     crates: ['icu_datetime', 'icu_time'],
     why: "ICU4X's date and time formatting and its tables (about 225 KB)",
     instead: "rustryx_intl, which formats dates, times, ranges and relative times with the page's Intl",
+  },
+  {
+    crates: ['icu_decimal', 'icu_plurals', 'icu_list', 'icu_experimental', 'icu_casemap', 'icu_pattern', 'fixed_decimal', 'regex-automata'],
+    why: "ICU4X's number, plural, list and unit formatting, their data and what they bring (icu_list's regex-automata; about 17 KB with brotli)",
+    instead: "rustryx_intl's NumberFormat, PluralRules and ListFormat, which ask the page's Intl.NumberFormat, Intl.PluralRules and Intl.ListFormat",
   },
   {
     crates: ['usvg', 'resvg', 'tiny-skia'],

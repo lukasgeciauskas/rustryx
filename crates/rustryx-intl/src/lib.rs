@@ -12,6 +12,9 @@
 //!   ([`format_instant`]) and zone names ([`format_zone_name`]).
 //! - Relative times ([`format_relative_time`], `Intl.RelativeTimeFormat`) and display
 //!   names ([`calendar_display_name`], [`week_field_name`], `Intl.DisplayNames`).
+//! - Numbers, percentages, compact numbers and durations ([`NumberFormat`],
+//!   `Intl.NumberFormat`), plural categories ([`PluralRules`]) and lists
+//!   ([`ListFormat`], `Intl.ListFormat`).
 //!
 //! The two halves can differ where the data does: a browser's ICU has its own CLDR
 //! version, and V8's `format` and `formatToParts` write a plain space where CLDR puts a
@@ -21,6 +24,7 @@
 #![deny(missing_docs)]
 
 mod format;
+mod number;
 mod zone;
 
 #[cfg(not(target_family = "wasm"))]
@@ -33,6 +37,10 @@ pub use format::{
     ZoneNameStyle, calendar_display_name, format_date_range, format_date_to_parts, format_hour,
     format_instant, format_relative_time, format_time_to_parts, format_zone_name, week_field_name,
     weekday_names,
+};
+pub use number::{
+    DurationUnit, FractionDigits, ListFormat, ListStyle, ListType, NumberFormat, NumberOptions,
+    NumberStyle, PluralCategory, PluralRules, UnitDisplay,
 };
 pub use zone::Zone;
 

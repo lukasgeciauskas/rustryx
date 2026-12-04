@@ -11,26 +11,17 @@ use gpui::prelude::*;
 use gpui::{
     AnyElement, App, ElementId, IntoElement, Length, SharedString, StyleRefinement, Window, div, px,
 };
-use icu_list::ListFormatter;
-use icu_list::options::{ListFormatterOptions, ListLength};
 use rustryx_i18n::{Arg, I18n, current as i18n, use_locale};
+use rustryx_intl::{ListFormat, ListStyle, ListType};
 use rustryx_primitives::{Politeness, announce, in_live_container, prefers_reduced_motion};
 use rustryx_theme::{CubicBezier, ThemeStyled, current};
-use writeable::Writeable as _;
 
 /// The names joined as a long "and" list in `locale` (upstream's
 /// `Intl.ListFormat(locale, {style: 'long', type: 'conjunction'})`).
 pub fn long_conjunction(locale: &str, parts: &[&str]) -> String {
-    let locale: icu_locale::Locale = locale.parse().unwrap_or(icu_locale::Locale::UNKNOWN);
-    match ListFormatter::try_new_and(
-        (&locale).into(),
-        ListFormatterOptions::default().with_length(ListLength::Wide),
-    ) {
-        Ok(list) => list
-            .format(parts.iter().copied())
-            .write_to_string()
-            .into_owned(),
-        Err(_) => parts.join(", "),
+    match ListFormat::new(locale, ListType::Conjunction, ListStyle::Long) {
+        Some(list) => list.format(parts.iter().copied()),
+        None => parts.join(", "),
     }
 }
 

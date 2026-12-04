@@ -5,6 +5,7 @@
 
 mod date;
 mod instant;
+pub(crate) mod number;
 
 pub(crate) use date::{calendar_name, date_range, date_to_parts, week_field_name, weekday_names};
 pub(crate) use instant::{hour, instant, relative, time_to_parts, zone_name};

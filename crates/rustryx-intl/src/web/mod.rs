@@ -6,6 +6,8 @@
 //! English, as upstream's time formatter does. Dates are their UTC midnight formatted in
 //! UTC, so no answer depends on the zone the browser is in.
 
+pub(crate) mod number;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 

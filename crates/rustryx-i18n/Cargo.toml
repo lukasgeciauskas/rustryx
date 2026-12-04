@@ -22,20 +22,16 @@ rustryx-primitives.workspace = true
 gpui.workspace = true
 icu_calendar.workspace = true
 icu_collator = { workspace = true, optional = true }
-icu_decimal.workspace = true
-icu_experimental.workspace = true
-icu_list.workspace = true
 icu_locale.workspace = true
 icu_normalizer.workspace = true
 icu_properties.workspace = true
-icu_plurals.workspace = true
 jiff.workspace = true
-# Zones, dates, times, instants, relative times and display names: jiff and ICU4X
-# natively, the browser's Intl on the web (so a browser build links no icu_datetime).
+# Zones, dates, times, instants, relative times, display names, numbers, plurals, lists and
+# units: jiff and ICU4X natively, the browser's Intl on the web (so a browser build links no
+# icu_datetime, icu_decimal, icu_plurals, icu_list or icu_experimental).
 rustryx-intl.workspace = true
 unicode-segmentation.workspace = true
 web-time.workspace = true
-writeable.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

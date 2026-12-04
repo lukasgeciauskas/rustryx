@@ -1433,3 +1433,464 @@ fn weekday_names_start_on_sunday() {
 fn a_language_without_data_has_no_weekday_names() {
     assert_eq!(weekday_names("xx", Width::Short), None);
 }
+
+// Numbers, percentages, compact numbers, durations, plural categories and lists.
+
+use crate::{
+    DurationUnit, FractionDigits, ListFormat, ListStyle, ListType, NumberFormat, NumberOptions,
+    NumberStyle, PluralCategory, PluralRules, UnitDisplay,
+};
+
+fn number(locale: &str, options: NumberOptions, value: f64) -> Option<String> {
+    NumberFormat::new(locale, options).map(|format| format.format(value))
+}
+
+/// `new Intl.NumberFormat(locale, {options}).format(value)`, as JavaScript.
+fn intl_number(locale: &str, options: &str, value: &str) -> String {
+    format!("new Intl.NumberFormat('{locale}', {{{options}}}).format({value})")
+}
+
+/// The web half's every digit: `maximumFractionDigits: 20`.
+const EVERY_DIGIT: &str = "maximumFractionDigits: 20";
+
+#[test]
+fn numbers_keep_every_digit_of_the_shortest_decimal() {
+    let o = NumberOptions::default();
+    for (locale, value, js, native) in [
+        ("en", 1234.5, "1234.5", "1,234.5"),
+        ("en", 1.0 / 3.0, "1/3", "0.3333333333333333"),
+        ("en", 0.1 + 0.2, "0.1 + 0.2", "0.30000000000000004"),
+        ("en", 1e21, "1e21", "1,000,000,000,000,000,000,000"),
+        ("en", 1e-7, "1e-7", "0.0000001"),
+        ("en", -1234.5, "-1234.5", "-1,234.5"),
+        ("en", 0.0, "0", "0"),
+        ("de-DE", 1234.5, "1234.5", "1.234,5"),
+        ("de-CH", 1234.5, "1234.5", "1'234.5"),
+        ("fr-FR", 1234.5, "1234.5", "1\u{202f}234,5"),
+        ("es", 1234.5, "1234.5", "1234,5"),
+        ("es", 12345.5, "12345.5", "12.345,5"),
+        ("hi", 12345678.0, "12345678", "1,23,45,678"),
+        (
+            "ar-EG",
+            1234.5,
+            "1234.5",
+            "\u{661}\u{66c}\u{662}\u{663}\u{664}\u{66b}\u{665}",
+        ),
+        ("ja", 1234.5, "1234.5", "1,234.5"),
+    ] {
+        check(
+            number(locale, o, value),
+            Some(native),
+            &intl_number(locale, EVERY_DIGIT, js),
+        );
+    }
+    check(
+        number("en", o.grouping(false), 1234567.25),
+        Some("1234567.25"),
+        &intl_number(
+            "en",
+            "useGrouping: false, maximumFractionDigits: 20",
+            "1234567.25",
+        ),
+    );
+}
+
+#[test]
+fn exact_fraction_digits_round_half_to_even() {
+    let exactly = |digits: u8, grouping: bool| {
+        NumberOptions::default()
+            .grouping(grouping)
+            .fraction_digits(FractionDigits::Exactly(digits))
+    };
+    let js = |digits: u8, grouping: bool| {
+        format!(
+            "minimumFractionDigits: {digits}, maximumFractionDigits: {digits}, roundingMode: 'halfEven'{}",
+            if grouping { "" } else { ", useGrouping: false" }
+        )
+    };
+    for (digits, grouping, value, native) in [
+        (0, true, 2.5, "2"),
+        (0, true, -2.5, "-2"),
+        (0, true, 3.5, "4"),
+        (2, true, 0.125, "0.12"),
+        (1, true, 1.5, "1.5"),
+        (3, true, 1.5, "1.500"),
+        (2, true, 12345.6789, "12,345.68"),
+        (2, false, 12345.6789, "12345.68"),
+    ] {
+        check(
+            number("en", exactly(digits, grouping), value),
+            Some(native),
+            &intl_number("en", &js(digits, grouping), &value.to_string()),
+        );
+    }
+    check(
+        number("de", exactly(1, false), 1536.04),
+        Some("1536,0"),
+        &intl_number("de", &js(1, false), "1536.04"),
+    );
+}
+
+#[test]
+fn up_to_fraction_digits_round_half_away_from_zero() {
+    let up_to = |digits| NumberOptions::default().fraction_digits(FractionDigits::UpTo(digits));
+    for (digits, value, native) in [
+        (3, 1.0005, "1.001"),
+        (3, 1234.56789, "1,234.568"),
+        (3, 2.1, "2.1"),
+        (0, 2.5, "3"),
+        (0, -2.5, "-3"),
+        (1, 0.05, "0.1"),
+    ] {
+        check(
+            number("en", up_to(digits), value),
+            Some(native),
+            &intl_number(
+                "en",
+                &format!("maximumFractionDigits: {digits}"),
+                &value.to_string(),
+            ),
+        );
+    }
+}
+
+#[test]
+fn percentages() {
+    // Charts' `percent`: a ratio, one fraction digit at most.
+    let charts = NumberOptions::default()
+        .style(NumberStyle::Percent)
+        .fraction_digits(FractionDigits::UpTo(1));
+    let js = "style: 'percent', maximumFractionDigits: 1";
+    for (locale, value, native) in [
+        ("en", 0.45, "45%"),
+        ("en", 1.2, "120%"),
+        ("en", 0.005, "0.5%"),
+        ("en", 0.0049, "0.5%"),
+        ("en", 0.12345, "12.3%"),
+        ("en", -0.25, "-25%"),
+        ("tr-TR", 0.5, "%50"),
+        // CLDR moved French to a narrow no-break space; ICU4X's data still has a
+        // no-break space.
+        ("fr-FR", 0.125, "12,5\u{a0}%"),
+    ] {
+        check(
+            number(locale, charts, value),
+            Some(native),
+            &intl_number(locale, js, &value.to_string()),
+        );
+    }
+    // rustryx-i18n's `percent`: a value in percent units, every digit, moved two places
+    // exactly (the string is read as an exact decimal).
+    let percent = NumberOptions::default().style(NumberStyle::Percent);
+    let scaled = |locale: &str, value: f64| {
+        NumberFormat::new(locale, percent).map(|format| format.format_scaled(value, -2))
+    };
+    let js = "style: 'percent', maximumFractionDigits: 20";
+    for (locale, value, native) in [
+        ("en", 45.0, "45%"),
+        ("en", 45.5, "45.5%"),
+        ("en", 1.1, "1.1%"),
+        ("en", 7.000000000000001, "7.000000000000001%"),
+        ("en", 0.0, "0%"),
+        ("ar-SA", 45.0, "\u{664}\u{665}\u{66a}"),
+        ("fr-FR", 45.0, "45\u{a0}%"),
+    ] {
+        check(
+            scaled(locale, value),
+            Some(native),
+            &intl_number(locale, js, &format!("'{value}e-2'")),
+        );
+    }
+}
+
+#[test]
+fn compact_numbers() {
+    let compact = NumberOptions::default()
+        .compact(true)
+        .fraction_digits(FractionDigits::UpTo(1));
+    let js = "notation: 'compact', maximumFractionDigits: 1";
+    for (locale, value, native) in [
+        ("en", 0.0, "0"),
+        ("en", 999.0, "999"),
+        ("en", 1200.0, "1.2K"),
+        ("en", -1234.5, "-1.2K"),
+        ("en", 1_500_000.0, "1.5M"),
+        // Rounding carries 999.95K into the millions.
+        ("en", 999_950.0, "1M"),
+        ("en", 999.95, "1K"),
+        ("en", 1e12, "1T"),
+        ("ja", 12345.6789, "1.2\u{4e07}"),
+        ("de", 1_500_000.0, "1,5\u{a0}Mio."),
+    ] {
+        check(
+            number(locale, compact, value),
+            Some(native),
+            &intl_number(locale, js, &value.to_string()),
+        );
+    }
+}
+
+#[test]
+fn durations() {
+    let unit = |unit, display, padded: bool| {
+        NumberOptions::default()
+            .style(NumberStyle::Unit(unit, display))
+            .grouping(false)
+            .minimum_integer_digits(if padded { 2 } else { 1 })
+    };
+    let js = |unit: &str, display: &str, padded: bool| {
+        format!(
+            "style: 'unit', unit: '{unit}', unitDisplay: '{display}', useGrouping: false{}",
+            if padded {
+                ", minimumIntegerDigits: 2"
+            } else {
+                ""
+            }
+        )
+    };
+    use DurationUnit::{Hour, Minute, Second};
+    use UnitDisplay::{Long, Narrow};
+    for (locale, u, name, display, display_name, padded, value, native) in [
+        ("en", Second, "second", Narrow, "narrow", false, 5.0, "5s"),
+        ("en", Second, "second", Narrow, "narrow", true, 5.0, "05s"),
+        ("en", Minute, "minute", Narrow, "narrow", true, 0.0, "00m"),
+        ("en", Hour, "hour", Narrow, "narrow", false, 2.0, "2h"),
+        ("ja", Minute, "minute", Narrow, "narrow", false, 1.0, "1m"),
+        ("en", Hour, "hour", Long, "long", false, 1.0, "1 hour"),
+        (
+            "en",
+            Second,
+            "second",
+            Long,
+            "long",
+            false,
+            5.0,
+            "5 seconds",
+        ),
+        (
+            "de",
+            Minute,
+            "minute",
+            Long,
+            "long",
+            false,
+            2.0,
+            "2 Minuten",
+        ),
+    ] {
+        check(
+            number(locale, unit(u, display, padded), value),
+            Some(native),
+            &intl_number(locale, &js(name, display_name, padded), &value.to_string()),
+        );
+    }
+    // Upstream never groups a count ("1000h"); ICU4X's unit formatter groups it natively.
+    check(
+        number("en", unit(Hour, Narrow, false), 1000.0),
+        Some("1,000h"),
+        &intl_number("en", &js("hour", "narrow", false), "1000"),
+    );
+}
+
+fn category(category: PluralCategory) -> String {
+    match category {
+        PluralCategory::Zero => "zero",
+        PluralCategory::One => "one",
+        PluralCategory::Two => "two",
+        PluralCategory::Few => "few",
+        PluralCategory::Many => "many",
+        PluralCategory::Other => "other",
+    }
+    .to_string()
+}
+
+#[test]
+fn plural_categories() {
+    for (locale, ordinal, value, js, native) in [
+        ("en", false, 1.0, "1", "one"),
+        ("en", false, 1.5, "1.5", "other"),
+        // Every digit counts, as the number is written: 1.0004 is not "one".
+        ("en", false, 1.0004, "1.0004", "other"),
+        ("en", false, 0.0, "0", "other"),
+        ("ru-RU", false, 1.0, "1", "one"),
+        ("ru-RU", false, 3.0, "3", "few"),
+        ("ru-RU", false, 5.0, "5", "many"),
+        ("ru-RU", false, 1.5, "1.5", "other"),
+        ("ar-SA", false, 0.0, "0", "zero"),
+        ("ar-SA", false, 2.0, "2", "two"),
+        ("ar-SA", false, 3.0, "3", "few"),
+        ("ar-SA", false, 11.0, "11", "many"),
+        ("ar-SA", false, 100.0, "100", "other"),
+        ("pl", false, 22.0, "22", "few"),
+        ("en", true, 1.0, "1", "one"),
+        ("en", true, 2.0, "2", "two"),
+        ("en", true, 3.0, "3", "few"),
+        ("en", true, 4.0, "4", "other"),
+        ("en", true, 11.0, "11", "other"),
+        ("en", true, 21.0, "21", "one"),
+        ("en", true, 22.0, "22", "two"),
+    ] {
+        let rules = if ordinal {
+            PluralRules::ordinal(locale)
+        } else {
+            PluralRules::cardinal(locale)
+        };
+        let kind = if ordinal { "ordinal" } else { "cardinal" };
+        check(
+            rules.map(|rules| category(rules.select(value))),
+            Some(native),
+            &format!(
+                "new Intl.PluralRules('{locale}', {{type: '{kind}', maximumFractionDigits: 20}}).select({js})"
+            ),
+        );
+    }
+    let en = PluralRules::cardinal("en").unwrap();
+    assert_eq!(en.select(f64::NAN), PluralCategory::Other);
+    assert_eq!(en.select(f64::INFINITY), PluralCategory::Other);
+}
+
+#[test]
+fn lists() {
+    let abc = ["a", "b", "c"];
+    for (locale, kind, kind_name, style, style_name, items, native) in [
+        (
+            "en",
+            ListType::Conjunction,
+            "conjunction",
+            ListStyle::Long,
+            "long",
+            &abc[..],
+            "a, b, and c",
+        ),
+        (
+            "en",
+            ListType::Conjunction,
+            "conjunction",
+            ListStyle::Short,
+            "short",
+            &abc[..],
+            "a, b, & c",
+        ),
+        (
+            "en",
+            ListType::Conjunction,
+            "conjunction",
+            ListStyle::Narrow,
+            "narrow",
+            &abc[..],
+            "a, b, c",
+        ),
+        (
+            "en",
+            ListType::Conjunction,
+            "conjunction",
+            ListStyle::Long,
+            "long",
+            &abc[..1],
+            "a",
+        ),
+        (
+            "en",
+            ListType::Conjunction,
+            "conjunction",
+            ListStyle::Long,
+            "long",
+            &abc[..0],
+            "",
+        ),
+        (
+            "en",
+            ListType::Disjunction,
+            "disjunction",
+            ListStyle::Long,
+            "long",
+            &abc[..],
+            "a, b, or c",
+        ),
+        (
+            "en",
+            ListType::Unit,
+            "unit",
+            ListStyle::Narrow,
+            "narrow",
+            &["2h", "03m"][..],
+            "2h 03m",
+        ),
+        (
+            "en",
+            ListType::Unit,
+            "unit",
+            ListStyle::Long,
+            "long",
+            &["1 hour", "5 seconds"][..],
+            "1 hour, 5 seconds",
+        ),
+        (
+            "de",
+            ListType::Conjunction,
+            "conjunction",
+            ListStyle::Long,
+            "long",
+            &abc[..2],
+            "a und b",
+        ),
+        (
+            "zh",
+            ListType::Conjunction,
+            "conjunction",
+            ListStyle::Narrow,
+            "narrow",
+            &abc[..],
+            "a\u{3001}b\u{3001}c",
+        ),
+        (
+            "ja",
+            ListType::Unit,
+            "unit",
+            ListStyle::Narrow,
+            "narrow",
+            &["1m", "05s"][..],
+            "1m05s",
+        ),
+    ] {
+        let js_items: Vec<String> = items.iter().map(|item| format!("'{item}'")).collect();
+        check(
+            ListFormat::new(locale, kind, style).map(|list| list.format(items.iter().copied())),
+            Some(native),
+            &format!(
+                "new Intl.ListFormat('{locale}', {{type: '{kind_name}', style: '{style_name}'}}).format([{}])",
+                js_items.join(", ")
+            ),
+        );
+    }
+}
+
+/// A tag nothing knows is CLDR's root natively and English in a browser: the same digits
+/// and separators either way.
+#[test]
+fn a_locale_nothing_knows() {
+    let o = NumberOptions::default();
+    assert_eq!(number("invalid!!", o, 1234.5).as_deref(), Some("1,234.5"));
+    assert!(PluralRules::cardinal("invalid!!").is_some());
+    assert!(ListFormat::new("invalid!!", ListType::Conjunction, ListStyle::Narrow).is_some());
+}
+
+// The answers the two halves share, whatever their CLDR versions.
+#[test]
+fn the_halves_agree_on_numbers_where_the_data_does() {
+    let o = NumberOptions::default();
+    assert_eq!(number("en", o, 1234.5).as_deref(), Some("1,234.5"));
+    assert_eq!(number("de", o, 1234.5).as_deref(), Some("1.234,5"));
+    let charts = o
+        .style(NumberStyle::Percent)
+        .fraction_digits(FractionDigits::UpTo(1));
+    assert_eq!(number("en", charts, 0.005).as_deref(), Some("0.5%"));
+    let compact = o.compact(true).fraction_digits(FractionDigits::UpTo(1));
+    assert_eq!(number("en", compact, 999_950.0).as_deref(), Some("1M"));
+    let percent = NumberFormat::new("en", o.style(NumberStyle::Percent)).unwrap();
+    assert_eq!(percent.format_scaled(1.1, -2), "1.1%");
+    let ru = PluralRules::cardinal("ru").unwrap();
+    assert_eq!(ru.select(3.0), PluralCategory::Few);
+    let list = ListFormat::new("en", ListType::Conjunction, ListStyle::Long).unwrap();
+    assert_eq!(list.format(["a", "b", "c"]), "a, b, and c");
+}

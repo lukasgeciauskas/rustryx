@@ -1,0 +1,14 @@
+[
+  {"until":"performance.getEntriesByName('rustryx:interactive').length > 0","timeout":60000,"name":"the app drew its home screen"},
+  {"wait":1000},
+  {"offline":true,"wait":300},
+  {"key":"k","ctrl":true,"wait":3000},
+  {"check":"rustryxParts.waiting.includes('overlays') && rustryxParts.waiting","name":"offline, the overlays' part waits for the connection"},
+  {"check":"!document.querySelector('[role=dialog], [role=alertdialog]') && 'no palette yet'","name":"the palette is not drawn without its part"},
+  {"shot":"target/checks/split-overlays-offline-1-notice.png"},
+  {"offline":false},
+  {"until":"performance.getEntriesByType('mark').some((m) => /\\.overlays\\.wasm$/.test(m.name))","timeout":10000,"name":"back online, the part arrives"},
+  {"until":"!!document.querySelector('[role=dialog], [role=alertdialog]')","timeout":5000,"name":"and the palette opens, with no reload"},
+  {"wait":600},
+  {"shot":"target/checks/split-overlays-offline-2-palette.png"}
+]

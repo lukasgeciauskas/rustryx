@@ -536,13 +536,31 @@ impl Render for LamAsm {
         );
         let theme = rustryx::theme::current(window, cx);
         let t = theme.tokens();
-        // The page's own text: the body style in the primary color and the theme's font,
-        // what a browser's `body` gives LAM ASM's React app.
-        let shortcuts = if signed_out {
+        // The palette, the shortcuts dialog and the safety confirmations: in a part of their
+        // own in a split build (`split::overlays`), whose notice an Escape closes while the
+        // part is not in.
+        #[cfg(feature = "split")]
+        let split::Overlays {
+            elements: overlays,
+            escape,
+        } = split::overlays(self, window, cx);
+        #[cfg(not(feature = "split"))]
+        let (overlays, escape): (Vec<AnyElement>, Option<rustryx::primitives::Hotkey>) = (
+            vec![
+                shell::palette(self, &handle).into_any_element(),
+                shell::shortcuts_dialog(self, &handle).into_any_element(),
+                safety::dialogs(self, &handle, window, cx),
+            ],
+            None,
+        );
+        let mut shortcuts = if signed_out {
             Vec::new()
         } else {
             shell::shortcuts(&handle, self)
         };
+        shortcuts.extend(escape);
+        // The page's own text: the body style in the primary color and the theme's font,
+        // what a browser's `body` gives LAM ASM's React app.
         rustryx::primitives::hotkeys(
             shortcuts,
             div()
@@ -567,9 +585,7 @@ impl Render for LamAsm {
                         .shadow_token(&t.shadow.high)
                         .child(bar)
                 }))
-                .child(shell::palette(self, &handle))
-                .child(shell::shortcuts_dialog(self, &handle))
-                .child(safety::dialogs(self, &handle, window, cx))
+                .children(overlays)
                 .child(ToastViewport::new()),
         )
     }

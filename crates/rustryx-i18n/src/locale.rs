@@ -1,20 +1,16 @@
-//! A locale's formatting services and text direction, from ICU4X's CLDR
-//! data: the same data behind upstream's `Intl.NumberFormat`,
-//! `Intl.PluralRules` and `Intl.Locale.getTextInfo()`.
+//! A locale's formatting services and text direction: upstream's `Intl.NumberFormat`,
+//! `Intl.PluralRules`, `Intl.ListFormat` and `Intl.Locale.getTextInfo()`. Numbers, plurals
+//! and lists come from `rustryx-intl` (ICU4X's CLDR data natively, the page's `Intl` in a
+//! browser); the direction from ICU4X's locale data.
 
-use icu_decimal::DecimalFormatter;
-use icu_decimal::input::{Decimal, FloatPrecision};
-use icu_decimal::options::{DecimalFormatterOptions, GroupingStrategy};
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
+use std::collections::HashMap;
 
-use icu_experimental::dimension::percent::formatter::PercentFormatter;
-use icu_experimental::dimension::units::categorized_formatter::CategorizedFormatter;
-use icu_experimental::dimension::units::options::Width;
-use icu_experimental::measure::category::Duration as DurationCategory;
-use icu_list::ListFormatter;
-use icu_list::options::{ListFormatterOptions, ListLength};
 use icu_locale::{Locale, LocaleDirectionality};
-use icu_plurals::{PluralCategory as IcuCategory, PluralRules};
+use rustryx_intl::{
+    FractionDigits, ListFormat, ListStyle, ListType, NumberFormat, NumberOptions,
+    NumberStyle as IntlStyle, PluralCategory as IntlCategory, PluralRules, UnitDisplay,
+};
 
 use crate::message::{LocaleFormat, NumberStyle, PluralCategory};
 
@@ -77,19 +73,20 @@ pub enum DurationUnit {
     Second,
 }
 
-type UnitFormatter = CategorizedFormatter<DurationCategory>;
-
 /// Number and plural formatting for one locale.
 pub struct LocaleInfo {
-    locale: Locale,
-    units: [OnceCell<Option<UnitFormatter>>; 3],
-    unit_list: OnceCell<Option<ListFormatter>>,
-    and_list: OnceCell<Option<ListFormatter>>,
-    decimal: DecimalFormatter,
-    decimal_ungrouped: DecimalFormatter,
+    tag: String,
+    /// Each unit's format, unpadded then padded to two digits.
+    units: [OnceCell<Option<NumberFormat>>; 6],
+    unit_list: OnceCell<Option<ListFormat>>,
+    and_list: OnceCell<Option<ListFormat>>,
+    decimal: NumberFormat,
+    decimal_ungrouped: NumberFormat,
+    /// The formats with a fixed number of fraction digits, by grouping and digits.
+    fixed: RefCell<HashMap<(bool, u8), Option<NumberFormat>>>,
     cardinal: PluralRules,
     ordinal: PluralRules,
-    percent: Option<PercentFormatter<DecimalFormatter>>,
+    percent: Option<NumberFormat>,
     symbols: OnceCell<crate::number::NumberSymbols>,
 }
 
@@ -97,31 +94,23 @@ impl LocaleInfo {
     /// Loads the formatters for `tag`. Locales without data of their own use
     /// CLDR's fallback (`de-CH` → `de` → root).
     pub fn new(tag: &str) -> Self {
-        let locale = parse_locale(tag);
         let decimal = |grouping| {
-            DecimalFormatter::try_new((&locale).into(), DecimalFormatterOptions::from(grouping))
-                .or_else(|_| {
-                    DecimalFormatter::try_new(
-                        Default::default(),
-                        DecimalFormatterOptions::from(grouping),
-                    )
-                })
+            NumberFormat::new(tag, NumberOptions::default().grouping(grouping))
                 .expect("compiled decimal data covers the root locale")
         };
         Self {
             units: Default::default(),
             unit_list: OnceCell::new(),
             and_list: OnceCell::new(),
-            decimal_ungrouped: decimal(GroupingStrategy::Never),
-            cardinal: PluralRules::try_new_cardinal((&locale).into())
-                .or_else(|_| PluralRules::try_new_cardinal(Default::default()))
+            decimal_ungrouped: decimal(false),
+            fixed: RefCell::default(),
+            cardinal: PluralRules::cardinal(tag)
                 .expect("compiled plural data covers the root locale"),
-            ordinal: PluralRules::try_new_ordinal((&locale).into())
-                .or_else(|_| PluralRules::try_new_ordinal(Default::default()))
+            ordinal: PluralRules::ordinal(tag)
                 .expect("compiled plural data covers the root locale"),
-            percent: PercentFormatter::try_new((&locale).into(), Default::default()).ok(),
-            decimal: decimal(GroupingStrategy::Auto),
-            locale,
+            percent: NumberFormat::new(tag, NumberOptions::default().style(IntlStyle::Percent)),
+            decimal: decimal(true),
+            tag: tag.to_string(),
             symbols: OnceCell::new(),
         }
     }
@@ -129,20 +118,12 @@ impl LocaleInfo {
     /// A narrow "and" list, upstream `createListFormatter`
     /// (`Intl.ListFormat` conjunction, narrow): "a, b, and c" in English.
     pub fn conjunction<'a>(&self, items: impl IntoIterator<Item = &'a str>) -> String {
-        use writeable::Writeable as _;
         let items: Vec<&str> = items.into_iter().collect();
-        let list = self.and_list.get_or_init(|| {
-            ListFormatter::try_new_and(
-                (&self.locale).into(),
-                ListFormatterOptions::default().with_length(ListLength::Narrow),
-            )
-            .ok()
-        });
+        let list = self
+            .and_list
+            .get_or_init(|| ListFormat::new(&self.tag, ListType::Conjunction, ListStyle::Narrow));
         match list {
-            Some(list) => list
-                .format(items.iter().copied())
-                .write_to_string()
-                .into_owned(),
+            Some(list) => list.format(items.iter().copied()),
             None => items.join(", "),
         }
     }
@@ -160,61 +141,44 @@ impl LocaleInfo {
     /// An elapsed duration in narrow units, upstream `formatElapsedDuration`:
     /// "5s", "1m 05s", "2h 03m". Parts after the first show two digits.
     pub fn elapsed_duration(&self, parts: &[(DurationUnit, u64)]) -> String {
-        use writeable::Writeable as _;
         let texts: Vec<String> = parts
             .iter()
             .enumerate()
             .map(|(i, &(unit, value))| {
-                let slot = match unit {
-                    DurationUnit::Hour => 0,
-                    DurationUnit::Minute => 1,
-                    DurationUnit::Second => 2,
+                let padded = i > 0;
+                let (slot, intl_unit) = match unit {
+                    DurationUnit::Hour => (0, rustryx_intl::DurationUnit::Hour),
+                    DurationUnit::Minute => (1, rustryx_intl::DurationUnit::Minute),
+                    DurationUnit::Second => (2, rustryx_intl::DurationUnit::Second),
                 };
-                let formatter = self.units[slot].get_or_init(|| {
-                    let category = match unit {
-                        DurationUnit::Hour => DurationCategory::hour(),
-                        DurationUnit::Minute => DurationCategory::minute(),
-                        DurationUnit::Second => DurationCategory::second(),
-                    };
-                    UnitFormatter::try_new_core(
-                        (&self.locale).into(),
-                        category,
-                        Width::Narrow.into(),
-                    )
-                    .ok()
+                let formatter = self.units[slot + if padded { 3 } else { 0 }].get_or_init(|| {
+                    // Upstream's `unitFormat`: a count is never grouped ("1000h"; natively
+                    // ICU4X's unit formatter groups it as before).
+                    let options = NumberOptions::default()
+                        .style(IntlStyle::Unit(intl_unit, UnitDisplay::Narrow))
+                        .grouping(false)
+                        .minimum_integer_digits(if padded { 2 } else { 1 });
+                    NumberFormat::new(&self.tag, options)
                 });
-                let mut decimal = Decimal::from(value);
-                if i > 0 {
-                    decimal.absolute.pad_start(2);
-                }
                 match formatter {
-                    Some(f) => f
-                        .format_fixed_decimal(&decimal)
-                        .write_to_string()
-                        .into_owned(),
+                    Some(f) => f.format(value as f64),
                     None => {
                         let suffix = match unit {
                             DurationUnit::Hour => "h",
                             DurationUnit::Minute => "m",
                             DurationUnit::Second => "s",
                         };
-                        format!("{}{suffix}", decimal.write_to_string())
+                        let width = if padded { 2 } else { 1 };
+                        format!("{value:0width$}{suffix}")
                     }
                 }
             })
             .collect();
-        let list = self.unit_list.get_or_init(|| {
-            ListFormatter::try_new_unit(
-                (&self.locale).into(),
-                ListFormatterOptions::default().with_length(ListLength::Narrow),
-            )
-            .ok()
-        });
+        let list = self
+            .unit_list
+            .get_or_init(|| ListFormat::new(&self.tag, ListType::Unit, ListStyle::Narrow));
         match list {
-            Some(list) => list
-                .format(texts.iter().map(String::as_str))
-                .write_to_string()
-                .into_owned(),
+            Some(list) => list.format(texts.iter().map(String::as_str)),
             None => texts.join(" "),
         }
     }
@@ -223,29 +187,17 @@ impl LocaleInfo {
     /// {style: 'percent'})` of `value / 100`: 45 gives "45%" in English,
     /// "45 %" in French, "%45" in Turkish.
     pub fn percent(&self, value: f64) -> String {
-        use writeable::Writeable as _;
-        match (&self.percent, Self::decimal(value, NumberStyle::default())) {
-            (Some(formatter), Some(decimal)) => {
-                formatter.format(&decimal).write_to_string().into_owned()
-            }
+        match &self.percent {
+            // The value is in percent units: the ratio is it moved two places, exactly.
+            Some(formatter) if value.is_finite() => formatter.format_scaled(value, -2),
             _ => format!("{}%", self.number(value, NumberStyle::default())),
         }
-    }
-
-    fn decimal(value: f64, style: NumberStyle) -> Option<Decimal> {
-        let mut decimal = Decimal::try_from_f64(value, FloatPrecision::RoundTrip).ok()?;
-        if let Some(digits) = style.fraction_digits {
-            let position = -(digits as i16);
-            decimal.round(position);
-            decimal.absolute.pad_end(position);
-        }
-        Some(decimal)
     }
 }
 
 impl LocaleFormat for LocaleInfo {
     fn number(&self, value: f64, style: NumberStyle) -> String {
-        let Some(decimal) = Self::decimal(value, style) else {
+        if !value.is_finite() {
             // NaN and infinities: what `Intl.NumberFormat` prints.
             return if value.is_nan() {
                 "NaN".into()
@@ -254,31 +206,42 @@ impl LocaleFormat for LocaleInfo {
             } else {
                 "-∞".into()
             };
+        }
+        let grouping = !style.no_grouping;
+        let Some(digits) = style.fraction_digits else {
+            let formatter = if grouping {
+                &self.decimal
+            } else {
+                &self.decimal_ungrouped
+            };
+            return formatter.format(value);
         };
-        let formatter = if style.no_grouping {
-            &self.decimal_ungrouped
-        } else {
-            &self.decimal
-        };
-        formatter.format_to_string(&decimal)
+        let mut fixed = self.fixed.borrow_mut();
+        let formatter = fixed.entry((grouping, digits)).or_insert_with(|| {
+            let options = NumberOptions::default()
+                .grouping(grouping)
+                .fraction_digits(FractionDigits::Exactly(digits));
+            NumberFormat::new(&self.tag, options)
+        });
+        match formatter {
+            Some(formatter) => formatter.format(value),
+            None => self.decimal.format(value),
+        }
     }
 
     fn plural(&self, value: f64, ordinal: bool) -> PluralCategory {
-        let Some(decimal) = Self::decimal(value, NumberStyle::default()) else {
-            return PluralCategory::Other;
-        };
         let rules = if ordinal {
             &self.ordinal
         } else {
             &self.cardinal
         };
-        match rules.category_for(&decimal) {
-            IcuCategory::Zero => PluralCategory::Zero,
-            IcuCategory::One => PluralCategory::One,
-            IcuCategory::Two => PluralCategory::Two,
-            IcuCategory::Few => PluralCategory::Few,
-            IcuCategory::Many => PluralCategory::Many,
-            IcuCategory::Other => PluralCategory::Other,
+        match rules.select(value) {
+            IntlCategory::Zero => PluralCategory::Zero,
+            IntlCategory::One => PluralCategory::One,
+            IntlCategory::Two => PluralCategory::Two,
+            IntlCategory::Few => PluralCategory::Few,
+            IntlCategory::Many => PluralCategory::Many,
+            IntlCategory::Other => PluralCategory::Other,
         }
     }
 }

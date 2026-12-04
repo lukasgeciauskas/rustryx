@@ -2,11 +2,10 @@
 //! parts inside it, the hooks that read it, and the time formats.
 
 use gpui::{App, ElementId, Entity, SharedString, Window};
-use icu_experimental::dimension::units::categorized_formatter::CategorizedFormatter;
-use icu_experimental::dimension::units::options::Width;
-use icu_experimental::measure::category::Duration as DurationCategory;
-use icu_list::ListFormatter;
-use icu_list::options::{ListFormatterOptions, ListLength};
+use rustryx_intl::{
+    DurationUnit, ListFormat, ListStyle, ListType, NumberFormat, NumberOptions, NumberStyle,
+    UnitDisplay,
+};
 use rustryx_primitives::{prefers_reduced_motion, use_context};
 
 use super::player::PlayerState;
@@ -204,51 +203,37 @@ pub fn format_clock(seconds: f64, has_hours: bool) -> String {
 }
 
 /// Upstream `formatSpokenTime`: seconds as words for assistive technology, such as
-/// "1 minute, 5 seconds" (`Intl.DurationFormat`, long style). Zero shows its
+/// "1 minute, 5 seconds" (`Intl.DurationFormat`, long style: each unit as
+/// `Intl.NumberFormat`'s long unit, joined as a long unit list). Zero shows its
 /// seconds. Falls back to the clock form where the locale has no data.
 pub fn format_spoken_time(seconds: f64, locale: &str) -> String {
-    use writeable::Writeable as _;
     let total = whole_seconds(seconds);
-    let locale: icu_locale::Locale = locale.parse().unwrap_or(icu_locale::Locale::UNKNOWN);
     let hours = total / 3600;
     let minutes = (total % 3600) / 60;
     let rest = total % 60;
     // DurationFormat leaves out zero units, so zero needs its seconds shown.
     let units: Vec<_> = if total == 0 {
-        vec![(DurationCategory::second(), 0u64)]
+        vec![(DurationUnit::Second, 0u64)]
     } else {
         [
-            (DurationCategory::hour(), hours),
-            (DurationCategory::minute(), minutes),
-            (DurationCategory::second(), rest),
+            (DurationUnit::Hour, hours),
+            (DurationUnit::Minute, minutes),
+            (DurationUnit::Second, rest),
         ]
         .into_iter()
         .filter(|(_, value)| *value > 0)
         .collect::<Vec<_>>()
     };
     let mut texts = Vec::with_capacity(units.len());
-    for (category, value) in units {
-        let Ok(formatter) =
-            CategorizedFormatter::try_new_core((&locale).into(), category, Width::Long.into())
-        else {
+    for (unit, value) in units {
+        let options = NumberOptions::default().style(NumberStyle::Unit(unit, UnitDisplay::Long));
+        let Some(formatter) = NumberFormat::new(locale, options) else {
             return format_clock(total as f64, false);
         };
-        let formatter: CategorizedFormatter<DurationCategory> = formatter;
-        texts.push(
-            formatter
-                .format_fixed_decimal(&icu_decimal::input::Decimal::from(value))
-                .write_to_string()
-                .into_owned(),
-        );
+        texts.push(formatter.format(value as f64));
     }
-    match ListFormatter::try_new_unit(
-        (&locale).into(),
-        ListFormatterOptions::default().with_length(ListLength::Wide),
-    ) {
-        Ok(list) => list
-            .format(texts.iter().map(String::as_str))
-            .write_to_string()
-            .into_owned(),
-        Err(_) => format_clock(total as f64, false),
+    match ListFormat::new(locale, ListType::Unit, ListStyle::Long) {
+        Some(list) => list.format(texts.iter().map(String::as_str)),
+        None => format_clock(total as f64, false),
     }
 }

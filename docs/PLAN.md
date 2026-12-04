@@ -2351,6 +2351,21 @@ The remaining primitives:
       a lock file and a Unix socket on macOS and Linux, nothing on the web. The example's
       second launch brings its window forward or reopens it from the tray. Tested with two
       processes on Windows and Linux (WSL).
+    - Toward 1 MB, the app's side (2026-12-04): the shell's closed overlays (the command
+      palette, the shortcuts dialog, the safety confirmations with HoldButton) are one lazy
+      part (`overlays`), fetched when one opens or by the prefetch after the pages; a
+      confirmation acts only from its own dialog's buttons, which live in the part. And
+      numbers, plurals, lists and durations come from the browser's `Intl` on the web
+      (`rustryx_intl::NumberFormat`, `PluralRules`, `ListFormat`; native answers unchanged
+      over 24,618 cases), so `icu_decimal`, `icu_plurals`, `icu_list`, `icu_experimental`
+      and `regex-automata` left the web build (on wasm-guard's deny list). Measured: 1345 to
+      1268 KB transferred (the WebGPU main module 1199 to 1123 KB; 63 KB the overlays, 14 KB
+      `Intl`), interactive 2.74 to 2.62 s, idle zero; parts grew 147 KB in all (shared code
+      repeated: the splitter's shared chunk is still unfilled). Where native and web
+      numbers differ: grouping in durations of 1000 hours or more (the web follows
+      upstream's `useGrouping: false`), and CLDR versions (Arabic percent marks, French
+      spaces, a few plurals). Fixed fraction digits round half-to-even on the web to match
+      native (`roundingMode`, Chrome 106, Safari 15.4, Firefox 116).
 - **M24 1.0 as a library.**
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
