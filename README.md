@@ -54,10 +54,13 @@ gpui = { git = "https://github.com/lukasgeciauskas/zed", rev = "ceb7972ffba77eb0
 gpui_platform = { git = "https://github.com/lukasgeciauskas/zed", rev = "ceb7972ffba77eb0638f5834c0add0a718eb58b7", default-features = false, features = ["webgl"] }
 
 # Zed patches these crates for GPUI. Patches apply only at a workspace root,
-# so your app must repeat them.
+# so your app must repeat them, exactly as Rustryx's Cargo.toml does.
 [patch.crates-io]
 async-task = { git = "https://github.com/smol-rs/async-task", rev = "41fd3359c75e221bd8b187a8ee361aa309c1714c" }
 calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee14c40066d64777e2a36b6ffcc22590" }
+khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42214b36347b108fd9630ca6254b96dde59e04fe" }
+async-process = { git = "https://github.com/zed-industries/async-process.git", rev = "0b6d6713570af61806e1e5cb40e0f757cb93fd9d" }
+windows-capture = { git = "https://github.com/zed-industries/windows-capture.git", rev = "f0d6c1b6691db75461b732f6d5ff56eed002eeb9" }
 ```
 
 A browser build can be made smaller by leaving parts out (`docs/LAM_ASM.md`, "Performance",

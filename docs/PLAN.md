@@ -2414,6 +2414,15 @@ The remaining primitives:
       current (`cargo metadata --locked`, exit 101 on a stale lock) before anything builds,
       and runs `check-pins`; MAINTENANCE.md has the patch range, the range-diff review, the
       tag pushed before the force-push, and the full gate.
+    - Step 2 done (2026-12-04): Zed's patches of khronos-egl (a panic on a failed EGL call
+      that reports success, in wgpu's GL backend on Linux), async-process (smol and zbus in
+      GPUI's Linux platform) and windows-capture (zed-scap's, optional) are repeated in
+      Cargo.toml and README's snippet. windows-capture shows the drift a library's lock
+      cannot stop: our lock had resolved crates.io's 1.5.0, newer than Zed's patched 1.4.3,
+      so Cargo left the patch unused until `cargo update -p windows-capture@1.5.0`.
+      `cargo xtask patch-check` compares our block with the fork's at the pinned revision
+      and README's with ours, and fails on a missing, differing, stale or unused patch; CI
+      runs it on Linux.
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
     `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks

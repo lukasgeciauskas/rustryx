@@ -66,6 +66,11 @@ jobs:
       - name: The GPUI fork's pins agree
         if: runner.os == 'Linux'
         run: cargo xtask check-pins
+      # Every [patch.crates-io] of Zed's workspace that our graph needs, repeated here and in
+      # README's snippet for apps (patches apply only at a workspace root).
+      - name: Zed's dependency patches are repeated
+        if: runner.os == 'Linux'
+        run: cargo xtask patch-check
       - name: Third-party licenses are up to date
         if: runner.os == 'Linux'
         run: cargo xtask licenses --check

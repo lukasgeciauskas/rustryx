@@ -7,6 +7,8 @@
 //! - `bump-gpui <rev>`: pin a new GPUI fork revision (Cargo.toml, README.md, UPSTREAM.md).
 //! - `check-pins`: fail when those name different revisions, or a `gpui-local` block is in
 //!   Cargo.toml.
+//! - `patch-check`: fail when our `[patch.crates-io]` (and README's for apps) misses a patch of
+//!   Zed's workspace that our graph needs, or points elsewhere.
 //! - `install-dx`: install Dioxus CLI 0.7.10 with our Windows hot-patch fix.
 //! - `web [--release] [--split|--no-split] [--no-serve] [--page-only] [--port N] [--app <example>]`: build the gallery (or an
 //!   example with a `web/app.json`, into `target/web/<example>` with the web template's
@@ -39,7 +41,7 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some((task, rest)) = args.split_first() else {
         bail!(
-            "usage: cargo xtask <codegen|dev|deploy|gpui-src|gpui-local|bump-gpui|check-pins|install-dx|licenses|web> [options]"
+            "usage: cargo xtask <codegen|dev|deploy|gpui-src|gpui-local|bump-gpui|check-pins|patch-check|install-dx|licenses|web> [options]"
         );
     };
     match task.as_str() {
@@ -50,6 +52,7 @@ fn main() -> Result<()> {
         "gpui-local" => gpui_fork::local(rest),
         "bump-gpui" => gpui_fork::bump(rest),
         "check-pins" => gpui_fork::check_pins(rest),
+        "patch-check" => gpui_fork::patch_check(rest),
         "install-dx" => install_dx::run(rest),
         "licenses" => licenses::run(rest),
         "web" => web::run(rest),

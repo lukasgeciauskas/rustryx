@@ -133,12 +133,20 @@ wasm-split-cli = "=0.7.10"
 # richtext's link rules.
 url = "2.5"
 
-# Zed's workspace patches two crates that GPUI depends on. Patches only apply
-# at the root of a workspace, so we mirror them here, and consuming apps must
-# mirror them too (see README).
+# Zed's workspace patches crates that GPUI depends on. Patches only apply at the root of a
+# workspace, so we repeat every one our graph has, and consuming apps must repeat ours (see
+# README). `cargo xtask patch-check` compares this block with the fork's at the pinned
+# revision, and README's snippet with this block.
 [patch.crates-io]
 async-task = { git = "https://github.com/smol-rs/async-task", rev = "41fd3359c75e221bd8b187a8ee361aa309c1714c" }
 calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee14c40066d64777e2a36b6ffcc22590" }
+# Avoid panicking when a failed EGL call reports EGL_SUCCESS (wgpu's GL backend on Linux).
+# https://github.com/timothee-haudebourg/khronos-egl/pull/37
+khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42214b36347b108fd9630ca6254b96dde59e04fe" }
+# Zed's fork, through smol and zbus in GPUI's Linux platform.
+async-process = { git = "https://github.com/zed-industries/async-process.git", rev = "0b6d6713570af61806e1e5cb40e0f757cb93fd9d" }
+# Zed's fork; an optional dependency of GPUI's Windows platform (screen capture).
+windows-capture = { git = "https://github.com/zed-industries/windows-capture.git", rev = "f0d6c1b6691db75461b732f6d5ff56eed002eeb9" }
 
 [profile.dev]
 split-debuginfo = "unpacked"

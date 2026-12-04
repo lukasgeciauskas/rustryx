@@ -91,7 +91,8 @@ Measured on the dev machine (Windows, debug): an edit in `rustryx-theme` or
     net::`;
   - `cargo xtask codegen --check`;
   - `cargo xtask check-pins` (one fork revision in Cargo.toml, Cargo.lock, README and
-    UPSTREAM; no `gpui-local` block);
+    UPSTREAM; no `gpui-local` block) and `cargo xtask patch-check` (Zed's
+    `[patch.crates-io]` entries our graph needs, repeated here and in README);
   - `cargo xtask licenses --check` (after a dependency change, `cargo xtask licenses`
     rewrites `licenses/THIRD_PARTY_LICENSES.md`);
   - `cargo build -p rustryx-gallery --target wasm32-unknown-unknown`;

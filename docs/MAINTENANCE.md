@@ -39,6 +39,11 @@ as a pull request; otherwise keep carrying it.
    UPSTREAM's table name different revisions, when the lock takes a fork crate from a path,
    or when a gpui-local block is in Cargo.toml (CI runs it too, after checking the lockfile
    is current with `cargo metadata --locked`).
+4. `cargo xtask patch-check`: Zed's workspace patches crates GPUI depends on, and patches
+   apply only at a workspace root, so ours (and README's snippet for apps) repeats every one
+   our graph has. It compares the two blocks at the new revision and fails on a missing,
+   differing, stale or unused patch; a rebase that changes Zed's list shows up here. An unused
+   one means crates.io's version is locked instead: `cargo update -p <crate>`.
 
 ## 3. Re-export upstream Astryx
 
@@ -68,6 +73,7 @@ cargo test -p rustryx-primitives --features net --lib net::
 cargo xtask codegen --check
 cargo xtask licenses --check
 cargo xtask check-pins
+cargo xtask patch-check
 cargo build -p rustryx-gallery --target wasm32-unknown-unknown
 cargo build --release -p rustryx-lam-asm-example
 ```
