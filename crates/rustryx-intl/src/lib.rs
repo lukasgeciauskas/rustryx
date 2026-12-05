@@ -24,6 +24,7 @@
 #![deny(missing_docs)]
 
 mod format;
+pub mod normalize;
 mod number;
 mod zone;
 

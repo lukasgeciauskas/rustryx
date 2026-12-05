@@ -2,7 +2,6 @@
 //! share: upstream's `\p{...}` regular expressions, from ICU4X's Unicode
 //! properties.
 
-use icu_normalizer::{ComposingNormalizerBorrowed, DecomposingNormalizerBorrowed};
 use icu_properties::CodePointMapData;
 use icu_properties::props::{GeneralCategory, GeneralCategoryGroup, Script};
 
@@ -100,7 +99,7 @@ pub fn normalize_date_text(text: &str, locale: &str) -> String {
         return result;
     }
     // Fold Latin accents only: in other scripts a mark is part of the letter.
-    let decomposed = DecomposingNormalizerBorrowed::new_nfd().normalize(&result);
+    let decomposed = rustryx_intl::normalize::nfd(&result);
     let mut out = String::with_capacity(decomposed.len());
     let mut after_latin = false;
     for ch in decomposed.chars() {
@@ -111,9 +110,7 @@ pub fn normalize_date_text(text: &str, locale: &str) -> String {
         after_latin = is_latin(ch) || (after_latin && is_mark);
         out.push(ch);
     }
-    ComposingNormalizerBorrowed::new_nfc()
-        .normalize(&out)
-        .into_owned()
+    rustryx_intl::normalize::nfc(&out).into_owned()
 }
 
 /// Every run of digits, punctuation and symbols replaced by a space

@@ -10,7 +10,6 @@
 use std::time::Duration;
 
 use gpui::Keystroke;
-use icu_normalizer::{ComposingNormalizerBorrowed, DecomposingNormalizerBorrowed};
 use web_time::Instant;
 
 /// Upstream `resetMs` default.
@@ -35,21 +34,18 @@ fn stroked(c: char) -> Option<char> {
 
 /// Upstream `foldForTypeahead`: no accents or strokes, lower case.
 pub fn fold(text: &str) -> String {
-    let nfd = DecomposingNormalizerBorrowed::new_nfd().normalize(text);
+    let nfd = rustryx_intl::normalize::nfd(text);
     let stripped: String = nfd
         .chars()
         .filter(|c| !is_combining_mark(*c))
         .map(|c| stroked(c).unwrap_or(c))
         .collect();
-    ComposingNormalizerBorrowed::new_nfc()
-        .normalize(&stripped)
-        .to_lowercase()
+    rustryx_intl::normalize::nfc(&stripped).to_lowercase()
 }
 
 /// Upstream `exactFold`: case folded the Turkish-safe way, accents kept.
 fn exact_fold(text: &str) -> String {
-    ComposingNormalizerBorrowed::new_nfc()
-        .normalize(text)
+    rustryx_intl::normalize::nfc(text)
         .replace('I', "ı")
         .replace('İ', "i")
         .to_lowercase()
@@ -61,8 +57,7 @@ fn has_mark(typed: &str) -> bool {
             c,
             'đ' | 'Đ' | 'ł' | 'Ł' | 'ø' | 'Ø' | 'ħ' | 'Ħ' | 'ŧ' | 'Ŧ' | 'ƀ' | 'Ƀ' | 'ı' | 'İ'
         )
-    }) || DecomposingNormalizerBorrowed::new_nfd()
-        .normalize(typed)
+    }) || rustryx_intl::normalize::nfd(typed)
         .chars()
         .any(is_combining_mark)
 }

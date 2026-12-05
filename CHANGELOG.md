@@ -35,6 +35,16 @@ and commits its `Cargo.lock`, moving it only with a new release.
   native). It scrolls the control into view first, then presses it; accesskit's
   ScrollIntoView scrolls alone. Before, a control below the fold, even by 2 px, got nothing.
 
+### Changed (browser builds)
+
+- **Smaller first download:** a browser build links no Unicode normalization tables
+  (`rustryx_intl::normalize`: ICU4X natively, the page's `String.prototype.normalize` in a
+  browser; used by sorting, typed numbers and dates, typeahead and Markdown's heading slugs),
+  and GPUI's no date library or URL parser of its own (fork `6d43bf6`). The LAM ASM example's
+  first download is 1265 KB (1281 KB before these, 1268 KB at v0.3.0), interactive in 2.50 s
+  on "Fast 4G" with a 4x slower CPU; its Review, Settings and Scheduler parts are 57 to 181 KB
+  smaller raw.
+
 ### Changed (dev server)
 
 - **`rustryx web serve`'s proxy keeps the page's `Host`**, as Vite's and webpack's do: LAM ASM's

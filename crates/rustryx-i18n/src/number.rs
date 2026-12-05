@@ -10,7 +10,6 @@
 
 use std::borrow::Cow;
 
-use icu_normalizer::ComposingNormalizerBorrowed;
 use icu_properties::CodePointMapData;
 use icu_properties::props::GeneralCategory;
 
@@ -74,7 +73,7 @@ impl NumberSymbols {
 }
 
 pub(crate) fn nfkc(text: &str) -> Cow<'_, str> {
-    ComposingNormalizerBorrowed::new_nfkc().normalize(text)
+    rustryx_intl::normalize::nfkc(text)
 }
 
 /// Upstream `INVISIBLE_CHARS`: zero-width and bidirectional marks that

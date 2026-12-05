@@ -12,7 +12,8 @@ serde.workspace = true
 serde_json.workspace = true
 # Upstream's regular expressions as written: fancy-regex natively, `RegExp` on the web.
 rustryx-regex.workspace = true
-# NFKC for heading-links slugs (upstream `normalize('NFKC')`).
-icu_normalizer.workspace = true
+# NFKC for heading-links slugs (upstream `normalize('NFKC')`): ICU4X natively, the page's own
+# in a browser.
+rustryx-intl.workspace = true
 # Upstream's `new URL(base, …)` check of a heading-links permalink base.
 url.workspace = true

@@ -61,7 +61,7 @@ pub(crate) fn heading_slug(value: &str) -> String {
     static NON_SLUG: LazyLock<Pattern> = LazyLock::new(|| {
         Pattern::with_flags(r"[^\p{Letter}\p{Number}]+", "gu").expect("NON_SLUG is valid")
     });
-    let normalized = icu_normalizer::ComposingNormalizerBorrowed::new_nfkc().normalize(value);
+    let normalized = rustryx_intl::normalize::nfkc(value);
     let lower: String = crate::js::trim(&normalized)
         .to_lowercase()
         .chars()

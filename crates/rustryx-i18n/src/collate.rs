@@ -8,8 +8,6 @@
 
 use std::cmp::Ordering;
 
-use icu_normalizer::DecomposingNormalizerBorrowed;
-
 /// A locale's collators, each made on first use.
 #[derive(Default)]
 pub(crate) struct Collators {
@@ -132,9 +130,8 @@ pub fn plain_compare(a: &str, b: &str, numeric: bool) -> Ordering {
     let (a, b) = if a.is_ascii() && b.is_ascii() {
         (a, b)
     } else {
-        let nfd = DecomposingNormalizerBorrowed::new_nfd();
-        a_text = nfd.normalize(a);
-        b_text = nfd.normalize(b);
+        a_text = rustryx_intl::normalize::nfd(a);
+        b_text = rustryx_intl::normalize::nfd(b);
         (a_text.as_ref(), b_text.as_ref())
     };
     units(a, numeric)

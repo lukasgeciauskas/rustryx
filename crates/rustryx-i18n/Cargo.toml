@@ -23,7 +23,6 @@ gpui.workspace = true
 icu_calendar.workspace = true
 icu_collator = { workspace = true, optional = true }
 icu_locale.workspace = true
-icu_normalizer.workspace = true
 icu_properties.workspace = true
 jiff.workspace = true
 # Zones, dates, times, instants, relative times, display names, numbers, plurals, lists and

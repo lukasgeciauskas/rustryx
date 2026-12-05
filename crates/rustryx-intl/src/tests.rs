@@ -25,6 +25,20 @@ fn zone(name: &str) -> Zone {
     Zone::get(name).unwrap_or_else(|| panic!("{name} is a zone"))
 }
 
+// Normalization: ICU4X natively, the page's `normalize` in Node; the same answers.
+#[test]
+fn text_normalizes_in_the_three_forms() {
+    use crate::normalize::{nfc, nfd, nfkc};
+    use std::borrow::Cow;
+    assert_eq!(nfd("é"), "e\u{301}");
+    assert_eq!(nfd("Ångström"), "A\u{30a}ngstro\u{308}m");
+    assert_eq!(nfc("e\u{301}"), "é");
+    assert_eq!(nfkc("１２３ ﬁ"), "123 fi");
+    assert_eq!(nfkc("½"), "1⁄2");
+    assert!(matches!(nfc("plain"), Cow::Borrowed(_)));
+    assert!(matches!(nfc("é"), Cow::Borrowed(_)), "already composed");
+}
+
 #[test]
 fn offsets_follow_each_zones_rules() {
     let new_york = zone("America/New_York");
