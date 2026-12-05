@@ -277,11 +277,19 @@ the page as first ported: the whole window one view, every row built.
   view inside it may reuse its last frame. Upstream needs that: when an ancestor was reused
   whole, a nested view's recorded ranges point into an older frame. R71 would stamp each
   view's ranges with the frame that recorded them and let a nested view reuse ranges recorded
-  in the frame just drawn, keeping `refreshing` for a window-wide refresh. The fleet's rows
-  would then draw their unchanged cells (name, badge, status, balance, trades) as kept views
-  inside the row that draws again (a Table column marked kept). Estimated about 1 to 1.5 ms of
-  the 6.0; with R72 (a text box that lays out again only when its width changes, which needs
-  tabular figures in the tiles) and the present path, the tick would still be near 3 ms.
+  in the frame just drawn, keeping `refreshing` for a window-wide refresh.
+  - **Built and measured the same night, on branches only** (fork `astryx-r71` at `fc7c852`,
+    Rustryx `kept-cells`: `TableColumn::keep_cells(same)`, the example keeping its Account,
+    Status and Balance cells; `LAM_ASM_LIVE_KEEP_CELLS=0` compares): a tick's frame 4.75 ms
+    without kept cells, 4.43 ms with, about 0.3 ms (7 %), far less than estimated. A kept cell
+    is a view with its own bookkeeping, and the moving cells and the row still draw.
+  - **And a limit:** a row reused whole leaves its cells' recorded ranges behind, so the first
+    time it draws again its kept cells draw too; cells replay only while their row draws on
+    consecutive frames (the forty-moving case, not a sparse one). Lifting that means rebasing
+    nested views' ranges whenever an ancestor is reused, deep in GPUI's caching.
+  - So R71 is not on `main`: the owner decides (`../missed questions.md`). With it, R72 (a text
+    box that lays out again only when its width changes, which needs tabular figures in the
+    tiles) and the present path, the tick would still be near 3 to 4 ms, not 2.
 
 ### The browser build (`examples/lam-asm`, M23 stage 5)
 
