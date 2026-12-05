@@ -1,0 +1,27 @@
+# wasm-split-cli 0.7.10 (Dioxus Labs, MIT OR Apache-2.0), vendored for one change: its sets and
+# maps hash with a fixed seed, so two builds of the same source split it the same way (the
+# lazy parts were otherwise shuffled on every build, and a service worker saw a new version
+# each time). src/lib.rs says what changed. Only the library: the published crate's command
+# line is not used here.
+[package]
+name = "wasm-split-cli"
+version = "0.7.10"
+edition = "2021"
+authors = ["Jonathan Kelley"]
+description = "CLI-support for wasm-split (vendored by Rustryx with deterministic hashing)"
+repository = "https://github.com/DioxusLabs/dioxus/"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "wasm_split_cli"
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1.0.98"
+id-arena = "2.2.1"
+itertools = "0.14.0"
+rayon = "1.10.0"
+tracing = "0.1.41"
+walrus = { version = "0.23.3", features = ["parallel"] }
+wasmparser = "0.235.0"

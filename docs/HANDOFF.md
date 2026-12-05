@@ -523,6 +523,10 @@ borrow from its neighbours).
 - **LAM ASM's fleet API is `GET /api/data`**, every value a string; the Worker runs locally
   from a scratch copy (`docs/LAM_ASM.md`, "Developing against the Worker"), and its load
   generator (`engine/loadgen/loadgen.mjs` with `LAMASM_LOADGEN_CUSTOMER`) gives it accounts.
+- **A split build is reproducible now** (the splitter vendored with a fixed-seed hasher and
+  sorted data symbols). A set of id_arena ids is not enough on its own: their hash includes a
+  per-process arena counter. Check with two `cargo xtask web --app lam-asm --release
+  --no-serve` runs and `cmp` over `target/web/lam-asm`.
 - **What a rebase can bring into the browser build:** Zed's move to jiff added jiff 0.2 and its
   zone database (wasm-guard caught the database in CI). After each rebase compare the web
   build's main module (`tools/wasm-size.mjs`, `cargo tree -d --target wasm32-unknown-unknown`).

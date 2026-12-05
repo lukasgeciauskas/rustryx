@@ -102,8 +102,12 @@ fn render() -> Result<String> {
     let mut texts: BTreeMap<String, Users> = BTreeMap::new();
     let mut without: BTreeSet<String> = BTreeSet::new();
     for package in meta["packages"].as_array().context("packages")? {
-        // The workspace's own crates have no source.
-        if package["source"].is_null() {
+        // The workspace's own crates have no source; a crate vendored into it (under a
+        // `vendor` directory: the splitter) is still a third party's.
+        let vendored = package["manifest_path"]
+            .as_str()
+            .is_some_and(|path| path.replace('\\', "/").contains("/vendor/"));
+        if package["source"].is_null() && !vendored {
             continue;
         }
         let name = package["name"].as_str().unwrap_or_default();
