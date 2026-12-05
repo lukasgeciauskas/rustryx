@@ -76,7 +76,12 @@ rustryx-regex = { path = "crates/rustryx-regex" }
 rustryx-intl = { path = "crates/rustryx-intl" }
 rustryx-headless = { path = "crates/rustryx-headless" }
 
-# The accessibility tree types GPUI uses; keep it at GPUI's version.
+# The accessibility tree types GPUI uses; keep it at GPUI's version. It, and below ICU's
+# crates, windows, windows-core, image, the objc2 crates and wasm-bindgen, are GPUI's
+# dependencies too, and each must resolve to one version for our crates and the fork's:
+# `cargo xtask lock-check` fails otherwise. Cargo unifies requirements within a semver range,
+# so none of them needs an exact pin but wasm-bindgen; a GPUI bump that moves one into a new
+# range shows up there.
 accesskit = "0.24.1"
 anyhow = "1"
 # ICU4X, the CLDR data behind upstream's `Intl.*`, at the version GPUI already uses.
@@ -123,7 +128,10 @@ regex = "1"
 # which `regex` lacks), and rich text's own patterns. Never linked into a browser build
 # through rustryx-regex, which uses the page's `RegExp` there.
 fancy-regex = "0.14"
-wasm-bindgen = "0.2.120"
+# Exact: the wasm-bindgen CLI and test runner must be the very version the module is built
+# with. CI installs wasm-bindgen-cli at this version (`cargo xtask lock-check` compares them);
+# move both together.
+wasm-bindgen = "=0.2.130"
 # Pages as lazy chunks in a browser build (`cargo xtask web --split`): Dioxus's wasm-split, MIT
 # OR Apache-2.0. The runtime marks the split points (its macros name the crate `wasm_split`);
 # xtask runs the splitter over the linked module.

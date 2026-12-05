@@ -13,6 +13,39 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Added
+
+- `deny.toml`, cargo-deny's policy: vulnerable and yanked versions fail, and so do unmaintained
+  or unsound crates anywhere in the graph (the six of GPUI's that are today are listed in
+  `ignore`, each with where it comes from and what would let it go); a `*` requirement
+  fails; licenses outside an allowed list fail (the policy `cargo xtask licenses` lacks); only
+  crates.io and the twelve git repositories of our lock, each named, are allowed, at a commit.
+  CI's Linux job runs `cargo deny --locked check`.
+- `cargo xtask lock-check [<app's Cargo.lock>] [--warn]`. Without a path it checks our lock:
+  accesskit, image, the objc2 and windows crates and wasm-bindgen each at one version for our
+  crates and GPUI's, ICU's crates at one version, wasm-bindgen the version CI installs
+  wasm-bindgen-cli at, nothing from a local path but our crates (CI runs it). With an app's lock
+  it fails on any package at a version or source ours lacks, GPUI's graph first, with the
+  `cargo update --precise` that moves each crates.io one back; `outside-app` prints the same
+  comparison.
+- A weekly workflow (Mondays, 03:17 UTC): the workspace and the starter app built and tested on
+  the newest compatible versions of every dependency (what moved is in the summary), cargo-deny's
+  advisories on our lock, and the GPUI fork's own tests at the pinned revision on Linux and
+  Windows.
+- README, "Your lockfile": seeding an app's lock from Rustryx's at its tag, and checking it with
+  `lock-check`, from a checkout or in the app's CI.
+
+### Changed
+
+- wasm-bindgen is pinned exactly, `=0.2.130`, the version of the wasm-bindgen CLI and test
+  runner. An app resolves that version (a lock seeded from ours already has it) and installs
+  `wasm-bindgen-cli` 0.2.130.
+
+### Fixed
+
+- pin-project-lite 0.2.18, yanked, is 0.2.19 in our lock (an app seeded from v0.2.0's lock:
+  `cargo update -p pin-project-lite`).
+
 ## [0.2.0] - 2026-12-04
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `ceb7972ffba77eb0638f5834c0add0a718eb58b7` on Zed `06e8349`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

@@ -52,7 +52,8 @@ patches it is built on). Rustryx follows 0.MINOR.PATCH until 1.0: a MINOR releas
 something of your app (a new GPUI revision, toolchain or patch, or an API change), a PATCH
 release does not. Commit your app's `Cargo.lock`, starting from Rustryx's at the tag, and a
 `rust-toolchain.toml` copied from it, and move both only with a new tag: an app's lock is
-its own, so without that its dependencies can come out newer than anything Rustryx tested.
+its own, so without that its dependencies can come out newer than anything Rustryx tested
+(see [Your lockfile](#your-lockfile) below).
 
 ```toml
 [dependencies]
@@ -135,6 +136,36 @@ Rustryx's build profiles), `rust-toolchain.toml`, `Cargo.lock` (Rustryx's, as th
 built with it), `.gitignore`, `src/main.rs` and `.github/workflows/ci.yml` (build, test and
 a headless picture on Linux, Windows and macOS, and the browser build). `cargo xtask
 outside-app` builds such an app outside this repository, as CI does.
+
+### Your lockfile
+
+Cargo builds an app with the app's own `Cargo.lock`; Rustryx's applies only inside this
+repository. An app that starts without it resolves each of its roughly 700 crates to the
+newest version that day, which Rustryx's CI never built (a weekly job builds Rustryx on the
+newest versions, as an early warning, not a promise). So, with `tag` the tag of your
+`rustryx` line (`tag=$(sed -n 's/^rustryx = {.*tag = "\([^"]*\)".*/\1/p' Cargo.toml)`):
+
+- **Seed the lock from Rustryx's at that tag** before the first build (`rustryx new` does):
+  `curl -fsSL "https://raw.githubusercontent.com/lukasgeciauskas/rustryx/$tag/Cargo.lock" -o
+  Cargo.lock`, then `cargo build`. Cargo keeps every entry it can use, drops the rest and
+  adds your own crates. To move to a new tag, change the tag and do the same with its lock;
+  your own crates resolve again, so read `git diff Cargo.lock`.
+- **Check it** from a Rustryx checkout at the same tag: `cargo xtask lock-check
+  ../my-app/Cargo.lock`. It fails on every package your lock has at a version or source
+  Rustryx's lacks, GPUI's graph first, with the `cargo update -p <crate>@<yours> --precise
+  <ours>` that moves each crates.io one back. With `--warn` it only reports, for a crate
+  you need newer on purpose. Without a checkout, in your CI after the build (the fork is
+  then in Cargo's cache, and xtask builds in about a minute):
+
+  ```sh
+  git clone --depth 1 --branch "$tag" https://github.com/lukasgeciauskas/rustryx "$RUNNER_TEMP/rustryx"
+  cargo run -q --manifest-path "$RUNNER_TEMP/rustryx/Cargo.toml" -p xtask -- lock-check Cargo.lock
+  ```
+
+Rustryx pins one crate exactly, `wasm-bindgen` (`=` in its Cargo.toml): the wasm-bindgen
+CLI that prepares a browser build must be that very version (`cargo install
+wasm-bindgen-cli --version <the version in Rustryx's Cargo.lock> --locked`), so it moves only
+with a Rustryx release, whose CHANGELOG entry says so.
 
 ## Accessibility and right to left
 

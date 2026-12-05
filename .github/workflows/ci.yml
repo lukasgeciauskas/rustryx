@@ -71,6 +71,12 @@ jobs:
       - name: Zed's dependency patches are repeated
         if: runner.os == 'Linux'
         run: cargo xtask patch-check
+      # Our lock's invariants (xtask/src/lock_check.rs): each crate whose types GPUI and we
+      # share at one version for both, ICU's crates at one version, wasm-bindgen the version the
+      # web job installs wasm-bindgen-cli at, nothing from a local path but our crates.
+      - name: The lockfile's invariants
+        if: runner.os == 'Linux'
+        run: cargo xtask lock-check
       - name: Third-party licenses are up to date
         if: runner.os == 'Linux'
         run: cargo xtask licenses --check
@@ -88,6 +94,21 @@ jobs:
       - name: An app outside the workspace
         if: runner.os == 'Linux'
         run: cargo xtask outside-app --snap
+      # cargo-deny's policy (deny.toml): advisories (vulnerable, yanked, unmaintained or unsound
+      # crates), bans (`*` requirements; duplicates only warn), licenses (the allowed list) and
+      # sources (crates.io and the git repositories it names). Last, so that an advisory
+      # published overnight fails the job without hiding the steps above. A prebuilt binary at
+      # a pinned version (taiki-e/install-action checks its checksum), not a two-minute
+      # `cargo install`; the inclusion graphs of its 55 duplicate warnings would be most of
+      # the log, so they are hidden (`cargo deny check` locally shows them).
+      - name: Install cargo-deny
+        if: runner.os == 'Linux'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.22.3
+      - name: Dependencies pass cargo-deny
+        if: runner.os == 'Linux'
+        run: cargo deny --locked check --hide-inclusion-graph
       - name: Upload the headless pictures
         if: always()
         uses: actions/upload-artifact@v4
@@ -169,7 +190,8 @@ jobs:
           node tools/wasm-guard.mjs --package rustryx-lam-asm-example --no-default-features --features split,browser-text --webgpu-only
       # The web halves of rustryx-regex and rustryx-intl, and upstream's grammars, in Node's
       # RegExp and Intl; a TZ away from UTC proves the zone is the user's. The runner must
-      # match Cargo.lock's wasm-bindgen.
+      # match Cargo.lock's wasm-bindgen, which Cargo.toml pins exactly (`cargo xtask lock-check`
+      # fails when this version and the lock's differ).
       - name: Install wasm-bindgen's test runner
         run: |
           if ! wasm-bindgen-test-runner --version 2>/dev/null | grep -q " 0.2.130"; then

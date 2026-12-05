@@ -1205,8 +1205,11 @@ time:
   windows-capture repeated; `cargo xtask patch-check`), and step 3 (releases: the owner
   chose 0.MINOR.PATCH and v0.1.0 now; CHANGELOG.md, `cargo xtask release`; v0.1.0 is out),
   and step 4 (GPUI re-exported, `rustryx new`, `cargo xtask outside-app` in CI). Also
-  chosen: cargo-deny and weekly scheduled jobs (step 5). README describes the re-export,
-  which v0.1.0 lacks: the next release carries it.
+  chosen: cargo-deny and weekly scheduled jobs. v0.2.0 carries the re-export. Step 5 is in
+  (`deny.toml`, `cargo xtask lock-check`, wasm-bindgen pinned exactly, the weekly
+  workflow). Next: step 6 (the fork: a patch-to-commit map, the rebase around 29 December
+  with the owner's word on squashing, a reachability check), then step 7 (the web pipeline
+  in the CLI).
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

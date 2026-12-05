@@ -11,6 +11,9 @@
 //!   Zed's workspace that our graph needs, or points elsewhere.
 //! - `release <X.Y.Z>`: a release apps can pin: the version, CHANGELOG, README's snippet, a
 //!   commit and an annotated tag, once CI has passed for HEAD (docs/MAINTENANCE.md, step 5).
+//! - `lock-check [<app's Cargo.lock>] [--warn]`: fail when our Cargo.lock breaks its invariants
+//!   (GPUI's shared crates at one version, wasm-bindgen as CI installs it, nothing from a local
+//!   path), or with a path when an app's lock has a package at a version or source ours lacks.
 //! - `outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap]`: write the app `rustryx new`
 //!   writes, with a path to this checkout, outside the repository, and build it there as README
 //!   says an app depends on Rustryx: natively with its test, for the browser, a headless
@@ -35,6 +38,7 @@ mod gpui_fork;
 mod gpui_src;
 mod install_dx;
 mod licenses;
+mod lock_check;
 mod outside_app;
 mod release;
 mod web;
@@ -49,7 +53,7 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some((task, rest)) = args.split_first() else {
         bail!(
-            "usage: cargo xtask <codegen|dev|deploy|gpui-src|gpui-local|bump-gpui|check-pins|patch-check|install-dx|licenses|outside-app|release|web> [options]"
+            "usage: cargo xtask <codegen|dev|deploy|gpui-src|gpui-local|bump-gpui|check-pins|patch-check|install-dx|licenses|lock-check|outside-app|release|web> [options]"
         );
     };
     match task.as_str() {
@@ -63,6 +67,7 @@ fn main() -> Result<()> {
         "patch-check" => gpui_fork::patch_check(rest),
         "install-dx" => install_dx::run(rest),
         "licenses" => licenses::run(rest),
+        "lock-check" => lock_check::run(rest),
         "outside-app" => outside_app::run(rest),
         "release" => release::run(rest),
         "web" => web::run(rest),

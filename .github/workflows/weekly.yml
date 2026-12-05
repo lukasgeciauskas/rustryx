@@ -1,0 +1,139 @@
+name: Weekly
+
+# What can break with no commit here (M24 stage 0, step 5): the newest versions of our
+# dependencies, which an app whose lock is not seeded from ours builds with; advisories
+# published against the crates we lock; and the GPUI fork's own tests at the pinned revision.
+# docs/MAINTENANCE.md ("The weekly jobs") says what to do when one fails. GitHub mails a
+# failed scheduled run to whoever last changed this file's `cron`.
+on:
+  schedule:
+    # Mondays, 03:17 UTC (off the hour, when GitHub's scheduler is least busy).
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  # As in ci.yml: no debug info, which is most of `target` and the Linux runner's disk.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
+# No rust-cache in these jobs: GitHub evicts a cache unused for seven days, so a weekly job
+# would never find its own, and saving one would only push ci.yml's out of the repository's
+# 10 GB. Each job builds from scratch.
+jobs:
+  # Every dependency at its newest compatible version (`cargo update` on the runner, never
+  # committed): the workspace built and tested, and the starter app (`rustryx new`, whose lock
+  # is ours as the CLI is built, so the updated one) built and tested outside the repository.
+  # What moved is in the run's summary; the lock it used is the `weekly-latest-lock` artifact,
+  # to reproduce a failure locally.
+  latest:
+    name: Newest dependencies (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      - uses: actions/checkout@v4
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc g++ clang lld libfontconfig-dev libglib2.0-dev \
+            libssl-dev libvulkan1 libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libzstd-dev \
+            mesa-vulkan-drivers libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav ffmpeg \
+            libgtk-4-dev
+      - name: Update every dependency
+        shell: bash
+        run: |
+          cargo update 2>&1 | tee "$RUNNER_TEMP/update.txt"
+          {
+            echo "## What \`cargo update\` moved"
+            echo
+            echo '```'
+            grep -vE 'Updating (crates.io index|git repository)|^ *(Fetching|Downloading|Downloaded|Blocking)|^From |^ \* ' "$RUNNER_TEMP/update.txt" || echo "nothing"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the updated lock
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-latest-lock
+          path: Cargo.lock
+      - name: Build
+        run: cargo build --workspace --all-targets
+      - name: Test
+        run: cargo test --workspace
+      - name: An app outside the workspace, on the newest crates
+        run: cargo xtask outside-app
+
+  # New advisories appear without any change here: the committed lock against today's RustSec
+  # database (deny.toml's [advisories]: vulnerable, yanked, unmaintained or unsound crates).
+  advisories:
+    name: Advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.22.3
+      - name: cargo deny check advisories
+        run: cargo deny --locked check advisories
+
+  # The fork's own GPUI tests (docs/MAINTENANCE.md, step 1.2) at the revision Cargo.toml pins,
+  # in the fork's own workspace (its lock, toolchain and .cargo/config.toml), as a person runs
+  # them in ../zed-astryx; on Windows they include the headless renderer's pixel tests.
+  gpui:
+    name: The fork's GPUI tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    steps:
+      - name: Free disk space
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      # Only Cargo.toml, for the pin.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: Cargo.toml
+          sparse-checkout-cone-mode: false
+      - name: The pinned revision
+        id: pin
+        shell: bash
+        run: |
+          rev=$(sed -n 's/^gpui = {.*rev = "\([0-9a-f]\{40\}\)".*/\1/p' Cargo.toml | head -n 1)
+          if [ -z "$rev" ]; then
+            echo "Cargo.toml's gpui line names no 40-character revision" >&2
+            exit 1
+          fi
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
+          echo "The GPUI fork at \`$rev\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check out the fork at that revision
+        uses: actions/checkout@v4
+        with:
+          repository: lukasgeciauskas/zed
+          ref: ${{ steps.pin.outputs.rev }}
+          path: zed
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc g++ clang lld libfontconfig-dev libglib2.0-dev \
+            libssl-dev libvulkan1 libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libzstd-dev \
+            mesa-vulkan-drivers libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav ffmpeg \
+            libgtk-4-dev
+      - name: GPUI's tests
+        working-directory: zed
+        run: cargo test -p gpui -p gpui_platform --features gpui_platform/test-support --lib

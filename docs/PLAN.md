@@ -2444,8 +2444,20 @@ The remaining primitives:
       on this target directory (120 s cold, 16 s warm here; natively with its test and a
       picture on Linux CI, for wasm32 in the web job) and reports its lock against ours: 0
       packages at a version or source ours lacks. The gallery and lam-asm still name GPUI
-      themselves, which works (the same crate). v0.1.0 predates the re-export, so README's
-      snippet asks for the next tag.
+      themselves, which works (the same crate). v0.1.0 predates the re-export; v0.2.0
+      (e4ba6d2, the owner's yes) carries it.
+    - Step 5 (2026-12-04): `deny.toml` (cargo-deny 0.22.3, installed at the owner's word):
+      vulnerabilities and yanked versions fail, unmaintained and unsound checked through the
+      whole graph with six of GPUI's unmaintained crates ignored by name and reason
+      (rustls-pemfile, ttf-parser, zvariant, zbus_names, zvariant_derive, chrono), duplicates
+      warn (55), wildcards fail, only crates.io and the twelve named git repositories
+      allowed, and a licence allow list (`xtask licenses` collects texts but rejects none).
+      The yanked pin-project-lite 0.2.18 moved to 0.2.19, nothing else. `wasm-bindgen =
+      "=0.2.130"`, the CLI's version. `cargo xtask lock-check` checks our lock (ten crates
+      shared with GPUI at one version, ICU's too, wasm-bindgen at CI's CLI version, no stray
+      path packages) and compares an app's (the outside app's: nothing ours lacks). CI's
+      Linux check job runs both; a weekly workflow (Mondays) builds and tests against the
+      newest crates, checks advisories and runs the fork's GPUI tests on Ubuntu and Windows.
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
     `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks

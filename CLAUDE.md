@@ -45,6 +45,7 @@ Don't guess. GPUI changes often, and upstream Astryx is the specification.
 | Other browsers | `node tools/firefox-check.mjs --serve target/web/lam-asm --path '?signed-in' --out shot.png`: headless Firefox over WebDriver BiDi (portable at `C:\Users\lukas\tools\firefox-161.0.1\app\core\firefox.exe`), with `--steps`, `--pref`, `--size`, `--dpr`; `tools/safari-check.mjs` drives safaridriver on macOS (CI's macOS job runs it: `tools/ci-macos.sh safari`, artifact `safari-screenshots`) |
 | Upstream's stories as pictures | Build `../Astryx`'s Storybook without installing (`cd ../Astryx/apps/storybook && node ../../scripts/generate-i18n-runtime.mjs && STORYBOOK_DISABLE_TELEMETRY=1 node_modules/.bin/storybook build -o dist`), then `node tools/storybook-shots.mjs --dist ../Astryx/apps/storybook/dist --out-dir shots/sb --match core-button` (`--first`, `--theme`, `--mode`, `--dir`, `--list`): each story's rendered root as a PNG, for a side-by-side check with `--snap` |
 | A release apps pin | Push, wait for CI, then `cargo xtask release X.Y.Z` (version, CHANGELOG's Unreleased notes with what it is built on, README's snippet, a commit and an annotated tag; it refuses a dirty tree, a red or missing CI run, pins that disagree); `git push origin main vX.Y.Z` with the owner's yes (`docs/MAINTENANCE.md`, step 5) |
+| Dependencies | `cargo deny check` (`deny.toml`; cargo-deny 0.22.3 is installed); `cargo xtask lock-check [<app>/Cargo.lock] [--warn]` compares an app's lock with ours and fails on a package at a version or source ours lacks |
 | Publish the gallery | `cargo xtask deploy --scope lamit` (after each milestone; https://rustryx-gallery.vercel.app) |
 | An example on real devices | `cargo xtask deploy --app lam-asm --preview --scope lamit`: the release web build as a Vercel preview, HTTPS for a phone (`--no-deploy` assembles `target/site/rustryx-lam-asm` and lists it); `?diag` in the address shows the web template's readout (renderer, adapter, module, load marks, frames and their cost, memory, battery; Copy, tap to fold); `?turnstile=<site key>` and `?vapid=<public key>` are the example's switches (`docs/LAM_ASM.md`, "What needs a real machine") |
 | Web Push by hand | `node tools/push-test.mjs keys`, then `send --sub <file, JSON or clipboard>` (Node's built-ins: RFC 8291 encryption, VAPID; `selftest`); `node tools/push-check.mjs` runs the example's push test end to end in headless Chrome |
@@ -96,6 +97,9 @@ Measured on the dev machine (Windows, debug): an edit in `rustryx-theme` or
   - `cargo xtask check-pins` (one fork revision in Cargo.toml, Cargo.lock, README and
     UPSTREAM; no `gpui-local` block) and `cargo xtask patch-check` (Zed's
     `[patch.crates-io]` entries our graph needs, repeated here and in README);
+  - `cargo xtask lock-check` (one version of what must match GPUI or a tool; wasm-bindgen at the
+    CLI's version) and `cargo deny check` (`deny.toml`: advisories, yanked crates, sources,
+    licences);
   - `cargo xtask licenses --check` (after a dependency change, `cargo xtask licenses`
     rewrites `licenses/THIRD_PARTY_LICENSES.md`);
   - `cargo build -p rustryx-gallery --target wasm32-unknown-unknown`;

@@ -1,0 +1,103 @@
+# cargo-deny's policy for Rustryx's dependency graph (M24 stage 0, step 5). CI's Linux check
+# job runs `cargo deny --locked check`; the weekly workflow runs `cargo deny check advisories`,
+# since new advisories appear without any change here. docs/MAINTENANCE.md says what to do
+# when a check fails.
+
+[graph]
+# Every feature, as `cargo xtask licenses` reads the graph: a crate only an optional feature
+# links (`net`'s clients, the profiler's histogram) is still one an app can ship. No target
+# filter: Windows, macOS, Linux, iOS and the browser are all targets.
+all-features = true
+
+[advisories]
+# A vulnerability always fails the check (cargo-deny has no setting for it). A yanked version
+# fails too: its author withdrew it, and `cargo update -p <crate>` is the fix.
+yanked = "deny"
+# Unmaintained and unsound advisories fail wherever they are in the graph, not only for our
+# direct dependencies (the default, "workspace", leaves out every crate GPUI brings in, most
+# of the graph). cargo-deny has no "warn" for these: an advisory we have to live with goes in
+# `ignore` below with its reason, so it is a decision on record rather than noise.
+unmaintained = "all"
+unsound = "all"
+# Each entry says where the crate comes from and what would let it go. All six (2026-12-04)
+# are GPUI's dependencies, none ours directly: Zed's to replace, so each GPUI bump is the time
+# to look again (an entry no crate triggers any more is reported as unused).
+ignore = [
+    { id = "RUSTSEC-2025-0134", reason = "rustls-pemfile, through zed-reqwest (Zed's reqwest fork: reqwest_client, our `net` feature); goes when Zed moves to rustls-pki-types' PEM parser" },
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser, through gpui and cosmic-text's fontdb (gpui_wgpu's text on Linux and the web); goes when they move to skrifa" },
+    { id = "RUSTSEC-2026-0370", reason = "zvariant, zbus 5's wire format, through accesskit_unix (atspi) and oo7 in GPUI's Linux platform; goes when they move to zbus 6" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names, zbus 5's names, through atspi and zbus 5 in GPUI's Linux platform; goes with zbus 5" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive, zbus 5's derive macros, through zvariant; goes with zbus 5" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono, through gpui and Zed's scheduler; goes when Zed moves to jiff or time" },
+]
+
+[licenses]
+# `cargo xtask licenses` writes every crate's license text into
+# licenses/THIRD_PARTY_LICENSES.md, but it accepts whatever license it finds. This list is the
+# policy it lacks: a crate under any other license (a GPL crate of Zed's, a missing license
+# field) fails here before it ships. Each entry is what the graph has today (PLAN M24,
+# stage 4); a new one is a decision, not a formality.
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+confidence-threshold = 0.8
+
+[licenses.private]
+# Our own crates are MIT (Cargo.toml) and unpublished.
+ignore = true
+
+[bans]
+# Duplicates are GPUI's graph more than ours (several windows, objc2 and rand lines); they
+# cost build time and size, not correctness. The ones that would matter (two copies of a
+# crate whose types GPUI and we share) are `cargo xtask lock-check`'s.
+multiple-versions = "warn"
+# A `*` requirement in any manifest fails. Path and git dependencies of unpublished crates
+# (ours, and the fork's own workspace dependencies) count as wildcards to cargo-deny, and are
+# allowed.
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# Every git source of Cargo.lock, each named exactly, rather than `allow-org` for
+# zed-industries: a new git source is code outside crates.io with no advisories or yanks, so a
+# GPUI bump that brings one fails here until it is added on purpose.
+# zed-scap and windows-capture are in Cargo.lock only because GPUI names them in a weak feature
+# (`scap?/x11`); they are built only with GPUI's `screen-capture`, which nothing of ours turns on,
+# so cargo-deny's graph never reaches them and reports their two entries as unmatched (a
+# warning). They stay: an app that turns screen capture on needs them.
+allow-git = [
+    # Our GPUI fork (docs/gpui-fork.md).
+    "https://github.com/lukasgeciauskas/zed",
+    # The fork's own git dependencies, at the revisions Zed's workspace pins.
+    "https://github.com/gfx-rs/wgpu",
+    "https://github.com/zed-industries/font-kit",
+    "https://github.com/zed-industries/oo7",
+    "https://github.com/zed-industries/reqwest",
+    "https://github.com/zed-industries/scap",
+    "https://github.com/zed-industries/xim-rs",
+    # Zed's [patch.crates-io], repeated in ours (`cargo xtask patch-check`).
+    "https://github.com/smol-rs/async-task",
+    "https://github.com/zed-industries/async-process",
+    "https://github.com/zed-industries/calloop",
+    "https://github.com/zed-industries/khronos-egl",
+    "https://github.com/zed-industries/windows-capture",
+]
+# Every git dependency names a commit: a branch or a tag would move under `cargo update`.
+required-git-spec = "rev"
