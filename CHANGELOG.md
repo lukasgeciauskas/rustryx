@@ -35,15 +35,27 @@ and commits its `Cargo.lock`, moving it only with a new release.
   native). It scrolls the control into view first, then presses it; accesskit's
   ScrollIntoView scrolls alone. Before, a control below the fold, even by 2 px, got nothing.
 
+### Changed (dev server)
+
+- **`rustryx web serve`'s proxy keeps the page's `Host`**, as Vite's and webpack's do: LAM ASM's
+  Worker refused every sign-in through it (403, "Bad origin."), since it checks `Origin` against
+  `Host`. `"change_host": true` in `dev_proxy` (or `--proxy-change-host`) sends the target's
+  `Host` as before. Checked against LAM ASM's real Worker run locally: sign-in, `/api/data` and
+  `/ws/browser` through the proxy.
+
 ### Added
 
+- `net::get_json_with(client, url, headers)`: a GET with headers of the app's own (a native
+  session cookie, a signed request's signature).
+- The LAM ASM example reads LAM ASM's real fleet API, `GET /api/data` (rows of strings, as the
+  connector reports them), and its tape is that Worker's answer, recorded.
 - `rustryx new --split`: the starter app with a second page in a lazy browser part
   (`src/details.rs`, `wasm_split::lazy_loader!`, wasm-splitter 0.7.10, `"split": true`).
   `cargo xtask outside-app --web --split` builds it from outside the repository with `rustryx
   web build --release` and checks in headless Chrome that the part is fetched only when the page
-  opens and that the page draws from it; CI's web job runs it. A part holds the page's own code:
-  the components it draws stay in the main module (GPUI reaches them through tables the main
-  module holds).
+  opens and that the page draws from it; CI's web job runs it. A part holds what only its page
+  reaches (the starter's page draws components the home screen reaches too, so its part is a
+  few hundred bytes).
 - Headless scripts and tests press like a screen reader: `{"type": "press", "target": NAME}`
   and `reveal` (scroll into view), `Headless::press` and `Headless::reveal`.
 

@@ -305,7 +305,25 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
 - **Developing against the Worker:** `web/app.json`'s `dev_proxy` (`{"target":
   "http://127.0.0.1:8787", "paths": ["/api", "/auth", "/billing", "/push", "/ws"]}`) makes
   `rustryx web serve` forward those paths to `wrangler dev`, WebSockets
-  included (`--proxy`, `--no-proxy`).
+  included (`--proxy`, `--no-proxy`). The page's own `Host` goes with each request, so the
+  Worker's Origin check (`sameOrigin`, "Bad origin.") sees one site; `"change_host": true`
+  sends the target's instead.
+  - Checked on 2026-12-05 against LAM ASM's merged Worker (`cloud/` under `wrangler dev` with
+    `cloud/e2e/wrangler.engine.jsonc`, as `engine/harness/merged_worker.py` starts it, from a
+    scratch copy): a customer from `POST /_dev/customer`, five accounts from
+    `engine/loadgen/loadgen.mjs` (`LAMASM_LOADGEN_CUSTOMER` naming that customer, `--pcs 1
+    --accounts 5`), the example served with `cargo xtask web --app lam-asm --proxy
+    http://127.0.0.1:8799` and opened at `?signed-in&api=http://127.0.0.1:8094#/mt-stats`. In
+    headless Chrome the page signed in through the proxy (`/auth/login` 200, its
+    `Secure; SameSite=Strict` cookie kept on 127.0.0.1), `/auth/me` answered, the app's own
+    polls of `/api/data` drew the fleet, and `/ws/browser` upgraded. Before the fix the
+    proxy sent the target's `Host` and the sign-in was refused (403, "Bad origin.").
+- **The fleet's API:** the example reads LAM ASM's `GET /api/data` (`src/live.rs`): one row an
+  account, every value a string as the connector reports it ("Account Name", "Current
+  Balance", "Equity", "Status", `trades` and the rest), and `tests/tapes/fleet.json` is that
+  Worker's answer, recorded (`LAM_ASM_API`, `LAM_ASM_COOKIE=lamasm_session=…` natively,
+  `LAM_ASM_NET_RECORD`) and replayed in `a_recorded_backend_drives_the_fleet_with_no_backend`.
+  A browser sends the page's own session cookie; natively `net::get_json_with` sends one.
 - **Bring LAM ASM's fonts** as the example does (`examples/lam-asm/src/fonts.rs`): build
   without `bundled-fonts`, fetch Inter and JetBrains Mono with Latin, Greek and Cyrillic
   (`node tools/fetch-fonts.mjs --family Inter --weights 400,500,600,700 --out <dir>`; 39

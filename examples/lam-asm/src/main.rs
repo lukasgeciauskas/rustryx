@@ -116,11 +116,13 @@ fn start_switches(cx: &mut App) {
             drop(tape::record(Some(path.into()), cx));
         }
     }
-    // `LAM_ASM_API=https://host` (`?api=` in a browser): the fleet is what
-    // `GET {api}/api/accounts` answers, asked every `LAM_ASM_LIVE_MS` (a second).
+    // `LAM_ASM_API=https://host` (`?api=` in a browser): the fleet is what LAM ASM's
+    // `GET {api}/api/data` answers, asked every `LAM_ASM_LIVE_MS` (a second). Natively
+    // `LAM_ASM_COOKIE=lamasm_session=…` is the session it sends (a browser sends its own).
     if let Some(api) = switch("LAM_ASM_API", "api") {
         let millis = switch("LAM_ASM_LIVE_MS", "live_ms").and_then(|v| v.parse().ok());
-        live::start_from_api(&api, Feed::new(1, millis), cx);
+        let cookie = std::env::var("LAM_ASM_COOKIE").ok();
+        live::start_from_api(&api, cookie.as_deref(), Feed::new(1, millis), cx);
     } else if let Some(rows) = switch("LAM_ASM_LIVE", "live").and_then(|v| v.parse().ok()) {
         let millis = switch("LAM_ASM_LIVE_MS", "live_ms").and_then(|v| v.parse().ok());
         // `LAM_ASM_LIVE_MOVING=4`: four accounts move with each answer, not all of them.

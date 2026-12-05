@@ -73,8 +73,11 @@ impl Feed {
 struct Simulation {
     feed: Feed,
     /// A backend's address, when the fleet comes from one and not from the simulation:
-    /// `GET {api}/api/accounts` answers the accounts as JSON.
+    /// `GET {api}/api/data` answers the accounts as JSON, as LAM ASM's Worker does.
     api: Option<&'static str>,
+    /// The `Cookie` header a native client sends with it (a session's), when it needs one;
+    /// a browser sends the page's own cookies.
+    cookie: Option<&'static str>,
     /// The accounts' names. They live as long as the app: an account's name is a
     /// `&'static str` in this example, and the simulation makes its names once.
     names: Rc<[&'static str]>,
@@ -92,45 +95,65 @@ pub fn start(feed: Feed, cx: &mut App) {
     cx.set_global(Simulation {
         feed,
         api: None,
+        cookie: None,
         names,
         polls: Rc::new(Cell::new(0)),
     });
 }
 
-/// Makes the fleet live from a backend: `GET {api}/api/accounts` is asked as often as
+/// Makes the fleet live from a backend: `GET {api}/api/data` (LAM ASM's) is asked as often as
 /// `feed` says, through the app's HTTP client (`rustryx::primitives::net`). With a tape
 /// replaying (`net::tape`) the answers are the tape's, and no backend is needed: that is
 /// how this page is tested. Call before the app's view is made.
-pub fn start_from_api(api: &str, feed: Feed, cx: &mut App) {
+pub fn start_from_api(api: &str, cookie: Option<&str>, feed: Feed, cx: &mut App) {
     cx.set_global(Simulation {
         feed,
         api: Some(api.trim_end_matches('/').to_string().leak()),
+        cookie: cookie.map(|cookie| &*cookie.to_string().leak()),
         names: Rc::from([]),
         polls: Rc::new(Cell::new(0)),
     });
 }
 
-/// An account as the backend sends it.
+/// An account as LAM ASM's backend sends it: a row of `GET /api/data`, every value a
+/// string, as the connector on the PC reports it (the names are the MT5 report's). Only what
+/// the fleet shows is read; the rest (`trades`' details, `strategies`, the PC's link) is
+/// left. Recorded from LAM ASM's Worker in `tests/tapes/fleet.json`.
 #[derive(serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct ApiAccount {
+    #[serde(rename = "Account Name")]
     name: String,
-    #[serde(default)]
-    live: bool,
-    #[serde(default)]
+    #[serde(rename = "Account Mode", default)]
+    mode: String,
+    #[serde(rename = "Server", default)]
     server: String,
-    #[serde(default)]
-    login: u32,
-    balance: f64,
-    equity: f64,
-    #[serde(default)]
-    live_pnl: f64,
-    #[serde(default)]
-    daily_pnl: f64,
-    #[serde(default)]
-    trades: u32,
-    #[serde(default)]
+    #[serde(rename = "Account Login", default)]
+    login: String,
+    #[serde(rename = "Current Balance", default)]
+    balance: String,
+    #[serde(rename = "Equity", default)]
+    equity: String,
+    #[serde(rename = "Starting Balance for the Day", default)]
+    day_start: String,
+    #[serde(rename = "Daily Deposits", default)]
+    day_deposits: String,
+    #[serde(rename = "Daily Withdrawals", default)]
+    day_withdrawals: String,
+    #[serde(rename = "Leverage", default)]
+    leverage: String,
+    #[serde(rename = "AlgoStatus", default)]
+    algo: String,
+    /// "live", "stale" or "offline".
+    #[serde(rename = "Status", default)]
     status: String,
+    /// The open trades.
+    #[serde(default)]
+    trades: Vec<serde::de::IgnoredAny>,
+}
+
+/// A number the backend sends as text (`"20005.00"`); 0 when there is none.
+fn number(text: &str) -> f64 {
+    text.trim().parse().unwrap_or(0.0)
 }
 
 /// A name that lives as long as the app, one copy of each: an account's name and server
@@ -155,23 +178,28 @@ fn interned(text: String) -> &'static str {
 
 impl From<ApiAccount> for Account {
     fn from(account: ApiAccount) -> Self {
+        let (balance, equity) = (number(&account.balance), number(&account.equity));
+        // Today's change: the equity against the day's start, less what was paid in or out.
+        let daily_pnl = equity - number(&account.day_start) - number(&account.day_deposits)
+            + number(&account.day_withdrawals);
         Account {
             name: interned(account.name),
-            live: account.live,
+            live: account.mode == "Live",
             server: interned(account.server),
-            login: account.login,
-            balance: account.balance,
-            equity: account.equity,
-            live_pnl: account.live_pnl,
-            daily_pnl: account.daily_pnl,
-            trades: account.trades,
+            login: account.login.trim().parse().unwrap_or(0),
+            balance,
+            equity,
+            // The open trades' profit: what the equity holds beyond the balance.
+            live_pnl: equity - balance,
+            daily_pnl,
+            trades: u32::try_from(account.trades.len()).unwrap_or(u32::MAX),
             status: match account.status.as_str() {
                 "offline" => Status::Offline,
                 "stale" => Status::Stale,
                 _ => Status::Online,
             },
-            algo_on: true,
-            leverage: 100,
+            algo_on: account.algo.trim() != "0",
+            leverage: account.leverage.trim().parse().unwrap_or(100),
         }
     }
 }
@@ -193,12 +221,17 @@ pub fn fleet(cx: &App) -> Option<Resource<Vec<Rc<Account>>>> {
         )
     };
     if let Some(api) = simulation.api {
+        let cookie = simulation.cookie;
         return Some(
             Resource::new("accounts", move |cx| {
                 let client = cx.update(|cx| cx.http_client());
                 async move {
+                    let headers: &[(&str, &str)] = match cookie {
+                        Some(cookie) => &[("Cookie", cookie)],
+                        None => &[],
+                    };
                     let rows: Vec<ApiAccount> =
-                        net::get_json(&client, &format!("{api}/api/accounts")).await?;
+                        net::get_json_with(&client, &format!("{api}/api/data"), headers).await?;
                     Ok(rows.into_iter().map(|row| Rc::new(row.into())).collect())
                 }
             })

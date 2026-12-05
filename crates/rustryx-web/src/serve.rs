@@ -2,9 +2,13 @@
 //! server paths to its backend running locally: `web/app.json`'s `"dev_proxy": {"target":
 //! "http://127.0.0.1:8787", "paths": ["/api", "/auth", "/ws"]}` (the target is wrangler dev's
 //! address unless it names one; `--proxy <url>` names another, `--proxy-paths /a,/b` other
-//! paths, `--no-proxy` turns it off). Every method is forwarded with its headers and body,
-//! `Host` becoming the target's (the page's in `X-Forwarded-Host`); answers stream back as
-//! they arrive, and a WebSocket passes through once upgraded. Each connection carries one
+//! paths, `--no-proxy` turns it off). Every method is forwarded with its headers and body and
+//! the page's own `Host`, as the dev proxies of Vite and webpack do: a backend that checks a
+//! request's `Origin` against its `Host` (LAM ASM's Worker refuses "Bad origin.") sees the
+//! page and itself as one site, as they are when deployed. `"change_host": true` (or
+//! `--proxy-change-host`) sends the target's `Host` instead, the page's in `X-Forwarded-Host`,
+//! for a backend that serves several names. Answers stream back as they arrive, and a
+//! WebSocket passes through once upgraded. Each connection carries one
 //! request, so none mixes a forwarded request with a served file.
 
 use std::fs;
@@ -25,15 +29,18 @@ const DEFAULT_PROXY_TARGET: &str = "http://127.0.0.1:8787";
 /// sockets while its backend runs locally (`web/app.json`'s `dev_proxy`, `--proxy`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Proxy {
-    /// The target's `host:port`, which a forwarded request's `Host` becomes.
+    /// The target's `host:port`, where requests go.
     authority: String,
+    /// Whether a forwarded request's `Host` becomes the target's (`change_host`); it stays the
+    /// page's otherwise.
+    change_host: bool,
     /// The paths it takes, each with one leading slash and none at the end: `/api` takes
     /// `/api` and everything under it, not `/apiary`.
     paths: Vec<String>,
 }
 
 impl Proxy {
-    fn new(target: &str, paths: &[String]) -> Result<Proxy> {
+    fn new(target: &str, paths: &[String], change_host: bool) -> Result<Proxy> {
         let rest = target.trim().strip_prefix("http://").with_context(|| {
             format!(
                 "the dev proxy's target {target:?} is not an http:// address (the proxy speaks plain HTTP, as `wrangler dev` serves it)"
@@ -61,6 +68,7 @@ impl Proxy {
         }
         Ok(Proxy {
             authority,
+            change_host,
             paths: normalized,
         })
     }
@@ -75,8 +83,9 @@ impl Proxy {
 }
 
 /// The dev server's proxy: `web/app.json`'s `dev_proxy` (`{"target": .., "paths": [..]}`,
-/// the target wrangler dev's address unless it names one), `--proxy <url>` for another
-/// target, `--proxy-paths /a,/b` for other paths, `--no-proxy` for none.
+/// the target wrangler dev's address unless it names one; `"change_host": true` sends the
+/// target's `Host`), `--proxy <url>` for another target, `--proxy-paths /a,/b` for other
+/// paths, `--proxy-change-host`, `--no-proxy` for none.
 pub fn proxy_settings(
     args: &[String],
     config: Option<&serde_json::Value>,
@@ -118,7 +127,14 @@ pub fn proxy_settings(
         }
         return Ok(None);
     }
-    Proxy::new(target.unwrap_or(DEFAULT_PROXY_TARGET), &paths).map(Some)
+    let change_host = args.iter().any(|a| a == "--proxy-change-host")
+        || match configured.map(|setting| &setting["change_host"]) {
+            None | Some(serde_json::Value::Null) => false,
+            Some(flag) => flag
+                .as_bool()
+                .context("`dev_proxy`'s change_host in app.json is true or false")?,
+        };
+    Proxy::new(target.unwrap_or(DEFAULT_PROXY_TARGET), &paths, change_host).map(Some)
 }
 
 /// A small dev server for local testing only: the built files, and with a [`Proxy`] the
@@ -252,7 +268,8 @@ fn handle(dir: &Path, proxy: Option<&Proxy>, stream: TcpStream) -> Result<()> {
 }
 
 /// Forwards one request to the proxy's target and its answer back: the method, the path,
-/// the headers (`Host` the target's, the visitor's in `X-Forwarded-Host`) and the body as
+/// the headers (`Host` the page's, or with `change_host` the target's and the page's in
+/// `X-Forwarded-Host`) and the body as
 /// it arrives; the answer streams back as the target sends it, and closes the connection. A
 /// WebSocket's upgrade instead passes bytes both ways until either side closes.
 fn forward(
@@ -291,13 +308,19 @@ fn forward(
             out.push_str(&format!("{name}: {value}\r\n"));
         }
     }
-    out.push_str(&format!("Host: {}\r\n", proxy.authority));
-    if let Some(host) = header(&head.headers, "host")
-        && header(&head.headers, "x-forwarded-host").is_none()
-    {
-        out.push_str(&format!(
-            "X-Forwarded-Host: {host}\r\nX-Forwarded-Proto: http\r\n"
-        ));
+    let visitor_host = header(&head.headers, "host");
+    match visitor_host {
+        Some(host) if !proxy.change_host => out.push_str(&format!("Host: {host}\r\n")),
+        _ => {
+            out.push_str(&format!("Host: {}\r\n", proxy.authority));
+            if let Some(host) = visitor_host
+                && header(&head.headers, "x-forwarded-host").is_none()
+            {
+                out.push_str(&format!(
+                    "X-Forwarded-Host: {host}\r\nX-Forwarded-Proto: http\r\n"
+                ));
+            }
+        }
     }
     out.push_str(if upgrade {
         "Connection: Upgrade\r\n\r\n"
@@ -583,7 +606,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rustryx-dev-proxy-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("index.html"), "<p>the page</p>").unwrap();
-        let proxy = Proxy::new(&format!("http://{target}"), &["/api".into(), "ws/".into()]);
+        let proxy = Proxy::new(
+            &format!("http://{target}"),
+            &["/api".into(), "ws/".into()],
+            false,
+        );
         let server = dev_server(&dir, Some(proxy.unwrap()));
 
         // A file: served here, and the connection closes.
@@ -594,8 +621,8 @@ mod tests {
         let near = exchange(&server, b"GET /apiary HTTP/1.1\r\nHost: x\r\n\r\n");
         assert!(near.starts_with("HTTP/1.1 404"), "{near}");
 
-        // Any method, with its body; Host the target's; the answer closes the connection
-        // whatever the target said.
+        // Any method, with its body; Host the page's (a backend that checks Origin against
+        // Host sees one site); the answer closes the connection whatever the target said.
         let request = format!(
             "POST /api/echo?x=1 HTTP/1.1\r\nHost: {server}\r\nConnection: keep-alive\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nhello"
         );
@@ -605,8 +632,8 @@ mod tests {
         assert!(!answer.contains("Keep-Alive"), "{answer}");
         for seen in [
             "POST /api/echo?x=1 HTTP/1.1".to_string(),
-            format!("host: {target}"),
-            format!("forwarded: {server}"),
+            format!("host: {server}\n"),
+            "forwarded: \n".into(),
             "connection: close".into(),
             "body: hello".into(),
         ] {
@@ -656,11 +683,27 @@ mod tests {
     }
 
     #[test]
+    fn change_host_sends_the_targets_host_and_forwards_the_pages() {
+        let (_release_tx, release) = mpsc::channel();
+        let (target, _events) = backend(release);
+        let proxy = Proxy::new(&format!("http://{target}"), &["/api".into()], true).unwrap();
+        let server = dev_server(&std::env::temp_dir(), Some(proxy));
+        let request = format!("GET /api/echo HTTP/1.1\r\nHost: {server}\r\n\r\n");
+        let answer = exchange(&server, request.as_bytes());
+        for seen in [
+            format!("host: {target}\n"),
+            format!("forwarded: {server}\n"),
+        ] {
+            assert!(answer.contains(&seen), "{seen:?} in {answer}");
+        }
+    }
+
+    #[test]
     fn a_backend_that_is_not_running_is_a_bad_gateway() {
         let free = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = free.local_addr().unwrap();
         drop(free);
-        let proxy = Proxy::new(&format!("http://{address}"), &["/api".into()]).unwrap();
+        let proxy = Proxy::new(&format!("http://{address}"), &["/api".into()], false).unwrap();
         let server = dev_server(&std::env::temp_dir(), Some(proxy));
         let answer = exchange(&server, b"GET /api/accounts HTTP/1.1\r\nHost: x\r\n\r\n");
         assert!(answer.starts_with("HTTP/1.1 502 Bad Gateway"), "{answer}");
@@ -694,9 +737,28 @@ mod tests {
         assert!(proxy_settings(&args(&["--proxy", "https://example.com"]), Some(&config)).is_err());
         assert!(proxy_settings(&args(&["--proxy", "http://h:1/base"]), Some(&config)).is_err());
         assert_eq!(
-            Proxy::new("http://example.test", &[]).unwrap().authority,
+            Proxy::new("http://example.test", &[], false)
+                .unwrap()
+                .authority,
             "example.test:80"
         );
+        // The page's Host unless asked: by the flag, or app.json.
+        assert!(!proxy.change_host);
+        assert!(
+            proxy_settings(&args(&["--proxy-change-host"]), Some(&config))
+                .unwrap()
+                .unwrap()
+                .change_host
+        );
+        let changing = serde_json::json!({"dev_proxy": {"paths": ["/api"], "change_host": true}});
+        assert!(
+            proxy_settings(&[], Some(&changing))
+                .unwrap()
+                .unwrap()
+                .change_host
+        );
+        let wrong = serde_json::json!({"dev_proxy": {"paths": ["/api"], "change_host": "yes"}});
+        assert!(proxy_settings(&[], Some(&wrong)).is_err());
 
         // The LAM ASM example forwards what LAM ASM's development needs to wrangler dev
         // (bridge B-08).
@@ -708,6 +770,8 @@ mod tests {
             proxy_settings(&[], Some(&example)).unwrap(),
             Some(Proxy {
                 authority: "127.0.0.1:8787".into(),
+                // The page's Host: LAM ASM's Worker checks Origin against it.
+                change_host: false,
                 paths: ["/api", "/auth", "/billing", "/push", "/ws"]
                     .map(String::from)
                     .into(),

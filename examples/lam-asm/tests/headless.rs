@@ -681,8 +681,10 @@ fn a_recorded_backend_drives_the_fleet_with_no_backend() {
         rustryx::primitives::set_dom_overlays_supported(Some(false), cx);
         // The tape is the network: every request the app makes is answered from it.
         let replay = tape::replay(recorded, cx);
-        // The fleet comes from a backend, asked every second.
-        live::start_from_api("https://lam.test", Feed::new(1, Some(1000)), cx);
+        // The fleet comes from a backend, asked every second. The tape is LAM ASM's Worker
+        // (`GET /api/data`, five accounts a load generator's PC reported), recorded on
+        // 2026-12-05; it replays against any host.
+        live::start_from_api("https://lam.test", None, Feed::new(1, Some(1000)), cx);
         route::navigate(Route::parse("/mt-stats"), cx);
         replay
     });
@@ -691,30 +693,33 @@ fn a_recorded_backend_drives_the_fleet_with_no_backend() {
     h.advance(0.3, 30.);
     h.settle(10);
 
-    // The first recorded answer: its three accounts, and none of the built-in ones.
-    for name in ["FTMO-01", "ICM-DEMO", "PEPPER-02"] {
+    // The first recorded answer: its five accounts, and none of the built-in ones. LAM ASM
+    // sends every number as text; the fleet shows them as money.
+    for name in ["Acc-0-0", "Acc-0-1", "Acc-0-2", "Acc-0-3", "Acc-0-4"] {
         assert!(shows(&mut h, name), "{name} came from the tape");
     }
     assert!(!shows(&mut h, "ACC-01"));
     assert!(
-        shows(&mut h, &money(102_792.65, false)),
+        shows(&mut h, &money(19_912.25, false)),
         "the first answer's equity"
     );
-    assert!(shows(&mut h, "Offline"));
     snapshot(&mut h, "fleet-from-a-tape");
 
     // A second later the app asks again and shows the second answer.
     h.advance(1.2, 30.);
     h.settle(10);
     assert!(
-        shows(&mut h, &money(102_801.10, false)),
+        shows(&mut h, &money(20_179.45, false)),
         "the second answer's equity"
     );
-    assert!(!shows(&mut h, &money(102_792.65, false)));
-    // And the second keeps answering for as long as the page polls.
+    assert!(!shows(&mut h, &money(19_912.25, false)));
+    // Then the third, which keeps answering for as long as the page polls.
+    h.advance(1.0, 30.);
+    h.settle(10);
+    assert!(shows(&mut h, &money(20_200.26, false)));
     h.advance(2.2, 30.);
     h.settle(10);
-    assert!(shows(&mut h, &money(102_801.10, false)));
+    assert!(shows(&mut h, &money(20_200.26, false)));
 
     assert!(replay.misses().is_empty(), "{:?}", replay.misses());
     let requests = replay.requests();
@@ -722,7 +727,7 @@ fn a_recorded_backend_drives_the_fleet_with_no_backend() {
     assert!(
         requests
             .iter()
-            .all(|r| r == "GET https://lam.test/api/accounts"),
+            .all(|r| r == "GET https://lam.test/api/data"),
         "{requests:?}"
     );
     tape::stop();

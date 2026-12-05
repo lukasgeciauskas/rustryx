@@ -117,12 +117,25 @@ pub async fn get_json<T: DeserializeOwned>(
     client: &Arc<dyn HttpClient>,
     url: &str,
 ) -> anyhow::Result<T> {
-    let request = Request::builder()
+    get_json_with(client, url, &[]).await
+}
+
+/// [`get_json`] with more request headers: a native client's session cookie, a signed
+/// request's signature. In a browser the page's own cookies go with a same-origin request
+/// already, and a browser refuses to let a page set `Cookie` itself.
+pub async fn get_json_with<T: DeserializeOwned>(
+    client: &Arc<dyn HttpClient>,
+    url: &str,
+    headers: &[(&str, &str)],
+) -> anyhow::Result<T> {
+    let mut request = Request::builder()
         .method(Method::GET)
         .uri(url)
-        .header("Accept", "application/json")
-        .body(AsyncBody::empty())?;
-    read_json(client, request).await
+        .header("Accept", "application/json");
+    for (name, value) in headers {
+        request = request.header(*name, *value);
+    }
+    read_json(client, request.body(AsyncBody::empty())?).await
 }
 
 /// Sends `body` as JSON with `method` (`POST`, `PUT`, `PATCH`, `DELETE`) and reads the JSON

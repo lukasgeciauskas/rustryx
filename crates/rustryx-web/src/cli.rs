@@ -18,7 +18,7 @@ docs/guide/desktop.md, \"The web\"). Run it in the app's directory, or give --ma
         the splitter (web/app.json's \"split\"), wasm-opt when installed (or WASM_OPT), and the
         page: index.html, sw.js, diag.js, the manifest and icons, GPUI's WebGL prewarm, fonts.
         Into <target>/web/<package> unless --out names a folder.
-  rustryx web serve [the build's options] [--port <n>] [--proxy <url>] [--proxy-paths /a,/b] [--no-proxy]
+  rustryx web serve [the build's options] [--port <n>] [--proxy <url>] [--proxy-paths /a,/b] [--proxy-change-host] [--no-proxy]
         builds, then serves it on http://127.0.0.1:8080 (local testing only), forwarding
         web/app.json's \"dev_proxy\" paths to the app's backend.
   rustryx web deploy --scope <team> [--preview] [--no-deploy] [--project <name>] [the build's options]
@@ -39,7 +39,10 @@ pub fn run(args: &[String]) -> Result<()> {
     };
     let (flags, values): (&[&str], &[&str]) = match command.as_str() {
         "build" => (&[], &[]),
-        "serve" => (&["--no-proxy"], &["--port", "--proxy", "--proxy-paths"]),
+        "serve" => (
+            &["--no-proxy", "--proxy-change-host"],
+            &["--port", "--proxy", "--proxy-paths"],
+        ),
         "deploy" => (&["--preview", "--no-deploy"], &["--scope", "--project"]),
         "help" | "--help" | "-h" => {
             print!("{USAGE}");

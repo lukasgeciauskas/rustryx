@@ -6,11 +6,11 @@
 //! the page opens. Until it is in, the page shows a spinner; the app draws again when it is.
 //! Natively, and in a build without the split, the page is a plain call.
 //!
-//! What moves is the page's own code: its layout, text and closures. The components it draws
-//! stay in the main module, since GPUI reaches their element code through tables the main
-//! module holds (here the part is a few hundred bytes; a real page's is tens of kilobytes).
-//! What the app builds when it starts must not reach the page's code either, or that code
-//! stays in the main module. More parts: one `lazy_loader!` each.
+//! A part holds what only its page reaches. This page draws components the home screen
+//! reaches too (Text's inline flow reaches Link), so its part is little more than the page
+//! function, a few hundred bytes; a real page's own code and the components only it uses are
+//! tens of kilobytes. What the app builds when it starts must not reach the page's code, or
+//! that code stays in the main module. More parts: one `lazy_loader!` each.
 
 use rustryx::components::layout::{SpacingStep, Stack, StackAlign};
 use rustryx::components::link::Link;

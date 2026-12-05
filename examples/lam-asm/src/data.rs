@@ -22,7 +22,7 @@ pub struct Account {
     pub equity: f64,
     pub live_pnl: f64,
     pub daily_pnl: f64,
-    /// Trades closed today.
+    /// Its open trades (LAM ASM's backend sends them as the row's `trades`).
     pub trades: u32,
     /// Whether its EA reports.
     pub status: Status,
