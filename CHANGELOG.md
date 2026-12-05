@@ -13,6 +13,22 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Changed
+
+- **GPUI is rebased onto Zed `c486b4e` (2026-12-05), 137 commits newer.** The fork is at
+  `7efa6b7`; apps pin it through `rustryx::gpui` (nothing to change if they do), copy the same
+  `rust-toolchain.toml` (still Rust 1.100.0) and repeat README's `[patch.crates-io]` block
+  (unchanged).
+- **Breaking: windows open asynchronously** (Zed #66285). `cx.open_window(options, build)`
+  returns a `Task<Result<WindowHandle<V>>>` instead of the handle. Detach it,
+  `cx.open_window(..).detach_and_log_err(cx)`, or await it inside `cx.spawn` to use the handle;
+  dropping the task before it has run cancels the window, and the build closure is `'static`
+  (it moves what it captures). Code that did something right after opening (activate the app,
+  mark the start) does it when the task finishes.
+- From Zed: right-to-left text in DirectWrite glyph runs in the right order (#67281), toasts
+  posted outside the caller's app update (#67738), the sprite atlas's memory leaks fixed
+  (#67659), wgpu at `40f4aac`, and `chrono` no longer in GPUI's graph.
+
 ## [0.3.0] - 2026-12-05
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `ceb7972ffba77eb0638f5834c0add0a718eb58b7` on Zed `06e8349`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

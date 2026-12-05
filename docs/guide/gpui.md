@@ -122,6 +122,10 @@ from another version may not exist here.
   on the web, call `gpui_platform::web_init()` first inside `#[wasm_bindgen(start)]`. An app
   outside this workspace writes `rustryx::gpui_platform` and `rustryx::gpui` and names no GPUI
   crate (README, "Using Rustryx in your app"; `rustryx new` writes one).
+- Windows open asynchronously (Zed #66285, in Rustryx since 0.4): `cx.open_window(options,
+  build)` returns a `Task<Result<WindowHandle<V>>>`. Detach it (`.detach_and_log_err(cx)`)
+  or await it in `cx.spawn` to use the handle; dropping it before it has run cancels the
+  window. The build closure is `'static`, so it moves what it captures.
 - Tests: `#[gpui::test] fn t(cx: &mut TestAppContext)`, with
   `gpui = { workspace = true, features = ["test-support"] }` in dev-dependencies.
   - Views: `let (view, cx) = cx.add_window_view(|window, cx| V { .. });`, then

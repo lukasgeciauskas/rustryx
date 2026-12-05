@@ -123,13 +123,13 @@ fn run() {
                     offscreen: headless,
                     ..Default::default()
                 },
-                |_, cx| {
+                move |_, cx| {
                     cx.new(|_| {
                         gallery::Gallery::new(themes, page.as_deref(), section.as_deref(), scroll_y)
                     })
                 },
             )
-            .expect("failed to open the gallery window");
+            .detach_and_log_err(cx);
             if !headless {
                 cx.activate(true);
             }

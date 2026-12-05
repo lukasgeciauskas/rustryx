@@ -647,7 +647,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 [[package]]
 name = "bench_metrics"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "anyhow",
  "criterion",
@@ -975,20 +975,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "chrono"
-version = "0.4.45"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
-dependencies = [
- "iana-time-zone",
- "js-sys",
- "num-traits",
- "serde",
- "wasm-bindgen",
- "windows-link 0.2.1",
-]
-
-[[package]]
 name = "ciborium"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1084,16 +1070,6 @@ dependencies = [
  "serde",
  "termcolor",
  "unicode-width",
-]
-
-[[package]]
-name = "collections"
-version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
-dependencies = [
- "gpui_util",
- "indexmap 2.14.2",
- "rustc-hash 2.1.3",
 ]
 
 [[package]]
@@ -1462,7 +1438,7 @@ dependencies = [
 [[package]]
 name = "derive_refineable"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2424,7 +2400,7 @@ dependencies = [
 [[package]]
 name = "gpui"
 version = "0.2.2"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2434,8 +2410,6 @@ dependencies = [
  "backtrace",
  "bench_metrics",
  "bitflags",
- "chrono",
- "collections",
  "derive_more",
  "dioxus-cli-config",
  "dioxus-devtools-types",
@@ -2454,6 +2428,7 @@ dependencies = [
  "image",
  "inventory",
  "itertools 0.14.0",
+ "jiff 0.2.46",
  "js-sys",
  "libc",
  "log",
@@ -2504,13 +2479,12 @@ dependencies = [
 [[package]]
 name = "gpui_apple"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "anyhow",
  "async-task",
  "block2 0.6.2",
  "cbindgen",
- "collections",
  "core-foundation",
  "core-foundation-sys",
  "core-graphics",
@@ -2543,7 +2517,7 @@ dependencies = [
 [[package]]
 name = "gpui_ios"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -2564,7 +2538,7 @@ dependencies = [
 [[package]]
 name = "gpui_linux"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -2574,7 +2548,6 @@ dependencies = [
  "bytemuck",
  "calloop",
  "calloop-wayland-source",
- "collections",
  "filedescriptor",
  "futures",
  "gpui",
@@ -2610,13 +2583,12 @@ dependencies = [
 [[package]]
 name = "gpui_macos"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "accesskit",
  "accesskit_macos",
  "anyhow",
  "block2 0.6.2",
- "collections",
  "core-foundation",
  "core-foundation-sys",
  "core-graphics",
@@ -2650,7 +2622,7 @@ dependencies = [
 [[package]]
 name = "gpui_macros"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "heck 0.5.0",
  "proc-macro2",
@@ -2661,7 +2633,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "anyhow",
  "console_error_panic_hook",
@@ -2677,7 +2649,7 @@ dependencies = [
 [[package]]
 name = "gpui_shared_string"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "schemars",
  "serde",
@@ -2687,17 +2659,18 @@ dependencies = [
 [[package]]
 name = "gpui_util"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "anyhow",
  "log",
+ "rustc-hash 2.1.3",
  "which",
 ]
 
 [[package]]
 name = "gpui_web"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2705,6 +2678,7 @@ dependencies = [
  "console_error_panic_hook",
  "futures",
  "gpui",
+ "gpui_util",
  "gpui_wgpu",
  "http_client",
  "js-sys",
@@ -2727,11 +2701,10 @@ dependencies = [
 [[package]]
 name = "gpui_wgpu"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "anyhow",
  "bytemuck",
- "collections",
  "cosmic-text",
  "etagere",
  "gpui",
@@ -2745,6 +2718,7 @@ dependencies = [
  "raw-window-handle",
  "smallvec",
  "swash",
+ "ttf-parser",
  "unicode-bidi",
  "unicode-segmentation",
  "web-sys",
@@ -2755,12 +2729,11 @@ dependencies = [
 [[package]]
 name = "gpui_windows"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "accesskit",
  "accesskit_windows",
  "anyhow",
- "collections",
  "dunce",
  "etagere",
  "futures",
@@ -3217,7 +3190,7 @@ dependencies = [
 [[package]]
 name = "http_client"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "anyhow",
  "bytes",
@@ -3235,7 +3208,7 @@ dependencies = [
 [[package]]
 name = "http_client_tls"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "log",
  "rustls",
@@ -3305,30 +3278,6 @@ dependencies = [
  "tokio",
  "tower-service",
  "tracing",
-]
-
-[[package]]
-name = "iana-time-zone"
-version = "0.1.65"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e31bc9ad994ba00e440a8aa5c9ef0ec67d5cb5e5cb0cc7f8b744a35b389cc470"
-dependencies = [
- "android_system_properties",
- "core-foundation-sys",
- "iana-time-zone-haiku",
- "js-sys",
- "log",
- "wasm-bindgen",
- "windows-core 0.62.2",
-]
-
-[[package]]
-name = "iana-time-zone-haiku"
-version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f"
-dependencies = [
- "cc",
 ]
 
 [[package]]
@@ -3927,18 +3876,45 @@ checksum = "4754a1731458af0443709c9667302793d3f63cc90ec4ba4c8259f2b9515478e5"
 
 [[package]]
 name = "jiff"
+version = "0.2.46"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "175dc66334db3b9ab9985bf8b61cfed50dc16d20964bb47f9e479adcae984a7f"
+dependencies = [
+ "jiff-core 0.1.8",
+ "jiff-static 0.2.46",
+ "jiff-tzdb-platform",
+ "js-sys",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+ "wasm-bindgen",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "jiff"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107f2e89536b6818514025f6787b0d94d819e54fe3b40365275fc753de485b3f"
 dependencies = [
- "jiff-core",
- "jiff-static",
- "jiff-tzdb",
+ "jiff-core 1.0.2",
+ "jiff-static 1.0.3",
+ "jiff-tzdb 1.0.0",
  "log",
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
  "windows-link 0.2.1",
+]
+
+[[package]]
+name = "jiff-core"
+version = "0.1.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e599b80292e597019b8b3e392de3f4bea2959ddfb8c7dff60e035e9e311a2c1b"
+dependencies = [
+ "log",
 ]
 
 [[package]]
@@ -3952,11 +3928,23 @@ dependencies = [
 
 [[package]]
 name = "jiff-static"
+version = "0.2.46"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c7b1af7547d47354bc438d797e3854601bde8f8d185780c5ba4ab27afa54f1ba"
+dependencies = [
+ "jiff-core 0.1.8",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "jiff-static"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4996f71e569e3a3e32b925c28ef8f0027dc30bb1d594b33eeda409eea185f5c8"
 dependencies = [
- "jiff-core",
+ "jiff-core 1.0.2",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -3964,9 +3952,24 @@ dependencies = [
 
 [[package]]
 name = "jiff-tzdb"
+version = "0.1.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0980fca2cc272465bd60e82397607ba9f33add9e48defd77923301bbd03808f2"
+
+[[package]]
+name = "jiff-tzdb"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "12e71a1b68a875a44a33bb7a1dd84392cb77145a3367a552a3cfe6a4f5cf3afc"
+
+[[package]]
+name = "jiff-tzdb-platform"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "875a5a69ac2bab1a891711cf5eccbec1ce0341ea805560dcd90b7a2e925132e8"
+dependencies = [
+ "jiff-tzdb 0.1.10",
+]
 
 [[package]]
 name = "jni"
@@ -4446,7 +4449,7 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 [[package]]
 name = "naga"
 version = "30.0.0"
-source = "git+https://github.com/gfx-rs/wgpu?rev=cddb2f5d80dc0009b2ef6767635140cacf90a007#cddb2f5d80dc0009b2ef6767635140cacf90a007"
+source = "git+https://github.com/gfx-rs/wgpu?rev=40f4aac8ab1a6c7830f869a4eefd643322a897d5#40f4aac8ab1a6c7830f869a4eefd643322a897d5"
 dependencies = [
  "arrayvec",
  "bit-set 0.11.1",
@@ -4471,7 +4474,7 @@ dependencies = [
 [[package]]
 name = "naga-types"
 version = "30.0.0"
-source = "git+https://github.com/gfx-rs/wgpu?rev=cddb2f5d80dc0009b2ef6767635140cacf90a007#cddb2f5d80dc0009b2ef6767635140cacf90a007"
+source = "git+https://github.com/gfx-rs/wgpu?rev=40f4aac8ab1a6c7830f869a4eefd643322a897d5#40f4aac8ab1a6c7830f869a4eefd643322a897d5"
 dependencies = [
  "hashbrown 0.17.2",
  "indexmap 2.14.2",
@@ -5880,7 +5883,7 @@ dependencies = [
 [[package]]
 name = "refineable"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "derive_refineable",
 ]
@@ -5923,7 +5926,7 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 [[package]]
 name = "reqwest_client"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "anyhow",
  "bytes",
@@ -6146,7 +6149,7 @@ name = "rustryx-charts"
 version = "0.3.0"
 dependencies = [
  "gpui",
- "jiff",
+ "jiff 1.0.3",
  "rustryx-components",
  "rustryx-effects",
  "rustryx-i18n",
@@ -6254,7 +6257,7 @@ dependencies = [
  "icu_locale",
  "icu_normalizer",
  "icu_properties",
- "jiff",
+ "jiff 1.0.3",
  "rustryx-intl",
  "rustryx-primitives",
  "unicode-segmentation",
@@ -6283,7 +6286,7 @@ dependencies = [
  "icu_plurals",
  "icu_properties",
  "icu_time",
- "jiff",
+ "jiff 1.0.3",
  "js-sys",
  "wasm-bindgen",
  "wasm-bindgen-test",
@@ -6295,7 +6298,7 @@ name = "rustryx-lab"
 version = "0.3.0"
 dependencies = [
  "gpui",
- "jiff",
+ "jiff 1.0.3",
  "rustryx-charts",
  "rustryx-components",
  "rustryx-i18n",
@@ -6488,11 +6491,10 @@ dependencies = [
 [[package]]
 name = "scheduler"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "async-task",
  "backtrace",
- "chrono",
  "flume",
  "futures",
  "parking_lot",
@@ -6986,12 +6988,10 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "sum_tree"
 version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
+source = "git+https://github.com/lukasgeciauskas/zed?rev=7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f#7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f"
 dependencies = [
  "heapless",
  "rayon",
- "tracing",
- "ztracing",
 ]
 
 [[package]]
@@ -7122,10 +7122,11 @@ dependencies = [
 
 [[package]]
 name = "taffy"
-version = "0.15.0"
+version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c8480887e8803986d96a7173729565520d4bbb721ad6b7ad6941a22897207aa"
+checksum = "0540afe6467b1fe9ac55f748212d517f3ae349e77c00aaafb3e57095576c2c8b"
 dependencies = [
+ "rustc-hash 2.1.3",
  "serde",
  "slotmap",
  "smallvec",
@@ -8201,7 +8202,7 @@ checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 [[package]]
 name = "wgpu"
 version = "30.0.0"
-source = "git+https://github.com/gfx-rs/wgpu?rev=cddb2f5d80dc0009b2ef6767635140cacf90a007#cddb2f5d80dc0009b2ef6767635140cacf90a007"
+source = "git+https://github.com/gfx-rs/wgpu?rev=40f4aac8ab1a6c7830f869a4eefd643322a897d5#40f4aac8ab1a6c7830f869a4eefd643322a897d5"
 dependencies = [
  "arrayvec",
  "bitflags",
@@ -8229,7 +8230,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core"
 version = "30.0.0"
-source = "git+https://github.com/gfx-rs/wgpu?rev=cddb2f5d80dc0009b2ef6767635140cacf90a007#cddb2f5d80dc0009b2ef6767635140cacf90a007"
+source = "git+https://github.com/gfx-rs/wgpu?rev=40f4aac8ab1a6c7830f869a4eefd643322a897d5#40f4aac8ab1a6c7830f869a4eefd643322a897d5"
 dependencies = [
  "arrayvec",
  "bit-set 0.11.1",
@@ -8264,7 +8265,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-apple"
 version = "30.0.0"
-source = "git+https://github.com/gfx-rs/wgpu?rev=cddb2f5d80dc0009b2ef6767635140cacf90a007#cddb2f5d80dc0009b2ef6767635140cacf90a007"
+source = "git+https://github.com/gfx-rs/wgpu?rev=40f4aac8ab1a6c7830f869a4eefd643322a897d5#40f4aac8ab1a6c7830f869a4eefd643322a897d5"
 dependencies = [
  "wgpu-hal",
 ]
@@ -8272,7 +8273,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-emscripten"
 version = "30.0.0"
-source = "git+https://github.com/gfx-rs/wgpu?rev=cddb2f5d80dc0009b2ef6767635140cacf90a007#cddb2f5d80dc0009b2ef6767635140cacf90a007"
+source = "git+https://github.com/gfx-rs/wgpu?rev=40f4aac8ab1a6c7830f869a4eefd643322a897d5#40f4aac8ab1a6c7830f869a4eefd643322a897d5"
 dependencies = [
  "wgpu-hal",
 ]
@@ -8280,7 +8281,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-linux-android-bsd"
 version = "30.0.0"
-source = "git+https://github.com/gfx-rs/wgpu?rev=cddb2f5d80dc0009b2ef6767635140cacf90a007#cddb2f5d80dc0009b2ef6767635140cacf90a007"
+source = "git+https://github.com/gfx-rs/wgpu?rev=40f4aac8ab1a6c7830f869a4eefd643322a897d5#40f4aac8ab1a6c7830f869a4eefd643322a897d5"
 dependencies = [
  "wgpu-hal",
 ]
@@ -8288,7 +8289,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-wasm"
 version = "30.0.0"
-source = "git+https://github.com/gfx-rs/wgpu?rev=cddb2f5d80dc0009b2ef6767635140cacf90a007#cddb2f5d80dc0009b2ef6767635140cacf90a007"
+source = "git+https://github.com/gfx-rs/wgpu?rev=40f4aac8ab1a6c7830f869a4eefd643322a897d5#40f4aac8ab1a6c7830f869a4eefd643322a897d5"
 dependencies = [
  "wgpu-hal",
 ]
@@ -8296,7 +8297,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-windows"
 version = "30.0.0"
-source = "git+https://github.com/gfx-rs/wgpu?rev=cddb2f5d80dc0009b2ef6767635140cacf90a007#cddb2f5d80dc0009b2ef6767635140cacf90a007"
+source = "git+https://github.com/gfx-rs/wgpu?rev=40f4aac8ab1a6c7830f869a4eefd643322a897d5#40f4aac8ab1a6c7830f869a4eefd643322a897d5"
 dependencies = [
  "wgpu-hal",
 ]
@@ -8304,7 +8305,7 @@ dependencies = [
 [[package]]
 name = "wgpu-hal"
 version = "30.0.0"
-source = "git+https://github.com/gfx-rs/wgpu?rev=cddb2f5d80dc0009b2ef6767635140cacf90a007#cddb2f5d80dc0009b2ef6767635140cacf90a007"
+source = "git+https://github.com/gfx-rs/wgpu?rev=40f4aac8ab1a6c7830f869a4eefd643322a897d5#40f4aac8ab1a6c7830f869a4eefd643322a897d5"
 dependencies = [
  "android_system_properties",
  "arrayvec",
@@ -8356,7 +8357,7 @@ dependencies = [
 [[package]]
 name = "wgpu-naga-bridge"
 version = "30.0.0"
-source = "git+https://github.com/gfx-rs/wgpu?rev=cddb2f5d80dc0009b2ef6767635140cacf90a007#cddb2f5d80dc0009b2ef6767635140cacf90a007"
+source = "git+https://github.com/gfx-rs/wgpu?rev=40f4aac8ab1a6c7830f869a4eefd643322a897d5#40f4aac8ab1a6c7830f869a4eefd643322a897d5"
 dependencies = [
  "naga",
  "wgpu-types",
@@ -8365,7 +8366,7 @@ dependencies = [
 [[package]]
 name = "wgpu-sync"
 version = "30.0.0"
-source = "git+https://github.com/gfx-rs/wgpu?rev=cddb2f5d80dc0009b2ef6767635140cacf90a007#cddb2f5d80dc0009b2ef6767635140cacf90a007"
+source = "git+https://github.com/gfx-rs/wgpu?rev=40f4aac8ab1a6c7830f869a4eefd643322a897d5#40f4aac8ab1a6c7830f869a4eefd643322a897d5"
 dependencies = [
  "cfg-if",
  "lock_api",
@@ -8378,7 +8379,7 @@ dependencies = [
 [[package]]
 name = "wgpu-types"
 version = "30.0.0"
-source = "git+https://github.com/gfx-rs/wgpu?rev=cddb2f5d80dc0009b2ef6767635140cacf90a007#cddb2f5d80dc0009b2ef6767635140cacf90a007"
+source = "git+https://github.com/gfx-rs/wgpu?rev=40f4aac8ab1a6c7830f869a4eefd643322a897d5#40f4aac8ab1a6c7830f869a4eefd643322a897d5"
 dependencies = [
  "bitflags",
  "bytemuck",
@@ -9474,20 +9475,6 @@ dependencies = [
  "socket2",
  "windows-sys 0.61.2",
 ]
-
-[[package]]
-name = "ztracing"
-version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
-dependencies = [
- "tracing",
- "ztracing_macro",
-]
-
-[[package]]
-name = "ztracing_macro"
-version = "0.1.0"
-source = "git+https://github.com/lukasgeciauskas/zed?rev=ceb7972ffba77eb0638f5834c0add0a718eb58b7#ceb7972ffba77eb0638f5834c0add0a718eb58b7"
 
 [[package]]
 name = "zune-core"

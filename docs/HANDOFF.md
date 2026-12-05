@@ -26,7 +26,7 @@ _Last updated: 2026-12-02 (late), after regular expressions moved to the browser
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `ceb7972ffba77eb0638f5834c0add0a718eb58b7` (patches R1 to R3 and R5 to R69 on Zed `06e8349`,
+  `7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f` (patches R1 to R3 and R5 to R69 on Zed `c486b4e`,
   2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.

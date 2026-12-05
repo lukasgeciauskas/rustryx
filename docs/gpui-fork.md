@@ -8,7 +8,7 @@ a fork of Zed with renderer patches:
 - Branch: `astryx`. It is Zed main plus our patches. Most patches are one commit; some span
   several commits and some commits hold several patches (a map of the two is stage 6 of the
   stability plan, PLAN M24).
-- Base: Zed `06e8349`, 2026-11-29 (rebased from `2b248e6` in M18). Each rebase first tags the
+- Base: Zed `c486b4e`, 2026-12-05 (rebased from `06e8349` on 2026-12-05, from `2b248e6` in M18). Each rebase first tags the
   old tip (`astryx-<date>`), so revisions apps pinned stay fetchable.
 
 Every app that uses Astryx pins the same fork revision as this workspace
@@ -38,99 +38,99 @@ examples, push, then `bump-gpui`.
 
 ## Patches and their commits
 
-Generated from the fork's history on 2026-12-05 (74 commits on Zed `06e8349`). Most patches are
-one commit, but some span several and some commits hold several patches; a conflict in a
-rebase is traced through this table and `git range-diff`. "Lines" counts each commit in full,
-so patches that share a commit share its lines. `b90f977` is a benchmark of shaping on
-Windows, no patch. Regenerate the table after each rebase (stability plan, step 6).
+Generated from the fork's history on 2026-12-05, after the rebase onto Zed `c486b4e` (75 commits).
+Most patches are one commit, but some span several and some commits hold several patches; a
+conflict in a rebase is traced through this table and `git range-diff`. "Lines" counts each
+commit in full, so patches that share a commit share its lines. Commits that are no patch:
+`109e06b` (a benchmark of what shaping a short line costs); `7efa6b7` (fixes after rebasing onto Zed c486b4e). Regenerate the table after each rebase (stability plan, step 6).
 
 | Patch | Commits | Shares a commit with | Lines |
 |---|---|---|---|
-| R1 | `81856e3` |  | 1168 |
-| R2 | `8209c51`, `bb5d630`, `2537b1d` | R26 | 2608 |
-| R3 | `ccbcee1`, `4b78c25` |  | 5986 |
-| R5 | `4c6ce53` |  | 627 |
-| R6 | `9c53fac` |  | 107 |
-| R7 | `5c1088d` |  | 338 |
-| R8 | `aab5b90` |  | 237 |
-| R9 | `e79a337` |  | 20 |
-| R10 | `f77ae60` |  | 36 |
-| R11 | `507137c` |  | 77 |
-| R12 | `f4a23e5` |  | 148 |
-| R13 | `c129cb0` |  | 60 |
-| R14 | `cb7ecba` |  | 16 |
-| R15 | `d2c5a2f`, `ee002bc` |  | 785 |
-| R16 | `e955291`, `dbb11f7`, `a6792c9` |  | 4329 |
-| R17 | `9984acb` |  | 878 |
-| R18 | `b2582b3`, `769fb8b`, `06fdada`, `1e46b5a` |  | 760 |
-| R19 | `61ac4b1` |  | 649 |
-| R20 | `4f732ba` |  | 130 |
-| R21 | `3687d2f` |  | 107 |
-| R22 | `41e6944` |  | 51 |
-| R23 | `53b7788` |  | 125 |
-| R24 | `159a43d` |  | 11 |
-| R25 | `20102ed`, `42cc42d`, `a2ca9d7` |  | 1942 |
-| R26 | `5c2e88f`, `489e7b9`, `2537b1d` | R2 | 2585 |
-| R27 | `275b0a4`, `6f1bb2a` |  | 386 |
-| R28 | `3104b91` |  | 82 |
-| R29 | `9dbcfbe` |  | 87 |
-| R30 | `c84aa59`, `7f421bd` |  | 189 |
-| R31 | `e63dd27` |  | 183 |
-| R32 | `4bd0862` |  | 109 |
-| R33 | `24014c2` |  | 95 |
-| R34 | `a82a478` |  | 108 |
-| R35 | `3922124` |  | 1807 |
-| R36 | `0a4a06e` |  | 70 |
-| R37 | `b4cd7ec` |  | 167 |
-| R38 | `c0bf675` |  | 646 |
-| R39 | `5945275`, `db64d21` | R40 | 785 |
-| R40 | `5945275` | R39 | 756 |
-| R41 | `2d9e49c` |  | 1445 |
-| R42 | `9cae299` | R43 | 4789 |
-| R43 | `9cae299` | R42 | 4789 |
-| R44 | `66deab3` | R45, R46 | 11644 |
-| R45 | `66deab3` | R44, R46 | 11644 |
-| R46 | `66deab3` | R44, R45 | 11644 |
-| R47 | `b2f0ad8` | R48 | 4358 |
-| R48 | `b2f0ad8` | R47 | 4358 |
-| R49 | `129225e` |  | 90 |
-| R50 | `f8139a4` |  | 84 |
-| R51 | `727bf79` |  | 690 |
-| R52 | `b6d93e9` |  | 85 |
-| R53 | `f25a116` |  | 180 |
-| R54 | `96f0d80` |  | 1288 |
-| R55 | `d1eec04` |  | 124 |
-| R56 | `669f60b` |  | 103 |
-| R57 | `7cc2305` |  | 59 |
-| R58 | `f3de4d1` |  | 3160 |
-| R59 | `36c280e` |  | 2232 |
-| R60 | `ff20a41` |  | 212 |
-| R61 | `50f1f1a` | R62, R63, R64, R65 | 1983 |
-| R62 | `50f1f1a` | R61, R63, R64, R65 | 1983 |
-| R63 | `50f1f1a` | R61, R62, R64, R65 | 1983 |
-| R64 | `50f1f1a` | R61, R62, R63, R65 | 1983 |
-| R65 | `50f1f1a` | R61, R62, R63, R64 | 1983 |
-| R66 | `b4f963a` |  | 104 |
-| R67 | `f5de5be` |  | 342 |
-| R68 | `ceb7972` | R69 | 1410 |
-| R69 | `ceb7972` | R68 | 1410 |
+| R1 | `4d71b5a` |  | 1192 |
+| R2 | `99125d3`, `1487161`, `53f36c0` | R26 | 2608 |
+| R3 | `195cee5`, `1725235` |  | 6012 |
+| R5 | `b7c5739` |  | 627 |
+| R6 | `290f3e2` |  | 107 |
+| R7 | `2296dcb` |  | 338 |
+| R8 | `5a97796` |  | 237 |
+| R9 | `3b222e2` |  | 20 |
+| R10 | `9d8fc09` |  | 36 |
+| R11 | `3bbf18d` |  | 77 |
+| R12 | `67ef4f7` |  | 148 |
+| R13 | `45d11da` |  | 60 |
+| R14 | `561e5a8` |  | 16 |
+| R15 | `3a788ca`, `52667d6` |  | 785 |
+| R16 | `aafdc7c`, `d31c15f`, `1b08346` |  | 4329 |
+| R17 | `db17d0e` |  | 878 |
+| R18 | `3f78ae4`, `3cecd2b`, `1d77c6e`, `c62b855` |  | 784 |
+| R19 | `a40efb2` |  | 649 |
+| R20 | `c026dcd` |  | 130 |
+| R21 | `923df73` |  | 107 |
+| R22 | `13228d1` |  | 51 |
+| R23 | `f1d9333` |  | 125 |
+| R24 | `1da47dd` |  | 11 |
+| R25 | `654c6d8`, `602a946`, `a447799` |  | 1966 |
+| R26 | `b4748fa`, `0690a5d`, `53f36c0` | R2 | 2585 |
+| R27 | `d47df2c`, `83f3cd1` |  | 386 |
+| R28 | `c91a37e` |  | 82 |
+| R29 | `0fb410e` |  | 87 |
+| R30 | `202eb48`, `b3b04dd` |  | 189 |
+| R31 | `cde3e1a` |  | 183 |
+| R32 | `1fe21d6` |  | 109 |
+| R33 | `c7dd4b6` |  | 95 |
+| R34 | `0f95c7f` |  | 108 |
+| R35 | `d19651c` |  | 1807 |
+| R36 | `9dc7f20` |  | 70 |
+| R37 | `e7f4fdb` |  | 167 |
+| R38 | `a4ff14e` |  | 646 |
+| R39 | `60d603c`, `bf4464a` | R40 | 785 |
+| R40 | `60d603c` | R39 | 756 |
+| R41 | `f827648` |  | 1445 |
+| R42 | `f3cca74` | R43 | 4789 |
+| R43 | `f3cca74` | R42 | 4789 |
+| R44 | `5013db5` | R45, R46 | 11644 |
+| R45 | `5013db5` | R44, R46 | 11644 |
+| R46 | `5013db5` | R44, R45 | 11644 |
+| R47 | `cfe66b4` | R48 | 4358 |
+| R48 | `cfe66b4` | R47 | 4358 |
+| R49 | `7d3cff5` |  | 90 |
+| R50 | `4a968e1` |  | 84 |
+| R51 | `f742270` |  | 690 |
+| R52 | `208ec98` |  | 85 |
+| R53 | `063bbea` |  | 180 |
+| R54 | `4c5ad69` |  | 1288 |
+| R55 | `099cebc` |  | 124 |
+| R56 | `d30cd1d` |  | 103 |
+| R57 | `88e4193` |  | 59 |
+| R58 | `a6d3461` |  | 3160 |
+| R59 | `3acec9f` |  | 2232 |
+| R60 | `ef0aa00` |  | 213 |
+| R61 | `80baddc` | R62, R63, R64, R65 | 1989 |
+| R62 | `80baddc` | R61, R63, R64, R65 | 1989 |
+| R63 | `80baddc` | R61, R62, R64, R65 | 1989 |
+| R64 | `80baddc` | R61, R62, R63, R65 | 1989 |
+| R65 | `80baddc` | R61, R62, R63, R64 | 1989 |
+| R66 | `f2d45a8` |  | 104 |
+| R67 | `96561c7` |  | 342 |
+| R68 | `a89a922` | R69 | 1441 |
+| R69 | `a89a922` | R68 | 1441 |
 
 **Candidates to offer Zed** (the owner approves each pull request): the smallest patches that
 are one commit of their own, so each could go upstream as it is, if Zed wants it. Their size is
 no promise that Zed takes them, and some build on earlier patches:
 
-- R24 (`159a43d`, 11 lines): gpui: simulate window insets in tests.
-- R14 (`cb7ecba`, 16 lines): gpui: aria-sort.
-- R9 (`e79a337`, 20 lines): gpui: aria-current.
-- R10 (`f77ae60`, 36 lines): gpui: reach the view inside a ViewElement.
-- R22 (`41e6944`, 51 lines): gpui_web: the browser's context menu when the app takes no right press.
-- R57 (`7cc2305`, 59 lines): gpui: emoji presentation from a range table, not a regex.
-- R13 (`c129cb0`, 60 lines): gpui: active descendants across layers.
-- R36 (`0a4a06e`, 70 lines): gpui: hover that a key press need not hide, as in browsers.
-- R11 (`507137c`, 77 lines): gpui: input modes and spellcheck for text input.
-- R28 (`3104b91`, 82 lines): gpui: a font stack with no available family resolves to a family there is.
-- R50 (`f8139a4`, 84 lines): gpui_wgpu, gpui_web: the browser's WebGL2 fallback is a feature, webgl.
-- R52 (`b6d93e9`, 85 lines): gpui: a parent can call a cached view stale.
+- R24 (`1da47dd`, 11 lines): gpui: simulate window insets in tests.
+- R14 (`561e5a8`, 16 lines): gpui: aria-sort.
+- R9 (`3b222e2`, 20 lines): gpui: aria-current.
+- R10 (`9d8fc09`, 36 lines): gpui: reach the view inside a ViewElement.
+- R22 (`13228d1`, 51 lines): gpui_web: the browser's context menu when the app takes no right press.
+- R57 (`88e4193`, 59 lines): gpui: emoji presentation from a range table, not a regex.
+- R13 (`45d11da`, 60 lines): gpui: active descendants across layers.
+- R36 (`9dc7f20`, 70 lines): gpui: hover that a key press need not hide, as in browsers.
+- R11 (`3bbf18d`, 77 lines): gpui: input modes and spellcheck for text input.
+- R28 (`c91a37e`, 82 lines): gpui: a font stack with no available family resolves to a family there is.
+- R50 (`4a968e1`, 84 lines): gpui_wgpu, gpui_web: the browser's WebGL2 fallback is a feature, webgl.
+- R52 (`208ec98`, 85 lines): gpui: a parent can call a cached view stale.
 
 ## Patch roadmap
 

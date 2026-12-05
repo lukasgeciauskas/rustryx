@@ -236,11 +236,18 @@ fn open(cx: &mut App) {
             LamAsm::view(cx)
         },
     );
-    startup::mark("first frame drawn");
-    opened.expect("failed to open the window");
-    if !headless {
-        cx.activate(true);
-    }
+    // Window creation is asynchronous (GPUI's `open_window` returns a task): the window is
+    // there, and its first frame drawn, when the task is done.
+    cx.spawn(async move |cx| match opened.await {
+        Ok(_) => {
+            startup::mark("first frame drawn");
+            if !headless {
+                cx.update(|cx| cx.activate(true));
+            }
+        }
+        Err(error) => panic!("failed to open the window: {error}"),
+    })
+    .detach();
 }
 
 /// Whether `LAM_ASM_HEADLESS` asks for a window nobody sees (never in a browser).

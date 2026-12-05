@@ -32,6 +32,6 @@ fn main() {
                 },
                 |_, cx| cx.new(|_| Consumer),
             )
-            .expect("failed to open a window");
+            .detach_and_log_err(cx);
         });
 }

@@ -97,7 +97,7 @@ fn main() {
                     cx.new(|_| Home::default())
                 },
             )
-            .expect("failed to open the window");
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

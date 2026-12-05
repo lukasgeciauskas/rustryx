@@ -28,7 +28,6 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant, zbus 5's wire format, through accesskit_unix (atspi) and oo7 in GPUI's Linux platform; goes when they move to zbus 6" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names, zbus 5's names, through atspi and zbus 5 in GPUI's Linux platform; goes with zbus 5" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive, zbus 5's derive macros, through zvariant; goes with zbus 5" },
-    { id = "RUSTSEC-2026-0543", reason = "chrono, through gpui and Zed's scheduler; goes when Zed moves to jiff or time" },
 ]
 
 [licenses]

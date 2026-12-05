@@ -30,8 +30,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::{
-    AnyWindowHandle, App, Bounds, Entity, Global, Hsla, Render, SharedString, TrayEvent, TrayIcon,
-    TrayIconImage, TrayMenuItem, WindowBounds, WindowOptions, px, size,
+    App, Bounds, Entity, Global, Hsla, Render, SharedString, TrayEvent, TrayIcon, TrayIconImage,
+    TrayMenuItem, WindowBounds, WindowOptions, px, size,
 };
 use rustryx::icons::tray::{StatusBadge, TrayPicture};
 use rustryx::primitives::notify::{Alert, AlertHandle, notify};
@@ -124,7 +124,9 @@ impl TrayState {
     }
 }
 
-type OpenWindow = Rc<dyn Fn(&mut App) -> Option<AnyWindowHandle>>;
+/// Opens the app's window on the kept view and brings the app forward once it is open (window
+/// creation is asynchronous: GPUI's `open_window` returns a task).
+type OpenWindow = Rc<dyn Fn(&mut App)>;
 
 struct Desktop {
     state: TrayState,
@@ -190,15 +192,18 @@ pub fn install_with<V: Render>(cx: &mut App, build: impl Fn(&mut App) -> Entity<
             }
         };
         let bounds = Bounds::centered(None, size(px(WINDOW_SIZE.0), px(WINDOW_SIZE.1)), cx);
-        cx.open_window(
+        let opening = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()
             },
             move |_, _| view,
-        )
-        .ok()
-        .map(Into::into)
+        );
+        cx.spawn(async move |cx| match opening.await {
+            Ok(_) => cx.update(|cx| cx.activate(true)),
+            Err(error) => eprintln!("failed to open the window: {error}"),
+        })
+        .detach();
     });
 
     cx.set_global(Desktop {
@@ -223,10 +228,8 @@ pub fn show_window(cx: &mut App) {
         return;
     }
     let open_window = cx.try_global::<Desktop>().map(|d| d.open_window.clone());
-    if let Some(open_window) = open_window
-        && open_window(cx).is_some()
-    {
-        cx.activate(true);
+    if let Some(open_window) = open_window {
+        open_window(cx);
     }
 }
 

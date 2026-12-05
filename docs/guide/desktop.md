@@ -67,7 +67,7 @@ let image = TrayPicture::svg(LOGO_SVG.as_bytes()) // the app's logo, in its own 
 
 While a tray icon shows, GPUI's `QuitMode::Default` keeps the app running after its last window closes. (Without a tray icon, the app quits with its last window on Windows and Linux.) So the window's close button hides the app in the tray:
 
-- **Keep the view.** Keep the window's root view (its `Entity`) so the app's state survives the window. A click on the icon then opens a window on the same view: `cx.open_window(options, move |_, _| view.clone())`. If a window is already open, bring it forward with `window.activate_window()` and `cx.activate(true)`.
+- **Keep the view.** Keep the window's root view (its `Entity`) so the app's state survives the window. A click on the icon then opens a window on the same view: `cx.open_window(options, move |_, _| view.clone()).detach_and_log_err(cx)`. Window creation is asynchronous since the GPUI of Rustryx 0.4: `open_window` returns a task, the window exists once it has run, and dropping the task before then cancels the window. If a window is already open, bring it forward with `window.activate_window()` and `cx.activate(true)`.
   - The example keeps the first view of the app's type (`desktop::install_with`, through `cx.observe_new`), however its window opened.
 - **Quit.** Quit from the menu with `cx.quit()`; quitting removes the icon.
 - **Keeping the window instead.** To hide without closing (for example, minimizing), return `false` from `window.on_window_should_close`. Closing the window frees its GPU resources, so a tray app usually closes it.

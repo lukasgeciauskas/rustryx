@@ -2465,6 +2465,17 @@ The remaining primitives:
       checks every fork revision Rustryx has pinned is still held by a branch or tag (45 of
       45; `bump-gpui` runs it). Left for the monthly rebase around 2026-12-29: the rebase
       itself, and squashing to one commit per patch if the owner agrees.
+    - Step 6's rebase (2026-12-05, overnight, without the owner): the fork moved from Zed
+      `06e8349` to `c486b4e` (137 commits, 150 files in GPUI's crates); the old tip is tagged
+      `astryx-2026-12-05`. 17 conflicting commits resolved patch by patch; the fixes the new
+      base needed are one commit (`7efa6b7`). Upstream changes that reached the patches: window
+      creation asynchronous (#66285), the `collections` crate gone from gpui (#67636), test
+      windows with accessibility, ShapedGlyphs (ordered glyph buffers) and right-to-left
+      DirectWrite runs (#67281), toasts on a task of their own (#67738), keyed atlas uploads
+      (#67659), wgpu `40f4aac`. Fork tests: gpui 721, gpui_platform 8, gpui_windows 50 of 51
+      (`test_clipboard`, the real clipboard, as before), gpui_wgpu 66; Rustryx's whole suite
+      passes on it; Arabic and Hebrew typed into a field render in order. The squash per patch
+      was not done (missed questions).
     - Step 7 (2026-12-05): the web pipeline for an app in any repository, in a new crate
       `crates/rustryx-web` that xtask and the CLI share: `rustryx web build|serve|deploy`
       reads the app's `web/app.json` and its own `cargo metadata` (package, binary, target
