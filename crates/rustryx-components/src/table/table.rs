@@ -23,7 +23,7 @@ use smallvec::SmallVec;
 
 use super::cells::{
     CellPlace, RowState, TableDensity, TableDividers, TableStyle, TableTextOverflow,
-    TableVerticalAlign, cell, row_background, row_theme_props,
+    TableVerticalAlign, cell, kept_cell_box, row_background, row_theme_props,
 };
 use super::menu;
 use super::model::{
@@ -1793,6 +1793,10 @@ fn body_cell<T: TableRecord>(
     let rem = window.rem_size();
     let content: Option<AnyElement> = if props.content_suppressed {
         None
+    } else if let (Some(same), Some(render)) = (&col.keep_cells, &col.render_cell) {
+        Some(kept_cell(
+            table, row_key, col, item, render, same, style, window, cx,
+        ))
     } else {
         match &col.render_cell {
             Some(render) => Some(render(item, window, cx)),
@@ -1862,6 +1866,77 @@ fn body_cell<T: TableRecord>(
     )
     .into_any_element();
     (el, pinned.is_some())
+}
+
+/// A cell's content kept between frames (`TableColumn::keep_cells`; not upstream).
+struct KeptCell<T: 'static> {
+    render: Option<super::model::CellFn<T>>,
+    item: Option<TableItem<T>>,
+    style: Option<TableStyle>,
+    align: Option<super::model::TableColumnAlign>,
+}
+
+impl<T: TableRecord> gpui::Render for KeptCell<T> {
+    fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        match (&self.render, &self.item, &self.style) {
+            (Some(render), Some(item), Some(style)) => kept_cell_box(style, self.align)
+                .child(render(item, window, cx))
+                .into_any_element(),
+            _ => div().into_any_element(),
+        }
+    }
+}
+
+/// The cell's content as a cached view, the cell's content box: drawn again when the column
+/// says its record changed (or the table's style did), else replayed, also inside a row drawn
+/// again (GPUI fork patch R71).
+#[allow(clippy::too_many_arguments)]
+fn kept_cell<T: TableRecord>(
+    table: &str,
+    row_key: &str,
+    col: &TableColumn<T>,
+    item: &TableItem<T>,
+    render: &super::model::CellFn<T>,
+    same: &super::model::SameFn<T>,
+    style: &TableStyle,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let view = window.use_keyed_state(
+        ElementId::Name(format!("{table}-kept-cell-{row_key}-{}", col.key).into()),
+        cx,
+        |_, _| KeptCell::<T> {
+            render: None,
+            item: None,
+            style: None,
+            align: None,
+        },
+    );
+    let stale = {
+        let cell = view.read(cx);
+        match (&cell.item, &cell.style) {
+            (Some(old), Some(old_style)) => {
+                !same(old, item)
+                    || old_style.vertical_align != style.vertical_align
+                    || old_style.dir != style.dir
+                    || cell.align != col.align
+            }
+            _ => true,
+        }
+    };
+    view.update(cx, |cell, _| {
+        cell.render = Some(render.clone());
+        cell.item = Some(item.clone());
+        cell.style = Some(*style);
+        cell.align = col.align;
+    });
+    let mut box_style = StyleRefinement::default();
+    box_style.size.width = Some(gpui::relative(1.).into());
+    box_style.size.height = Some(gpui::relative(1.).into());
+    gpui::AnyView::from(view)
+        .cached(box_style)
+        .stale(stale)
+        .into_any_element()
 }
 
 /// A body row's focus ([`TableRowContext::focus`]) and the table region's,

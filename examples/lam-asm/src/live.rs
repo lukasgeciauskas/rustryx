@@ -29,6 +29,9 @@ pub struct Feed {
     /// Whether the fleet's numbers are values in boxes (`value_text`), which change
     /// without laying their rows out again; off only to measure what that saves.
     pub boxed: bool,
+    /// Whether the fleet's columns that rarely change keep their cells
+    /// (`TableColumn::keep_cells`); off only to measure what that saves.
+    pub keep_cells: bool,
 }
 
 impl Feed {
@@ -40,6 +43,7 @@ impl Feed {
             moving: None,
             keep_rows: true,
             boxed: true,
+            keep_cells: true,
         }
     }
 
@@ -61,6 +65,12 @@ impl Feed {
     #[must_use]
     pub fn boxed(mut self, boxed: bool) -> Self {
         self.boxed = boxed;
+        self
+    }
+
+    /// Whether the fleet's columns that rarely change keep their cells.
+    pub fn keep_cells(mut self, keep: bool) -> Self {
+        self.keep_cells = keep;
         self
     }
 

@@ -252,3 +252,98 @@ fn scrolling_brings_kept_rows_in_with_their_records(cx: &mut TestAppContext) {
     );
     assert!(super::tests::shown(cx, "t-row-sq150"));
 }
+
+/// A board whose id cells are kept (`TableColumn::keep_cells`) and count their draws, beside
+/// a price that changes.
+struct KeptCells {
+    quotes: Rc<[Quote]>,
+    id_draws: Draws,
+}
+
+impl Render for KeptCells {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let id_draws = self.id_draws.clone();
+        let table = Table::new("k")
+            .data(self.quotes.clone())
+            .columns([
+                TableColumn::new("id")
+                    .fixed_height()
+                    .render_cell(move |quote: &Quote, _, _| {
+                        *id_draws.borrow_mut().entry(quote.id).or_default() += 1;
+                        div().child(format!("q{}", quote.id)).into_any_element()
+                    })
+                    .keep_cells(|a, b| a.id == b.id),
+                TableColumn::new("price"),
+            ])
+            .id_key("id")
+            .virtualization(use_table_rows_virtualization(40., 400.))
+            .keep_rows(KeptRows::by_eq());
+        div().w(px(600.)).h(px(400.)).child(table)
+    }
+}
+
+// A row drawn again for its price replays its kept id cell when the row also drew in the
+// frame before (GPUI fork patch R71: the cell's recorded ranges must be that frame's); a
+// change the id column cares about draws it again. A row reused whole leaves its cells'
+// ranges behind, so the first time it draws again its kept cells draw too.
+#[gpui::test]
+fn a_kept_cell_is_replayed_when_its_row_draws_again_for_another_column(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        rustryx_theme::init(cx);
+        rustryx_primitives::focus::init(cx);
+    });
+    let id_draws = Draws::default();
+    let (view, cx) = cx.add_window_view({
+        let id_draws = id_draws.clone();
+        move |_, _| KeptCells {
+            quotes: quotes(20),
+            id_draws,
+        }
+    });
+    cx.run_until_parked();
+    for _ in 0..3 {
+        view.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+    }
+    let before = id_draws.borrow().clone();
+    assert!(
+        before.contains_key(&3),
+        "the rows in view drew their id cells"
+    );
+
+    // Quote 3's price changes after frames that reused its row whole: the row draws again
+    // and, its cell's ranges being older than the last frame, so does the cell.
+    view.update(cx, |board, cx| {
+        board.quotes = with_price(&board.quotes, 3, 999);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert_eq!(drawn_since(&id_draws, &before), vec![3]);
+    // Its price changes again in the next frame: the row draws again, the cell is replayed.
+    let before = id_draws.borrow().clone();
+    view.update(cx, |board, cx| {
+        board.quotes = with_price(&board.quotes, 3, 1000);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        drawn_since(&id_draws, &before),
+        Vec::<u32>::new(),
+        "replayed"
+    );
+
+    // Quote 3 becomes quote 300 (what the id column compares): drawn again.
+    view.update(cx, |board, cx| {
+        board.quotes = board
+            .quotes
+            .iter()
+            .map(|quote| Quote {
+                id: if quote.id == 3 { 300 } else { quote.id },
+                ..quote.clone()
+            })
+            .collect();
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(drawn_since(&id_draws, &before).contains(&300));
+}

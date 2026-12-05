@@ -133,11 +133,16 @@ fn start_switches(cx: &mut App) {
         // when one changes, to measure what a value in a box saves.
         let keep = switch("LAM_ASM_LIVE_KEEP", "live_keep").is_none_or(|v| v != "0");
         let boxed = switch("LAM_ASM_LIVE_BOXED", "live_boxed").is_none_or(|v| v != "0");
+        // `LAM_ASM_LIVE_KEEP_CELLS=0`: the rows drawn again draw all their cells, to measure
+        // what keeping the slow columns' cells saves.
+        let keep_cells =
+            switch("LAM_ASM_LIVE_KEEP_CELLS", "live_keep_cells").is_none_or(|v| v != "0");
         live::start(
             Feed::new(rows, millis)
                 .moving(moving)
                 .keep_rows(keep)
-                .boxed(boxed),
+                .boxed(boxed)
+                .keep_cells(keep_cells),
             cx,
         );
     }

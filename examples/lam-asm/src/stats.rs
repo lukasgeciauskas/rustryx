@@ -226,6 +226,16 @@ fn fleet(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) -> Any
     // The numbers that move every second are values in boxes: a new one is painted in the
     // place the old one had, and its row is not laid out again.
     let boxed = crate::live::feed(cx).is_none_or(|feed| feed.boxed);
+    // The columns that rarely change keep their cells: a row drawn again for its moving
+    // numbers replays its name, status and balance (fork patch R71).
+    let keep_cells = crate::live::feed(cx).is_none_or(|feed| feed.keep_cells);
+    let keep = |column: TableColumn<Account>, same: fn(&Account, &Account) -> bool| {
+        if keep_cells {
+            column.keep_cells(same)
+        } else {
+            column
+        }
+    };
     let money_column = |key: &'static str, header: &'static str, signed: bool| {
         TableColumn::new(key)
             .header(header)
@@ -256,40 +266,48 @@ fn fleet(app: &mut LamAsm, window: &mut Window, cx: &mut Context<LamAsm>) -> Any
         .label("Accounts")
         .data(sorted.sorted_data.clone())
         .columns(vec![
-            TableColumn::new("name")
-                .header("Account")
-                .width(proportional(2.))
-                .sortable(true)
-                .fixed_height()
-                .render_cell(|a: &Account, _, _| {
-                    Stack::horizontal()
-                        .gap(SpacingStep::S2)
-                        .v_align(StackAlign::Center)
-                        .child(a.name)
-                        .child(if a.live {
-                            Badge::new("LIVE").variant(BadgeVariant::Purple)
-                        } else {
-                            Badge::new("Demo")
-                        })
-                        .into_any_element()
-                }),
-            TableColumn::new("status")
-                .header("Status")
-                .width(pixel(110.))
-                .sortable(true)
-                .fixed_height()
-                .render_cell(|a: &Account, _, _| {
-                    Stack::horizontal()
-                        .gap(SpacingStep::S2)
-                        .v_align(StackAlign::Center)
-                        .child(status_dot(
-                            ElementId::Name(format!("fleet-status-{}", a.name).into()),
-                            a.status,
-                        ))
-                        .child(a.status.label())
-                        .into_any_element()
-                }),
-            money_column("balance", "Balance", false),
+            keep(
+                TableColumn::new("name")
+                    .header("Account")
+                    .width(proportional(2.))
+                    .sortable(true)
+                    .fixed_height()
+                    .render_cell(|a: &Account, _, _| {
+                        Stack::horizontal()
+                            .gap(SpacingStep::S2)
+                            .v_align(StackAlign::Center)
+                            .child(a.name)
+                            .child(if a.live {
+                                Badge::new("LIVE").variant(BadgeVariant::Purple)
+                            } else {
+                                Badge::new("Demo")
+                            })
+                            .into_any_element()
+                    }),
+                |a, b| a.name == b.name && a.live == b.live,
+            ),
+            keep(
+                TableColumn::new("status")
+                    .header("Status")
+                    .width(pixel(110.))
+                    .sortable(true)
+                    .fixed_height()
+                    .render_cell(|a: &Account, _, _| {
+                        Stack::horizontal()
+                            .gap(SpacingStep::S2)
+                            .v_align(StackAlign::Center)
+                            .child(status_dot(
+                                ElementId::Name(format!("fleet-status-{}", a.name).into()),
+                                a.status,
+                            ))
+                            .child(a.status.label())
+                            .into_any_element()
+                    }),
+                |a, b| a.name == b.name && a.status == b.status,
+            ),
+            keep(money_column("balance", "Balance", false), |a, b| {
+                a.balance == b.balance
+            }),
             money_column("equity", "Equity", false),
             money_column("livePnl", "Live P/L", true),
             money_column("dailyPnl", "Daily P/L", true),

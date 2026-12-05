@@ -280,6 +280,8 @@ pub enum TableFilterRef {
 }
 
 pub(crate) type CellFn<T> = Rc<dyn Fn(&TableItem<T>, &mut Window, &mut App) -> AnyElement>;
+/// Whether a kept cell's record is the same for its column (`TableColumn::keep_cells`).
+pub(crate) type SameFn<T> = Rc<dyn Fn(&T, &T) -> bool>;
 /// Decorates a cell's content, its renderer's or the default text (a tree's
 /// indent and expander).
 pub(crate) type CellWrapFn<T> =
@@ -362,6 +364,9 @@ pub struct TableColumn<T> {
     /// Its renderer keeps a row at the table's fixed pitch (upstream
     /// `registerFixedHeightColumn`): rows still window with it.
     pub(crate) fixed_height: bool,
+    /// Its cells are kept between frames while this says their record is the same for the
+    /// column (`keep_cells`; not upstream).
+    pub(crate) keep_cells: Option<SameFn<T>>,
 }
 
 impl<T> Clone for TableColumn<T> {
@@ -377,6 +382,7 @@ impl<T> Clone for TableColumn<T> {
             render_cell: self.render_cell.clone(),
             wrappers: self.wrappers.clone(),
             fixed_height: self.fixed_height,
+            keep_cells: self.keep_cells.clone(),
         }
     }
 }
@@ -395,6 +401,7 @@ impl<T> TableColumn<T> {
             render_cell: None,
             wrappers: Vec::new(),
             fixed_height: false,
+            keep_cells: None,
         }
     }
 
@@ -479,6 +486,18 @@ impl<T> TableColumn<T> {
         render: impl Fn(&TableItem<T>, &mut Window, &mut App) -> AnyElement + 'static,
     ) -> Self {
         self.render_cell = Some(Rc::new(render));
+        self
+    }
+
+    /// Keeps this column's cells between frames (not upstream): a cell's content is drawn again
+    /// only when `same(old, new)` says its record changed for this column. With kept rows
+    /// (`Table::keep_rows`) a row drawn again because another column's value changed replays
+    /// this column's cell instead of drawing it (GPUI fork patch R71): for a live table, keep
+    /// the columns that rarely change. The content is drawn in a box the cell's size, aligned
+    /// as the column says; it must draw from the record (and entities it reads) alone, not from
+    /// the table's context.
+    pub fn keep_cells(mut self, same: impl Fn(&T, &T) -> bool + 'static) -> Self {
+        self.keep_cells = Some(Rc::new(same));
         self
     }
 

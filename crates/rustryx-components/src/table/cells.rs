@@ -195,6 +195,24 @@ pub(crate) fn cell(theme: &ResolvedTheme, s: &TableStyle, place: CellPlace, rem:
     el
 }
 
+/// The box a kept cell's content is drawn in (`TableColumn::keep_cells`): the cell's content
+/// box, laid out as the cell lays out its content (vertical alignment, the column's alignment
+/// in the reading direction).
+pub(crate) fn kept_cell_box(s: &TableStyle, align: Option<TableColumnAlign>) -> Div {
+    let el = div().size_full().flex().flex_col().min_w_0();
+    let el = match s.vertical_align {
+        TableVerticalAlign::Middle => el.justify_center(),
+        TableVerticalAlign::Top => el.justify_start(),
+        TableVerticalAlign::Bottom => el.justify_end(),
+    }
+    .with_direction(s.dir);
+    match align.unwrap_or_default() {
+        TableColumnAlign::Start => el.items_start().text_start(s.dir),
+        TableColumnAlign::Center => el.items_center().text_center(),
+        TableColumnAlign::End => el.items_end().text_end(s.dir),
+    }
+}
+
 /// A body row's paint, from its place and state (upstream `TableRow` and
 /// `rowPaint.ts`): selection's wash wins, then the hover overlay, then the
 /// even rows' stripe.
