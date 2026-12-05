@@ -1,0 +1,10 @@
+{
+  "name": "{{NAME}}",
+  "short_name": "{{NAME}}",
+  "description": "An app built with Rustryx.",
+  "lang": "en",
+  "theme_color": "#F1F1F1",
+  "background_color": "#F1F1F1",
+  "accent": "#1B1B1B",
+  "color_scheme": "light"
+}

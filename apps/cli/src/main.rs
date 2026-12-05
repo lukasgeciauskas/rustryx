@@ -25,7 +25,11 @@ USAGE
   rustryx parity [--missing]               how much of upstream is ported; fails on unmapped props
   rustryx new <dir> [--path <checkout>]    a starter app in a new directory: README's dependency,
                                            patches and toolchain, Rustryx's lock, a window, --snap,
-                                           a test and CI; --path takes rustryx from a checkout
+                                           a test, CI and web/app.json; --path takes rustryx from a
+                                           checkout
+  rustryx web build|serve|deploy [...]     an app's browser build with the web template's page, its
+                                           dev server, a Vercel deploy; in the app's directory
+                                           (rustryx web help)
 ";
 
 fn main() -> ExitCode {
@@ -72,6 +76,7 @@ fn main() -> ExitCode {
         },
         Some("parity") => commands::parity(flag("--missing")),
         Some("new") => new::run(positional.first().copied(), option("--path")),
+        Some("web") => rustryx_web::cli::run(&args[1..]).map_err(|error| format!("{error:#}")),
         Some("help" | "--help" | "-h") | None => {
             print!("{HELP}");
             Ok(())

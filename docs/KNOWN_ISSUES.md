@@ -795,6 +795,17 @@
 
 ## Tooling
 
+- **A split web build is not byte-for-byte reproducible (2026-12-05).** Dioxus's splitter
+  (wasm-split-cli 0.7.10) walks hash sets, so the lazy parts of two builds of the same source
+  hold the same code in a different order. The service worker's version is a hash of the
+  files, so every release build looks new to a returning visitor, even when nothing changed.
+  The main modules and scripts are identical. Fixing it means patching or forking the
+  splitter, or sorting its output.
+- **Installing the `rustryx` CLI builds GPUI natively** (`cargo install`), which is slow
+  and needs GPUI's system libraries on Linux, though `rustryx web` needs none of that. A
+  small binary with only the web pipeline (`rustryx-web`) would install quickly
+  (stability plan, step 7, 2026-12-05).
+
 - **A release build can run rustc out of memory where a debug build takes seconds.** LLVM's
   inliner follows a recursion it cannot see: a function that hands itself to a helper as a
   callback (`&dyn Fn`), which calls it back. No call graph edge marks it recursive, so each

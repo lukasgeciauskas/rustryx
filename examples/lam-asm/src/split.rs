@@ -6,7 +6,7 @@
 //! download is the shell and the home screen.
 //!
 //! Each part is drawn through a [`LazyLoader`] (Dioxus's wasm-split): the splitter (`xtask
-//! web`, `web_split`) moves the loader's function, and everything only it reaches, out of the
+//! web`, `rustryx_web::split`) moves the loader's function, and everything only it reaches, out of the
 //! main module. GPUI renders synchronously, so a page whose part has not arrived draws the
 //! app's loading state and starts the download in a task; the app draws again when it is
 //! in, and from then on the page is a plain call. A part the background fetch brought in
@@ -14,7 +14,7 @@
 //! drawn at once, as without the feature.
 //!
 //! A part that does not arrive (offline, the server out of reach) is fetched again by the
-//! parts' loader (`xtask/src/web_split.rs`) until it does, at once when the browser is back
+//! parts' loader (`rustryx_web::split`) until it does, at once when the browser is back
 //! online, so the page opens then with no reload; the loader answers the app only when the
 //! part is in, since that answer is final. Meanwhile the page says it is waiting for the
 //! connection (once the download has failed for a moment, not on a slow one) and offers a
@@ -766,7 +766,7 @@ mod web {
             .unwrap_or(false)
     }
 
-    /// The loader's `rustryxParts` (`xtask/src/web_split.rs`).
+    /// The loader's `rustryxParts` (`rustryx_web::split`).
     fn parts() -> Option<JsValue> {
         get(&global(), "rustryxParts")
     }
@@ -918,7 +918,7 @@ mod web {
     }
 
     /// The flag the parts' loader reads for its fetch's priority
-    /// (`globalThis.rustryxPartPriority`, `xtask/src/web_split.rs`).
+    /// (`globalThis.rustryxPartPriority`, `rustryx_web::split`).
     pub fn low_priority(on: bool) {
         let global = global();
         let key = JsValue::from_str("rustryxPartPriority");

@@ -23,13 +23,14 @@ const WORKSPACE: &str = include_str!("../../../Cargo.toml");
 const LOCK: &str = include_str!("../../../Cargo.lock");
 const MAIN: &str = include_str!("../starter/main.rs");
 const CI: &str = include_str!("../starter/ci.yml");
+const APP_JSON: &str = include_str!("../starter/app.json");
 
 /// The first line of every manifest this writes: how `cargo xtask outside-app` knows a
 /// directory it may replace.
 pub const MARKER: &str = "# Made by `rustryx new`";
 
 /// Crates of our `[profile.dev.package]` that only this repository's tools build (the splitter
-/// of `cargo xtask web --split`). An app's graph has none of them, and Cargo warns about a
+/// of a split browser build, rustryx-web's). An app's graph has none of them, and Cargo warns about a
 /// profile entry that matches no package.
 const TOOLS_ONLY: [&str; 4] = ["walrus", "wasmparser", "wasm-encoder", "wasm-split-cli"];
 
@@ -171,6 +172,8 @@ pub fn files(name: &str, checkout: Option<&Path>) -> Vec<(&'static str, String)>
         ("Cargo.lock", LOCK.to_string()),
         (".gitignore", "/target\n".to_string()),
         ("src/main.rs", MAIN.to_string()),
+        // The browser build's page (`rustryx web`): the package and binary are the manifest's.
+        ("web/app.json", APP_JSON.replace("{{NAME}}", name)),
         (".github/workflows/ci.yml", CI.to_string()),
     ]
 }
@@ -256,7 +259,8 @@ next:
   cargo run                      # opens its window; the first build settles Cargo.lock: commit it
   cargo run -- --snap shot.png   # the window drawn headless, with nothing on screen
   cargo test
-  cargo build --target wasm32-unknown-unknown"
+  cargo build --target wasm32-unknown-unknown
+  rustryx web serve              # the browser build with its page (web/app.json), on localhost"
     );
     Ok(())
 }
@@ -359,6 +363,20 @@ mod tests {
         assert!(toolchain.contains("wasm32-unknown-unknown"));
         assert!(file(&files, "src/main.rs").contains("rustryx::gpui_platform::application()"));
         assert_eq!(file(&files, ".gitignore"), "/target\n");
+    }
+
+    /// The browser build's settings: the app's name, and no package or binary, which the CLI
+    /// takes from the manifest.
+    #[test]
+    fn the_web_page_takes_the_apps_name() {
+        let files = files("my-app", None);
+        let config: serde_json::Value = serde_json::from_str(file(&files, "web/app.json")).unwrap();
+        assert_eq!(config["name"], "my-app");
+        assert_eq!(config["short_name"], "my-app");
+        assert!(config["package"].is_null() && config["bin"].is_null());
+        assert!(!file(&files, "web/app.json").contains("{{"));
+        // The page takes its shell away at the app's first frame.
+        assert!(file(&files, "src/main.rs").contains("announce_first_frame(window)"));
     }
 
     /// The app's CI installs only what ours does on Linux (ours adds GTK 4 and ffmpeg).

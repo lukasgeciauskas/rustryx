@@ -1,5 +1,6 @@
-//! Assembles an app's web page from the template (`tools/web-template`): the host page, the
-//! web app manifest, the service worker and the icons, with the app's `web/app.json` (its
+//! Assembles an app's web page from the template (`tools/web-template`, embedded in this crate,
+//! so a binary that uses it needs no checkout): the host page, the web app manifest, the
+//! service worker and the icons, with the app's `web/app.json` (its
 //! name, description, language, colors and module) written into their `{{...}}` fields, and
 //! the diagnostics readout (`diag.js`), which the page loads only when its address has
 //! `diag`.
@@ -22,18 +23,43 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
+/// The template's files, as `tools/web-template` has them.
+const INDEX: &str = include_str!("../../../tools/web-template/index.html");
+const MANIFEST: &str = include_str!("../../../tools/web-template/manifest.webmanifest");
+const WORKER: &str = include_str!("../../../tools/web-template/sw.js");
+const SHELL: &str = include_str!("../../../tools/web-template/shell.html");
+const DIAG: &[u8] = include_bytes!("../../../tools/web-template/diag.js");
+/// The template's icons (`tools/web-template/make-icons.mjs` draws them), for an app without
+/// a `web/icons` of its own.
+const ICONS: [(&str, &[u8]); 4] = [
+    (
+        "icon-192.png",
+        include_bytes!("../../../tools/web-template/icons/icon-192.png"),
+    ),
+    (
+        "icon-512.png",
+        include_bytes!("../../../tools/web-template/icons/icon-512.png"),
+    ),
+    (
+        "icon.svg",
+        include_bytes!("../../../tools/web-template/icons/icon.svg"),
+    ),
+    (
+        "maskable-512.png",
+        include_bytes!("../../../tools/web-template/icons/maskable-512.png"),
+    ),
+];
+
 /// Writes the page around the module `<module>.js` / `<module>_bg.wasm` in `dist`, and
 /// around `webgpu_module` beside it when there is one: the same app drawing with WebGPU
 /// only, which the page loads where the browser has an adapter.
 pub fn assemble(
-    root: &Path,
     web: &Path,
     config: &Value,
     module: &str,
     webgpu_module: Option<&str>,
     dist: &Path,
 ) -> Result<()> {
-    let template = root.join("tools/web-template");
     let text = |key: &str, fallback: &str| -> String {
         config[key].as_str().unwrap_or(fallback).to_string()
     };
@@ -49,7 +75,7 @@ pub fn assemble(
         ),
         None => Default::default(),
     };
-    // A split build's loaders and lazy parts (`cargo xtask web --split`), by module.
+    // A split build's loaders and lazy parts ([`crate::split`]), by module.
     let mut split = Vec::new();
     let mut split_bytes = Vec::new();
     for name in std::iter::once(module).chain(webgpu_module) {
@@ -72,10 +98,9 @@ pub fn assemble(
     }
     // The diagnostics readout, copied as it is. The worker keeps it once a page with `diag`
     // fetched it, so a new readout is a new version too.
-    let diag = fs::read(template.join("diag.js")).context("the template's diag.js")?;
-    fs::write(dist.join("diag.js"), &diag)?;
+    fs::write(dist.join("diag.js"), DIAG)?;
     // The service worker's cache follows the build: a new module is a new version.
-    let mut parts: Vec<&[u8]> = vec![&wasm, &js, &webgpu_wasm, &webgpu_js, &diag];
+    let mut parts: Vec<&[u8]> = vec![&wasm, &js, &webgpu_wasm, &webgpu_js, DIAG];
     parts.extend(split_bytes.iter().map(Vec::as_slice));
     let version = format!("{:016x}", fnv1a(&parts));
     let fields: Vec<(&str, String)> = vec![
@@ -136,19 +161,19 @@ pub fn assemble(
 
     // The shell is HTML of the app's own (or the template's): it goes in as written, before
     // the fields, so it can use them too.
-    let shell = [web.join("shell.html"), template.join("shell.html")]
-        .into_iter()
-        .find(|path| path.is_file())
-        .context("the template's shell.html")?;
-    let shell =
-        fs::read_to_string(&shell).with_context(|| format!("reading {}", shell.display()))?;
-    for (file, escape) in [
-        ("index.html", html as fn(&str) -> String),
-        ("manifest.webmanifest", json),
-        ("sw.js", js_string),
+    let own_shell = web.join("shell.html");
+    let shell = if own_shell.is_file() {
+        fs::read_to_string(&own_shell)
+            .with_context(|| format!("reading {}", own_shell.display()))?
+    } else {
+        SHELL.to_string()
+    };
+    for (file, template, escape) in [
+        ("index.html", INDEX, html as fn(&str) -> String),
+        ("manifest.webmanifest", MANIFEST, json),
+        ("sw.js", WORKER, js_string),
     ] {
-        let mut page = fs::read_to_string(template.join(file))
-            .with_context(|| format!("the template's {file}"))?;
+        let mut page = template.to_string();
         if file == "index.html" {
             page = page
                 .replace("{{SHELL}}", shell.trim_end())
@@ -170,17 +195,19 @@ pub fn assemble(
         }
         fs::write(dist.join(file), page)?;
     }
-    let icons = if web.join("icons").is_dir() {
-        web.join("icons")
-    } else {
-        template.join("icons")
-    };
     let out = dist.join("icons");
     fs::create_dir_all(&out)?;
-    for entry in fs::read_dir(&icons)? {
-        let entry = entry?;
-        if entry.file_type()?.is_file() {
-            fs::copy(entry.path(), out.join(entry.file_name()))?;
+    let icons = web.join("icons");
+    if icons.is_dir() {
+        for entry in fs::read_dir(&icons)? {
+            let entry = entry?;
+            if entry.file_type()?.is_file() {
+                fs::copy(entry.path(), out.join(entry.file_name()))?;
+            }
+        }
+    } else {
+        for (name, bytes) in ICONS {
+            fs::write(out.join(name), bytes)?;
         }
     }
     println!("assembled the web template's page, manifest, service worker and icons");
@@ -276,7 +303,6 @@ mod tests {
 
     #[test]
     fn the_page_takes_the_apps_shell_and_fills_every_field() {
-        let root = crate::workspace_root();
         let dir = std::env::temp_dir().join(format!("rustryx-web-template-{}", std::process::id()));
         let (web, dist) = (dir.join("web"), dir.join("dist"));
         fs::create_dir_all(&web).unwrap();
@@ -291,7 +317,7 @@ mod tests {
             "<p id=\"status\">{{NAME}} is loading</p>",
         )
         .unwrap();
-        assemble(&root, &web, &config, "app", None, &dist).unwrap();
+        assemble(&web, &config, "app", None, &dist).unwrap();
         let page = fs::read_to_string(dist.join("index.html")).unwrap();
         assert!(page.contains("<p id=\"status\">Test &amp; App is loading</p>"));
         // One module: the page's script has no second to choose, and nothing is split.
@@ -317,7 +343,7 @@ mod tests {
             "fonts": ["fonts/First.ttf"],
             "fonts_later": ["fonts/Later.ttf"],
         });
-        assemble(&root, &web, &with_fonts, "app", None, &dist).unwrap();
+        assemble(&web, &with_fonts, "app", None, &dist).unwrap();
         let page = fs::read_to_string(dist.join("index.html")).unwrap();
         assert!(page.contains("const first = [\"./fonts/First.ttf\"];"));
         assert!(page.contains("const later = [\"./fonts/Later.ttf\"];"));
@@ -331,7 +357,7 @@ mod tests {
             b"export default function init() {}",
         )
         .unwrap();
-        assemble(&root, &web, &config, "app", Some("app-webgpu"), &dist).unwrap();
+        assemble(&web, &config, "app", Some("app-webgpu"), &dist).unwrap();
         let page = fs::read_to_string(dist.join("index.html")).unwrap();
         assert!(page.contains("const webgpu = 'app-webgpu';"));
         assert!(page.contains("const EXPECTED = WEBGPU_ONLY ? 5 : 4;"));
@@ -347,24 +373,24 @@ mod tests {
         let before = version(&page);
         fs::write(dist.join("app-webgpu.split.js"), b"export {};").unwrap();
         fs::write(dist.join("app-webgpu.page.wasm"), b"\0asm\x02").unwrap();
-        assemble(&root, &web, &config, "app", Some("app-webgpu"), &dist).unwrap();
+        assemble(&web, &config, "app", Some("app-webgpu"), &dist).unwrap();
         let page = fs::read_to_string(dist.join("index.html")).unwrap();
         assert!(page.contains("const split = [\"app-webgpu\"];"));
         let first = version(&page);
         assert_ne!(first, before);
         fs::write(dist.join("app-webgpu.page.wasm"), b"\0asm\x03").unwrap();
-        assemble(&root, &web, &config, "app", Some("app-webgpu"), &dist).unwrap();
+        assemble(&web, &config, "app", Some("app-webgpu"), &dist).unwrap();
         let page = fs::read_to_string(dist.join("index.html")).unwrap();
         assert_ne!(version(&page), first);
         assert_eq!(unfilled(&page), None);
-        crate::web_split::remove_outputs(&dist, "app-webgpu").unwrap();
+        crate::split::remove_outputs(&dist, "app-webgpu").unwrap();
         assert!(!dist.join("app-webgpu.split.js").exists());
         assert!(!dist.join("app-webgpu.page.wasm").exists());
         assert!(dist.join("app-webgpu_bg.wasm").exists());
 
         // An app without one gets the template's: the bar and the status line.
         fs::remove_file(web.join("shell.html")).unwrap();
-        assemble(&root, &web, &config, "app", None, &dist).unwrap();
+        assemble(&web, &config, "app", None, &dist).unwrap();
         let page = fs::read_to_string(dist.join("index.html")).unwrap();
         assert!(page.contains("id=\"fill\"") && page.contains("id=\"status\""));
         assert_eq!(unfilled(&page), None);
@@ -373,7 +399,6 @@ mod tests {
 
     #[test]
     fn the_worker_carries_the_apps_network_only_paths() {
-        let root = crate::workspace_root();
         let dir = std::env::temp_dir().join(format!(
             "rustryx-web-template-network-{}",
             std::process::id()
@@ -388,7 +413,7 @@ mod tests {
             "name": "App",
             "network_only": ["/api", "auth/", "/download/", " /ws "],
         });
-        assemble(&root, &web, &config, "app", None, &dist).unwrap();
+        assemble(&web, &config, "app", None, &dist).unwrap();
         let worker = fs::read_to_string(dist.join("sw.js")).unwrap();
         assert!(
             worker.contains(r#"const NETWORK_ONLY = ["/api","/auth","/download","/ws"];"#),
@@ -416,7 +441,8 @@ mod tests {
     /// (`frontend/public/sw.js`: bridge B-10).
     #[test]
     fn the_example_keeps_lam_asms_server_off_the_cache() {
-        let path = crate::workspace_root().join("examples/lam-asm/web/app.json");
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lam-asm/web/app.json");
         let config: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
         assert_eq!(
             network_only(&config).unwrap(),
@@ -430,6 +456,41 @@ mod tests {
                 "/download",
                 "/device",
                 "/stripe"
+            ]
+        );
+    }
+
+    /// Every icon of the template's folder is embedded, and the template's other files are
+    /// the ones the page is made of.
+    #[test]
+    fn the_embedded_template_is_the_folders() {
+        let template = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/web-template");
+        let mut on_disk: Vec<String> = fs::read_dir(template.join("icons"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        on_disk.sort();
+        let embedded: Vec<&str> = ICONS.iter().map(|(name, _)| *name).collect();
+        assert_eq!(on_disk, embedded, "tools/web-template/icons and ICONS");
+        for (name, bytes) in ICONS {
+            assert_eq!(fs::read(template.join("icons").join(name)).unwrap(), bytes);
+        }
+        let mut files: Vec<String> = fs::read_dir(&template)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name != "icons")
+            .collect();
+        files.sort();
+        // make-icons.mjs draws the icons; it is no part of the page.
+        assert_eq!(
+            files,
+            [
+                "diag.js",
+                "index.html",
+                "make-icons.mjs",
+                "manifest.webmanifest",
+                "shell.html",
+                "sw.js"
             ]
         );
     }

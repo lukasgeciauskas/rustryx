@@ -157,9 +157,29 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build the gallery for the browser
         run: cargo build -p rustryx-gallery --target wasm32-unknown-unknown
-      # The app outside the workspace (the check job builds it natively), for the browser.
+      # The wasm-bindgen CLI and test runner, for the steps below. They must match Cargo.lock's
+      # wasm-bindgen, which Cargo.toml pins exactly (`cargo xtask lock-check` fails when this
+      # version and the lock's differ).
+      - name: Install wasm-bindgen's test runner
+        run: |
+          if ! wasm-bindgen-test-runner --version 2>/dev/null | grep -q " 0.2.130"; then
+            cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          fi
+      # The app outside the workspace (the check job builds it natively), for the browser: its
+      # debug build, then its release web build through the CLI's code (`rustryx web build
+      # --release`: the web template's page), opened in headless Chrome, which fails on a panic,
+      # an exception, a console error or no first frame (xtask/src/outside_app.rs).
       - name: An app outside the workspace, for the browser
-        run: cargo xtask outside-app --wasm-only
+        run: cargo xtask outside-app --wasm-only --web
+      - name: Upload the outside app's page
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: outside-app-web
+          path: |
+            target/headless/outside-app-web.png
+            target/headless/outside-app-web.json
+          if-no-files-found: warn
       # The LAM ASM-like example (M25), as LAM ASM's hosted web app builds; natively it
       # builds, lints and runs its headless snapshot tests in the jobs above (`--workspace`),
       # whose pictures land in target/headless/lam-asm and upload with the gallery's.
@@ -189,14 +209,8 @@ jobs:
           node tools/wasm-guard.mjs --package rustryx-lam-asm-example --no-default-features --webgpu-only
           node tools/wasm-guard.mjs --package rustryx-lam-asm-example --no-default-features --features split,browser-text --webgpu-only
       # The web halves of rustryx-regex and rustryx-intl, and upstream's grammars, in Node's
-      # RegExp and Intl; a TZ away from UTC proves the zone is the user's. The runner must
-      # match Cargo.lock's wasm-bindgen, which Cargo.toml pins exactly (`cargo xtask lock-check`
-      # fails when this version and the lock's differ).
-      - name: Install wasm-bindgen's test runner
-        run: |
-          if ! wasm-bindgen-test-runner --version 2>/dev/null | grep -q " 0.2.130"; then
-            cargo install wasm-bindgen-cli --version 0.2.130 --locked
-          fi
+      # RegExp and Intl (on the runner installed above); a TZ away from UTC proves the zone is
+      # the user's.
       - name: Test regular expressions and Intl in Node
         env:
           CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER: wasm-bindgen-test-runner

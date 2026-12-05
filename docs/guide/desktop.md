@@ -195,7 +195,7 @@ fn main() {
 
 - **No tray.** Keep the tray code out of the wasm build.
 - **Alerts are Toasts in the page** until the person grants page notifications from a click. Page notifications show only while the page is open.
-- **Web Push** reaches a person whose tab is closed. It goes through the PWA's service worker (`rustryx_primitives::web_push`, with the host page template in `tools/web-template`; `cargo xtask web --app <example>` serves it):
+- **Web Push** reaches a person whose tab is closed. It goes through the PWA's service worker (`rustryx_primitives::web_push`, with the host page template in `tools/web-template`; `rustryx web serve` serves an app with it, `cargo xtask web --app <example>` an example here):
   - `web_push::subscribe(VAPID_PUBLIC_KEY)` asks for permission (call it from a click) and subscribes through the service worker's `PushManager`.
   - The app sends the subscription's JSON to its server, which pushes to the endpoint.
   - The service worker shows each push as a notification, and a click focuses the app.
@@ -204,12 +204,53 @@ fn main() {
   - Call `rustryx::primitives::web_start::announce_first_frame(window)` in `open_window`'s build closure. It is the event the page waits for, and it does nothing natively.
   - Give the app its own frame as `web/shell.html` (`examples/lam-asm/web/shell.html`), with elements `#fill` (the bar) and `#status` (the text); without one the page shows the icon, the name and a bar.
   - `node tools/web-load.mjs --serve target/web/<app> --network fast4g --cpu 4` measures the load: first paint, interactive (that first frame), bytes, and the repeat visit.
+  - `node tools/browser-check.mjs --host target/web/<app> --init tools/checks/first-frame-init.js --steps tools/checks/first-frame.json --no-console-errors --out page.png` fails unless the app draws its first frame with no panic, exception or console error, and keeps a picture of the page (`cargo xtask outside-app --web` runs it on the starter app).
   - `?diag` in the address shows a readout in a corner, for testing on a device: the context the app drew with and the GPU adapter, the module, the screen, the load marks, the frames of the last 10 s and what they cost, the memory, the battery and the time since load. Copy takes it as text, and a tap folds it (`tools/web-template/diag.js`). Without `diag` the page fetches and runs none of it.
-- **On real devices:** `cargo xtask deploy --app <example> --preview --scope <team>` publishes the example's release web build to the Vercel project `rustryx-<example>`. `.wasm` is served as `application/wasm`, and the page and the service worker are revalidated on every load, so a phone takes a new version on its next load. `--no-deploy` assembles `target/site/rustryx-<example>` and lists it.
+- **On real devices:** `rustryx web deploy --scope <team> --preview` publishes the app's release web build to Vercel (the project is the package's name, or `--project <name>`), as `cargo xtask deploy --app <example> --preview --scope <team>` publishes an example to `rustryx-<example>`. `.wasm` is served as `application/wasm`, and the page and the service worker are revalidated on every load, so a phone takes a new version on its next load. `--no-deploy` assembles `target/site/<project>` and lists it.
 - **The app's server on the same site** (`web/app.json`):
   - `"network_only": ["/api", "/auth", "/ws"]` lists the paths under the app's base that the service worker leaves to the network. It never answers them from its cache or keeps them, and a page there gets no offline fallback, so a download that fails fails. It also keeps no response marked `no-store` or `private`, on any path.
-  - `"dev_proxy": {"target": "http://127.0.0.1:8787", "paths": ["/api", "/ws"]}` makes `cargo xtask web --app <example>` forward those paths to the backend running locally (`wrangler dev`'s address by default): every method with its headers and body, answers streamed, WebSockets passed through. `--proxy <url>` names another target and `--no-proxy` turns it off.
+  - `"dev_proxy": {"target": "http://127.0.0.1:8787", "paths": ["/api", "/ws"]}` makes `rustryx web serve` (and `cargo xtask web --app <example>`) forward those paths to the backend running locally (`wrangler dev`'s address by default): every method with its headers and body, answers streamed, WebSockets passed through. `--proxy <url>` names another target and `--no-proxy` turns it off.
 - **Keep the browser build small** when the app links crates of its own: `node tools/wasm-guard.mjs --package <pkg>` fails when one brings back a regex engine, jiff's zone database, `icu_datetime`, the SVG renderer or a PNG decoder. It says why each is out, what to use instead (`rustryx_regex`, `rustryx_intl`) and who pulls it in. Add `--no-default-features --webgpu-only` for a WebGPU-only module, which must not link naga, wgpu-core or wgpu-hal.
+
+### An app's browser build: `rustryx web`
+
+The `rustryx` CLI builds an app in any repository as `cargo xtask web --app <example>` builds this repository's examples: both run `crates/rustryx-web`, and the template's files are compiled into the CLI, so it needs no checkout. Install it from the tag the app pins (`cargo install --locked --git https://github.com/lukasgeciauskas/rustryx --tag <tag> rustryx-cli`), or run it from a checkout at that tag (`cargo run -q -p rustryx-cli -- web build --manifest-path ../my-app/Cargo.toml`).
+
+- `rustryx web build [--release] [--split|--no-split] [--manifest-path <Cargo.toml>] [--out <dir>]`, in the app's directory: `cargo rustc` for `wasm32-unknown-unknown` (the `wasm-release` profile with `--release`), wasm-bindgen, the splitter when `app.json` asks, `wasm-opt -O1` when Binaryen is installed (on `PATH`, or `WASM_OPT`), then the page. Into `<target>/web/<package>` (`CARGO_TARGET_DIR` is honoured). Also `--page-only` (the page again, no build), `--features <a,b>` and `--without <feature>`.
+- `rustryx web serve` takes the same options and `--port`, `--proxy <url>`, `--proxy-paths /a,/b` and `--no-proxy`; `rustryx web deploy` takes `--scope`, `--preview`, `--no-deploy` and `--project`. `rustryx web help` lists them.
+- **wasm-bindgen:** the CLI must be the version of the wasm-bindgen library in the app's `Cargo.lock` (Rustryx pins it exactly). The build checks before it starts, and says which version to install when they differ.
+- **Cargo runs in the app's workspace** on the toolchain its `rust-toolchain.toml` names. An app whose workspace has no `[profile.wasm-release]` gets Rustryx's settings through `--config` (`rustryx new` copies the section).
+- **GPUI's WebGL prewarm files** (fork patch R67) come from gpui_wgpu's `web/` folder in the app's own `cargo metadata`, so they match the GPUI the app builds with.
+
+`web/app.json`, beside the app's `Cargo.toml` (`examples/lam-asm/web/app.json` uses every field):
+
+| Field | What it does |
+|---|---|
+| `name`, `short_name`, `description`, `lang` | The page's title, the installed app's names, its language |
+| `theme_color`, `background_color`, `accent`, `color_scheme` | The browser's bar, the page and shell behind the app, the download's bar, `"dark"` or `"light"` |
+| `package`, `bin` | The package and binary to build; by default the manifest's package and its one binary |
+| `features` | The app's features every browser build turns on (`["browser-text"]`) |
+| `webgpu_module` | `true`: a release build also makes a WebGPU-only module, built without default features, which the page loads where the browser has an adapter |
+| `split` | `true`: a release build splits the pages the app marks (its `split` feature, `wasm_split::lazy_loader!`) into lazy parts |
+| `fonts`, `fonts_later` | Font files, as paths from the app's folder, fetched beside the module and when the app asks (`rustryx::primitives::web_start`) |
+| `network_only` | The paths the service worker leaves to the network (above) |
+| `dev_proxy` | What `rustryx web serve` forwards to the app's backend (above) |
+
+The app's own `web/shell.html` replaces the template's shell, and its `web/icons/` the template's icons (`icon.svg`, `icon-192.png`, `icon-512.png`, `maskable-512.png`).
+
+### From another repository: the Node tools
+
+The headless tools need only Node 22 or later and, for the browser ones, Chrome. Run them from a Rustryx checkout at the app's tag, or copy them into the app's repository, keeping `static-host.mjs` beside the tools that import it and `wasm-size.mjs` beside `wasm-guard.mjs`. Paths they take are from the directory they run in, so run them in the app's directory:
+
+| Tool | In an app's directory |
+|---|---|
+| `browser-check.mjs` | `node ../rustryx/tools/browser-check.mjs --host target/web/<package> --init ../rustryx/tools/checks/first-frame-init.js --steps ../rustryx/tools/checks/first-frame.json --no-console-errors --out page.png`: the page in headless Chrome, as a static host serves it; fails on a panic, an exception or a console error. The other kept checks in `tools/checks/` drive the LAM ASM example's pages |
+| `web-load.mjs` | `node ../rustryx/tools/web-load.mjs --serve target/web/<package> --network fast4g --cpu 4`: first paint, the app's first frame, bytes, the repeat visit; `--max-interactive` and the like make budgets |
+| `wasm-guard.mjs` | `node ../rustryx/tools/wasm-guard.mjs --package <package>` (`--manifest-path` from elsewhere): `cargo tree` of the app's own workspace for wasm32; `--max-brotli <bytes> --module <file>` adds a size budget |
+| `wasm-size.mjs` | `node ../rustryx/tools/wasm-size.mjs target/wasm32-unknown-unknown/wasm-release/<bin>.wasm --map target/wasm32-unknown-unknown/wasm-release/<bin>.map --compressed`: Rustryx's crates one by one, the app's as `other crates: <crate>` |
+| `static-host.mjs` | A module, not a command: the static host the others serve a build with (brotli, ETags, a route is the page) |
+| `push-test.mjs` | `node ../rustryx/tools/push-test.mjs keys`, then `send --sub <subscription>`: a VAPID key pair (`target/push-test/vapid.json`) and one push, encrypted and signed |
+| `push-check.mjs` | `node ../rustryx/tools/push-check.mjs --dir target/web/<package> --path '/?vapid={vapid}#/settings'`: the Web Push test end to end, for an app with the LAM ASM example's push test (its button labels; `--path` opens the page that has it) |
 
 ## What Rustryx leaves to the app
 

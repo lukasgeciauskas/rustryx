@@ -9,5 +9,5 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 serde_json.workspace = true
-# The splitter of `web --split` (Dioxus's, MIT OR Apache-2.0).
-wasm-split-cli.workspace = true
+# An app's browser build (`web --app`, `deploy --app`, `outside-app --web`): the CLI's code.
+rustryx-web.workspace = true

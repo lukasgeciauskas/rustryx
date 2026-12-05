@@ -37,6 +37,7 @@ and in the browser (WebAssembly), with no React or web view.
 | `rustryx-lab` | The lab components (upstream's experimental package) |
 | `rustryx-richtext` | Rich text: a document engine, RichTextEditor and its toolbar, RichTextView, the lossless Markdown round trip |
 | `rustryx-headless` | Headless runs for agents and tests: an app with no window on the platform's renderer and a virtual clock, scripted input, pictures and element trees (`rustryx docs headless`) |
+| `rustryx-web` | An app's browser build: the wasm, the web template's page, a dev server and a Vercel deploy (the CLI's `rustryx web`, `cargo xtask web --app`) |
 | `rustryx-cli` (`apps/cli`) | The `rustryx` CLI |
 
 ## Using Rustryx in your app
@@ -133,9 +134,34 @@ cd ../my-app && cargo run                                   # settles Cargo.lock
 
 It writes `Cargo.toml` (its own `[workspace]`, the dependency and `[patch.crates-io]` above,
 Rustryx's build profiles), `rust-toolchain.toml`, `Cargo.lock` (Rustryx's, as the CLI was
-built with it), `.gitignore`, `src/main.rs` and `.github/workflows/ci.yml` (build, test and
-a headless picture on Linux, Windows and macOS, and the browser build). `cargo xtask
-outside-app` builds such an app outside this repository, as CI does.
+built with it), `.gitignore`, `src/main.rs`, `web/app.json` (the browser build's page, below)
+and `.github/workflows/ci.yml` (build, test and a headless picture on Linux, Windows and macOS,
+and the browser build). `cargo xtask outside-app` builds such an app outside this repository, as
+CI does, and with `--web` its browser build, opened in headless Chrome.
+
+### The browser build
+
+`cargo build --target wasm32-unknown-unknown` builds the app's module; `rustryx web` builds the
+page around it as Rustryx's own examples have it: the web template's host page (a shell painted
+at once with the download's progress, a web app manifest and icons, a service worker for an
+offline start and Web Push, `?diag` for a readout on a device), lazy parts where the app splits
+its pages, `wasm-opt` when Binaryen is installed, GPUI's WebGL prewarm and the app's fonts, all
+set in the app's `web/app.json` ([docs/guide/desktop.md](docs/guide/desktop.md), "The web",
+lists the fields). In the app's directory:
+
+```sh
+rustryx web build --release                    # into target/web/<package>
+rustryx web serve                              # builds, then serves on http://127.0.0.1:8080
+rustryx web deploy --scope <team> --no-deploy  # the Vercel site, in target/site/<package>
+```
+
+Install the CLI from the tag your app pins (`cargo install --locked --git
+https://github.com/lukasgeciauskas/rustryx --tag <tag> rustryx-cli`), or run it from a checkout at
+that tag (`cargo run -q -p rustryx-cli -- web build --manifest-path ../my-app/Cargo.toml`). It
+needs the wasm-bindgen CLI at the version in the app's `Cargo.lock` (below), and says so when
+another is installed. The checks in `tools/` (the page in headless Chrome, how it loads, what the
+module links and holds) need only Node, and run from the app's directory: the same guide,
+"From another repository".
 
 ### Your lockfile
 

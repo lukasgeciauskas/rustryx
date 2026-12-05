@@ -34,9 +34,35 @@ and commits its `Cargo.lock`, moving it only with a new release.
   Windows.
 - README, "Your lockfile": seeding an app's lock from Rustryx's at its tag, and checking it with
   `lock-check`, from a checkout or in the app's CI.
+- `rustryx web build|serve|deploy`: an app's browser build in its own repository, as `cargo xtask
+  web --app` builds the examples here. Cargo for wasm32 (the `wasm-release` profile with
+  `--release`; Rustryx's settings through `--config` for a workspace without one), wasm-bindgen
+  (checked before the build against the version the app's `Cargo.lock` has), the splitter
+  (`"split"`), `wasm-opt` when installed, then the web template's page: `index.html`, `sw.js`,
+  `diag.js`, the manifest and icons, GPUI's WebGL prewarm (from the app's own `cargo
+  metadata`) and fonts, in `<target>/web/<package>`. `serve` adds the dev server with
+  `dev_proxy`; `deploy` the Vercel site (`--no-deploy` only assembles it). The template is
+  compiled into the CLI, which needs no checkout. The code is a new crate, `rustryx-web`, which
+  xtask's `web --app` and `deploy --app` run too.
+- `rustryx new` writes `web/app.json`, and the starter's window tells the page when its first
+  frame is drawn (`web_start::announce_first_frame`).
+- `cargo xtask outside-app --web`: the starter's release web build through the CLI's code, opened
+  in headless Chrome (`tools/browser-check.mjs --host`); it fails on a panic, an exception, a
+  console error or no first frame, and leaves `target/headless/outside-app-web.png`. CI's web job
+  runs it.
+- `tools/browser-check.mjs --no-console-errors`, and the kept check `tools/checks/first-frame.json`
+  (with `first-frame-init.js`): the app drew its first frame and the page took its shell away.
+- docs/guide/desktop.md: `rustryx web`, the fields of `web/app.json`, and the Node tools from an
+  app's own repository.
 
 ### Changed
 
+- xtask's web template and splitter moved to `rustryx-web`. The LAM ASM example's release web
+  build is byte for byte what it was, but for its lazy parts, which wasm-split-cli 0.7.10 writes
+  in another order on every run (its hash sets), and so the version the page and the service
+  worker carry.
+- `tools/push-check.mjs` runs the `push-test.mjs` beside it (it took `tools/push-test.mjs` from
+  the directory it ran in), and takes `--path`, the page that has the push test.
 - wasm-bindgen is pinned exactly, `=0.2.130`, the version of the wasm-bindgen CLI and test
   runner. An app resolves that version (a lock seeded from ours already has it) and installs
   `wasm-bindgen-cli` 0.2.130.

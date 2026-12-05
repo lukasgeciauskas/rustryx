@@ -1,0 +1,14 @@
+[package]
+name = "rustryx-web"
+description = "The browser build of an app on Rustryx: cargo for wasm32, wasm-bindgen, the splitter, wasm-opt, the web template's page, a dev server and a Vercel deploy (the CLI's `rustryx web`, xtask's `web --app`)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde_json.workspace = true
+# The splitter of a split build (Dioxus's, MIT OR Apache-2.0).
+wasm-split-cli.workspace = true

@@ -135,7 +135,8 @@ a server, and are worth doing once before LAM ASM ships:
 A device test plan goes through these with four hooks:
 
 - `cargo xtask deploy --app lam-asm --preview --scope lamit` publishes the example's release
-  web build to the Vercel project `rustryx-lam-asm` (`--no-deploy` only assembles
+  web build to the Vercel project `rustryx-lam-asm` (LAM ASM's own repository: `rustryx web
+  deploy --scope <team> --preview`) (`--no-deploy` only assembles
   `target/site/rustryx-lam-asm` and lists it). Its `vercel.json` serves `.wasm` as
   `application/wasm` and has `index.html` and `sw.js` revalidated on every load.
 - `?diag` in the address shows the web template's readout in a corner: the context the app
@@ -289,7 +290,7 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
 - **Pages as lazy parts:** give the app a `split` feature, mark each page that is not the
   first screen with `wasm_split::lazy_loader!` (the example's `src/split.rs` is the pattern:
   a page drawn through a loader, the app's loading state until its part is in, a prefetch
-  after the first frame), and set `"split": true` in `web/app.json`; `cargo xtask web
+  after the first frame), and set `"split": true` in `web/app.json`; `rustryx web build
   --release` then splits (`--no-split` builds whole). A part that cannot arrive is retried
   until the network is back, and the page says it is waiting. The example's eight lazy
   pages took the first download from 2227 to 1649 KB.
@@ -303,7 +304,7 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   marked `no-store` or `private` are never kept.
 - **Developing against the Worker:** `web/app.json`'s `dev_proxy` (`{"target":
   "http://127.0.0.1:8787", "paths": ["/api", "/auth", "/billing", "/push", "/ws"]}`) makes
-  `cargo xtask web --app <name>` forward those paths to `wrangler dev`, WebSockets
+  `rustryx web serve` forward those paths to `wrangler dev`, WebSockets
   included (`--proxy`, `--no-proxy`).
 - **Bring LAM ASM's fonts** as the example does (`examples/lam-asm/src/fonts.rs`): build
   without `bundled-fonts`, fetch Inter and JetBrains Mono with Latin, Greek and Cyrillic
@@ -316,11 +317,12 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   `web_start::later_fonts().await` after.
 - **Two modules for the browser:** give the app a `webgl` feature of its own that turns on
   `gpui_platform/webgl`, make it a default, and set `"webgpu_module": true` in
-  `web/app.json`. `cargo xtask web --app <name> --release` then builds the app with its
+  `web/app.json`. `rustryx web build --release` then builds the app with its
   default features and with none; the page loads the smaller, WebGPU-only module where the
   browser has an adapter and the other where it has not (or where WebGPU failed to start
   once). The fallback module costs 0.46 MB more and starts more slowly (KNOWN_ISSUES).
-- **The page** (`tools/web-template`, `cargo xtask web --app <name>`): put the app's frame in
+- **The page** (`tools/web-template`, `rustryx web build` in LAM ASM's repository: README,
+  "The browser build"): put the app's frame in
   `web/shell.html` as plain HTML and CSS (the example's mirrors its header, side navigation
   and cards), and call `rustryx::primitives::web_start::announce_first_frame(window)` when
   the window opens; the page shows the shell with the download's progress until that frame.
@@ -334,7 +336,7 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   browser can run. Each is a choice the app makes; Rustryx's defaults keep everything.
 - **Measuring your own app:** `node tools/wasm-size.mjs <module.wasm> --map <link.map>
   --compressed` says what a browser build holds, by crate, code and data, raw and on the
-  wire (`cargo xtask web --release` writes the map; `--max-brotli` makes it a CI budget).
+  wire (`rustryx web build --release` writes the map; `--max-brotli` makes it a CI budget).
   `node tools/web-load.mjs --serve <dist> --network fast4g --cpu 4` says how it loads (first
   paint, the app's first frame, bytes, the repeat visit; `--max-interactive` and the like
   make budgets of them).

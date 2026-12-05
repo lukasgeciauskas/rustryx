@@ -55,6 +55,9 @@
 //   --out PNG            the screenshot (one page); --out-dir DIR for one per page
 //   --json FILE          write the report as JSON
 //   --max-p95 MS         fail a page whose 95th-percentile frame interval is above MS
+//   --no-console-errors  also fail a page whose console logged an error (console.error, or the
+//                        browser's own, such as a file that failed to load), besides a panic or
+//                        an exception
 //   --expect SELECTOR    fail a page where no element matches the CSS selector (repeatable;
 //                        each match count is reported): DOM overlays such as a credential
 //                        field's input[autocomplete=username] or a DOM host's [data-gpui-host]
@@ -141,6 +144,7 @@ for (let i = 0; i < argv.length; i++) {
     case '--json': opts.json = next(); break;
     case '--max-p95': opts.maxP95 = Number(next()); break;
     case '--expect': (opts.expect ??= []).push(next()); break;
+    case '--no-console-errors': opts.noConsoleErrors = true; break;
     case '--wheel': opts.wheel = true; break;
     case '--eval': opts.eval = next(); break;
     case '--pinch': opts.pinch = next(); if (!['page', 'app'].includes(opts.pinch)) fail('--pinch takes page or app'); break;
@@ -573,12 +577,13 @@ try {
     const zoomed = report.pinch && report.pinch.scale > 1.2;
     const pinchWrong = report.pinch && (opts.pinch === 'page') !== zoomed;
     const stepsFailed = report.steps.some((step) => !step.ok);
-    report.ok = !report.panics.length && !report.exceptions.length && !slow && !missing.length && !wheelWrong && !pinchWrong && !stepsFailed;
+    const consoleErrors = opts.noConsoleErrors ? report.console.filter((c) => c.type === 'error' || c.type === 'log-error').length : 0;
+    report.ok = !report.panics.length && !report.exceptions.length && !slow && !missing.length && !wheelWrong && !pinchWrong && !stepsFailed && !consoleErrors;
     failed ||= !report.ok;
     reports.push(report);
     console.log((report.ok ? 'ok   ' : 'FAIL ') + url + '  frames ' + (t.frames ?? 0) + ', mean ' + t.mean + ' ms, p95 ' + t.p95 +
       ' ms, max ' + t.max + ' ms' + (report.panics.length ? ', PANIC' : '') + (report.exceptions.length ? ', ' + report.exceptions.length + ' exceptions' : '') +
-      (slow ? ', slow' : '') + (stepsFailed ? ', a step failed' : ''));
+      (slow ? ', slow' : '') + (stepsFailed ? ', a step failed' : '') + (consoleErrors ? ', ' + consoleErrors + ' console errors' : ''));
     for (const s of report.steps) {
       const value = s.value === undefined ? '' : ': ' + (typeof s.value === 'string' ? s.value : JSON.stringify(s.value));
       log('  ' + (s.ok ? 'step ' : 'STEP FAILED ') + (s.step === 'eval' || s.step === 'check' || s.step === 'until' ? s.step + ' ' + s.name : s.step === 'shot' ? 'shot ' + s.name : s.step) + (s.ms !== undefined ? ' (' + s.ms + ' ms)' : '') + value.slice(0, 400));

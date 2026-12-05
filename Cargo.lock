@@ -6169,6 +6169,7 @@ dependencies = [
  "rustryx-richtext",
  "rustryx-theme",
  "rustryx-themes",
+ "rustryx-web",
  "serde_json",
 ]
 
@@ -6431,6 +6432,15 @@ dependencies = [
  "gpui",
  "rustryx-theme",
  "serde_json",
+]
+
+[[package]]
+name = "rustryx-web"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "serde_json",
+ "wasm-split-cli",
 ]
 
 [[package]]
@@ -9031,8 +9041,8 @@ name = "xtask"
 version = "0.2.0"
 dependencies = [
  "anyhow",
+ "rustryx-web",
  "serde_json",
- "wasm-split-cli",
 ]
 
 [[package]]

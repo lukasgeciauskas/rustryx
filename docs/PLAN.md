@@ -2465,6 +2465,18 @@ The remaining primitives:
       checks every fork revision Rustryx has pinned is still held by a branch or tag (45 of
       45; `bump-gpui` runs it). Left for the monthly rebase around 2026-12-29: the rebase
       itself, and squashing to one commit per patch if the owner agrees.
+    - Step 7 (2026-12-05): the web pipeline for an app in any repository, in a new crate
+      `crates/rustryx-web` that xtask and the CLI share: `rustryx web build|serve|deploy`
+      reads the app's `web/app.json` and its own `cargo metadata` (package, binary, target
+      directory, the fork's WebGL prewarm files), checks the installed wasm-bindgen against
+      the app's lock, gives an app without a `wasm-release` profile Rustryx's, runs on the
+      app's toolchain, and embeds the template, so the CLI needs no checkout. xtask's builds
+      go through it (the LAM ASM example's main modules and scripts byte-identical; the lazy
+      parts differ in order only, from run to run: the splitter, KNOWN_ISSUES). The starter
+      gains `web/app.json` and announces its first frame; `cargo xtask outside-app --web`
+      builds it through the CLI's code and checks it in headless Chrome (first frame 0.9 s,
+      no console errors); CI's web job runs it. The Node tools work from an app's directory
+      (`push-check` takes `--path`).
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
     `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks

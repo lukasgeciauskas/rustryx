@@ -1,4 +1,5 @@
-//! `cargo xtask web --app <example> --release --split`: the app's pages as lazy chunks.
+//! A split build (`rustryx web build --release`, `cargo xtask web --app <example> --release`, for
+//! an app whose `web/app.json` sets `"split": true`): the app's pages as lazy chunks.
 //!
 //! The app marks its split points with Dioxus's wasm-split (`wasm_split::lazy_loader!`, behind
 //! its `split` feature: the LAM ASM example's `src/split.rs`). The build links the module with
@@ -141,10 +142,10 @@ fn write_optimized(bytes: &[u8], path: &Path, analysis: &Path) -> Result<()> {
     let named = analysis.join(file);
     let unoptimized = named.with_extension("unopt.wasm");
     fs::write(&unoptimized, bytes)?;
-    match crate::web::wasm_opt() {
+    match crate::build::wasm_opt() {
         Some(wasm_opt) => {
-            crate::web::run_wasm_opt(&wasm_opt, &unoptimized, path, &[])?;
-            crate::web::run_wasm_opt(&wasm_opt, &unoptimized, &named, &["-g"])?;
+            crate::build::run_wasm_opt(&wasm_opt, &unoptimized, path, &[])?;
+            crate::build::run_wasm_opt(&wasm_opt, &unoptimized, &named, &["-g"])?;
         }
         None => {
             fs::write(path, bytes)?;

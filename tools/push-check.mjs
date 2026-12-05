@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 // The LAM ASM example's Web Push test, end to end in headless Chrome, with Node's built-ins only
-// (docs/LAM_ASM.md, "What needs a real machine"). After cargo xtask web --app lam-asm --release:
+// (docs/LAM_ASM.md, "What needs a real machine"). After cargo xtask web --app lam-asm --release
+// (or, for an app in another repository with the same push test, rustryx web build --release):
 //
-//   node tools/push-check.mjs [--dir target/web/lam-asm] [--port 8093] [--gpu]
+//   node tools/push-check.mjs [--dir target/web/lam-asm] [--port 8093] [--gpu] [--path PATH]
+//
+// --path is the page to open, where {vapid} stands for the public key (default
+// /?signed-in&vapid={vapid}#/settings/display, the example's Settings, Display). The key pair
+// and the subscription are kept in target/push-test/ under the directory it runs in.
 //
 // It serves the build as a static host does, grants the page notifications, opens Settings,
 // Display with ?vapid= (a key pair from tools/push-test.mjs, made if missing), presses the
@@ -21,12 +26,16 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => { const at = args.indexOf(name); return at >= 0 ? args[at + 1] : fallback; };
 const dir = opt('--dir', 'target/web/lam-asm');
 const port = Number(opt('--port', '8093'));
 const gpu = args.includes('--gpu');
+const path = opt('--path', '/?signed-in&vapid={vapid}#/settings/display');
+// The sender beside this file, wherever it runs from.
+const pushTest = fileURLToPath(new URL('./push-test.mjs', import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(...a);
 
@@ -40,9 +49,9 @@ function findChrome() {
   return found;
 }
 
-if (!existsSync(join(dir, 'index.html'))) { console.error('push-check: no build in ' + dir + ' (cargo xtask web --app lam-asm --release --no-serve)'); process.exit(1); }
+if (!existsSync(join(dir, 'index.html'))) { console.error('push-check: no build in ' + dir + ' (cargo xtask web --app lam-asm --release --no-serve, or rustryx web build --release)'); process.exit(1); }
 const keysFile = 'target/push-test/vapid.json';
-if (!existsSync(keysFile)) execFileSync(process.execPath, ['tools/push-test.mjs', 'keys'], { stdio: 'ignore' });
+if (!existsSync(keysFile)) execFileSync(process.execPath, [pushTest, 'keys'], { stdio: 'ignore' });
 const keys = JSON.parse(readFileSync(keysFile, 'utf8'));
 const host = await staticHost({ dir, port });
 const profile = mkdtempSync(join(tmpdir(), 'push-check-'));
@@ -70,7 +79,7 @@ try {
   await send('Browser.grantPermissions', { origin: host.origin, permissions: ['notifications'] });
   const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
   const until = async (expr, ms) => { const end = Date.now() + ms; for (;;) { const v = await ev(expr).catch(() => null); if (v) return v; if (Date.now() > end) return null; await sleep(300); } };
-  await send('Page.navigate', { url: host.origin + '/?signed-in&vapid=' + keys.publicKey + '#/settings/display' });
+  await send('Page.navigate', { url: host.origin + path.replace('{vapid}', keys.publicKey) });
   check(await until("performance.getEntriesByName('rustryx:interactive').length > 0", 90000), 'the app drew');
   check(await until('navigator.serviceWorker.ready.then(() => true)', 30000), 'the service worker is ready');
   check(await until(BUTTON('Send test pushes to this browser') + ' && true', 15000), 'Settings offers the push test');
@@ -92,7 +101,7 @@ try {
   let taken = false;
   for (let attempt = 1; attempt <= 6 && !taken; attempt++) {
     await sleep(5000);
-    try { execFileSync(process.execPath, ['tools/push-test.mjs', 'send', '--sub', 'target/push-test/check-sub.json', '--body', 'push-check'], { stdio: 'pipe' }); taken = true; } catch {}
+    try { execFileSync(process.execPath, [pushTest, 'send', '--sub', 'target/push-test/check-sub.json', '--body', 'push-check'], { stdio: 'pipe' }); taken = true; } catch {}
   }
   check(taken, 'the push service took an encrypted, signed push (201)');
   const registrations = [];

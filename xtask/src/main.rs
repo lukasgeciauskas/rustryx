@@ -16,14 +16,16 @@
 //! - `lock-check [<app's Cargo.lock>] [--warn]`: fail when our Cargo.lock breaks its invariants
 //!   (GPUI's shared crates at one version, wasm-bindgen as CI installs it, nothing from a local
 //!   path), or with a path when an app's lock has a package at a version or source ours lacks.
-//! - `outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap]`: write the app `rustryx new`
-//!   writes, with a path to this checkout, outside the repository, and build it there as README
-//!   says an app depends on Rustryx: natively with its test, for the browser, a headless
-//!   picture; then report how its Cargo.lock differs from ours.
+//! - `outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap] [--web]`: write the app `rustryx
+//!   new` writes, with a path to this checkout, outside the repository, and build it there as
+//!   README says an app depends on Rustryx: natively with its test, for the browser, a headless
+//!   picture, and with `--web` its release web build through the CLI's code (`rustryx web
+//!   build`) opened in headless Chrome; then report how its Cargo.lock differs from ours.
 //! - `install-dx`: install Dioxus CLI 0.7.10 with our Windows hot-patch fix.
 //! - `web [--release] [--split|--no-split] [--no-serve] [--page-only] [--port N] [--app <example>]`: build the gallery (or an
 //!   example with a `web/app.json`, into `target/web/<example>` with the web template's
-//!   page) for the browser and serve it on localhost; `--release` builds the size-tuned
+//!   page, by `crates/rustryx-web`, the code of the CLI's `rustryx web`) for the browser and
+//!   serve it on localhost; `--release` builds the size-tuned
 //!   `wasm-release` profile and runs `wasm-opt` when it is installed; an example whose
 //!   `app.json` sets `"split": true` has its pages built as lazy chunks (`--no-split` builds
 //!   it whole; `--split` splits one that does not ask); the server forwards the paths of the
@@ -44,8 +46,6 @@ mod lock_check;
 mod outside_app;
 mod release;
 mod web;
-mod web_split;
-mod web_template;
 
 use std::path::{Path, PathBuf};
 

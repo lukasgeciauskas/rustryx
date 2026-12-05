@@ -19,3 +19,5 @@ rustryx-richtext.workspace = true
 rustryx-theme.workspace = true
 rustryx-themes = { workspace = true, features = ["all"] }
 serde_json.workspace = true
+# `rustryx web`: an app's browser build.
+rustryx-web.workspace = true

@@ -1,0 +1,6 @@
+[
+  {"until":"window.__firstFrame !== undefined","timeout":120000,"name":"the app drew its first frame (rustryx:first-frame)"},
+  {"until":"!document.getElementById('splash')","timeout":10000,"name":"the page took its shell away"},
+  {"check":"!!document.querySelector('canvas') && 'a canvas'","name":"the app draws on the page's canvas"},
+  {"eval":"Math.round(window.__firstFrame) + ' ms to the first frame'","wait":1000}
+]

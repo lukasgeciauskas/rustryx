@@ -1,5 +1,5 @@
-//! `cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap]`: an app outside this
-//! workspace, depending on Rustryx as README tells one to (M24 stage 0, step 4).
+//! `cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap] [--web]`: an app outside
+//! this workspace, depending on Rustryx as README tells one to (M24 stage 0, step 4).
 //!
 //! It writes the app `rustryx new` writes (the CLI's generator, `apps/cli/src/new.rs`, compiled
 //! in here), with `--path` to this checkout, into a directory outside the repository (by default
@@ -7,7 +7,13 @@
 //! as a workspace of its own, on its own toolchain file: `cargo build` and `cargo test`
 //! natively; `cargo build --target wasm32-unknown-unknown` with `--wasm` (`--wasm-only` skips
 //! the native steps); and with `--snap` its window drawn headless into
-//! `target/headless/outside-app.png`. Every build uses this repository's target directory, so
+//! `target/headless/outside-app.png`. `--web` (which skips the native steps too) makes its release
+//! web build through the CLI's own code (`rustryx web build --release`: `rustryx_web::cli`), with
+//! the web template's page, into `target/web/<app>`, then opens the page in headless Chrome
+//! (`tools/browser-check.mjs --host`, as a static host serves it): it fails on a panic, an
+//! exception or a console error, or when the app never draws its first frame
+//! (`tools/checks/first-frame.json`), and leaves the page's picture in
+//! `target/headless/outside-app-web.png`. Every build uses this repository's target directory, so
 //! the compiled dependencies are shared rather than built again. It fails when a step fails,
 //! then reports how the app's Cargo.lock differs from ours (`lock_check`'s comparison, which
 //! `cargo xtask lock-check <the app's lock>` fails on).
@@ -25,11 +31,12 @@ use crate::workspace_root;
 #[allow(dead_code)] // the CLI's own entry point is not called here
 mod new;
 
-const USAGE: &str = "usage: cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap]";
+const USAGE: &str =
+    "usage: cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap] [--web]";
 
 pub fn run(args: &[String]) -> Result<()> {
     let mut dir = None;
-    let (mut wasm, mut wasm_only, mut snap) = (false, false, false);
+    let (mut wasm, mut wasm_only, mut snap, mut web) = (false, false, false, false);
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
@@ -37,11 +44,12 @@ pub fn run(args: &[String]) -> Result<()> {
             "--wasm" => wasm = true,
             "--wasm-only" => (wasm, wasm_only) = (true, true),
             "--snap" => snap = true,
+            "--web" => web = true,
             other => bail!("unknown option `{other}`\n{USAGE}"),
         }
     }
-    if wasm_only && snap {
-        bail!("--snap draws the native build, which --wasm-only leaves out");
+    if (wasm_only || web) && snap {
+        bail!("--snap draws the native build, which --wasm-only and --web leave out");
     }
 
     let root = fs::canonicalize(workspace_root())?;
@@ -56,14 +64,17 @@ pub fn run(args: &[String]) -> Result<()> {
     );
 
     let target = workspace_root().join("target");
-    let mut times = Vec::new();
-    let mut step = |label: &str, command: &mut Command| -> Result<()> {
+    // Each step's time; shared, since the CLI's build is timed outside `step`.
+    let times = std::cell::RefCell::new(Vec::new());
+    let step = |label: &str, command: &mut Command| -> Result<()> {
         println!("outside-app: {label}");
         let started = Instant::now();
         let status = command
             .status()
             .with_context(|| format!("failed to start {label}"))?;
-        times.push((label.to_string(), started.elapsed()));
+        times
+            .borrow_mut()
+            .push((label.to_string(), started.elapsed()));
         if !status.success() {
             bail!("{label} failed ({status}) in {}", dir.display());
         }
@@ -79,7 +90,7 @@ pub fn run(args: &[String]) -> Result<()> {
             .args(args);
         command
     };
-    if !wasm_only {
+    if !wasm_only && !web {
         step("cargo build", &mut cargo(&["build"]))?;
         step("cargo test", &mut cargo(&["test"]))?;
     }
@@ -101,6 +112,47 @@ pub fn run(args: &[String]) -> Result<()> {
             &mut cargo(&["build", "--target", "wasm32-unknown-unknown"]),
         )?;
     }
+    if web {
+        let label = "rustryx web build --release";
+        println!("outside-app: {label} (the CLI's code)");
+        let started = Instant::now();
+        // The CLI's cargo runs build on this repository's target directory too.
+        // SAFETY: xtask runs no other thread, so nothing reads the environment meanwhile.
+        unsafe { std::env::set_var("CARGO_TARGET_DIR", &target) };
+        let manifest = dir.join("Cargo.toml").display().to_string();
+        rustryx_web::cli::run(
+            &["build", "--release", "--manifest-path", &manifest].map(String::from),
+        )
+        .with_context(|| format!("{label} failed in {}", dir.display()))?;
+        times
+            .borrow_mut()
+            .push((label.to_string(), started.elapsed()));
+        let dist = target.join("web").join(&name);
+        let png = target.join("headless").join("outside-app-web.png");
+        fs::create_dir_all(png.parent().unwrap())?;
+        let port = free_port()?;
+        let tools = workspace_root().join("tools");
+        step(
+            "headless Chrome on the page",
+            Command::new("node")
+                .arg(tools.join("browser-check.mjs"))
+                .arg("--host")
+                .arg(&dist)
+                .args(["--port", &port.to_string()])
+                .args(["--url", &format!("http://127.0.0.1:{port}/")])
+                .arg("--init")
+                .arg(tools.join("checks/first-frame-init.js"))
+                .arg("--steps")
+                .arg(tools.join("checks/first-frame.json"))
+                .args(["--wait", "500", "--sample", "1000", "--no-console-errors"])
+                .arg("--json")
+                .arg(png.with_extension("json"))
+                .arg("--out")
+                .arg(&png),
+        )?;
+        println!("outside-app: the page drew {}", png.display());
+    }
+    let times = times.into_inner();
     for (label, time) in &times {
         println!("outside-app: {label}: {}", seconds(*time));
     }
@@ -113,6 +165,12 @@ pub fn run(args: &[String]) -> Result<()> {
     let app = fs::read_to_string(dir.join("Cargo.lock"))?;
     print!("{}", crate::lock_check::drift_report(&ours, &app));
     Ok(())
+}
+
+/// A port nothing listens on now, for the page's server.
+fn free_port() -> Result<u16> {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
+    Ok(listener.local_addr()?.port())
 }
 
 fn seconds(time: Duration) -> String {

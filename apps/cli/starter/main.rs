@@ -4,7 +4,9 @@
 //! - `cargo run -- --snap shot.png` draws the same window headless, with nothing on screen
 //!   (`--help-headless` lists the other flags: `--tree`, `--a11y`, `--script`, `--mode`, …).
 //! - `cargo test` presses its button with no window.
-//! - `cargo build --target wasm32-unknown-unknown` builds it for the browser.
+//! - `cargo build --target wasm32-unknown-unknown` builds it for the browser, and `rustryx web
+//!   serve` with its page (`web/app.json`: the name, colors and icons, a service worker for an
+//!   offline start), on http://127.0.0.1:8080 (`rustryx web help`).
 //!
 //! GPUI comes through Rustryx (`rustryx::gpui`), at the revision Rustryx is built on: never
 //! name `gpui` in Cargo.toml. GPUI's derive macros and `actions!` write `gpui::` paths, which
@@ -88,7 +90,12 @@ fn main() {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     ..Default::default()
                 },
-                |_, cx| cx.new(|_| Home::default()),
+                |window, cx| {
+                    // In a browser the page shows its shell until this frame is drawn; natively
+                    // it does nothing.
+                    rustryx::primitives::web_start::announce_first_frame(window);
+                    cx.new(|_| Home::default())
+                },
             )
             .expect("failed to open the window");
             cx.activate(true);
