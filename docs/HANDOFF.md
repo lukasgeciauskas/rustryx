@@ -1207,9 +1207,9 @@ time:
   and step 4 (GPUI re-exported, `rustryx new`, `cargo xtask outside-app` in CI). Also
   chosen: cargo-deny and weekly scheduled jobs. v0.2.0 carries the re-export. Step 5 is in
   (`deny.toml`, `cargo xtask lock-check`, wasm-bindgen pinned exactly, the weekly
-  workflow). Next: step 6 (the fork: a patch-to-commit map, the rebase around 29 December
-  with the owner's word on squashing, a reachability check), then step 7 (the web pipeline
-  in the CLI).
+  workflow), and step 6's parts that need no rebase (the patch-to-commit map in
+  gpui-fork.md, `cargo xtask fork-reach`). Next: step 7 (the web pipeline in the CLI); the
+  rebase around 29 December asks the owner about squashing first.
 - **Decided by the owner for LAM ASM's web build (2026-12-01; PLAN, M23 stage 5):** English
   text with regional date and number formats; fonts that cover Latin, Greek and Cyrillic,
   as separately cached files; PNG as the only image decoder; and two modules, WebGPU-only

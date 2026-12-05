@@ -24,6 +24,9 @@ some commits hold several patches, so a conflict is traced through `git range-di
 3. Review the rebase patch by patch: `git range-diff astryx-<date>...astryx`.
 4. `git push origin astryx-<date>` first (the tag keeps the old revisions fetchable), then
    `git push --force-with-lease origin astryx`.
+5. `cargo xtask fork-reach` (here, in Rustryx): every fork revision Rustryx has ever pinned
+   must still be held by a branch or tag of the fork (45 of 45 on 2026-12-05). `bump-gpui`
+   runs it too. Then regenerate the patch-to-commit table in [`gpui-fork.md`](gpui-fork.md).
 
 If one patch conflicts month after month, that is the time to offer it to Zed
 as a pull request; otherwise keep carrying it.

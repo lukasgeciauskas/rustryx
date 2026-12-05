@@ -7,6 +7,8 @@
 //! - `bump-gpui <rev>`: pin a new GPUI fork revision (Cargo.toml, README.md, UPSTREAM.md).
 //! - `check-pins`: fail when those name different revisions, or a `gpui-local` block is in
 //!   Cargo.toml.
+//! - `fork-reach`: fail when a fork revision Rustryx has ever pinned is held by no branch or
+//!   tag of the fork on GitHub (reads and fetches `../zed-astryx`).
 //! - `patch-check`: fail when our `[patch.crates-io]` (and README's for apps) misses a patch of
 //!   Zed's workspace that our graph needs, or points elsewhere.
 //! - `release <X.Y.Z>`: a release apps can pin: the version, CHANGELOG, README's snippet, a
@@ -53,7 +55,7 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some((task, rest)) = args.split_first() else {
         bail!(
-            "usage: cargo xtask <codegen|dev|deploy|gpui-src|gpui-local|bump-gpui|check-pins|patch-check|install-dx|licenses|lock-check|outside-app|release|web> [options]"
+            "usage: cargo xtask <codegen|dev|deploy|gpui-src|gpui-local|bump-gpui|check-pins|fork-reach|patch-check|install-dx|licenses|lock-check|outside-app|release|web> [options]"
         );
     };
     match task.as_str() {
@@ -65,6 +67,7 @@ fn main() -> Result<()> {
         "bump-gpui" => gpui_fork::bump(rest),
         "check-pins" => gpui_fork::check_pins(rest),
         "patch-check" => gpui_fork::patch_check(rest),
+        "fork-reach" => gpui_fork::fork_reach(rest),
         "install-dx" => install_dx::run(rest),
         "licenses" => licenses::run(rest),
         "lock-check" => lock_check::run(rest),

@@ -36,6 +36,102 @@ Astryx itself; see `docs/guide/effects.md`.
 To follow Zed: rebase the `astryx` branch onto a newer Zed main, re-run the
 examples, push, then `bump-gpui`.
 
+## Patches and their commits
+
+Generated from the fork's history on 2026-12-05 (74 commits on Zed `06e8349`). Most patches are
+one commit, but some span several and some commits hold several patches; a conflict in a
+rebase is traced through this table and `git range-diff`. "Lines" counts each commit in full,
+so patches that share a commit share its lines. `b90f977` is a benchmark of shaping on
+Windows, no patch. Regenerate the table after each rebase (stability plan, step 6).
+
+| Patch | Commits | Shares a commit with | Lines |
+|---|---|---|---|
+| R1 | `81856e3` |  | 1168 |
+| R2 | `8209c51`, `bb5d630`, `2537b1d` | R26 | 2608 |
+| R3 | `ccbcee1`, `4b78c25` |  | 5986 |
+| R5 | `4c6ce53` |  | 627 |
+| R6 | `9c53fac` |  | 107 |
+| R7 | `5c1088d` |  | 338 |
+| R8 | `aab5b90` |  | 237 |
+| R9 | `e79a337` |  | 20 |
+| R10 | `f77ae60` |  | 36 |
+| R11 | `507137c` |  | 77 |
+| R12 | `f4a23e5` |  | 148 |
+| R13 | `c129cb0` |  | 60 |
+| R14 | `cb7ecba` |  | 16 |
+| R15 | `d2c5a2f`, `ee002bc` |  | 785 |
+| R16 | `e955291`, `dbb11f7`, `a6792c9` |  | 4329 |
+| R17 | `9984acb` |  | 878 |
+| R18 | `b2582b3`, `769fb8b`, `06fdada`, `1e46b5a` |  | 760 |
+| R19 | `61ac4b1` |  | 649 |
+| R20 | `4f732ba` |  | 130 |
+| R21 | `3687d2f` |  | 107 |
+| R22 | `41e6944` |  | 51 |
+| R23 | `53b7788` |  | 125 |
+| R24 | `159a43d` |  | 11 |
+| R25 | `20102ed`, `42cc42d`, `a2ca9d7` |  | 1942 |
+| R26 | `5c2e88f`, `489e7b9`, `2537b1d` | R2 | 2585 |
+| R27 | `275b0a4`, `6f1bb2a` |  | 386 |
+| R28 | `3104b91` |  | 82 |
+| R29 | `9dbcfbe` |  | 87 |
+| R30 | `c84aa59`, `7f421bd` |  | 189 |
+| R31 | `e63dd27` |  | 183 |
+| R32 | `4bd0862` |  | 109 |
+| R33 | `24014c2` |  | 95 |
+| R34 | `a82a478` |  | 108 |
+| R35 | `3922124` |  | 1807 |
+| R36 | `0a4a06e` |  | 70 |
+| R37 | `b4cd7ec` |  | 167 |
+| R38 | `c0bf675` |  | 646 |
+| R39 | `5945275`, `db64d21` | R40 | 785 |
+| R40 | `5945275` | R39 | 756 |
+| R41 | `2d9e49c` |  | 1445 |
+| R42 | `9cae299` | R43 | 4789 |
+| R43 | `9cae299` | R42 | 4789 |
+| R44 | `66deab3` | R45, R46 | 11644 |
+| R45 | `66deab3` | R44, R46 | 11644 |
+| R46 | `66deab3` | R44, R45 | 11644 |
+| R47 | `b2f0ad8` | R48 | 4358 |
+| R48 | `b2f0ad8` | R47 | 4358 |
+| R49 | `129225e` |  | 90 |
+| R50 | `f8139a4` |  | 84 |
+| R51 | `727bf79` |  | 690 |
+| R52 | `b6d93e9` |  | 85 |
+| R53 | `f25a116` |  | 180 |
+| R54 | `96f0d80` |  | 1288 |
+| R55 | `d1eec04` |  | 124 |
+| R56 | `669f60b` |  | 103 |
+| R57 | `7cc2305` |  | 59 |
+| R58 | `f3de4d1` |  | 3160 |
+| R59 | `36c280e` |  | 2232 |
+| R60 | `ff20a41` |  | 212 |
+| R61 | `50f1f1a` | R62, R63, R64, R65 | 1983 |
+| R62 | `50f1f1a` | R61, R63, R64, R65 | 1983 |
+| R63 | `50f1f1a` | R61, R62, R64, R65 | 1983 |
+| R64 | `50f1f1a` | R61, R62, R63, R65 | 1983 |
+| R65 | `50f1f1a` | R61, R62, R63, R64 | 1983 |
+| R66 | `b4f963a` |  | 104 |
+| R67 | `f5de5be` |  | 342 |
+| R68 | `ceb7972` | R69 | 1410 |
+| R69 | `ceb7972` | R68 | 1410 |
+
+**Candidates to offer Zed** (the owner approves each pull request): the smallest patches that
+are one commit of their own, so each could go upstream as it is, if Zed wants it. Their size is
+no promise that Zed takes them, and some build on earlier patches:
+
+- R24 (`159a43d`, 11 lines): gpui: simulate window insets in tests.
+- R14 (`cb7ecba`, 16 lines): gpui: aria-sort.
+- R9 (`e79a337`, 20 lines): gpui: aria-current.
+- R10 (`f77ae60`, 36 lines): gpui: reach the view inside a ViewElement.
+- R22 (`41e6944`, 51 lines): gpui_web: the browser's context menu when the app takes no right press.
+- R57 (`7cc2305`, 59 lines): gpui: emoji presentation from a range table, not a regex.
+- R13 (`c129cb0`, 60 lines): gpui: active descendants across layers.
+- R36 (`0a4a06e`, 70 lines): gpui: hover that a key press need not hide, as in browsers.
+- R11 (`507137c`, 77 lines): gpui: input modes and spellcheck for text input.
+- R28 (`3104b91`, 82 lines): gpui: a font stack with no available family resolves to a family there is.
+- R50 (`f8139a4`, 84 lines): gpui_wgpu, gpui_web: the browser's WebGL2 fallback is a feature, webgl.
+- R52 (`b6d93e9`, 85 lines): gpui: a parent can call a cached view stale.
+
 ## Patch roadmap
 
 Each patch lands before the components that need it.

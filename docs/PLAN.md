@@ -2458,6 +2458,13 @@ The remaining primitives:
       path packages) and compares an app's (the outside app's: nothing ours lacks). CI's
       Linux check job runs both; a weekly workflow (Mondays) builds and tests against the
       newest crates, checks advisories and runs the fork's GPUI tests on Ubuntu and Windows.
+    - Step 6, the parts that need no rebase (2026-12-05): `gpui-fork.md` maps each patch to
+      its commits (74 commits on Zed `06e8349`; R2, R15, R16, R18, R25, R26, R27, R39 span
+      several, five commits hold several patches, `b90f977` is a benchmark) and lists the
+      twelve smallest one-commit patches as candidates for Zed; `cargo xtask fork-reach`
+      checks every fork revision Rustryx has pinned is still held by a branch or tag (45 of
+      45; `bump-gpui` runs it). Left for the monthly rebase around 2026-12-29: the rebase
+      itself, and squashing to one commit per patch if the owner agrees.
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
     `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks

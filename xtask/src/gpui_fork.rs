@@ -9,6 +9,8 @@
 //! - `check-pins`: fail when those disagree or a `gpui-local` block is in the manifest
 //!   (CI runs it). README's snippet for apps names no revision (apps take GPUI through
 //!   `rustryx::gpui`), but any README names must be the pinned one.
+//! - `fork-reach`: fail when a fork revision Rustryx has ever pinned is held by no branch or
+//!   tag of the fork (`bump-gpui` runs it when the clone is there).
 //! - `patch-check`: fail when Zed's workspace patches a crate our graph has and we don't
 //!   (patches apply only at a workspace root, so ours and every app's must repeat Zed's),
 //!   when ours point elsewhere, or when README's snippet for apps differs (CI runs it).
@@ -83,6 +85,13 @@ pub fn bump(args: &[String]) -> Result<()> {
         fs::write(&path, repin(&text, rev))?;
     }
     println!("pinned the GPUI fork at {rev}; run `cargo update -p gpui` and the full test suite");
+    // The pins before this one must stay fetchable too (a rebase's force-push drops what no
+    // branch or tag holds): checked here when the clone is at hand.
+    if root.join("../zed-astryx/.git").exists() {
+        fork_reach(&[])?;
+    } else {
+        println!("no clone at ../zed-astryx: run `cargo xtask fork-reach` where there is one");
+    }
     Ok(())
 }
 
@@ -235,6 +244,97 @@ pub fn check_pins(_args: &[String]) -> Result<()> {
         eprintln!("{problem}");
     }
     bail!("{} problem(s) with the GPUI fork's pins", problems.len())
+}
+
+/// Every revision of the fork that Rustryx's Cargo.toml has ever pinned, from the
+/// manifest's history (`git log -p`), each once.
+fn history_revs(log: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in log.lines() {
+        let line = line.strip_prefix(['+', '-', ' ']).unwrap_or(line);
+        if let Some((start, end)) = rev_span(line) {
+            let rev = &line[start..end];
+            if is_rev(rev) && !out.iter().any(|r| r == rev) {
+                out.push(rev.to_string());
+            }
+        }
+    }
+    out
+}
+
+fn git_in(dir: &std::path::Path, args: &[&str]) -> Result<std::process::Output> {
+    std::process::Command::new("git")
+        .current_dir(dir)
+        .args(args)
+        .output()
+        .with_context(|| format!("failed to run git {}", args.join(" ")))
+}
+
+/// `fork-reach`: every fork revision Rustryx has pinned must still be fetchable, held by a
+/// branch or a tag of the fork on GitHub (a rebase's force-push drops what no ref holds, so
+/// MAINTENANCE.md tags the old tip first). Reads the clone at `../zed-astryx` after fetching
+/// its branches and tags.
+pub fn fork_reach(_args: &[String]) -> Result<()> {
+    let root = workspace_root();
+    let clone = root.join("../zed-astryx");
+    if !clone.join(".git").exists() {
+        bail!(
+            "no fork clone at {}: git clone --branch astryx {FORK_URL} ../zed-astryx",
+            clone.display()
+        );
+    }
+    let fetched = git_in(&clone, &["fetch", "-q", "origin", "--tags"])?;
+    if !fetched.status.success() {
+        bail!(
+            "git fetch in ../zed-astryx failed: {}",
+            String::from_utf8_lossy(&fetched.stderr).trim()
+        );
+    }
+    let log = git_in(&root, &["log", "-p", "--format=", "--", "Cargo.toml"])?;
+    let revs = history_revs(&String::from_utf8_lossy(&log.stdout));
+    let mut unreachable = Vec::new();
+    let mut by_ref: Vec<(String, usize)> = Vec::new();
+    for rev in &revs {
+        let refs = git_in(
+            &clone,
+            &[
+                "for-each-ref",
+                "--contains",
+                rev,
+                "--format=%(refname:short)",
+                "refs/remotes/origin",
+                "refs/tags",
+            ],
+        )?;
+        let refs = String::from_utf8_lossy(&refs.stdout)
+            .trim()
+            .replace('\n', ", ");
+        if refs.is_empty() {
+            unreachable.push(rev.clone());
+        } else if let Some(entry) = by_ref.iter_mut().find(|(r, _)| *r == refs) {
+            entry.1 += 1;
+        } else {
+            by_ref.push((refs, 1));
+        }
+    }
+    for (refs, count) in &by_ref {
+        println!("{count:>3} held by {refs}");
+    }
+    if !unreachable.is_empty() {
+        for rev in &unreachable {
+            eprintln!("{rev}: no branch or tag of the fork holds it (or the clone lacks it)");
+        }
+        bail!(
+            "{} of {} pinned revisions are not held by the fork: tag them (git tag astryx-<date> <rev>) and push the tag",
+            unreachable.len(),
+            revs.len()
+        );
+    }
+    println!(
+        "all {} fork revisions Rustryx has pinned are held by a branch or tag",
+        revs.len()
+    );
+    Ok(())
 }
 
 /// The `[patch.crates-io]` entries of a manifest (or of the TOML in README's snippet): each
@@ -486,6 +586,16 @@ mod tests {
         let readme = patch_problems(&ours(&[TASK, EGL]), &snippet(&[TASK]), ZED, LOCK);
         assert_eq!(readme.len(), 1, "{readme:?}");
         assert!(readme[0].starts_with("README's snippet"));
+    }
+
+    #[test]
+    fn history_revs_lists_each_pin_once() {
+        let log = format!(
+            "diff --git a/Cargo.toml b/Cargo.toml\n-gpui = {{ git = \"{FORK_URL}\", rev = \"{A}\" }}\n+gpui = {{ git = \"{FORK_URL}\", rev = \"{B}\" }}\n+gpui_web = {{ git = \"{FORK_URL}\", rev = \"{B}\" }}\ndiff --git a/Cargo.toml b/Cargo.toml\n+gpui = {{ git = \"{FORK_URL}\", rev = \"{A}\" }}\n+url = \"2.5\"\n"
+        );
+        let mut revs = history_revs(&log);
+        revs.sort();
+        assert_eq!(revs, vec![A.to_string(), B.to_string()]);
     }
 
     #[test]
