@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-12-02 (late), after regular expressions moved to the browser's `RegExp` in the web build (`rustryx-regex`, fork patch R57; GPUI at R57), the first part of step 2 of the owner's direction for the web's first load. Left: the rest of step 2 (`Intl`, SVG, images), steps 3 and 4, and item 6 (phones: needs devices). Then time zones, dates and times through the browser's `Intl` (`rustryx-intl`), which also fixed local times that read as UTC in a browser, and SVG and images through the browser (fork patch R58; GPUI at R58). Then step 3: every page but home is a lazy wasm part (Dioxus's wasm-split). Then step 4: text shaped and drawn by the browser (fork patch R59; GPUI at R59). The download is 1.30 MB (1336 KB), interactive in 2.62 s on throttled "Fast 4G" (both budgets met), against React's 291 KB and the owner's "even just 1 MB"._
+_Last updated: 2026-12-05 (overnight, without the owner; their questions and my answers are in `../missed questions.md`). GPUI rebased onto Zed `c486b4e` (asynchronous `open_window`), fork patch R70 (a screen reader's press scrolls what it presses into view), `rustryx new --split` checked from outside the repository, the dev proxy and the example run against LAM ASM's real Worker (the proxy now keeps the page's `Host`; the example reads LAM ASM's `/api/data`), and the browser build back under v0.3.0's download (1265 KB). The native live tick is re-measured on the new base (6.0 ms); its next cut is fork patch R71 ("Performance", below)._
 
 ## State
 
@@ -26,8 +26,8 @@ _Last updated: 2026-12-02 (late), after regular expressions moved to the browser
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `7efa6b7e6ba1078d7abbb75db9928cf1ebe5d77f` (patches R1 to R3 and R5 to R69 on Zed `c486b4e`,
-  2026-11-29, with R3's Metal path and R16's macOS and Linux pickers; see
+  `6d43bf68fa96fd1e071fd68f89f41141301e32e0` (patches R1 to R3 and R5 to R70 on Zed `c486b4e`,
+  2026-12-05, with R3's Metal path and R16's macOS and Linux pickers; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
 - **Look at the gallery headless:** `target/debug/rustryx-gallery.exe --snap shot.png --scene
@@ -150,7 +150,7 @@ the page as first ported: the whole window one view, every row built.
 
 | Measure | The React dashboard | Before | Now (rows windowed and kept, values in boxes) | Budget |
 |---|---|---|---|---|
-| Native, CPU a tick (all threads, cycle counter) | | 12.7 ms | 6.2 ms since 2026-12-04 (the shell kept, fork patch R68; numbers composed, R69; 8.6 ms before in the same session); 3.8 ms when four of the forty move | ≤ 2 ms |
+| Native, CPU a tick (all threads, cycle counter) | | 12.7 ms | 6.0 ms on Zed `c486b4e` (2026-12-05; 5.9 to 6.2 in two runs, 3.8 ms with four moving); 6.2 ms since 2026-12-04 (the shell kept, fork patch R68; numbers composed, R69; 8.6 ms before in the same session); 3.8 ms when four of the forty move | ≤ 2 ms |
 | Native, the frame a tick draws | | 11.5 ms: render 3.6, layout 6.2, paint 1.5 | 7.7 ms: render 1.7, layout 4.4 (the kept rows are drawn there), paint 1.3; present 0.15. 4.2 ms when four of the forty move | |
 | Native, the page redrawn with nothing changed (a hover) | | 4.7 ms: render 2.6, layout 0.7, paint 1.3 | | |
 | Native, Home with the same feed (four tiles change) | | 2.6 ms a frame | | |
@@ -268,6 +268,21 @@ the page as first ported: the whole window one view, every row built.
   inside its budget) and the work moves on to items 5 to 7. The cuts above are M20's, for
   when a page needs them.
 
+- **Re-measured on Zed `c486b4e` (2026-12-05, release with `--features profiler`, all forty
+  moving):** a tick's frame 4.7 to 5.0 ms (render 1.0, layout 2.45 with the kept rows drawn
+  there, paint 1.0), present 0.11 ms; CPU a tick 6.0 ms, so about 1 ms goes outside the frame.
+  Four moving: 2.8 ms (render 1.0, layout 1.0, paint 0.55). The rebase changed nothing here.
+- **Why a changed row draws all its cells (the next cut, fork patch R71).** `prepaint_view`
+  (`gpui/src/view.rs`) sets `window.refreshing` while a cached view draws again, so no cached
+  view inside it may reuse its last frame. Upstream needs that: when an ancestor was reused
+  whole, a nested view's recorded ranges point into an older frame. R71 would stamp each
+  view's ranges with the frame that recorded them and let a nested view reuse ranges recorded
+  in the frame just drawn, keeping `refreshing` for a window-wide refresh. The fleet's rows
+  would then draw their unchanged cells (name, badge, status, balance, trades) as kept views
+  inside the row that draws again (a Table column marked kept). Estimated about 1 to 1.5 ms of
+  the 6.0; with R72 (a text box that lays out again only when its width changes, which needs
+  tabular figures in the tiles) and the present path, the tick would still be near 3 ms.
+
 ### The browser build (`examples/lam-asm`, M23 stage 5)
 
 `cargo xtask web --app lam-asm --release --no-serve` builds it and writes the linker's map
@@ -289,7 +304,7 @@ machine's GPU (the app picks WebGPU there).
 
 | Measure | The React PWA today | Before | Now, a browser with WebGPU | Budget |
 |---|---|---|---|---|
-| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 1.24 MB, 1268 KB (the main module 1.10 MB, 3.79 MB raw, its pages and closed dialogs in lazy parts, its text the browser's; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
+| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 1265 KB on 2026-12-05 (the main module 1119 KB of wasm; 1281 KB after the rebase, before its cuts); 1.24 MB, 1268 KB at v0.3.0 (the main module 1.10 MB, 3.79 MB raw, its pages and closed dialogs in lazy parts, its text the browser's; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
 | First paint of the shell | 616 ms cold, 60 to 212 ms warm | 400 ms | 380 to 480 ms, where an empty page paints at 304 to 396 ms in the same browser | ≤ 300 ms |
 | Interactive, a 50 Mbit/s connection | | | 1.07 s | ≤ 1.5 s |
 | Interactive, no network limit | | 0.63 s | 0.54 s | |
@@ -325,6 +340,7 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
 | Step 3: every page but home as a lazy part, prefetched after the first frame (the default build; 2026-12-03; `--no-split` beside it read 3.59 s) | 1.47 MB (1649 KB transferred in all; 5.18 MB raw); parts of 62 to 331 KB; the WebGL2 module 1981 KB | 2.90 s |
 | Step 4: text shaped and drawn by the browser (fork patch R59, the example's `browser-text`; 2026-12-03; the cosmic-text build beside it read 2.89 s) | 1.16 MB (1336 KB transferred in all; 4.05 MB raw); the WebGL2 module 1666 KB | 2.62 s |
 | The shell's closed dialogs as a lazy part; numbers, plurals, lists and units through `Intl` (2026-12-04; the build before read 2.74 s that day) | 1.10 MB (1268 KB transferred in all; 3.79 MB raw) | 2.62 s |
+| The rebase onto Zed `c486b4e` (2026-12-05: jiff 0.2 and its zone database came with it), then jiff and `url` out of GPUI's browser build (fork `993b5bd`, `6d43bf6`) and normalization from the page (`rustryx_intl::normalize`) | 1119 KB of wasm (1265 KB transferred in all; 3.82 MB raw); 1281 KB after the rebase alone | 2.50 s |
 
 - **Before's times are for the same moment as now's.** The page of that commit took its
   splash away when the module's `init` returned, which is 0.2 s (0.7 s on the slow CPU)
@@ -479,6 +495,29 @@ borrow from its neighbours).
      dependencies are built; the gallery's release build is CI's)
    - `cargo fmt --all -- --check`
 7. Commit, push, and watch CI: `gh run list --limit 3`, `gh run watch <id>`.
+
+## Lessons from the overnight session (2026-12-05)
+
+- **Stop a running `cargo xtask web` before the gate.** The dev server is `xtask.exe`; while
+  it runs, `cargo xtask codegen --check` cannot rebuild xtask and fails with "Access is
+  denied. (os error 5)".
+- **The browser's accessibility mirror holds controls, not headings or text.** A headless
+  Chrome check finds a page by a button or a link on it (`tools/checks/split-details.json`
+  looks for the Details page's link).
+- **Frame callbacks run before their frame draws** (`on_next_frame`): to act on the frame
+  after a change, wait two callbacks (R70's press). A test window is inactive, so its frames
+  are throttled: tests deliver `RequestFrameOptions { require_presentation: true, .. }`.
+- **The splitter follows vtables** (data relocations). A lazy part holds what only its page
+  reaches; a component the main module also reaches stays there (Text's inline flow reaches
+  Link). Measure a part before concluding where its code went.
+- **A dev proxy must keep the page's `Host`** for a backend that checks `Origin` against it,
+  as LAM ASM's Worker does. Only a real backend showed this; the proxy's own tests could not.
+- **LAM ASM's fleet API is `GET /api/data`**, every value a string; the Worker runs locally
+  from a scratch copy (`docs/LAM_ASM.md`, "Developing against the Worker"), and its load
+  generator (`engine/loadgen/loadgen.mjs` with `LAMASM_LOADGEN_CUSTOMER`) gives it accounts.
+- **What a rebase can bring into the browser build:** Zed's move to jiff added jiff 0.2 and its
+  zone database (wasm-guard caught the database in CI). After each rebase compare the web
+  build's main module (`tools/wasm-size.mjs`, `cargo tree -d --target wasm32-unknown-unknown`).
 
 ## Lessons from M4 and M5
 

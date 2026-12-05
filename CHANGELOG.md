@@ -16,7 +16,7 @@ and commits its `Cargo.lock`, moving it only with a new release.
 ### Changed
 
 - **GPUI is rebased onto Zed `c486b4e` (2026-12-05), 137 commits newer.** The fork is at
-  `7efa6b7`; apps pin it through `rustryx::gpui` (nothing to change if they do), copy the same
+  `6d43bf6` (the rebase is `7efa6b7`; R70 and two browser-build cuts follow); apps pin it through `rustryx::gpui` (nothing to change if they do), copy the same
   `rust-toolchain.toml` (still Rust 1.100.0) and repeat README's `[patch.crates-io]` block
   (unchanged).
 - **Breaking: windows open asynchronously** (Zed #66285). `cx.open_window(options, build)`
@@ -47,7 +47,8 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ### Changed (dev server)
 
-- **`rustryx web serve`'s proxy keeps the page's `Host`**, as Vite's and webpack's do: LAM ASM's
+- **`rustryx web serve`'s proxy keeps the page's `Host`** (a change of behaviour), as Vite's and
+  webpack's do: LAM ASM's
   Worker refused every sign-in through it (403, "Bad origin."), since it checks `Origin` against
   `Host`. `"change_host": true` in `dev_proxy` (or `--proxy-change-host`) sends the target's
   `Host` as before. Checked against LAM ASM's real Worker run locally: sign-in, `/api/data` and

@@ -2476,6 +2476,14 @@ The remaining primitives:
       (`test_clipboard`, the real clipboard, as before), gpui_wgpu 66; Rustryx's whole suite
       passes on it; Arabic and Hebrew typed into a field render in order. The squash per patch
       was not done (missed questions).
+    - The same night, toward v0.4.0: fork patch R70 (a screen reader's press scrolls what it
+      presses into view; push-check runs without its scroll workaround); `rustryx new --split`
+      and `cargo xtask outside-app --web --split` in CI (lazy pages from another repository);
+      the dev proxy keeps the page's `Host` (LAM ASM's Worker refused sign-ins through it); the
+      example reads LAM ASM's real `/api/data` and its tape is that Worker's answer; the
+      browser build's first download 1281 to 1265 KB (jiff and `url` out of GPUI's browser
+      build, normalization from the page). The native tick is unchanged at 6.0 ms; R71 is
+      designed (HANDOFF, "Performance").
     - Step 7 (2026-12-05): the web pipeline for an app in any repository, in a new crate
       `crates/rustryx-web` that xtask and the CLI share: `rustryx web build|serve|deploy`
       reads the app's `web/app.json` and its own `cargo metadata` (package, binary, target

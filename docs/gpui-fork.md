@@ -26,6 +26,11 @@ Astryx itself; see `docs/guide/effects.md`.
    - add a gallery page here;
    - capture it natively on Windows (`tools/capture-window.ps1`) and in the browser
      (`cargo xtask web`);
+   - check the browser build through this workspace (`cargo xtask gpui-local on`, then
+     `cargo build -p rustryx-gallery --target wasm32-unknown-unknown` and
+     `node tools/wasm-guard.mjs --package rustryx-lam-asm-example`): `cargo check -p gpui_web
+     --target wasm32-unknown-unknown` in the fork fails on a stable toolchain, since
+     `wasm_thread` asks for a nightly feature;
    - Linux CI builds it.
 3. **Pin it:**
    - commit and push the fork branch;
