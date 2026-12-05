@@ -59,7 +59,7 @@ its own, so without that its dependencies can come out newer than anything Rustr
 ```toml
 [dependencies]
 # GPUI comes with it (`rustryx::gpui`, `rustryx::gpui_platform`). Features: see below.
-rustryx = { git = "https://github.com/lukasgeciauskas/rustryx", tag = "v0.3.0" } # or path = "../rustryx/crates/rustryx"
+rustryx = { git = "https://github.com/lukasgeciauskas/rustryx", tag = "v0.4.0" } # or path = "../rustryx/crates/rustryx"
 
 # Zed patches these crates for GPUI. Patches apply only at a workspace root,
 # so your app must repeat them, exactly as Rustryx's Cargo.toml does.
