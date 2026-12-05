@@ -1,0 +1,7 @@
+[
+  {"check":"!performance.getEntriesByType('resource').some((e) => e.name.includes('.details.wasm')) && 'not before its page opens'","name":"the Details part waits for its page"},
+  {"until":"[...document.querySelectorAll('[role=button], button')].some((e) => ((e.getAttribute('aria-label') || '') + e.textContent).includes('Show details'))","timeout":15000,"name":"the app offers Show details"},
+  {"eval":"[...document.querySelectorAll('[role=button], button')].find((e) => ((e.getAttribute('aria-label') || '') + e.textContent).includes('Show details')).click(), 'pressed Show details'"},
+  {"until":"performance.getEntriesByType('resource').some((e) => e.name.includes('.details.wasm'))","timeout":15000,"name":"the Details part was fetched"},
+  {"until":"[...document.querySelectorAll('[role=link], a')].some((e) => ((e.getAttribute('aria-label') || '') + e.textContent).includes(\"Rustryx's guides\"))","timeout":15000,"name":"the Details page drew from its part (its link is in the accessibility mirror)","wait":500}
+]

@@ -129,6 +129,7 @@ The `rustryx` CLI writes an app set up as this section says, with a window, a he
 ```sh
 cargo run -q -p rustryx-cli -- new ../my-app                # from a Rustryx checkout: rustryx at the tag above
 cargo run -q -p rustryx-cli -- new ../my-app --path .       # rustryx from this checkout instead
+cargo run -q -p rustryx-cli -- new ../my-app --split        # also a page in a lazy browser part
 cd ../my-app && cargo run                                   # settles Cargo.lock; commit it
 ```
 
@@ -136,8 +137,11 @@ It writes `Cargo.toml` (its own `[workspace]`, the dependency and `[patch.crates
 Rustryx's build profiles), `rust-toolchain.toml`, `Cargo.lock` (Rustryx's, as the CLI was
 built with it), `.gitignore`, `src/main.rs`, `web/app.json` (the browser build's page, below)
 and `.github/workflows/ci.yml` (build, test and a headless picture on Linux, Windows and macOS,
-and the browser build). `cargo xtask outside-app` builds such an app outside this repository, as
-CI does, and with `--web` its browser build, opened in headless Chrome.
+and the browser build). With `--split` it adds `src/details.rs`, a page behind
+`wasm_split::lazy_loader!` that a release browser build (`rustryx web build --release`) fetches
+when the page first opens. `cargo xtask outside-app` builds such an app outside this repository,
+as CI does, and with `--web` its browser build, opened in headless Chrome (`--split`: the lazy
+page fetched only when opened, then drawn from its part).
 
 ### The browser build
 

@@ -168,11 +168,13 @@ jobs:
       # The app outside the workspace (the check job builds it natively), for the browser: its
       # debug build, then its release web build through the CLI's code (`rustryx web build
       # --release`: the web template's page), opened in headless Chrome, which fails on a panic,
-      # an exception, a console error or no first frame (xtask/src/outside_app.rs).
+      # an exception, a console error or no first frame (xtask/src/outside_app.rs). --split: the
+      # app `rustryx new --split` writes, whose Details page is a lazy part; the page must fetch
+      # it only when "Show details" is pressed, then draw from it.
       - name: An app outside the workspace, for the browser
         # --webgl: headless Chrome here has WebGPU on SwiftShader's Vulkan, where GPUI's device is
         # lost after the first frame (docs/KNOWN_ISSUES.md); the WebGL2 path is what it checks.
-        run: cargo xtask outside-app --wasm-only --web --webgl
+        run: cargo xtask outside-app --wasm-only --web --webgl --split
       - name: Upload the outside app's page
         if: always()
         uses: actions/upload-artifact@v4

@@ -37,6 +37,13 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ### Added
 
+- `rustryx new --split`: the starter app with a second page in a lazy browser part
+  (`src/details.rs`, `wasm_split::lazy_loader!`, wasm-splitter 0.7.10, `"split": true`).
+  `cargo xtask outside-app --web --split` builds it from outside the repository with `rustryx
+  web build --release` and checks in headless Chrome that the part is fetched only when the page
+  opens and that the page draws from it; CI's web job runs it. A part holds the page's own code:
+  the components it draws stay in the main module (GPUI reaches them through tables the main
+  module holds).
 - Headless scripts and tests press like a screen reader: `{"type": "press", "target": NAME}`
   and `reveal` (scroll into view), `Headless::press` and `Headless::reveal`.
 

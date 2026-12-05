@@ -1,5 +1,7 @@
-//! `rustryx new <dir> [--path <rustryx checkout>]`: a starter app outside this repository, set
-//! up as README's "Using Rustryx in your app" says.
+//! `rustryx new <dir> [--path <rustryx checkout>] [--split]`: a starter app outside this
+//! repository, set up as README's "Using Rustryx in your app" says. `--split` adds a second page
+//! in a lazy part of its own (`src/details.rs`, `wasm_split::lazy_loader!`), which a release
+//! browser build fetches when the page first opens.
 //!
 //! Every pin comes from this repository as the CLI was built, embedded at build time, so each
 //! has one source of truth: the `rustryx` dependency and `[patch.crates-io]` from README's
@@ -24,6 +26,7 @@ const LOCK: &str = include_str!("../../../Cargo.lock");
 const MAIN: &str = include_str!("../starter/main.rs");
 const CI: &str = include_str!("../starter/ci.yml");
 const APP_JSON: &str = include_str!("../starter/app.json");
+const DETAILS: &str = include_str!("../starter/details.rs");
 
 /// The first line of every manifest this writes: how `cargo xtask outside-app` knows a
 /// directory it may replace.
@@ -119,12 +122,30 @@ fn profiles() -> String {
     out
 }
 
+/// What `--split` adds to the manifest: the `split` feature a split browser build turns on,
+/// and Dioxus's wasm-split at the version Rustryx's splitter reads.
+const SPLIT_MANIFEST: &str = "
+# Lazy pages in a release browser build (`rustryx web build --release`, web/app.json's
+# \"split\"): src/details.rs is a part of its own, fetched when the page first opens. Natively,
+# and without the feature, it is a plain call.
+[features]
+split = [\"dep:wasm-split\"]
+";
+
 /// The app's manifest.
-fn manifest(name: &str, checkout: Option<&Path>) -> String {
+fn manifest(name: &str, checkout: Option<&Path>, split: bool) -> String {
     let version = env!("CARGO_PKG_VERSION");
     let patches = snippet().patches;
     let rustryx = rustryx_table(checkout);
     let profiles = profiles();
+    let (features, wasm_split) = if split {
+        (
+            SPLIT_MANIFEST,
+            "\n# The split points' runtime (src/details.rs), at the version Rustryx's splitter reads.\nwasm-split = { package = \"wasm-splitter\", version = \"=0.7.10\", optional = true }\n",
+        )
+    } else {
+        ("", "")
+    };
     format!(
         "{MARKER} from Rustryx {version}: README's \"Using Rustryx in your app\" says why each part is here.
 [package]
@@ -132,7 +153,7 @@ name = \"{name}\"
 version = \"0.1.0\"
 edition = \"2024\"
 publish = false
-
+{features}
 # A workspace of its own: Cargo looks no further up, and applies [patch.crates-io] only at a
 # workspace's root.
 [workspace]
@@ -142,7 +163,7 @@ publish = false
 # built on: name no GPUI crate here. `headless` gives `--snap` and the test a window-less app
 # (native targets; nothing in a browser build). Features: README's \"Using Rustryx in your app\".
 rustryx = {rustryx}
-
+{wasm_split}
 # Zed patches these crates for GPUI, and patches apply only at a workspace's root: Rustryx's
 # README lists them for each release.
 {patches}
@@ -164,18 +185,75 @@ fn toolchain() -> String {
     )
 }
 
-/// Every file of the starter app: its path inside the app's directory, and its text.
-pub fn files(name: &str, checkout: Option<&Path>) -> Vec<(&'static str, String)> {
-    vec![
-        ("Cargo.toml", manifest(name, checkout)),
+/// The starter's `main.rs` with the Details page (`--split`): a button that opens it, and the
+/// page drawn from its module. Each anchor is the plain starter's; a test holds them.
+fn split_main() -> String {
+    let edits = [
+        (
+            "/// The window's size, logical pixels.",
+            "mod details;\n\n/// The window's size, logical pixels.",
+        ),
+        (
+            "struct Home {\n    presses: usize,\n}",
+            "struct Home {\n    presses: usize,\n    /// Whether the Details page is open: in a split browser build its code arrives then.\n    details: bool,\n}",
+        ),
+        (
+            "        // Components read the theme themselves;",
+            "        let details = self.details.then(|| details::draw(cx));\n        // Components read the theme themselves;",
+        ),
+        (
+            "                                .on_click(cx.listener(|this, _, _, cx| {\n                                    this.presses += 1;\n                                    cx.notify();\n                                })),\n                        ),",
+            "                                .on_click(cx.listener(|this, _, _, cx| {\n                                    this.presses += 1;\n                                    cx.notify();\n                                })),\n                        )\n                        .child(\n                            Button::new(\"details\", if self.details { \"Hide details\" } else { \"Show details\" })\n                                .on_click(cx.listener(|this, _, _, cx| {\n                                    this.details = !this.details;\n                                    cx.notify();\n                                })),\n                        )\n                        .children(details),",
+        ),
+        (
+            "        assert!(app.elements().find(\"Pressed once\").is_some());",
+            "        assert!(app.elements().find(\"Pressed once\").is_some());\n        app.click(\"Show details\")?;\n        app.frame(1.0 / 60.0);\n        assert!(app.elements().find(\"Details\").is_some());",
+        ),
+    ];
+    let mut main = MAIN.to_string();
+    for (anchor, with) in edits {
+        assert_eq!(
+            main.matches(anchor).count(),
+            1,
+            "the starter's main.rs has {anchor:?} once"
+        );
+        main = main.replacen(anchor, with, 1);
+    }
+    main
+}
+
+/// Every file of the starter app: its path inside the app's directory, and its text. With
+/// `split`, a second page in a lazy part of its own (`src/details.rs`).
+pub fn files(name: &str, checkout: Option<&Path>, split: bool) -> Vec<(&'static str, String)> {
+    let app_json = APP_JSON.replace("{{NAME}}", name);
+    let mut files = vec![
+        ("Cargo.toml", manifest(name, checkout, split)),
         ("rust-toolchain.toml", toolchain()),
         ("Cargo.lock", LOCK.to_string()),
         (".gitignore", "/target\n".to_string()),
-        ("src/main.rs", MAIN.to_string()),
+        (
+            "src/main.rs",
+            if split {
+                split_main()
+            } else {
+                MAIN.to_string()
+            },
+        ),
         // The browser build's page (`rustryx web`): the package and binary are the manifest's.
-        ("web/app.json", APP_JSON.replace("{{NAME}}", name)),
+        (
+            "web/app.json",
+            if split {
+                app_json.replacen("\n}", ",\n  \"split\": true\n}", 1)
+            } else {
+                app_json
+            },
+        ),
         (".github/workflows/ci.yml", CI.to_string()),
-    ]
+    ];
+    if split {
+        files.push(("src/details.rs", DETAILS.to_string()));
+    }
+    files
 }
 
 /// The package's name: the directory's, as Cargo takes one (lowercase letters, digits, `-` and
@@ -223,8 +301,9 @@ fn checkout_root(path: &Path) -> Result<PathBuf, String> {
 }
 
 /// Writes the starter app into `dir` (new, or empty), with `rustryx` from README's tag or,
-/// with `checkout`, from that Rustryx checkout. Returns the package's name.
-pub fn write(dir: &Path, checkout: Option<&Path>) -> Result<String, String> {
+/// with `checkout`, from that Rustryx checkout; with `split`, its lazy Details page. Returns
+/// the package's name.
+pub fn write(dir: &Path, checkout: Option<&Path>, split: bool) -> Result<String, String> {
     let checkout = checkout.map(checkout_root).transpose()?;
     let absolute =
         std::path::absolute(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
@@ -232,7 +311,7 @@ pub fn write(dir: &Path, checkout: Option<&Path>) -> Result<String, String> {
     if fs::read_dir(&absolute).is_ok_and(|mut entries| entries.next().is_some()) {
         return Err(format!("{} is not empty", absolute.display()));
     }
-    for (path, text) in files(&name, checkout.as_deref()) {
+    for (path, text) in files(&name, checkout.as_deref(), split) {
         let path = absolute.join(path);
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)
@@ -243,10 +322,11 @@ pub fn write(dir: &Path, checkout: Option<&Path>) -> Result<String, String> {
     Ok(name)
 }
 
-/// `rustryx new <dir> [--path <checkout>]`.
-pub fn run(dir: Option<&str>, checkout: Option<&str>) -> Result<(), String> {
-    let dir = dir.ok_or("new needs a directory: rustryx new <dir> [--path <rustryx checkout>]")?;
-    let name = write(Path::new(dir), checkout.map(Path::new))?;
+/// `rustryx new <dir> [--path <checkout>] [--split]`.
+pub fn run(dir: Option<&str>, checkout: Option<&str>, split: bool) -> Result<(), String> {
+    let dir = dir
+        .ok_or("new needs a directory: rustryx new <dir> [--path <rustryx checkout>] [--split]")?;
+    let name = write(Path::new(dir), checkout.map(Path::new), split)?;
     let from = match checkout {
         Some(checkout) => format!("rustryx from the checkout at {checkout}"),
         None => format!("rustryx at {}", snippet().rustryx),
@@ -260,7 +340,12 @@ next:
   cargo run -- --snap shot.png   # the window drawn headless, with nothing on screen
   cargo test
   cargo build --target wasm32-unknown-unknown
-  rustryx web serve              # the browser build with its page (web/app.json), on localhost"
+  rustryx web serve              # the browser build with its page (web/app.json), on localhost{}",
+        if split {
+            "\n  rustryx web build --release    # src/details.rs in a lazy part of its own (<app>.details.wasm)"
+        } else {
+            ""
+        }
     );
     Ok(())
 }
@@ -275,7 +360,7 @@ mod tests {
 
     #[test]
     fn the_manifest_takes_readmes_snippet() {
-        let files = files("my-app", None);
+        let files = files("my-app", None, false);
         let manifest = file(&files, "Cargo.toml");
         assert!(manifest.starts_with(MARKER));
         assert!(manifest.contains("name = \"my-app\""));
@@ -305,7 +390,7 @@ mod tests {
 
     #[test]
     fn a_path_replaces_the_tag() {
-        let files = files("my-app", Some(Path::new("/src/rustryx")));
+        let files = files("my-app", Some(Path::new("/src/rustryx")), false);
         let manifest = file(&files, "Cargo.toml");
         assert!(
             manifest.contains(
@@ -352,7 +437,7 @@ mod tests {
 
     #[test]
     fn the_other_files_are_this_repositorys() {
-        let files = files("my-app", None);
+        let files = files("my-app", None, false);
         assert_eq!(file(&files, "Cargo.lock"), LOCK);
         let toolchain = file(&files, "rust-toolchain.toml");
         let channel = TOOLCHAIN
@@ -369,7 +454,7 @@ mod tests {
     /// takes from the manifest.
     #[test]
     fn the_web_page_takes_the_apps_name() {
-        let files = files("my-app", None);
+        let files = files("my-app", None, false);
         let config: serde_json::Value = serde_json::from_str(file(&files, "web/app.json")).unwrap();
         assert_eq!(config["name"], "my-app");
         assert_eq!(config["short_name"], "my-app");
@@ -377,6 +462,40 @@ mod tests {
         assert!(!file(&files, "web/app.json").contains("{{"));
         // The page takes its shell away at the app's first frame.
         assert!(file(&files, "src/main.rs").contains("announce_first_frame(window)"));
+    }
+
+    /// `--split`: the feature and wasm-split in the manifest, the page's module, its button in
+    /// `main.rs` and the split in `app.json`; without it, none of them.
+    #[test]
+    fn split_adds_a_lazy_page() {
+        let split = files("my-app", None, true);
+        let s = &split;
+        let manifest = file(s, "Cargo.toml");
+        assert!(
+            manifest.contains("[features]\nsplit = [\"dep:wasm-split\"]"),
+            "{manifest}"
+        );
+        assert!(manifest.contains(
+            "wasm-split = { package = \"wasm-splitter\", version = \"=0.7.10\", optional = true }"
+        ));
+        // The version Rustryx's splitter reads, and the lock holds.
+        assert!(
+            WORKSPACE
+                .contains("wasm-split = { package = \"wasm-splitter\", version = \"=0.7.10\" }")
+        );
+        assert!(LOCK.contains("name = \"wasm-splitter\"\nversion = \"0.7.10\""));
+        let main = file(s, "src/main.rs");
+        assert!(main.contains("mod details;") && main.contains("details::draw(cx)"));
+        assert!(main.contains("app.click(\"Show details\")"));
+        assert!(file(s, "src/details.rs").contains("lazy_loader!(extern \"details\""));
+        let config: serde_json::Value = serde_json::from_str(file(s, "web/app.json")).unwrap();
+        assert_eq!(config["split"], true);
+        assert_eq!(config["name"], "my-app");
+
+        let plain = files("my-app", None, false);
+        assert!(!file(&plain, "Cargo.toml").contains("wasm-split"));
+        assert!(!file(&plain, "src/main.rs").contains("details"));
+        assert!(plain.iter().all(|(path, _)| *path != "src/details.rs"));
     }
 
     /// The app's CI installs only what ours does on Linux (ours adds GTK 4 and ffmpeg).
@@ -430,14 +549,14 @@ mod tests {
     fn it_writes_into_an_empty_directory_only() {
         let dir = std::env::temp_dir().join(format!("rustryx-new-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
-        let name = write(&dir, None).unwrap();
+        let name = write(&dir, None, false).unwrap();
         assert_eq!(name, package_name(&dir).unwrap());
-        for (path, text) in files(&name, None) {
+        for (path, text) in files(&name, None, false) {
             assert_eq!(fs::read_to_string(dir.join(path)).unwrap(), text, "{path}");
         }
-        let again = write(&dir, None).unwrap_err();
+        let again = write(&dir, None, false).unwrap_err();
         assert!(again.contains("not empty"), "{again}");
-        let checkout = write(&dir.join("other"), Some(&dir)).unwrap_err();
+        let checkout = write(&dir.join("other"), Some(&dir), false).unwrap_err();
         assert!(checkout.contains("not a Rustryx checkout"), "{checkout}");
         fs::remove_dir_all(&dir).unwrap();
     }

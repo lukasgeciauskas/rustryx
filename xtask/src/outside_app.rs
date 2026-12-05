@@ -1,4 +1,4 @@
-//! `cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap] [--web] [--webgl]`: an app outside
+//! `cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap] [--web] [--webgl] [--split]`: an app outside
 //! this workspace, depending on Rustryx as README tells one to (M24 stage 0, step 4).
 //!
 //! It writes the app `rustryx new` writes (the CLI's generator, `apps/cli/src/new.rs`, compiled
@@ -14,7 +14,10 @@
 //! exception or a console error, or when the app never draws its first frame
 //! (`tools/checks/first-frame.json`), and leaves the page's picture in
 //! `target/headless/outside-app-web.png`. `--webgl` opens it as a browser without WebGPU does
-//! (`tools/checks/no-webgpu-init.js`), so the WebGL2 path draws. Every build uses this repository's target directory, so
+//! (`tools/checks/no-webgpu-init.js`), so the WebGL2 path draws. `--split` writes the app
+//! `rustryx new --split` writes, with its Details page in a lazy part; with `--web` the release
+//! build splits it, and the page must not fetch the part until "Show details" is pressed, then
+//! fetch it and draw the page from it (`tools/checks/split-details.json`). Every build uses this repository's target directory, so
 //! the compiled dependencies are shared rather than built again. It fails when a step fails,
 //! then reports how the app's Cargo.lock differs from ours (`lock_check`'s comparison, which
 //! `cargo xtask lock-check <the app's lock>` fails on).
@@ -32,12 +35,12 @@ use crate::workspace_root;
 #[allow(dead_code)] // the CLI's own entry point is not called here
 mod new;
 
-const USAGE: &str = "usage: cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap] [--web] [--webgl]";
+const USAGE: &str = "usage: cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap] [--web] [--webgl] [--split]";
 
 pub fn run(args: &[String]) -> Result<()> {
     let mut dir = None;
-    let (mut wasm, mut wasm_only, mut snap, mut web, mut webgl) =
-        (false, false, false, false, false);
+    let (mut wasm, mut wasm_only, mut snap, mut web, mut webgl, mut split) =
+        (false, false, false, false, false, false);
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
@@ -47,6 +50,7 @@ pub fn run(args: &[String]) -> Result<()> {
             "--snap" => snap = true,
             "--web" => web = true,
             "--webgl" => webgl = true,
+            "--split" => split = true,
             other => bail!("unknown option `{other}`\n{USAGE}"),
         }
     }
@@ -62,10 +66,11 @@ pub fn run(args: &[String]) -> Result<()> {
         &root,
         &dir.unwrap_or_else(|| std::env::temp_dir().join("rustryx-outside-app")),
     )?;
-    let name = new::write(&dir, Some(&root)).map_err(anyhow::Error::msg)?;
+    let name = new::write(&dir, Some(&root), split).map_err(anyhow::Error::msg)?;
     println!(
-        "wrote {name} in {} (rustryx from this checkout)",
-        dir.display()
+        "wrote {name} in {} (rustryx from this checkout{})",
+        dir.display(),
+        if split { ", a lazy Details page" } else { "" }
     );
 
     let target = workspace_root().join("target");
@@ -137,6 +142,17 @@ pub fn run(args: &[String]) -> Result<()> {
         fs::create_dir_all(png.parent().unwrap())?;
         let port = free_port()?;
         let tools = workspace_root().join("tools");
+        // The first frame, then with --split the lazy page.
+        let mut steps: Vec<serde_json::Value> =
+            serde_json::from_str(&fs::read_to_string(tools.join("checks/first-frame.json"))?)?;
+        if split {
+            let more: Vec<serde_json::Value> = serde_json::from_str(&fs::read_to_string(
+                tools.join("checks/split-details.json"),
+            )?)?;
+            steps.extend(more);
+        }
+        let steps_file = png.with_file_name("outside-app-web-steps.json");
+        fs::write(&steps_file, serde_json::to_string_pretty(&steps)?)?;
         let mut chrome = Command::new("node");
         chrome.arg(tools.join("browser-check.mjs"));
         if webgl {
@@ -154,7 +170,7 @@ pub fn run(args: &[String]) -> Result<()> {
                 .arg("--init")
                 .arg(tools.join("checks/first-frame-init.js"))
                 .arg("--steps")
-                .arg(tools.join("checks/first-frame.json"))
+                .arg(&steps_file)
                 .args(["--wait", "500", "--sample", "1000", "--no-console-errors"])
                 .arg("--json")
                 .arg(png.with_extension("json"))

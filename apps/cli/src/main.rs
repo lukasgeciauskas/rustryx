@@ -23,10 +23,11 @@ USAGE
   rustryx template --list                  upstream's page templates (ported ones marked *)
   rustryx template <name>                  a page template's doc and its Rust source
   rustryx parity [--missing]               how much of upstream is ported; fails on unmapped props
-  rustryx new <dir> [--path <checkout>]    a starter app in a new directory: README's dependency,
+  rustryx new <dir> [--path <checkout>] [--split]
+                                         a starter app in a new directory: README's dependency,
                                            patches and toolchain, Rustryx's lock, a window, --snap,
                                            a test, CI and web/app.json; --path takes rustryx from a
-                                           checkout
+                                           checkout; --split adds a page in a lazy browser part
   rustryx web build|serve|deploy [...]     an app's browser build with the web template's page, its
                                            dev server, a Vercel deploy; in the app's directory
                                            (rustryx web help)
@@ -75,7 +76,11 @@ fn main() -> ExitCode {
             None => Err("template needs a name, or --list".into()),
         },
         Some("parity") => commands::parity(flag("--missing")),
-        Some("new") => new::run(positional.first().copied(), option("--path")),
+        Some("new") => new::run(
+            positional.first().copied(),
+            option("--path"),
+            flag("--split"),
+        ),
         Some("web") => rustryx_web::cli::run(&args[1..]).map_err(|error| format!("{error:#}")),
         Some("help" | "--help" | "-h") | None => {
             print!("{HELP}");
