@@ -1,4 +1,4 @@
-//! `cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap] [--web]`: an app outside
+//! `cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap] [--web] [--webgl]`: an app outside
 //! this workspace, depending on Rustryx as README tells one to (M24 stage 0, step 4).
 //!
 //! It writes the app `rustryx new` writes (the CLI's generator, `apps/cli/src/new.rs`, compiled
@@ -13,7 +13,8 @@
 //! (`tools/browser-check.mjs --host`, as a static host serves it): it fails on a panic, an
 //! exception or a console error, or when the app never draws its first frame
 //! (`tools/checks/first-frame.json`), and leaves the page's picture in
-//! `target/headless/outside-app-web.png`. Every build uses this repository's target directory, so
+//! `target/headless/outside-app-web.png`. `--webgl` opens it as a browser without WebGPU does
+//! (`tools/checks/no-webgpu-init.js`), so the WebGL2 path draws. Every build uses this repository's target directory, so
 //! the compiled dependencies are shared rather than built again. It fails when a step fails,
 //! then reports how the app's Cargo.lock differs from ours (`lock_check`'s comparison, which
 //! `cargo xtask lock-check <the app's lock>` fails on).
@@ -31,12 +32,12 @@ use crate::workspace_root;
 #[allow(dead_code)] // the CLI's own entry point is not called here
 mod new;
 
-const USAGE: &str =
-    "usage: cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap] [--web]";
+const USAGE: &str = "usage: cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap] [--web] [--webgl]";
 
 pub fn run(args: &[String]) -> Result<()> {
     let mut dir = None;
-    let (mut wasm, mut wasm_only, mut snap, mut web) = (false, false, false, false);
+    let (mut wasm, mut wasm_only, mut snap, mut web, mut webgl) =
+        (false, false, false, false, false);
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
@@ -45,8 +46,12 @@ pub fn run(args: &[String]) -> Result<()> {
             "--wasm-only" => (wasm, wasm_only) = (true, true),
             "--snap" => snap = true,
             "--web" => web = true,
+            "--webgl" => webgl = true,
             other => bail!("unknown option `{other}`\n{USAGE}"),
         }
+    }
+    if webgl && !web {
+        bail!("--webgl opens the web build, which only --web makes");
     }
     if (wasm_only || web) && snap {
         bail!("--snap draws the native build, which --wasm-only and --web leave out");
@@ -132,10 +137,16 @@ pub fn run(args: &[String]) -> Result<()> {
         fs::create_dir_all(png.parent().unwrap())?;
         let port = free_port()?;
         let tools = workspace_root().join("tools");
+        let mut chrome = Command::new("node");
+        chrome.arg(tools.join("browser-check.mjs"));
+        if webgl {
+            chrome
+                .arg("--init")
+                .arg(tools.join("checks/no-webgpu-init.js"));
+        }
         step(
             "headless Chrome on the page",
-            Command::new("node")
-                .arg(tools.join("browser-check.mjs"))
+            chrome
                 .arg("--host")
                 .arg(&dist)
                 .args(["--port", &port.to_string()])

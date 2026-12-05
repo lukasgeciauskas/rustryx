@@ -170,7 +170,9 @@ jobs:
       # --release`: the web template's page), opened in headless Chrome, which fails on a panic,
       # an exception, a console error or no first frame (xtask/src/outside_app.rs).
       - name: An app outside the workspace, for the browser
-        run: cargo xtask outside-app --wasm-only --web
+        # --webgl: headless Chrome here has WebGPU on SwiftShader's Vulkan, where GPUI's device is
+        # lost after the first frame (docs/KNOWN_ISSUES.md); the WebGL2 path is what it checks.
+        run: cargo xtask outside-app --wasm-only --web --webgl
       - name: Upload the outside app's page
         if: always()
         uses: actions/upload-artifact@v4
