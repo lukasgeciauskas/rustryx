@@ -39,9 +39,15 @@ Showcase`, `Lab/Schedule`), case-insensitive. `--theme` takes a theme's name.
   {"t": 0.60, "type": "key", "keys": "secondary-a backspace"},
   {"t": 0.80, "type": "wheel", "x": 600, "y": 400, "dy": 300},
   {"t": 1.00, "type": "drag", "target": "Volume", "dx": 80, "dur": 0.3},
+  {"t": 1.20, "type": "press", "target": "Increment Quantity"},
   {"t": 1.50, "type": "mark", "name": "end"}
 ]
 ```
+
+`press` is a screen reader's press, by accessible name: the accessibility tree's Click, not the
+mouse. A control out of sight is scrolled into view first and pressed on the frame after (fork
+patch R70). `reveal` is its "scroll into view" alone. `Headless::press` and `Headless::reveal`
+do the same from a test.
 
 ```sh
 $G --scene Buttons --script s.json --snap after.png --at mark:end

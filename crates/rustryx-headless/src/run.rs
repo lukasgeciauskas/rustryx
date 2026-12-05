@@ -290,6 +290,8 @@ fn apply(h: &mut Headless, event: &ScriptEvent, t: f64) -> Result<()> {
             let current = h.size();
             h.resize(size(current.width + px(*dw), current.height + px(*dh)));
         }
+        ScriptEvent::Press(name) => h.press(name)?,
+        ScriptEvent::Reveal(name) => h.reveal(name)?,
         ScriptEvent::Mark(name) => eprintln!("rustryx-mark {name} {t:.3}"),
     }
     Ok(())

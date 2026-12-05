@@ -106,6 +106,80 @@ fn clicks_an_element_by_its_accessible_name_and_reads_the_tree() {
     assert!(h.click("Nothing by this name").is_err());
 }
 
+/// A list taller than its scroll container, with a button below the fold.
+struct LongList {
+    presses: usize,
+}
+
+impl Render for LongList {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().bg(rgb(0xffffff)).child(
+            div()
+                .id("list")
+                .flex()
+                .flex_col()
+                .size_full()
+                .overflow_y_scroll()
+                .child(div().flex_shrink_0().h(px(300.)))
+                .child(
+                    div()
+                        .id("far")
+                        .flex_shrink_0()
+                        .role(Role::Button)
+                        .aria_label(format!("Far away, pressed {}", self.presses))
+                        .w(px(40.))
+                        .h(px(20.))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.presses += 1;
+                            cx.notify();
+                        })),
+                )
+                .child(div().flex_shrink_0().h(px(100.))),
+        )
+    }
+}
+
+// A screen reader's press reaches a control scrolled out of sight: it scrolls into view and
+// is pressed (fork patch R70); "scroll into view" scrolls and presses nothing.
+#[test]
+fn a_screen_readers_press_reaches_a_control_below_the_fold() {
+    let _turn = turn();
+    let mut h = Headless::new(());
+    h.open(size(px(100.), px(50.)), 1.0, |_, cx| {
+        cx.new(|_| LongList { presses: 0 })
+    })
+    .unwrap();
+    let below = h.tree().find("Far away, pressed 0").unwrap().bounds;
+    assert!(
+        f32::from(below.top()) >= 50.,
+        "starts below the fold: {below:?}"
+    );
+
+    h.reveal("Far away, pressed 0").unwrap();
+    h.advance(0.1, 60.);
+    let shown = h.tree().find("Far away, pressed 0").unwrap().bounds;
+    assert_eq!(
+        f32::from(shown.bottom()),
+        50.,
+        "scrolled just into view: {shown:?}"
+    );
+
+    // A press from the top: it scrolls too, and lands.
+    let mut h = Headless::new(());
+    h.open(size(px(100.), px(50.)), 1.0, |_, cx| {
+        cx.new(|_| LongList { presses: 0 })
+    })
+    .unwrap();
+    h.press("Far away, pressed 0").unwrap();
+    h.advance(0.1, 60.);
+    assert!(
+        h.tree().find("Far away, pressed 1").is_some(),
+        "{:#?}",
+        h.tree().nodes
+    );
+    assert!(h.press("Nothing by this name").is_err());
+}
+
 /// A disclosure whose button controls a region named by a heading.
 struct Disclosure;
 

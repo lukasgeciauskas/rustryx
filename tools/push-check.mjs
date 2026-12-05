@@ -83,14 +83,12 @@ try {
   check(await until("performance.getEntriesByName('rustryx:interactive').length > 0", 90000), 'the app drew');
   check(await until('navigator.serviceWorker.ready.then(() => true)', 30000), 'the service worker is ready');
   check(await until(BUTTON('Send test pushes to this browser') + ' && true', 15000), 'Settings offers the push test');
-  // An accessibility press lands where the button is drawn: scroll it into view first.
-  for (let i = 0; i < 12; i++) {
-    const inView = await ev('(() => { const r = ' + BUTTON('Send test pushes to this browser') + '.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()');
-    if (inView) break;
-    await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 650, y: 450, deltaX: 0, deltaY: 300 });
-    await sleep(200);
-  }
+  // The button sits below the fold: the accessibility press scrolls it into view itself (fork
+  // patch R70), as a screen reader's does.
+  const inView = '(() => { const r = ' + BUTTON('Send test pushes to this browser') + '.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()';
+  const belowFold = !(await ev(inView));
   await ev(BUTTON('Send test pushes to this browser') + '.click()');
+  if (belowFold) check(await until(inView, 5000), 'the press scrolled the button into view');
   const sub = await until("navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((s) => s && JSON.stringify(s))", 45000);
   check(sub, 'the app subscribed this browser' + (sub ? ' (' + new URL(JSON.parse(sub).endpoint).host + ')' : ''));
   if (!sub) throw new Error('no subscription');

@@ -42,7 +42,7 @@ Generated from the fork's history on 2026-12-05, after the rebase onto Zed `c486
 Most patches are one commit, but some span several and some commits hold several patches; a
 conflict in a rebase is traced through this table and `git range-diff`. "Lines" counts each
 commit in full, so patches that share a commit share its lines. Commits that are no patch:
-`109e06b` (a benchmark of what shaping a short line costs); `7efa6b7` (fixes after rebasing onto Zed c486b4e). Regenerate the table after each rebase (stability plan, step 6).
+`109e06b` (a benchmark of what shaping a short line costs); `7efa6b7` (fixes after rebasing onto Zed c486b4e); `993b5bd` (the browser build bundles no time zone database, after Zed #67089). Regenerate the table after each rebase (stability plan, step 6).
 
 | Patch | Commits | Shares a commit with | Lines |
 |---|---|---|---|
@@ -114,6 +114,7 @@ commit in full, so patches that share a commit share its lines. Commits that are
 | R67 | `96561c7` |  | 342 |
 | R68 | `a89a922` | R69 | 1441 |
 | R69 | `a89a922` | R68 | 1441 |
+| R70 | `4b47947` |  | 361 |
 
 **Candidates to offer Zed** (the owner approves each pull request): the smallest patches that
 are one commit of their own, so each could go upstream as it is, if Zed wants it. Their size is
@@ -207,6 +208,7 @@ Each patch lands before the components that need it.
 | R67 | GPUI's WebGL2 programs compiled ahead (**landed**, `f5de5be`) | gpui_wgpu ships `web/webgl_programs.json` (the exact GLSL naga writes for wgpu's ten programs; a test keeps it current, `GPUI_UPDATE_WEBGL_PROGRAMS=1` regenerates it) and `web/webgl_prewarm.js`, which a page runs while its module downloads: the programs compiled in parallel (`KHR_parallel_shader_compile`) on a throwaway context with glow's extension set, so wgpu's links later hit the browser's program cache. No Rust changes outside tests | A browser without WebGPU starting about 1 s sooner on a slow phone (M23 stage 5) |
 | R68 | A kept view sized by its content (**landed**, `ceb7972`, one commit with R69) | `Entity::kept()` and `AnyView::kept()`: a view cached like `cached(style)` but laid out by its content. A frame that draws it puts its content in its parent's layout as an uncached view's; a frame that reuses it hands its parent the layout subtree of its last draw, kept without being requested again (its nodes, measure functions, baselines and Taffy's cached sizes), so the parent sizes and places it as before. Moved or given other bounds, it is drawn again on the layout its parent has just computed; `stale` (R52) works with it | The shell's sidebar and top bar kept while a live page draws again (LAM ASM's tick; M20 stage 2) |
 | R69 | Numbers composed from glyphs shaped once (**landed**, `ceb7972`) | gpui_windows: a line made only of digits, `.`, `,`, `%` and a sign is put together from a table of the font's glyphs and their advances before each other character, built once a font and size has shaped 32 such lines; the table is only used when lines holding every pair of those characters, in two orders and after each leading sign, come out of DirectWrite exactly as the table puts them together. A character the font substitutes in context (Inter's figure-height signs) is composed only at a line's start | A changing number costs its line's shaping, 12 to 15 µs in `IDWriteTextLayout`; LAM ASM's fleet changes about ninety a second (M20 stage 2) |
+| R70 | A screen reader's press scrolls what it presses into view (**landed**, `4b47947`) | Each frame keeps the scroll containers it prepaints (`Window::register_scroll_region`, from div's `clamp_scroll_position`; reused with a cached prepaint, dropped by `transact`). The built-in answer to accesskit's Click first scrolls a node outside its containers' views into view, innermost first, as Chromium's `scrollIntoView` with `nearest` does (`Window::reveal_bounds`), then presses it on the frame after the scroll; `ScrollIntoView` scrolls alone. A node in view is pressed at once, as before | A control below the fold pressed by VoiceOver, NVDA or the browser's ARIA mirror (found by `tools/push-check.mjs`, 2026-12-04) |
 
 ### How each patch works
 
@@ -1262,6 +1264,25 @@ Each patch lands before the components that need it.
     UI and Arial at three sizes, with and without `tnum`; `SHAPING_FONT_FILE` adds a face:
     Inter 400, 600 and 700 compose all 600, signs included) and
     `numbers_are_composed_once_a_font_has_shaped_enough_of_them`.
+- **R70 (a screen reader's press scrolls what it presses into view), as built (`4b47947`):**
+  - Why: GPUI answered an accessibility Click no element handles by pressing the mouse at
+    the node's centre from the last frame. A node its scroll container had moved out of view
+    was pressed outside the container, on nothing or on whatever was drawn there.
+  - `Frame::scroll_regions` (`ScrollRegion`: the container's bounds, the `Rc` of its
+    offset, how far it scrolls on the axes it clips) is filled during prepaint, outermost
+    first, and carried by `reuse_prepaint`'s index like the hitboxes.
+  - `Window::reveal_bounds(bounds)` walks the last frame's containers innermost first; a
+    container whose scrolled-through extent holds the box moves its offset by Chromium's
+    "nearest" rule (start aligned if the box is above or larger than the view, end aligned if
+    below), clamped to its range, and the box moves with it for the containers outside. It
+    refreshes the window when anything moved.
+  - Click: when `reveal_bounds` moved something, the press waits two frame callbacks (they
+    run before their frame draws), so it lands on the scrolled frame's hitboxes at the node's
+    new bounds; otherwise it presses at once.
+  - Tests (`window::reveal_tests`): presses in view, below the fold and above it, and
+    ScrollIntoView; Rustryx's headless harness test presses and reveals a button below the
+    fold, and the gallery's Inputs page, pressed by script (`"type": "press"`), scrolls
+    660 px and steps Quantity from 2 to 3.
 - **R58 (the browser's SVG and image engines), as built (M23 stage 5; `f3de4d1`):**
   - Why: SVG and image decoding were the next engine a page already has: usvg, resvg,
     tiny-skia and their parsers (roxmltree, svgtypes, simplecss) about 250 KB of the LAM ASM

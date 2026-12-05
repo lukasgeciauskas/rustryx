@@ -29,6 +29,17 @@ and commits its `Cargo.lock`, moving it only with a new release.
   posted outside the caller's app update (#67738), the sprite atlas's memory leaks fixed
   (#67659), wgpu at `40f4aac`, and `chrono` no longer in GPUI's graph.
 
+### Fixed
+
+- **A screen reader's press reaches a control scrolled out of sight** (fork patch R70, web and
+  native). It scrolls the control into view first, then presses it; accesskit's
+  ScrollIntoView scrolls alone. Before, a control below the fold, even by 2 px, got nothing.
+
+### Added
+
+- Headless scripts and tests press like a screen reader: `{"type": "press", "target": NAME}`
+  and `reveal` (scroll into view), `Headless::press` and `Headless::reveal`.
+
 ## [0.3.0] - 2026-12-05
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `ceb7972ffba77eb0638f5834c0add0a718eb58b7` on Zed `06e8349`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

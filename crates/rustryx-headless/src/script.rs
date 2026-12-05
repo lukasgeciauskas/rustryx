@@ -21,8 +21,10 @@
 //! `dur` seconds), `wheel` (`dx`, `dy`; positive `dy` scrolls towards the content's end),
 //! `key` (`keys` in GPUI's notation, `"secondary-s enter"`, or rune's `name` with `cmd`
 //! (GPUI's `secondary`: Command on macOS, Control elsewhere), `ctrl`, `alt`, `shift`), `type` (`text`), `hold` (`keys`: modifiers held for the
-//! pointer events after it; empty lets go), `resize` (`w`, `h`, or `dw`, `dh`) and
-//! `mark` (`name`: a time `--at mark:NAME` and `--start mark:NAME` can name).
+//! pointer events after it; empty lets go), `resize` (`w`, `h`, or `dw`, `dh`),
+//! `press` and `reveal` (`target`, an accessible name: a screen reader's press, which
+//! scrolls a control out of sight into view first, and its "scroll into view") and `mark`
+//! (`name`: a time `--at mark:NAME` and `--start mark:NAME` can name).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -61,6 +63,11 @@ pub enum ScriptEvent {
     Resize(f32, f32),
     /// The window's size changes by this much, in logical pixels.
     ResizeBy(f32, f32),
+    /// The element with this accessible name pressed as a screen reader does (the
+    /// accessibility tree's Click).
+    Press(String),
+    /// The element with this accessible name scrolled into view, as a screen reader asks.
+    Reveal(String),
     /// A named time.
     Mark(String),
 }
@@ -204,6 +211,21 @@ fn parse_event(event: &Value, script: &mut Script) -> Result<()> {
     let mut push = |t: f64, event: ScriptEvent| script.steps.push(ScriptStep { t, event });
     match kind {
         "move" => push(t, ScriptEvent::Move(target(event, "")?)),
+        "press" | "reveal" => {
+            let name = event
+                .get("target")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow!("\"{kind}\" needs a \"target\": an accessible name"))?
+                .to_string();
+            push(
+                t,
+                if kind == "press" {
+                    ScriptEvent::Press(name)
+                } else {
+                    ScriptEvent::Reveal(name)
+                },
+            );
+        }
         "down" => push(t, ScriptEvent::Down(target(event, "")?, button(event)?)),
         "up" => push(t, ScriptEvent::Up(target(event, "")?, button(event)?)),
         "click" | "tap" => {
@@ -357,6 +379,17 @@ fn lerp(from: &ScriptTarget, to: &ScriptTarget, f: f32) -> ScriptTarget {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_screen_readers_press_and_reveal_name_their_target() {
+        let script = Script::parse(
+            r#"[{"t": 0.1, "type": "press", "target": "Save"}, {"t": 0.2, "type": "reveal", "target": "Bio"}]"#,
+        )
+        .unwrap();
+        assert_eq!(script.steps[0].event, ScriptEvent::Press("Save".into()));
+        assert_eq!(script.steps[1].event, ScriptEvent::Reveal("Bio".into()));
+        assert!(Script::parse(r#"[{"type": "press", "x": 1, "y": 2}]"#).is_err());
+    }
 
     #[test]
     fn a_click_becomes_a_press_and_a_release() {

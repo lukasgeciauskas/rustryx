@@ -197,15 +197,6 @@
   nothing, also with a `disabledMessage` (upstream's `aria-disabled` input would take the
   focus).
 
-- **A screen reader's press misses a control outside the visible part of a scrolled page (web
-  and native).** GPUI answers an accessibility Click that no element handles by pressing the
-  mouse at the node's centre, and does not scroll the node into view first (nor handle
-  ScrollIntoView). A control below the fold, even by 2 px, gets nothing: found by
-  `tools/push-check.mjs` (2026-12-04), which scrolls the page before pressing. The fix is a
-  fork patch: scroll the node's scrolling ancestors to show it, then press, and answer
-  ScrollIntoView the same way. The device test plan's screen-reader checks should include a
-  control below the fold.
-
 - **Credential fields, DOM hosts and Turnstile (M25 stage 3, fork patches R45 and R46).** Only
   TextInput takes `autoComplete` (as `credential` and `auto_complete`): NumberInput and
   TextArea waive it, since a browser fills only credential fields here. A read-only credential

@@ -440,6 +440,40 @@ impl Headless {
         Ok(())
     }
 
+    /// Presses the element with this accessible name as a screen reader does: the
+    /// accessibility tree's default action (Click), not the mouse. GPUI first scrolls a node
+    /// out of sight into view and presses it on the frame after (fork patch R70), so the
+    /// frames that follow show the scroll and what the press did.
+    pub fn press(&mut self, name: &str) -> Result<()> {
+        self.accessibility_action(name, gpui::accesskit::Action::Click)
+    }
+
+    /// Asks the element with this accessible name to scroll into view, as a screen reader's
+    /// "scroll into view" does (fork patch R70); nothing is pressed.
+    pub fn reveal(&mut self, name: &str) -> Result<()> {
+        self.accessibility_action(name, gpui::accesskit::Action::ScrollIntoView)
+    }
+
+    fn accessibility_action(&mut self, name: &str, action: gpui::accesskit::Action) -> Result<()> {
+        let id = self
+            .tree()
+            .find(name)
+            .map(|node| node.id)
+            .ok_or_else(|| anyhow!("no element with the accessible name {name:?}"))?;
+        let window = self.window();
+        let sent = self.cx.simulate_accessibility_action(
+            window,
+            gpui::accesskit::ActionRequest {
+                action,
+                target_tree: gpui::accesskit::TreeId::ROOT,
+                target_node: gpui::accesskit::NodeId(id),
+                data: None,
+            },
+        );
+        anyhow::ensure!(sent, "the window has no screen reader connected");
+        Ok(())
+    }
+
     /// Clicks `target` with the primary button.
     pub fn click(&mut self, target: impl Into<Target>) -> Result<()> {
         let position = self.locate(target)?;
