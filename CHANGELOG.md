@@ -13,6 +13,10 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-08
+
+Built on: the GPUI fork (`lukasgeciauskas/zed`) at `6d43bf68fa96fd1e071fd68f89f41141301e32e0` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.
+
 ### Security
 
 - **serde_json 1.0.154 → 1.0.157** (RUSTSEC-2026-0649, "Deserializing RawValue from Map skips
@@ -27,7 +31,6 @@ and commits its `Cargo.lock`, moving it only with a new release.
   0.7.10) is vendored (`crates/rustryx-web/vendor/wasm-split-cli`) with its maps and sets on a
   fixed-seed hasher and a part's data written in its symbols' order: three builds of the LAM
   ASM example, 21 files each, byte for byte the same.
-
 
 ## [0.4.0] - 2026-12-05
 
