@@ -324,6 +324,19 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   Worker's answer, recorded (`LAM_ASM_API`, `LAM_ASM_COOKIE=lamasm_session=…` natively,
   `LAM_ASM_NET_RECORD`) and replayed in `a_recorded_backend_drives_the_fleet_with_no_backend`.
   A browser sends the page's own session cookie; natively `net::get_json_with` sends one.
+- **The fleet's live frames** (2026-12-08): beside polling, the example opens LAM ASM's
+  `/ws/view/<account>` for each account the last answer listed (`account_name`, the engine's
+  name, which frames go by), and each `live` frame moves the row's balance, equity, open
+  trades and Algo Trading button about once a second; `deals` frames bring the day's deposits
+  and withdrawals, so today's change stays right between polls. Polling keeps the status and
+  the day's start, and is the fallback while a socket reconnects. Natively the handshake
+  carries `LAM_ASM_COOKIE` and an `Origin` equal to the API's (`net::listen_with`); a browser
+  sends the page's own. `/ws/browser` is not used: it carries no account data, and a view
+  socket already switches its PC to 1-second reports. Checked against the local Worker
+  (five accounts from `loadgen.mjs`): natively, and in headless Chrome through `rustryx web
+  serve`'s proxy (five sockets, 21 `live` frames in four seconds). `tests/tapes/live.json` is
+  that Worker recorded (two answers and four seconds of each socket, 58 KB), replayed in
+  `recorded_live_frames_move_the_fleet_between_polls`.
 - **Bring LAM ASM's fonts** as the example does (`examples/lam-asm/src/fonts.rs`): build
   without `bundled-fonts`, fetch Inter and JetBrains Mono with Latin, Greek and Cyrillic
   (`node tools/fetch-fonts.mjs --family Inter --weights 400,500,600,700 --out <dir>`; 39

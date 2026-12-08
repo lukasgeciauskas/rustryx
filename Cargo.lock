@@ -6312,6 +6312,7 @@ dependencies = [
  "js-sys",
  "rustryx",
  "serde",
+ "serde_json",
  "wasm-bindgen",
  "wasm-splitter",
  "web-time",

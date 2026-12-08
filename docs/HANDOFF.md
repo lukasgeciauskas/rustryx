@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-12-05 (overnight, without the owner; their questions and my answers are in `../missed questions.md`). GPUI rebased onto Zed `c486b4e` (asynchronous `open_window`), fork patch R70 (a screen reader's press scrolls what it presses into view), `rustryx new --split` checked from outside the repository, the dev proxy and the example run against LAM ASM's real Worker (the proxy now keeps the page's `Host`; the example reads LAM ASM's `/api/data`), and the browser build back under v0.3.0's download (1265 KB). The native live tick is re-measured on the new base (6.0 ms); its next cut is fork patch R71 ("Performance", below)._
+_Last updated: 2026-12-08 (v0.4.1, then v0.5.0's work, from the owner's answers of 2026-12-08 in `../missed questions.md`). v0.4.1 is released (serde_json's RUSTSEC-2026-0649, which the weekly advisories job caught; the reproducible split build). GPUI is at fork `c931767`: its browser crates are linted for wasm, R72 reloads a page that lost its WebGPU device onto WebGL2 (shown on CI's Linux runners with a real loss), R73 draws a variable font's weights in browser text and R74 asks the page's `RegExp` for Unicode properties. The browser build's first download is 1198 KB (from 1267; not 1 MB). The LAM ASM example reads LAM ASM's live frames (`/ws/view/<account>`, `net::listen_with`). v0.5.0 waits for the owner's word._
 
 ## State
 
@@ -522,6 +522,10 @@ borrow from its neighbours).
   fork's stable toolchain with `--no-default-features` (gpui_web's `multithreaded` needs
   nightly). Zed never lints them for the browser, so Zed's own code can trip a lint there: allow
   it with a comment rather than change it.
+- **LAM ASM's account data streams only on `/ws/view/<account>`** (one socket an account; the
+  `welcome`'s `live` is JSON inside a string). `/ws/browser` only switches watched PCs to
+  1-second reports, which a view socket already does. Natively the handshake needs the session's
+  `Cookie` and an `Origin` whose host is the Worker's (`net::listen_with`).
 - **Bytes saved raw are not bytes saved on the wire.** `Tokens::set`'s `match` on every name was
   28 KB of code and 1.3 KB with brotli: string comparisons repeat. Compare a cut by its brotli
   size (`node -e` with zlib's brotli at quality 11 on the module) before estimating.
@@ -1186,6 +1190,14 @@ time:
   `#[core::prelude::v1::test]` there.
 
 ## Next
+
+- **2026-12-08's session (v0.4.1, toward v0.5.0):** done as the owner decided, each stage gated
+  and green on CI: the fork's wasm lint, R72 (a lost WebGPU device), the four download cuts
+  (three kept, "The browser build"), the example's live frames. Left from that list:
+  `Tokens::get` is the same kind of name `match` as `set` was (5,258 instructions; going by `set`,
+  well under 1 KB with brotli to gain), and JetBrains Mono could be one variable file too
+  (its four weights are 123 KB with brotli, fetched after the first frame); neither was asked
+  for. The fork's squash to one commit per patch is the first step of January's rebase.
 
 - **M25, LAM ASM readiness, is done (2026-11-30).** Rustryx is the UI layer of LAM ASM's Rust
   rewrite, desktop and web both; `docs/LAM_ASM.md` maps LAM ASM's UI onto Rustryx, lists

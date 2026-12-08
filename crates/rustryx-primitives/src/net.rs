@@ -8,7 +8,8 @@
 //! - **WebSocket**: [`Socket`] is the browser's `WebSocket` on the web and
 //!   async-tungstenite on rustls natively (the `net` feature). [`listen`] keeps one
 //!   open, connecting again after a loss, and hands each event to a handler that has the
-//!   app: a frame becomes a [`crate::live::set_data`].
+//!   app: a frame becomes a [`crate::live::set_data`]. [`listen_with`] sends a session's
+//!   cookie and an origin on the handshake natively, where a browser sends its own.
 //!
 //! Without the `net` feature a native build has the same functions and no client: the
 //! HTTP client stays whatever the app installed, and a socket closes at once saying so.
@@ -222,6 +223,14 @@ pub struct Socket {
 impl Socket {
     /// Starts connecting to `url` (`ws://` or `wss://`).
     pub fn connect(url: &str) -> Self {
+        Self::connect_with(url, &[])
+    }
+
+    /// Starts connecting to `url` with `headers` on the opening handshake: natively a
+    /// session's `Cookie` and the `Origin` a server checks, as a browser would send them. A
+    /// browser sends its own (the page's cookies and origin) and lets a page set none, so there
+    /// `headers` are not sent. A tape keeps no header, so a recorded session holds no cookie.
+    pub fn connect_with(url: &str, headers: &[(&str, &str)]) -> Self {
         let (events, incoming) = mpsc::unbounded();
         match tape::connecting(url, &events) {
             Some(tape::Connecting::Replayed(taped)) => Self {
@@ -231,12 +240,12 @@ impl Socket {
             },
             Some(tape::Connecting::Recorded { events, taped }) => Self {
                 incoming,
-                imp: Some(imp::connect(url, events)),
+                imp: Some(imp::connect(url, headers, events)),
                 taped: Some(taped),
             },
             None => Self {
                 incoming,
-                imp: Some(imp::connect(url, events)),
+                imp: Some(imp::connect(url, headers, events)),
                 taped: None,
             },
         }
@@ -283,8 +292,29 @@ pub fn listen(
     cx: &mut App,
     on_event: impl FnMut(&SocketEvent, &mut App) + 'static,
 ) -> Task<()> {
+    listen_with(url, Vec::new(), cx, on_event)
+}
+
+/// [`listen`] with `headers` on each opening handshake ([`Socket::connect_with`]: natively a
+/// session's `Cookie` and the `Origin` a server checks; a browser sends its own).
+pub fn listen_with(
+    url: impl Into<String>,
+    headers: Vec<(String, String)>,
+    cx: &mut App,
+    on_event: impl FnMut(&SocketEvent, &mut App) + 'static,
+) -> Task<()> {
     let url = url.into();
-    keep_open(move || Socket::connect(&url), cx, on_event)
+    keep_open(
+        move || {
+            let headers: Vec<(&str, &str)> = headers
+                .iter()
+                .map(|(name, value)| (name.as_str(), value.as_str()))
+                .collect();
+            Socket::connect_with(&url, &headers)
+        },
+        cx,
+        on_event,
+    )
 }
 
 /// [`listen`] over any source of connections: reads each one's events to its end, then
@@ -337,15 +367,46 @@ mod imp {
         }
     }
 
-    pub(super) fn connect(url: &str, events: mpsc::UnboundedSender<SocketEvent>) -> Connection {
+    /// The handshake's request: `url` with `headers`, or why there is none.
+    fn request(
+        url: &str,
+        headers: &[(&str, &str)],
+    ) -> Result<async_tungstenite::tungstenite::handshake::client::Request, String> {
+        use async_tungstenite::tungstenite::client::IntoClientRequest as _;
+        use async_tungstenite::tungstenite::http::{HeaderName, HeaderValue};
+        let mut request = url
+            .into_client_request()
+            .map_err(|error| error.to_string())?;
+        for (name, value) in headers {
+            let header = HeaderName::from_bytes(name.as_bytes())
+                .map_err(|_| format!("{name:?} is no header name"))?;
+            let value = HeaderValue::from_str(value)
+                .map_err(|_| format!("{name}'s value cannot be sent"))?;
+            request.headers_mut().append(header, value);
+        }
+        Ok(request)
+    }
+
+    pub(super) fn connect(
+        url: &str,
+        headers: &[(&str, &str)],
+        events: mpsc::UnboundedSender<SocketEvent>,
+    ) -> Connection {
         let (outgoing, mut to_send) = mpsc::unbounded::<Frame>();
-        let url = url.to_string();
+        let request = request(url, headers);
         // On the HTTP client's runtime: one set of network threads for the app.
         reqwest_client::runtime().spawn(async move {
+            let request = match request {
+                Ok(request) => request,
+                Err(error) => {
+                    events.unbounded_send(SocketEvent::Closed(Some(error))).ok();
+                    return;
+                }
+            };
             // The TLS configuration the HTTP client uses: the system's certificate store.
             let tls = std::sync::Arc::new(http_client_tls::tls_config());
             let stream =
-                match async_tungstenite::tokio::connect_async_with_tls_connector(url, Some(tls.into()))
+                match async_tungstenite::tokio::connect_async_with_tls_connector(request, Some(tls.into()))
                     .await
                 {
                     Ok((stream, _)) => stream,
@@ -419,7 +480,11 @@ mod imp {
         }
     }
 
-    pub(super) fn connect(_url: &str, events: mpsc::UnboundedSender<SocketEvent>) -> Connection {
+    pub(super) fn connect(
+        _url: &str,
+        _headers: &[(&str, &str)],
+        events: mpsc::UnboundedSender<SocketEvent>,
+    ) -> Connection {
         events
             .unbounded_send(SocketEvent::Closed(Some(
                 "built without the net feature: no WebSocket client".into(),
@@ -471,7 +536,13 @@ mod imp {
         }
     }
 
-    pub(super) fn connect(url: &str, events: mpsc::UnboundedSender<SocketEvent>) -> Connection {
+    /// A browser's handshake carries the page's own cookies and origin, and a page can add no
+    /// header, so `_headers` are not sent.
+    pub(super) fn connect(
+        url: &str,
+        _headers: &[(&str, &str)],
+        events: mpsc::UnboundedSender<SocketEvent>,
+    ) -> Connection {
         let open = Closure::<dyn FnMut()>::new({
             let events = events.clone();
             move || {

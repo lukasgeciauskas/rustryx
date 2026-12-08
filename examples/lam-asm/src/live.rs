@@ -5,14 +5,21 @@
 //! It is how an update's cost is measured (`docs/HANDOFF.md`, "Performance"): start the app
 //! with `LAM_ASM_LIVE=40` (the web build: `?live=40` in the address) and forty accounts
 //! report once a second; `LAM_ASM_LIVE_MS` (`&live_ms=`) sets another interval.
+//!
+//! From LAM ASM's backend ([`start_from_api`]) the fleet is `GET /api/data`, polled, and each
+//! account's live frames: one `/ws/view/<account>` socket an account the last answer listed
+//! (the Worker's `AccountActor`), whose `live` frames move the row's balance, equity, open
+//! trades and Algo Trading button about once a second between polls. Polling stays for the
+//! rest (the status, the day's figures) and as the fallback when a socket is down.
 
-use std::cell::Cell;
-use std::rc::Rc;
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+use std::rc::{Rc, Weak};
 use std::time::Duration;
 
-use gpui::{App, Global};
+use gpui::{App, Global, Subscription, Task};
 use rustryx::primitives::live::{self, Poll, Resource};
-use rustryx::primitives::net;
+use rustryx::primitives::net::{self, SocketEvent};
 
 use crate::data::{self, Account, Status};
 
@@ -29,6 +36,9 @@ pub struct Feed {
     /// Whether the fleet's numbers are values in boxes (`value_text`), which change
     /// without laying their rows out again; off only to measure what that saves.
     pub boxed: bool,
+    /// Whether a backend's live frames are read too ([`start_from_api`]: LAM ASM's
+    /// `/ws/view/<account>`, a socket an account). On by default; off, the fleet is polled only.
+    pub frames: bool,
 }
 
 impl Feed {
@@ -40,7 +50,15 @@ impl Feed {
             moving: None,
             keep_rows: true,
             boxed: true,
+            frames: true,
         }
+    }
+
+    /// Whether a backend's live frames are read too.
+    #[must_use]
+    pub fn frames(mut self, frames: bool) -> Self {
+        self.frames = frames;
+        self
     }
 
     /// Only `moving` accounts' numbers move with each answer, each account in its turn.
@@ -83,9 +101,182 @@ struct Simulation {
     names: Rc<[&'static str]>,
     /// How many times the backend was asked: the simulation's clock.
     polls: Rc<Cell<u64>>,
+    /// The backend's live frames, when the feed reads them.
+    frames: Option<Rc<Frames>>,
 }
 
 impl Global for Simulation {}
+
+/// The live channel of a backend's fleet: a `/ws/view/<account>` socket for each account the
+/// last `/api/data` answer listed (LAM ASM's `AccountActor`: a `welcome` holding the last
+/// summary, then a `live` frame each time the account's PC reports, and `deals` when its
+/// closed trades change). A viewer is what makes the account's PC report each second.
+struct Frames {
+    /// `ws://` or `wss://` and the backend's host.
+    base: String,
+    /// What a native client sends on each handshake: the session's cookie, and the origin the
+    /// Worker checks against its host. A browser sends its own.
+    headers: Vec<(String, String)>,
+    /// Each account the last answer listed, by the engine's name for it (what a frame names).
+    rows: RefCell<BTreeMap<String, DayRow>>,
+    /// A socket for each of them; dropping its task closes it.
+    sockets: RefCell<BTreeMap<String, Task<()>>>,
+    /// Opens and closes the sockets as the fleet's answers list accounts.
+    watch: RefCell<Option<Subscription>>,
+}
+
+/// What a frame needs beside itself to update its row: the row's name, and the day's figures
+/// today's change is measured from (frames carry the equity, not these).
+#[derive(Clone, Debug, PartialEq)]
+struct DayRow {
+    name: &'static str,
+    day_start: f64,
+    deposits: f64,
+    withdrawals: f64,
+}
+
+/// A frame of `/ws/view/<account>`.
+#[derive(serde::Deserialize)]
+struct ViewFrame {
+    t: String,
+    /// `welcome`: the last summary, as JSON in a string (`"{}"` before the account reported).
+    #[serde(default)]
+    live: Option<String>,
+    /// `live`: the summary; `deals`: `[fields, strategies]`.
+    #[serde(default)]
+    d: Option<serde_json::Value>,
+}
+
+/// A `live` frame's summary: the EA's values as text, but `open`, a count.
+#[derive(serde::Deserialize)]
+struct Summary {
+    #[serde(default)]
+    equity: String,
+    #[serde(default)]
+    balance: String,
+    #[serde(default)]
+    algo: String,
+    #[serde(default)]
+    open: Option<u32>,
+}
+
+impl Frames {
+    /// Notes the accounts an answer listed.
+    fn note(&self, rows: BTreeMap<String, DayRow>) {
+        *self.rows.borrow_mut() = rows;
+    }
+
+    /// A socket for every account the last answer listed, and none for the others.
+    fn sync(self: &Rc<Self>, cx: &mut App) {
+        let wanted: Vec<String> = self.rows.borrow().keys().cloned().collect();
+        let mut sockets = self.sockets.borrow_mut();
+        sockets.retain(|account, _| wanted.contains(account));
+        for account in wanted {
+            if sockets.contains_key(&account) {
+                continue;
+            }
+            let url = format!("{}/ws/view/{}", self.base, path_segment(&account));
+            let frames: Weak<Frames> = Rc::downgrade(self);
+            let name = account.clone();
+            let task = net::listen_with(url, self.headers.clone(), cx, move |event, cx| {
+                if let Some(frames) = frames.upgrade() {
+                    frames.apply(&name, event, cx);
+                }
+            });
+            sockets.insert(account, task);
+        }
+    }
+
+    /// A frame of `account`'s socket, applied to its row.
+    fn apply(&self, account: &str, event: &SocketEvent, cx: &mut App) {
+        let SocketEvent::Frame(net::Frame::Text(text)) = event else {
+            return;
+        };
+        let Ok(frame) = serde_json::from_str::<ViewFrame>(text) else {
+            return;
+        };
+        let summary = match frame.t.as_str() {
+            "welcome" => frame
+                .live
+                .and_then(|live| serde_json::from_str::<Summary>(&live).ok()),
+            "live" => frame
+                .d
+                .and_then(|d| serde_json::from_value::<Summary>(d).ok()),
+            "deals" => {
+                // The day's deposits and withdrawals, which today's change leaves out.
+                let fields = frame.d.as_ref().and_then(|d| d.get(0));
+                let figure = |key: &str| {
+                    fields
+                        .and_then(|fields| fields.get(key))
+                        .and_then(|value| value.as_str())
+                        .map(number)
+                };
+                if let Some(row) = self.rows.borrow_mut().get_mut(account) {
+                    if let Some(deposits) = figure("Daily Deposits") {
+                        row.deposits = deposits;
+                    }
+                    if let Some(withdrawals) = figure("Daily Withdrawals") {
+                        row.withdrawals = withdrawals;
+                    }
+                }
+                None
+            }
+            _ => return,
+        };
+        let Some(day) = self.rows.borrow().get(account).cloned() else {
+            return;
+        };
+        let Some(resource) = fleet(cx) else {
+            return;
+        };
+        live::set_data(
+            &resource,
+            |current| {
+                let mut rows = current.cloned().unwrap_or_default();
+                if let Some(row) = rows.iter_mut().find(|row| row.name == day.name) {
+                    let next = updated(row, summary.as_ref(), &day);
+                    if next != **row {
+                        *row = Rc::new(next);
+                    }
+                }
+                rows
+            },
+            cx,
+        );
+    }
+}
+
+/// `row` after a frame: its summary's balance, equity, open trades and Algo Trading button,
+/// and today's change measured from the day's figures again.
+fn updated(row: &Account, summary: Option<&Summary>, day: &DayRow) -> Account {
+    let mut next = row.clone();
+    if let Some(summary) = summary.filter(|summary| !summary.equity.trim().is_empty()) {
+        next.balance = number(&summary.balance);
+        next.equity = number(&summary.equity);
+        next.live_pnl = next.equity - next.balance;
+        if let Some(open) = summary.open {
+            next.trades = open;
+        }
+        if !summary.algo.trim().is_empty() {
+            next.algo_on = summary.algo.trim() != "0";
+        }
+    }
+    next.daily_pnl = next.equity - day.day_start - day.deposits + day.withdrawals;
+    next
+}
+
+/// `name` as one segment of a path, as JavaScript's `encodeURIComponent` writes it.
+fn path_segment(name: &str) -> String {
+    name.bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
+                char::from(byte).to_string()
+            } else {
+                format!("%{byte:02X}")
+            }
+        })
+        .collect()
+}
 
 /// Makes the fleet live: call before the app's view is made.
 pub fn start(feed: Feed, cx: &mut App) {
@@ -98,21 +289,49 @@ pub fn start(feed: Feed, cx: &mut App) {
         cookie: None,
         names,
         polls: Rc::new(Cell::new(0)),
+        frames: None,
     });
 }
 
 /// Makes the fleet live from a backend: `GET {api}/api/data` (LAM ASM's) is asked as often as
 /// `feed` says, through the app's HTTP client (`rustryx::primitives::net`). With a tape
 /// replaying (`net::tape`) the answers are the tape's, and no backend is needed: that is
-/// how this page is tested. Call before the app's view is made.
+/// how this page is tested. With `feed.frames` each account's live frames are read too
+/// (`/ws/view/<account>`, `Origin` and `cookie` sent natively). Call before the app's view is
+/// made.
 pub fn start_from_api(api: &str, cookie: Option<&str>, feed: Feed, cx: &mut App) {
+    let api = api.trim_end_matches('/');
+    let frames = feed.frames.then(|| {
+        let mut headers = vec![("Origin".to_string(), api.to_string())];
+        if let Some(cookie) = cookie {
+            headers.push(("Cookie".to_string(), cookie.to_string()));
+        }
+        Rc::new(Frames {
+            base: api.replacen("http", "ws", 1),
+            headers,
+            rows: RefCell::default(),
+            sockets: RefCell::default(),
+            watch: RefCell::default(),
+        })
+    });
     cx.set_global(Simulation {
         feed,
-        api: Some(api.trim_end_matches('/').to_string().leak()),
+        api: Some(api.to_string().leak()),
         cookie: cookie.map(|cookie| &*cookie.to_string().leak()),
         names: Rc::from([]),
         polls: Rc::new(Cell::new(0)),
+        frames: frames.clone(),
     });
+    // Each answer lists the accounts: a socket opens for a new one and closes for one gone.
+    if let Some(frames) = frames
+        && let Some(resource) = fleet(cx)
+    {
+        let watch = live::listen(&resource, cx, {
+            let frames = frames.clone();
+            move |_, cx| frames.sync(cx)
+        });
+        *frames.watch.borrow_mut() = Some(watch);
+    }
 }
 
 /// An account as LAM ASM's backend sends it: a row of `GET /api/data`, every value a
@@ -123,6 +342,9 @@ pub fn start_from_api(api: &str, cookie: Option<&str>, feed: Feed, cx: &mut App)
 struct ApiAccount {
     #[serde(rename = "Account Name")]
     name: String,
+    /// The engine's name for the account, which its live frames go by.
+    #[serde(rename = "account_name", default)]
+    engine: String,
     #[serde(rename = "Account Mode", default)]
     mode: String,
     #[serde(rename = "Server", default)]
@@ -222,9 +444,11 @@ pub fn fleet(cx: &App) -> Option<Resource<Vec<Rc<Account>>>> {
     };
     if let Some(api) = simulation.api {
         let cookie = simulation.cookie;
+        let frames = simulation.frames.clone();
         return Some(
             Resource::new("accounts", move |cx| {
                 let client = cx.update(|cx| cx.http_client());
+                let frames = frames.clone();
                 async move {
                     let headers: &[(&str, &str)] = match cookie {
                         Some(cookie) => &[("Cookie", cookie)],
@@ -232,6 +456,22 @@ pub fn fleet(cx: &App) -> Option<Resource<Vec<Rc<Account>>>> {
                     };
                     let rows: Vec<ApiAccount> =
                         net::get_json_with(&client, &format!("{api}/api/data"), headers).await?;
+                    if let Some(frames) = frames {
+                        frames.note(
+                            rows.iter()
+                                .filter(|row| !row.engine.is_empty())
+                                .map(|row| {
+                                    let day = DayRow {
+                                        name: interned(row.name.clone()),
+                                        day_start: number(&row.day_start),
+                                        deposits: number(&row.day_deposits),
+                                        withdrawals: number(&row.day_withdrawals),
+                                    };
+                                    (row.engine.clone(), day)
+                                })
+                                .collect(),
+                        );
+                    }
                     Ok(rows.into_iter().map(|row| Rc::new(row.into())).collect())
                 }
             })

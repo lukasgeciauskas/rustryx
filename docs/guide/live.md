@@ -187,7 +187,16 @@ let socket = net::listen("wss://example.com/ws", cx, move |event, cx| match even
 - **WebSocket**: `net::Socket` is the browser's on the web and async-tungstenite natively
   (`net` again), on the HTTP client's threads. `Socket::connect` gives `Open`, frames and a
   final `Closed` with the reason; `net::listen` keeps one open and connects again after a
-  loss, waiting 1 s, 2 s, 4 s and so on up to 30 s.
+  loss, waiting 1 s, 2 s, 4 s and so on up to 30 s. `Socket::connect_with` and
+  `net::listen_with` send headers on the handshake natively (a session's `Cookie`, the `Origin`
+  a server checks); a browser sends the page's own and lets it set none. A tape keeps no
+  header, so no cookie lands in one.
+- **LAM ASM's live frames** (the LAM ASM example, `src/live.rs`): one `/ws/view/<account>`
+  socket an account the last `/api/data` answer listed, each a `welcome` (its `live` field is
+  the last summary as JSON in a string) and then a `live` frame each time the account's PC
+  reports (`{t, account, t0, d: {equity, balance, margin, ts, algo, open}}`, every value text
+  but `open`), which `live::set_data` applies to the fleet's row between polls. `/ws/browser`
+  carries no account data; a view socket is what makes its PC report each second.
 - **Without `net`** a native build has the same functions and no client: the HTTP client
   stays whatever the app installed, and a socket closes at once saying so. The feature adds
   about 3.4 MB to a release executable and 1 MB of memory, and nothing at idle.

@@ -58,6 +58,8 @@ gpui.workspace = true
 web-time.workspace = true
 # The fleet as a backend sends it (`live::start_from_api`).
 serde.workspace = true
+# The live frames of LAM ASM's `/ws/view/<account>` (`src/live.rs`); already in the graph.
+serde_json.workspace = true
 wasm-split = { workspace = true, optional = true }
 
 # Each platform's features, as a downstream app sets them (examples/consumer).

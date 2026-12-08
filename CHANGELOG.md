@@ -46,6 +46,14 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ### Added
 
+- **The LAM ASM example reads LAM ASM's live frames:** one `/ws/view/<account>` socket an account
+  `/api/data` lists (LAM ASM's `AccountActor`), whose `live` frames move each row's balance,
+  equity, open trades and Algo Trading button about once a second between polls; polling stays
+  for the status and the day's figures, and as the fallback. Its tape
+  (`tests/tapes/live.json`, 58 KB) is LAM ASM's Worker recorded, replayed in a new test.
+- `net::Socket::connect_with(url, headers)` and `net::listen_with(url, headers, cx, on_event)`:
+  headers on a WebSocket's handshake natively (a session's `Cookie`, the `Origin` a server
+  checks); a browser sends the page's own. A tape keeps no header.
 - `tools/fetch-fonts.mjs --variable MIN..MAX`: one variable font cut to those weights,
   `<Family>-<MIN>-<MAX>.ttf`, from Google Fonts' WOFF2 (`tools/woff2.mjs`, a WOFF2 decoder with
   Node's built-ins), its axis cut with fontTools' instancer when Google sends a wider one.

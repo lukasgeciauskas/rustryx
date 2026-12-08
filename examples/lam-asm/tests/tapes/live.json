@@ -1,0 +1,1619 @@
+{
+  "http": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:8799/api/data",
+      "status": 200,
+      "response": {
+        "json": [
+          {
+            "AlgoStatus": "1",
+            "ImmediateClosure": "false",
+            "Timestamp": "2026.11.02 09:23:52",
+            "Currency": "USD",
+            "AddToTotal": "true",
+            "Account Mode": "Live",
+            "Account Login": "51055433",
+            "Account Name": "Acc-0-0",
+            "Server": "Broker-Live",
+            "Company": "Broker Ltd",
+            "Leverage": "500",
+            "HistoryMonths": "6",
+            "Starting Balance for the Day": "20005.00",
+            "Current Balance": "20005.00",
+            "Equity": "20001.42",
+            "Margin": "2463.00",
+            "Free Margin": "17538.42",
+            "Margin Level": "812.08",
+            "Daily P/L (Closed Trades)": "0.00",
+            "Total Deposits": "20005.00",
+            "Daily Deposits": "0.00",
+            "Total Withdrawals": "0.00",
+            "Daily Withdrawals": "0.00",
+            "Total Closed Trades": "654",
+            "Winning Trades": "359",
+            "Losing Trades": "295",
+            "Gross Profit": "7790.30",
+            "Gross Loss": "-5074.00",
+            "Largest Win": "322.90",
+            "Largest Loss": "222.42",
+            "Total Closed P/L": "0.00",
+            "Total P/L": "0.00",
+            "trades": [
+              {
+                "Ticket": "300015748",
+                "Symbol": "EURUSD",
+                "Type": "Buy",
+                "Volume": "0.30",
+                "Opening Time": "2026.11.02 08:47:49",
+                "Open Price": "1.55849",
+                "Current Price": "1.55684",
+                "Stop Loss": "1.55070",
+                "Take Profit": "1.56628",
+                "Swap": "0.00",
+                "Profit": "-0.49",
+                "Comment": "GridBot"
+              },
+              {
+                "Ticket": "300015749",
+                "Symbol": "USDCAD",
+                "Type": "Buy",
+                "Volume": "1.50",
+                "Opening Time": "2026.11.02 08:57:42",
+                "Open Price": "1.61865",
+                "Current Price": "1.61931",
+                "Stop Loss": "1.61056",
+                "Take Profit": "1.62675",
+                "Swap": "0.00",
+                "Profit": "0.98",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300015750",
+                "Symbol": "NAS100",
+                "Type": "Sell",
+                "Volume": "0.20",
+                "Opening Time": "2026.11.02 07:00:18",
+                "Open Price": "1.20754",
+                "Current Price": "1.20773",
+                "Stop Loss": "1.20151",
+                "Take Profit": "1.21358",
+                "Swap": "0.00",
+                "Profit": "-0.04",
+                "Comment": "GridBot"
+              },
+              {
+                "Ticket": "300015751",
+                "Symbol": "US30",
+                "Type": "Sell",
+                "Volume": "0.10",
+                "Opening Time": "2026.11.02 08:16:21",
+                "Open Price": "1.32405",
+                "Current Price": "1.32288",
+                "Stop Loss": "1.31743",
+                "Take Profit": "1.33067",
+                "Swap": "0.00",
+                "Profit": "0.12",
+                "Comment": "GridBot"
+              },
+              {
+                "Ticket": "300015752",
+                "Symbol": "EURUSD",
+                "Type": "Sell",
+                "Volume": "0.10",
+                "Opening Time": "2026.11.02 07:24:39",
+                "Open Price": "1.23951",
+                "Current Price": "1.23894",
+                "Stop Loss": "1.23331",
+                "Take Profit": "1.24571",
+                "Swap": "0.00",
+                "Profit": "0.06",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300015753",
+                "Symbol": "USDJPY",
+                "Type": "Sell",
+                "Volume": "0.90",
+                "Opening Time": "2026.11.02 07:48:31",
+                "Open Price": "150.42321",
+                "Current Price": "150.42788",
+                "Stop Loss": "149.67110",
+                "Take Profit": "151.17533",
+                "Swap": "0.00",
+                "Profit": "-4.21",
+                "Comment": "TrendRider"
+              }
+            ],
+            "account_name": "Acc-0-0",
+            "strategies": [
+              {
+                "Strategy": "ScalpNinja",
+                "Trades": "754",
+                "Winners": "414",
+                "Losers": "340",
+                "Gross Profit": "13873.60",
+                "Gross Loss": "-8369.40",
+                "Net P/L": "5504.20",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "GridBot",
+                "Trades": "791",
+                "Winners": "435",
+                "Losers": "356",
+                "Gross Profit": "14554.40",
+                "Gross Loss": "-8780.10",
+                "Net P/L": "5774.30",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "TrendRider",
+                "Trades": "828",
+                "Winners": "455",
+                "Losers": "373",
+                "Gross Profit": "15235.20",
+                "Gross Loss": "-9190.80",
+                "Net P/L": "6044.40",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              }
+            ],
+            "Status": "live",
+            "AgeSeconds": "0.1",
+            "Origin": "connector",
+            "RemotePc": "c_b3ec978a7a26",
+            "RemotePcId": "c_b3ec978a7a26",
+            "RemoteOnline": "true",
+            "RemoteRttMs": "0",
+            "RemoteError": "",
+            "Equity High Today": "20275.50",
+            "Equity Low Today": "19732.27",
+            "Equity High Time": "09:23",
+            "Equity Low Time": "09:20"
+          },
+          {
+            "AlgoStatus": "1",
+            "ImmediateClosure": "false",
+            "Timestamp": "2026.11.02 09:23:51",
+            "Currency": "USD",
+            "AddToTotal": "true",
+            "Account Mode": "Live",
+            "Account Login": "51055433",
+            "Account Name": "Acc-0-1",
+            "Server": "Broker-Live",
+            "Company": "Broker Ltd",
+            "Leverage": "500",
+            "HistoryMonths": "6",
+            "Starting Balance for the Day": "20010.00",
+            "Current Balance": "20010.00",
+            "Equity": "13823.18",
+            "Margin": "2052.50",
+            "Free Margin": "11770.68",
+            "Margin Level": "673.48",
+            "Daily P/L (Closed Trades)": "0.00",
+            "Total Deposits": "20010.00",
+            "Daily Deposits": "0.00",
+            "Total Withdrawals": "0.00",
+            "Daily Withdrawals": "0.00",
+            "Total Closed Trades": "246",
+            "Winning Trades": "135",
+            "Losing Trades": "111",
+            "Gross Profit": "2929.50",
+            "Gross Loss": "-1909.20",
+            "Largest Win": "322.90",
+            "Largest Loss": "222.42",
+            "Total Closed P/L": "0.00",
+            "Total P/L": "0.00",
+            "trades": [
+              {
+                "Ticket": "300031259",
+                "Symbol": "XAUUSD",
+                "Type": "Buy",
+                "Volume": "1.90",
+                "Opening Time": "2026.11.02 08:20:49",
+                "Open Price": "2344.47033",
+                "Current Price": "2341.22474",
+                "Stop Loss": "2332.74798",
+                "Take Profit": "2356.19269",
+                "Swap": "0.00",
+                "Profit": "-6166.63",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300031260",
+                "Symbol": "USDJPY",
+                "Type": "Sell",
+                "Volume": "0.30",
+                "Opening Time": "2026.11.02 07:31:47",
+                "Open Price": "150.28600",
+                "Current Price": "150.35405",
+                "Stop Loss": "149.53457",
+                "Take Profit": "151.03743",
+                "Swap": "0.00",
+                "Profit": "-20.42",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300031261",
+                "Symbol": "AUDUSD",
+                "Type": "Buy",
+                "Volume": "0.30",
+                "Opening Time": "2026.11.02 08:37:27",
+                "Open Price": "1.93443",
+                "Current Price": "1.93202",
+                "Stop Loss": "1.92476",
+                "Take Profit": "1.94410",
+                "Swap": "0.00",
+                "Profit": "-0.72",
+                "Comment": "TrendRider"
+              },
+              {
+                "Ticket": "300031262",
+                "Symbol": "AUDUSD",
+                "Type": "Sell",
+                "Volume": "1.00",
+                "Opening Time": "2026.11.02 08:28:37",
+                "Open Price": "1.59751",
+                "Current Price": "1.59926",
+                "Stop Loss": "1.58952",
+                "Take Profit": "1.60549",
+                "Swap": "0.00",
+                "Profit": "-1.75",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300031263",
+                "Symbol": "AUDUSD",
+                "Type": "Sell",
+                "Volume": "1.90",
+                "Opening Time": "2026.11.02 07:48:58",
+                "Open Price": "1.34165",
+                "Current Price": "1.34023",
+                "Stop Loss": "1.33495",
+                "Take Profit": "1.34836",
+                "Swap": "0.00",
+                "Profit": "2.70",
+                "Comment": "ScalpNinja"
+              }
+            ],
+            "account_name": "Acc-0-1",
+            "strategies": [
+              {
+                "Strategy": "ScalpNinja",
+                "Trades": "346",
+                "Winners": "190",
+                "Losers": "156",
+                "Gross Profit": "6366.40",
+                "Gross Loss": "-3840.60",
+                "Net P/L": "2525.80",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "GridBot",
+                "Trades": "383",
+                "Winners": "210",
+                "Losers": "173",
+                "Gross Profit": "7047.20",
+                "Gross Loss": "-4251.30",
+                "Net P/L": "2795.90",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "TrendRider",
+                "Trades": "420",
+                "Winners": "231",
+                "Losers": "189",
+                "Gross Profit": "7728.00",
+                "Gross Loss": "-4662.00",
+                "Net P/L": "3066.00",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              }
+            ],
+            "Status": "live",
+            "AgeSeconds": "0.9",
+            "Origin": "connector",
+            "RemotePc": "c_b3ec978a7a26",
+            "RemotePcId": "c_b3ec978a7a26",
+            "RemoteOnline": "true",
+            "RemoteRttMs": "0",
+            "RemoteError": "",
+            "Equity High Today": "28993.78",
+            "Equity Low Today": "11068.45",
+            "Equity High Time": "09:15",
+            "Equity Low Time": "09:12"
+          },
+          {
+            "AlgoStatus": "1",
+            "ImmediateClosure": "false",
+            "Timestamp": "2026.11.02 09:23:51",
+            "Currency": "USD",
+            "AddToTotal": "true",
+            "Account Mode": "Live",
+            "Account Login": "51055433",
+            "Account Name": "Acc-0-2",
+            "Server": "Broker-Live",
+            "Company": "Broker Ltd",
+            "Leverage": "500",
+            "HistoryMonths": "6",
+            "Starting Balance for the Day": "20015.00",
+            "Current Balance": "20038.13",
+            "Equity": "28847.80",
+            "Margin": "1231.50",
+            "Free Margin": "27616.30",
+            "Margin Level": "2342.49",
+            "Daily P/L (Closed Trades)": "23.13",
+            "Total Deposits": "20015.00",
+            "Daily Deposits": "0.00",
+            "Total Withdrawals": "0.00",
+            "Daily Withdrawals": "0.00",
+            "Total Closed Trades": "735",
+            "Winning Trades": "404",
+            "Losing Trades": "331",
+            "Gross Profit": "8766.80",
+            "Gross Loss": "-5693.20",
+            "Largest Win": "322.90",
+            "Largest Loss": "222.42",
+            "Total Closed P/L": "23.13",
+            "Total P/L": "23.13",
+            "trades": [
+              {
+                "Ticket": "300047006",
+                "Symbol": "XAUUSD",
+                "Type": "Buy",
+                "Volume": "1.70",
+                "Opening Time": "2026.11.02 08:25:05",
+                "Open Price": "2321.34495",
+                "Current Price": "2325.24942",
+                "Stop Loss": "2309.73822",
+                "Take Profit": "2332.95167",
+                "Swap": "0.00",
+                "Profit": "6637.60",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300047007",
+                "Symbol": "US30",
+                "Type": "Sell",
+                "Volume": "1.40",
+                "Opening Time": "2026.11.02 07:33:21",
+                "Open Price": "1.84117",
+                "Current Price": "1.84269",
+                "Stop Loss": "1.83197",
+                "Take Profit": "1.85038",
+                "Swap": "0.00",
+                "Profit": "-2.13",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300047009",
+                "Symbol": "XAUUSD",
+                "Type": "Buy",
+                "Volume": "1.00",
+                "Opening Time": "2026.11.02 08:45:01",
+                "Open Price": "2339.45539",
+                "Current Price": "2341.62960",
+                "Stop Loss": "2327.75811",
+                "Take Profit": "2351.15267",
+                "Swap": "0.00",
+                "Profit": "2174.21",
+                "Comment": "GridBot"
+              }
+            ],
+            "account_name": "Acc-0-2",
+            "strategies": [
+              {
+                "Strategy": "ScalpNinja",
+                "Trades": "835",
+                "Winners": "459",
+                "Losers": "376",
+                "Gross Profit": "15364.00",
+                "Gross Loss": "-9268.50",
+                "Net P/L": "6095.50",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "GridBot",
+                "Trades": "872",
+                "Winners": "479",
+                "Losers": "393",
+                "Gross Profit": "16044.80",
+                "Gross Loss": "-9679.20",
+                "Net P/L": "6365.60",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "TrendRider",
+                "Trades": "909",
+                "Winners": "499",
+                "Losers": "410",
+                "Gross Profit": "16725.60",
+                "Gross Loss": "-10089.90",
+                "Net P/L": "6635.70",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              }
+            ],
+            "Status": "live",
+            "AgeSeconds": "0.7",
+            "Origin": "connector",
+            "RemotePc": "c_b3ec978a7a26",
+            "RemotePcId": "c_b3ec978a7a26",
+            "RemoteOnline": "true",
+            "RemoteRttMs": "0",
+            "RemoteError": "",
+            "Equity High Today": "31900.19",
+            "Equity Low Today": "8010.78",
+            "Equity High Time": "09:19",
+            "Equity Low Time": "09:08"
+          },
+          {
+            "AlgoStatus": "1",
+            "ImmediateClosure": "false",
+            "Timestamp": "2026.11.02 09:23:51",
+            "Currency": "USD",
+            "AddToTotal": "true",
+            "Account Mode": "Live",
+            "Account Login": "51055433",
+            "Account Name": "Acc-0-3",
+            "Server": "Broker-Live",
+            "Company": "Broker Ltd",
+            "Leverage": "500",
+            "HistoryMonths": "6",
+            "Starting Balance for the Day": "20020.00",
+            "Current Balance": "20012.48",
+            "Equity": "20011.56",
+            "Margin": "821.00",
+            "Free Margin": "19190.56",
+            "Margin Level": "2437.46",
+            "Daily P/L (Closed Trades)": "-7.52",
+            "Total Deposits": "20020.00",
+            "Daily Deposits": "0.00",
+            "Total Withdrawals": "0.00",
+            "Daily Withdrawals": "0.00",
+            "Total Closed Trades": "395",
+            "Winning Trades": "215",
+            "Losing Trades": "180",
+            "Gross Profit": "4665.50",
+            "Gross Loss": "-3096.00",
+            "Largest Win": "322.90",
+            "Largest Loss": "222.42",
+            "Total Closed P/L": "-7.52",
+            "Total P/L": "-7.52",
+            "trades": [
+              {
+                "Ticket": "300062518",
+                "Symbol": "US30",
+                "Type": "Sell",
+                "Volume": "1.60",
+                "Opening Time": "2026.11.02 08:36:23",
+                "Open Price": "1.19620",
+                "Current Price": "1.19828",
+                "Stop Loss": "1.19022",
+                "Take Profit": "1.20218",
+                "Swap": "0.00",
+                "Profit": "-3.33",
+                "Comment": "GridBot"
+              },
+              {
+                "Ticket": "300062521",
+                "Symbol": "EURUSD",
+                "Type": "Buy",
+                "Volume": "1.70",
+                "Opening Time": "2026.11.02 07:28:42",
+                "Open Price": "1.18187",
+                "Current Price": "1.18329",
+                "Stop Loss": "1.17596",
+                "Take Profit": "1.18778",
+                "Swap": "0.00",
+                "Profit": "2.41",
+                "Comment": "TrendRider"
+              }
+            ],
+            "account_name": "Acc-0-3",
+            "strategies": [
+              {
+                "Strategy": "ScalpNinja",
+                "Trades": "495",
+                "Winners": "272",
+                "Losers": "223",
+                "Gross Profit": "9108.00",
+                "Gross Loss": "-5494.50",
+                "Net P/L": "3613.50",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "GridBot",
+                "Trades": "532",
+                "Winners": "292",
+                "Losers": "240",
+                "Gross Profit": "9788.80",
+                "Gross Loss": "-5905.20",
+                "Net P/L": "3883.60",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "TrendRider",
+                "Trades": "569",
+                "Winners": "312",
+                "Losers": "257",
+                "Gross Profit": "10469.60",
+                "Gross Loss": "-6315.90",
+                "Net P/L": "4153.70",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              }
+            ],
+            "Status": "live",
+            "AgeSeconds": "0.5",
+            "Origin": "connector",
+            "RemotePc": "c_b3ec978a7a26",
+            "RemotePcId": "c_b3ec978a7a26",
+            "RemoteOnline": "true",
+            "RemoteRttMs": "0",
+            "RemoteError": "",
+            "Equity High Today": "20033.98",
+            "Equity Low Today": "20005.13",
+            "Equity High Time": "09:16",
+            "Equity Low Time": "09:08"
+          },
+          {
+            "AlgoStatus": "1",
+            "ImmediateClosure": "false",
+            "Timestamp": "2026.11.02 09:23:51",
+            "Currency": "USD",
+            "AddToTotal": "true",
+            "Account Mode": "Live",
+            "Account Login": "51055433",
+            "Account Name": "Acc-0-4",
+            "Server": "Broker-Live",
+            "Company": "Broker Ltd",
+            "Leverage": "500",
+            "HistoryMonths": "6",
+            "Starting Balance for the Day": "20025.00",
+            "Current Balance": "20024.12",
+            "Equity": "20412.21",
+            "Margin": "1642.00",
+            "Free Margin": "18770.21",
+            "Margin Level": "1243.13",
+            "Daily P/L (Closed Trades)": "-0.88",
+            "Total Deposits": "20025.00",
+            "Daily Deposits": "0.00",
+            "Total Withdrawals": "0.00",
+            "Daily Withdrawals": "0.00",
+            "Total Closed Trades": "828",
+            "Winning Trades": "454",
+            "Losing Trades": "374",
+            "Gross Profit": "9851.80",
+            "Gross Loss": "-6432.80",
+            "Largest Win": "322.90",
+            "Largest Loss": "222.42",
+            "Total Closed P/L": "-0.88",
+            "Total P/L": "-0.88",
+            "trades": [
+              {
+                "Ticket": "300078265",
+                "Symbol": "NAS100",
+                "Type": "Buy",
+                "Volume": "1.90",
+                "Opening Time": "2026.11.02 08:01:29",
+                "Open Price": "1.28750",
+                "Current Price": "1.28732",
+                "Stop Loss": "1.28106",
+                "Take Profit": "1.29393",
+                "Swap": "0.00",
+                "Profit": "-0.34",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300078266",
+                "Symbol": "USDJPY",
+                "Type": "Sell",
+                "Volume": "0.90",
+                "Opening Time": "2026.11.02 08:34:20",
+                "Open Price": "150.67325",
+                "Current Price": "150.37880",
+                "Stop Loss": "149.91988",
+                "Take Profit": "151.42662",
+                "Swap": "0.00",
+                "Profit": "265.01",
+                "Comment": "GridBot"
+              },
+              {
+                "Ticket": "300078267",
+                "Symbol": "USDJPY",
+                "Type": "Sell",
+                "Volume": "0.90",
+                "Opening Time": "2026.11.02 08:20:08",
+                "Open Price": "150.33552",
+                "Current Price": "150.20005",
+                "Stop Loss": "149.58384",
+                "Take Profit": "151.08720",
+                "Swap": "0.00",
+                "Profit": "121.93",
+                "Comment": "TrendRider"
+              },
+              {
+                "Ticket": "300078268",
+                "Symbol": "EURUSD",
+                "Type": "Buy",
+                "Volume": "0.80",
+                "Opening Time": "2026.11.02 07:29:48",
+                "Open Price": "1.44742",
+                "Current Price": "1.44930",
+                "Stop Loss": "1.44019",
+                "Take Profit": "1.45466",
+                "Swap": "0.00",
+                "Profit": "1.50",
+                "Comment": "GridBot"
+              }
+            ],
+            "account_name": "Acc-0-4",
+            "strategies": [
+              {
+                "Strategy": "ScalpNinja",
+                "Trades": "928",
+                "Winners": "510",
+                "Losers": "418",
+                "Gross Profit": "17075.20",
+                "Gross Loss": "-10300.80",
+                "Net P/L": "6774.40",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "GridBot",
+                "Trades": "965",
+                "Winners": "530",
+                "Losers": "435",
+                "Gross Profit": "17756.00",
+                "Gross Loss": "-10711.50",
+                "Net P/L": "7044.50",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "TrendRider",
+                "Trades": "1002",
+                "Winners": "551",
+                "Losers": "451",
+                "Gross Profit": "18436.80",
+                "Gross Loss": "-11122.20",
+                "Net P/L": "7314.60",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              }
+            ],
+            "Status": "live",
+            "AgeSeconds": "0.3",
+            "Origin": "connector",
+            "RemotePc": "c_b3ec978a7a26",
+            "RemotePcId": "c_b3ec978a7a26",
+            "RemoteOnline": "true",
+            "RemoteRttMs": "0",
+            "RemoteError": "",
+            "Equity High Today": "20554.64",
+            "Equity Low Today": "19505.04",
+            "Equity High Time": "09:10",
+            "Equity Low Time": "09:17"
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:8799/api/data",
+      "status": 200,
+      "response": {
+        "json": [
+          {
+            "AlgoStatus": "1",
+            "ImmediateClosure": "false",
+            "Timestamp": "2026.11.02 09:23:53",
+            "Currency": "USD",
+            "AddToTotal": "true",
+            "Account Mode": "Live",
+            "Account Login": "51055433",
+            "Account Name": "Acc-0-0",
+            "Server": "Broker-Live",
+            "Company": "Broker Ltd",
+            "Leverage": "500",
+            "HistoryMonths": "6",
+            "Starting Balance for the Day": "20005.00",
+            "Current Balance": "20005.00",
+            "Equity": "20261.73",
+            "Margin": "2463.00",
+            "Free Margin": "17798.73",
+            "Margin Level": "822.64",
+            "Daily P/L (Closed Trades)": "0.00",
+            "Total Deposits": "20005.00",
+            "Daily Deposits": "0.00",
+            "Total Withdrawals": "0.00",
+            "Daily Withdrawals": "0.00",
+            "Total Closed Trades": "654",
+            "Winning Trades": "359",
+            "Losing Trades": "295",
+            "Gross Profit": "7790.30",
+            "Gross Loss": "-5074.00",
+            "Largest Win": "322.90",
+            "Largest Loss": "222.42",
+            "Total Closed P/L": "0.00",
+            "Total P/L": "0.00",
+            "trades": [
+              {
+                "Ticket": "300015748",
+                "Symbol": "EURUSD",
+                "Type": "Buy",
+                "Volume": "0.30",
+                "Opening Time": "2026.11.02 08:47:49",
+                "Open Price": "1.55849",
+                "Current Price": "1.55541",
+                "Stop Loss": "1.55070",
+                "Take Profit": "1.56628",
+                "Swap": "0.00",
+                "Profit": "-0.92",
+                "Comment": "GridBot"
+              },
+              {
+                "Ticket": "300015749",
+                "Symbol": "USDCAD",
+                "Type": "Buy",
+                "Volume": "1.50",
+                "Opening Time": "2026.11.02 08:57:42",
+                "Open Price": "1.61865",
+                "Current Price": "1.62137",
+                "Stop Loss": "1.61056",
+                "Take Profit": "1.62675",
+                "Swap": "0.00",
+                "Profit": "4.09",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300015750",
+                "Symbol": "NAS100",
+                "Type": "Sell",
+                "Volume": "0.20",
+                "Opening Time": "2026.11.02 07:00:18",
+                "Open Price": "1.20754",
+                "Current Price": "1.20784",
+                "Stop Loss": "1.20151",
+                "Take Profit": "1.21358",
+                "Swap": "0.00",
+                "Profit": "-0.06",
+                "Comment": "GridBot"
+              },
+              {
+                "Ticket": "300015751",
+                "Symbol": "US30",
+                "Type": "Sell",
+                "Volume": "0.10",
+                "Opening Time": "2026.11.02 08:16:21",
+                "Open Price": "1.32405",
+                "Current Price": "1.32498",
+                "Stop Loss": "1.31743",
+                "Take Profit": "1.33067",
+                "Swap": "0.00",
+                "Profit": "-0.09",
+                "Comment": "GridBot"
+              },
+              {
+                "Ticket": "300015752",
+                "Symbol": "EURUSD",
+                "Type": "Sell",
+                "Volume": "0.10",
+                "Opening Time": "2026.11.02 07:24:39",
+                "Open Price": "1.23951",
+                "Current Price": "1.23898",
+                "Stop Loss": "1.23331",
+                "Take Profit": "1.24571",
+                "Swap": "0.00",
+                "Profit": "0.05",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300015753",
+                "Symbol": "USDJPY",
+                "Type": "Sell",
+                "Volume": "0.90",
+                "Opening Time": "2026.11.02 07:48:31",
+                "Open Price": "150.42321",
+                "Current Price": "150.14135",
+                "Stop Loss": "149.67110",
+                "Take Profit": "151.17533",
+                "Swap": "0.00",
+                "Profit": "253.67",
+                "Comment": "TrendRider"
+              }
+            ],
+            "account_name": "Acc-0-0",
+            "strategies": [
+              {
+                "Strategy": "ScalpNinja",
+                "Trades": "754",
+                "Winners": "414",
+                "Losers": "340",
+                "Gross Profit": "13873.60",
+                "Gross Loss": "-8369.40",
+                "Net P/L": "5504.20",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "GridBot",
+                "Trades": "791",
+                "Winners": "435",
+                "Losers": "356",
+                "Gross Profit": "14554.40",
+                "Gross Loss": "-8780.10",
+                "Net P/L": "5774.30",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "TrendRider",
+                "Trades": "828",
+                "Winners": "455",
+                "Losers": "373",
+                "Gross Profit": "15235.20",
+                "Gross Loss": "-9190.80",
+                "Net P/L": "6044.40",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              }
+            ],
+            "Status": "live",
+            "AgeSeconds": "0.7",
+            "Origin": "connector",
+            "RemotePc": "c_b3ec978a7a26",
+            "RemotePcId": "c_b3ec978a7a26",
+            "RemoteOnline": "true",
+            "RemoteRttMs": "0",
+            "RemoteError": "",
+            "Equity High Today": "20275.50",
+            "Equity Low Today": "19732.27",
+            "Equity High Time": "09:23",
+            "Equity Low Time": "09:20"
+          },
+          {
+            "AlgoStatus": "1",
+            "ImmediateClosure": "false",
+            "Timestamp": "2026.11.02 09:23:53",
+            "Currency": "USD",
+            "AddToTotal": "true",
+            "Account Mode": "Live",
+            "Account Login": "51055433",
+            "Account Name": "Acc-0-1",
+            "Server": "Broker-Live",
+            "Company": "Broker Ltd",
+            "Leverage": "500",
+            "HistoryMonths": "6",
+            "Starting Balance for the Day": "20010.00",
+            "Current Balance": "20010.00",
+            "Equity": "17712.92",
+            "Margin": "2052.50",
+            "Free Margin": "15660.42",
+            "Margin Level": "862.99",
+            "Daily P/L (Closed Trades)": "0.00",
+            "Total Deposits": "20010.00",
+            "Daily Deposits": "0.00",
+            "Total Withdrawals": "0.00",
+            "Daily Withdrawals": "0.00",
+            "Total Closed Trades": "246",
+            "Winning Trades": "135",
+            "Losing Trades": "111",
+            "Gross Profit": "2929.50",
+            "Gross Loss": "-1909.20",
+            "Largest Win": "322.90",
+            "Largest Loss": "222.42",
+            "Total Closed P/L": "0.00",
+            "Total P/L": "0.00",
+            "trades": [
+              {
+                "Ticket": "300031259",
+                "Symbol": "XAUUSD",
+                "Type": "Buy",
+                "Volume": "1.90",
+                "Opening Time": "2026.11.02 08:20:49",
+                "Open Price": "2344.47033",
+                "Current Price": "2343.30306",
+                "Stop Loss": "2332.74798",
+                "Take Profit": "2356.19269",
+                "Swap": "0.00",
+                "Profit": "-2217.81",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300031260",
+                "Symbol": "USDJPY",
+                "Type": "Sell",
+                "Volume": "0.30",
+                "Opening Time": "2026.11.02 07:31:47",
+                "Open Price": "150.28600",
+                "Current Price": "150.54648",
+                "Stop Loss": "149.53457",
+                "Take Profit": "151.03743",
+                "Swap": "0.00",
+                "Profit": "-78.14",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300031261",
+                "Symbol": "AUDUSD",
+                "Type": "Buy",
+                "Volume": "0.30",
+                "Opening Time": "2026.11.02 08:37:27",
+                "Open Price": "1.93443",
+                "Current Price": "1.93159",
+                "Stop Loss": "1.92476",
+                "Take Profit": "1.94410",
+                "Swap": "0.00",
+                "Profit": "-0.85",
+                "Comment": "TrendRider"
+              },
+              {
+                "Ticket": "300031262",
+                "Symbol": "AUDUSD",
+                "Type": "Sell",
+                "Volume": "1.00",
+                "Opening Time": "2026.11.02 08:28:37",
+                "Open Price": "1.59751",
+                "Current Price": "1.59442",
+                "Stop Loss": "1.58952",
+                "Take Profit": "1.60549",
+                "Swap": "0.00",
+                "Profit": "3.09",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300031263",
+                "Symbol": "AUDUSD",
+                "Type": "Sell",
+                "Volume": "1.90",
+                "Opening Time": "2026.11.02 07:48:58",
+                "Open Price": "1.34165",
+                "Current Price": "1.34342",
+                "Stop Loss": "1.33495",
+                "Take Profit": "1.34836",
+                "Swap": "0.00",
+                "Profit": "-3.37",
+                "Comment": "ScalpNinja"
+              }
+            ],
+            "account_name": "Acc-0-1",
+            "strategies": [
+              {
+                "Strategy": "ScalpNinja",
+                "Trades": "346",
+                "Winners": "190",
+                "Losers": "156",
+                "Gross Profit": "6366.40",
+                "Gross Loss": "-3840.60",
+                "Net P/L": "2525.80",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "GridBot",
+                "Trades": "383",
+                "Winners": "210",
+                "Losers": "173",
+                "Gross Profit": "7047.20",
+                "Gross Loss": "-4251.30",
+                "Net P/L": "2795.90",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "TrendRider",
+                "Trades": "420",
+                "Winners": "231",
+                "Losers": "189",
+                "Gross Profit": "7728.00",
+                "Gross Loss": "-4662.00",
+                "Net P/L": "3066.00",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              }
+            ],
+            "Status": "live",
+            "AgeSeconds": "0.5",
+            "Origin": "connector",
+            "RemotePc": "c_b3ec978a7a26",
+            "RemotePcId": "c_b3ec978a7a26",
+            "RemoteOnline": "true",
+            "RemoteRttMs": "0",
+            "RemoteError": "",
+            "Equity High Today": "28993.78",
+            "Equity Low Today": "11068.45",
+            "Equity High Time": "09:15",
+            "Equity Low Time": "09:12"
+          },
+          {
+            "AlgoStatus": "1",
+            "ImmediateClosure": "false",
+            "Timestamp": "2026.11.02 09:23:53",
+            "Currency": "USD",
+            "AddToTotal": "true",
+            "Account Mode": "Live",
+            "Account Login": "51055433",
+            "Account Name": "Acc-0-2",
+            "Server": "Broker-Live",
+            "Company": "Broker Ltd",
+            "Leverage": "500",
+            "HistoryMonths": "6",
+            "Starting Balance for the Day": "20015.00",
+            "Current Balance": "20038.13",
+            "Equity": "27239.22",
+            "Margin": "1231.50",
+            "Free Margin": "26007.72",
+            "Margin Level": "2211.87",
+            "Daily P/L (Closed Trades)": "23.13",
+            "Total Deposits": "20015.00",
+            "Daily Deposits": "0.00",
+            "Total Withdrawals": "0.00",
+            "Daily Withdrawals": "0.00",
+            "Total Closed Trades": "735",
+            "Winning Trades": "404",
+            "Losing Trades": "331",
+            "Gross Profit": "8766.80",
+            "Gross Loss": "-5693.20",
+            "Largest Win": "322.90",
+            "Largest Loss": "222.42",
+            "Total Closed P/L": "23.13",
+            "Total P/L": "23.13",
+            "trades": [
+              {
+                "Ticket": "300047006",
+                "Symbol": "XAUUSD",
+                "Type": "Buy",
+                "Volume": "1.70",
+                "Opening Time": "2026.11.02 08:25:05",
+                "Open Price": "2321.34495",
+                "Current Price": "2323.21549",
+                "Stop Loss": "2309.73822",
+                "Take Profit": "2332.95167",
+                "Swap": "0.00",
+                "Profit": "3179.92",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300047007",
+                "Symbol": "US30",
+                "Type": "Sell",
+                "Volume": "1.40",
+                "Opening Time": "2026.11.02 07:33:21",
+                "Open Price": "1.84117",
+                "Current Price": "1.84006",
+                "Stop Loss": "1.83197",
+                "Take Profit": "1.85038",
+                "Swap": "0.00",
+                "Profit": "1.55",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300047009",
+                "Symbol": "XAUUSD",
+                "Type": "Buy",
+                "Volume": "1.00",
+                "Opening Time": "2026.11.02 08:45:01",
+                "Open Price": "2339.45539",
+                "Current Price": "2343.47501",
+                "Stop Loss": "2327.75811",
+                "Take Profit": "2351.15267",
+                "Swap": "0.00",
+                "Profit": "4019.62",
+                "Comment": "GridBot"
+              }
+            ],
+            "account_name": "Acc-0-2",
+            "strategies": [
+              {
+                "Strategy": "ScalpNinja",
+                "Trades": "835",
+                "Winners": "459",
+                "Losers": "376",
+                "Gross Profit": "15364.00",
+                "Gross Loss": "-9268.50",
+                "Net P/L": "6095.50",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "GridBot",
+                "Trades": "872",
+                "Winners": "479",
+                "Losers": "393",
+                "Gross Profit": "16044.80",
+                "Gross Loss": "-9679.20",
+                "Net P/L": "6365.60",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "TrendRider",
+                "Trades": "909",
+                "Winners": "499",
+                "Losers": "410",
+                "Gross Profit": "16725.60",
+                "Gross Loss": "-10089.90",
+                "Net P/L": "6635.70",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              }
+            ],
+            "Status": "live",
+            "AgeSeconds": "0.3",
+            "Origin": "connector",
+            "RemotePc": "c_b3ec978a7a26",
+            "RemotePcId": "c_b3ec978a7a26",
+            "RemoteOnline": "true",
+            "RemoteRttMs": "0",
+            "RemoteError": "",
+            "Equity High Today": "31900.19",
+            "Equity Low Today": "8010.78",
+            "Equity High Time": "09:19",
+            "Equity Low Time": "09:08"
+          },
+          {
+            "AlgoStatus": "1",
+            "ImmediateClosure": "false",
+            "Timestamp": "2026.11.02 09:23:53",
+            "Currency": "USD",
+            "AddToTotal": "true",
+            "Account Mode": "Live",
+            "Account Login": "51055433",
+            "Account Name": "Acc-0-3",
+            "Server": "Broker-Live",
+            "Company": "Broker Ltd",
+            "Leverage": "500",
+            "HistoryMonths": "6",
+            "Starting Balance for the Day": "20020.00",
+            "Current Balance": "20012.48",
+            "Equity": "20009.51",
+            "Margin": "821.00",
+            "Free Margin": "19188.51",
+            "Margin Level": "2437.21",
+            "Daily P/L (Closed Trades)": "-7.52",
+            "Total Deposits": "20020.00",
+            "Daily Deposits": "0.00",
+            "Total Withdrawals": "0.00",
+            "Daily Withdrawals": "0.00",
+            "Total Closed Trades": "395",
+            "Winning Trades": "215",
+            "Losing Trades": "180",
+            "Gross Profit": "4665.50",
+            "Gross Loss": "-3096.00",
+            "Largest Win": "322.90",
+            "Largest Loss": "222.42",
+            "Total Closed P/L": "-7.52",
+            "Total P/L": "-7.52",
+            "trades": [
+              {
+                "Ticket": "300062518",
+                "Symbol": "US30",
+                "Type": "Sell",
+                "Volume": "1.60",
+                "Opening Time": "2026.11.02 08:36:23",
+                "Open Price": "1.19620",
+                "Current Price": "1.19747",
+                "Stop Loss": "1.19022",
+                "Take Profit": "1.20218",
+                "Swap": "0.00",
+                "Profit": "-2.04",
+                "Comment": "GridBot"
+              },
+              {
+                "Ticket": "300062521",
+                "Symbol": "EURUSD",
+                "Type": "Buy",
+                "Volume": "1.70",
+                "Opening Time": "2026.11.02 07:28:42",
+                "Open Price": "1.18187",
+                "Current Price": "1.18132",
+                "Stop Loss": "1.17596",
+                "Take Profit": "1.18778",
+                "Swap": "0.00",
+                "Profit": "-0.93",
+                "Comment": "TrendRider"
+              }
+            ],
+            "account_name": "Acc-0-3",
+            "strategies": [
+              {
+                "Strategy": "ScalpNinja",
+                "Trades": "495",
+                "Winners": "272",
+                "Losers": "223",
+                "Gross Profit": "9108.00",
+                "Gross Loss": "-5494.50",
+                "Net P/L": "3613.50",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "GridBot",
+                "Trades": "532",
+                "Winners": "292",
+                "Losers": "240",
+                "Gross Profit": "9788.80",
+                "Gross Loss": "-5905.20",
+                "Net P/L": "3883.60",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "TrendRider",
+                "Trades": "569",
+                "Winners": "312",
+                "Losers": "257",
+                "Gross Profit": "10469.60",
+                "Gross Loss": "-6315.90",
+                "Net P/L": "4153.70",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              }
+            ],
+            "Status": "live",
+            "AgeSeconds": "0.1",
+            "Origin": "connector",
+            "RemotePc": "c_b3ec978a7a26",
+            "RemotePcId": "c_b3ec978a7a26",
+            "RemoteOnline": "true",
+            "RemoteRttMs": "0",
+            "RemoteError": "",
+            "Equity High Today": "20033.98",
+            "Equity Low Today": "20005.13",
+            "Equity High Time": "09:16",
+            "Equity Low Time": "09:08"
+          },
+          {
+            "AlgoStatus": "1",
+            "ImmediateClosure": "false",
+            "Timestamp": "2026.11.02 09:23:52",
+            "Currency": "USD",
+            "AddToTotal": "true",
+            "Account Mode": "Live",
+            "Account Login": "51055433",
+            "Account Name": "Acc-0-4",
+            "Server": "Broker-Live",
+            "Company": "Broker Ltd",
+            "Leverage": "500",
+            "HistoryMonths": "6",
+            "Starting Balance for the Day": "20025.00",
+            "Current Balance": "20024.12",
+            "Equity": "20268.46",
+            "Margin": "1642.00",
+            "Free Margin": "18626.46",
+            "Margin Level": "1234.38",
+            "Daily P/L (Closed Trades)": "-0.88",
+            "Total Deposits": "20025.00",
+            "Daily Deposits": "0.00",
+            "Total Withdrawals": "0.00",
+            "Daily Withdrawals": "0.00",
+            "Total Closed Trades": "828",
+            "Winning Trades": "454",
+            "Losing Trades": "374",
+            "Gross Profit": "9851.80",
+            "Gross Loss": "-6432.80",
+            "Largest Win": "322.90",
+            "Largest Loss": "222.42",
+            "Total Closed P/L": "-0.88",
+            "Total P/L": "-0.88",
+            "trades": [
+              {
+                "Ticket": "300078265",
+                "Symbol": "NAS100",
+                "Type": "Buy",
+                "Volume": "1.90",
+                "Opening Time": "2026.11.02 08:01:29",
+                "Open Price": "1.28750",
+                "Current Price": "1.28846",
+                "Stop Loss": "1.28106",
+                "Take Profit": "1.29393",
+                "Swap": "0.00",
+                "Profit": "1.83",
+                "Comment": "ScalpNinja"
+              },
+              {
+                "Ticket": "300078266",
+                "Symbol": "USDJPY",
+                "Type": "Sell",
+                "Volume": "0.90",
+                "Opening Time": "2026.11.02 08:34:20",
+                "Open Price": "150.67325",
+                "Current Price": "150.49622",
+                "Stop Loss": "149.91988",
+                "Take Profit": "151.42662",
+                "Swap": "0.00",
+                "Profit": "159.32",
+                "Comment": "GridBot"
+              },
+              {
+                "Ticket": "300078267",
+                "Symbol": "USDJPY",
+                "Type": "Sell",
+                "Volume": "0.90",
+                "Opening Time": "2026.11.02 08:20:08",
+                "Open Price": "150.33552",
+                "Current Price": "150.24561",
+                "Stop Loss": "149.58384",
+                "Take Profit": "151.08720",
+                "Swap": "0.00",
+                "Profit": "80.92",
+                "Comment": "TrendRider"
+              },
+              {
+                "Ticket": "300078268",
+                "Symbol": "EURUSD",
+                "Type": "Buy",
+                "Volume": "0.80",
+                "Opening Time": "2026.11.02 07:29:48",
+                "Open Price": "1.44742",
+                "Current Price": "1.45027",
+                "Stop Loss": "1.44019",
+                "Take Profit": "1.45466",
+                "Swap": "0.00",
+                "Profit": "2.28",
+                "Comment": "GridBot"
+              }
+            ],
+            "account_name": "Acc-0-4",
+            "strategies": [
+              {
+                "Strategy": "ScalpNinja",
+                "Trades": "928",
+                "Winners": "510",
+                "Losers": "418",
+                "Gross Profit": "17075.20",
+                "Gross Loss": "-10300.80",
+                "Net P/L": "6774.40",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "GridBot",
+                "Trades": "965",
+                "Winners": "530",
+                "Losers": "435",
+                "Gross Profit": "17756.00",
+                "Gross Loss": "-10711.50",
+                "Net P/L": "7044.50",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              },
+              {
+                "Strategy": "TrendRider",
+                "Trades": "1002",
+                "Winners": "551",
+                "Losers": "451",
+                "Gross Profit": "18436.80",
+                "Gross Loss": "-11122.20",
+                "Net P/L": "7314.60",
+                "Largest Win": "180.00",
+                "Largest Loss": "-150.00"
+              }
+            ],
+            "Status": "live",
+            "AgeSeconds": "0.9",
+            "Origin": "connector",
+            "RemotePc": "c_b3ec978a7a26",
+            "RemotePcId": "c_b3ec978a7a26",
+            "RemoteOnline": "true",
+            "RemoteRttMs": "0",
+            "RemoteError": "",
+            "Equity High Today": "20554.64",
+            "Equity Low Today": "19505.04",
+            "Equity High Time": "09:10",
+            "Equity Low Time": "09:17"
+          }
+        ]
+      }
+    }
+  ],
+  "sockets": [
+    {
+      "url": "ws://127.0.0.1:8799/ws/view/Acc-0-0",
+      "events": [
+        {
+          "at_ms": 39,
+          "event": "open"
+        },
+        {
+          "at_ms": 40,
+          "event": {
+            "text": "{\"v\":3,\"t\":\"welcome\",\"live\":\"{\\\"equity\\\":\\\"20001.42\\\",\\\"balance\\\":\\\"20005.00\\\",\\\"margin\\\":\\\"2463.00\\\",\\\"ts\\\":\\\"2026.11.02 09:23:52\\\",\\\"algo\\\":\\\"1\\\",\\\"open\\\":6}\"}"
+          }
+        },
+        {
+          "at_ms": 914,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-0\",\"t0\":1796769330269,\"d\":{\"equity\":\"20261.73\",\"balance\":\"20005.00\",\"margin\":\"2463.00\",\"ts\":\"2026.11.02 09:23:53\",\"algo\":\"1\",\"open\":6}}"
+          }
+        },
+        {
+          "at_ms": 1912,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-0\",\"t0\":1796769331267,\"d\":{\"equity\":\"20024.56\",\"balance\":\"20005.00\",\"margin\":\"2463.00\",\"ts\":\"2026.11.02 09:23:54\",\"algo\":\"1\",\"open\":6}}"
+          }
+        },
+        {
+          "at_ms": 2910,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-0\",\"t0\":1796769332265,\"d\":{\"equity\":\"19982.97\",\"balance\":\"20005.00\",\"margin\":\"2463.00\",\"ts\":\"2026.11.02 09:23:55\",\"algo\":\"1\",\"open\":6}}"
+          }
+        },
+        {
+          "at_ms": 3909,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-0\",\"t0\":1796769333264,\"d\":{\"equity\":\"19906.00\",\"balance\":\"20005.00\",\"margin\":\"2463.00\",\"ts\":\"2026.11.02 09:23:56\",\"algo\":\"1\",\"open\":6}}"
+          }
+        }
+      ]
+    },
+    {
+      "url": "ws://127.0.0.1:8799/ws/view/Acc-0-1",
+      "events": [
+        {
+          "at_ms": 41,
+          "event": "open"
+        },
+        {
+          "at_ms": 44,
+          "event": {
+            "text": "{\"v\":3,\"t\":\"welcome\",\"live\":\"{\\\"equity\\\":\\\"13823.18\\\",\\\"balance\\\":\\\"20010.00\\\",\\\"margin\\\":\\\"2052.50\\\",\\\"ts\\\":\\\"2026.11.02 09:23:51\\\",\\\"algo\\\":\\\"1\\\",\\\"open\\\":5}\"}"
+          }
+        },
+        {
+          "at_ms": 117,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-1\",\"t0\":1796769329472,\"d\":{\"equity\":\"25852.70\",\"balance\":\"20010.00\",\"margin\":\"2052.50\",\"ts\":\"2026.11.02 09:23:52\",\"algo\":\"1\",\"open\":5}}"
+          }
+        },
+        {
+          "at_ms": 1115,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-1\",\"t0\":1796769330470,\"d\":{\"equity\":\"17712.92\",\"balance\":\"20010.00\",\"margin\":\"2052.50\",\"ts\":\"2026.11.02 09:23:53\",\"algo\":\"1\",\"open\":5}}"
+          }
+        },
+        {
+          "at_ms": 2115,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-1\",\"t0\":1796769331471,\"d\":{\"equity\":\"21047.48\",\"balance\":\"20010.00\",\"margin\":\"2052.50\",\"ts\":\"2026.11.02 09:23:54\",\"algo\":\"1\",\"open\":5}}"
+          }
+        },
+        {
+          "at_ms": 3113,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-1\",\"t0\":1796769332468,\"d\":{\"equity\":\"27740.48\",\"balance\":\"20010.00\",\"margin\":\"2052.50\",\"ts\":\"2026.11.02 09:23:55\",\"algo\":\"1\",\"open\":5}}"
+          }
+        }
+      ]
+    },
+    {
+      "url": "ws://127.0.0.1:8799/ws/view/Acc-0-2",
+      "events": [
+        {
+          "at_ms": 43,
+          "event": "open"
+        },
+        {
+          "at_ms": 46,
+          "event": {
+            "text": "{\"v\":3,\"t\":\"welcome\",\"live\":\"{\\\"equity\\\":\\\"28847.80\\\",\\\"balance\\\":\\\"20038.13\\\",\\\"margin\\\":\\\"1231.50\\\",\\\"ts\\\":\\\"2026.11.02 09:23:51\\\",\\\"algo\\\":\\\"1\\\",\\\"open\\\":3}\"}"
+          }
+        },
+        {
+          "at_ms": 321,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-2\",\"t0\":1796769329677,\"d\":{\"equity\":\"20601.63\",\"balance\":\"20038.13\",\"margin\":\"1231.50\",\"ts\":\"2026.11.02 09:23:52\",\"algo\":\"1\",\"open\":3}}"
+          }
+        },
+        {
+          "at_ms": 1321,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-2\",\"t0\":1796769330676,\"d\":{\"equity\":\"27239.22\",\"balance\":\"20038.13\",\"margin\":\"1231.50\",\"ts\":\"2026.11.02 09:23:53\",\"algo\":\"1\",\"open\":3}}"
+          }
+        },
+        {
+          "at_ms": 2318,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-2\",\"t0\":1796769331674,\"d\":{\"equity\":\"23568.82\",\"balance\":\"20038.13\",\"margin\":\"1231.50\",\"ts\":\"2026.11.02 09:23:54\",\"algo\":\"1\",\"open\":3}}"
+          }
+        },
+        {
+          "at_ms": 3315,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-2\",\"t0\":1796769332671,\"d\":{\"equity\":\"16553.59\",\"balance\":\"20038.13\",\"margin\":\"1231.50\",\"ts\":\"2026.11.02 09:23:55\",\"algo\":\"1\",\"open\":3}}"
+          }
+        }
+      ]
+    },
+    {
+      "url": "ws://127.0.0.1:8799/ws/view/Acc-0-3",
+      "events": [
+        {
+          "at_ms": 42,
+          "event": "open"
+        },
+        {
+          "at_ms": 45,
+          "event": {
+            "text": "{\"v\":3,\"t\":\"welcome\",\"live\":\"{\\\"equity\\\":\\\"20011.56\\\",\\\"balance\\\":\\\"20012.48\\\",\\\"margin\\\":\\\"821.00\\\",\\\"ts\\\":\\\"2026.11.02 09:23:51\\\",\\\"algo\\\":\\\"1\\\",\\\"open\\\":2}\"}"
+          }
+        },
+        {
+          "at_ms": 524,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-3\",\"t0\":1796769329880,\"d\":{\"equity\":\"20013.06\",\"balance\":\"20012.48\",\"margin\":\"821.00\",\"ts\":\"2026.11.02 09:23:52\",\"algo\":\"1\",\"open\":2}}"
+          }
+        },
+        {
+          "at_ms": 1523,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-3\",\"t0\":1796769330879,\"d\":{\"equity\":\"20009.51\",\"balance\":\"20012.48\",\"margin\":\"821.00\",\"ts\":\"2026.11.02 09:23:53\",\"algo\":\"1\",\"open\":2}}"
+          }
+        },
+        {
+          "at_ms": 2520,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-3\",\"t0\":1796769331876,\"d\":{\"equity\":\"20006.93\",\"balance\":\"20012.48\",\"margin\":\"821.00\",\"ts\":\"2026.11.02 09:23:54\",\"algo\":\"1\",\"open\":2}}"
+          }
+        },
+        {
+          "at_ms": 3518,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-3\",\"t0\":1796769332873,\"d\":{\"equity\":\"20009.73\",\"balance\":\"20012.48\",\"margin\":\"821.00\",\"ts\":\"2026.11.02 09:23:55\",\"algo\":\"1\",\"open\":2}}"
+          }
+        }
+      ]
+    },
+    {
+      "url": "ws://127.0.0.1:8799/ws/view/Acc-0-4",
+      "events": [
+        {
+          "at_ms": 11,
+          "event": "open"
+        },
+        {
+          "at_ms": 12,
+          "event": {
+            "text": "{\"v\":3,\"t\":\"welcome\",\"live\":\"{\\\"equity\\\":\\\"20412.21\\\",\\\"balance\\\":\\\"20024.12\\\",\\\"margin\\\":\\\"1642.00\\\",\\\"ts\\\":\\\"2026.11.02 09:23:51\\\",\\\"algo\\\":\\\"1\\\",\\\"open\\\":4}\"}"
+          }
+        },
+        {
+          "at_ms": 727,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-4\",\"t0\":1796769330082,\"d\":{\"equity\":\"20268.46\",\"balance\":\"20024.12\",\"margin\":\"1642.00\",\"ts\":\"2026.11.02 09:23:52\",\"algo\":\"1\",\"open\":4}}"
+          }
+        },
+        {
+          "at_ms": 1725,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-4\",\"t0\":1796769331081,\"d\":{\"equity\":\"20249.03\",\"balance\":\"20024.12\",\"margin\":\"1642.00\",\"ts\":\"2026.11.02 09:23:53\",\"algo\":\"1\",\"open\":4}}"
+          }
+        },
+        {
+          "at_ms": 2723,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-4\",\"t0\":1796769332078,\"d\":{\"equity\":\"20195.33\",\"balance\":\"20024.12\",\"margin\":\"1642.00\",\"ts\":\"2026.11.02 09:23:54\",\"algo\":\"1\",\"open\":4}}"
+          }
+        },
+        {
+          "at_ms": 3720,
+          "event": {
+            "text": "{\"t\":\"live\",\"account\":\"Acc-0-4\",\"t0\":1796769333076,\"d\":{\"equity\":\"20463.28\",\"balance\":\"20024.12\",\"margin\":\"1642.00\",\"ts\":\"2026.11.02 09:23:55\",\"algo\":\"1\",\"open\":4}}"
+          }
+        }
+      ]
+    }
+  ]
+}

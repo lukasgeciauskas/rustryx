@@ -684,7 +684,13 @@ fn a_recorded_backend_drives_the_fleet_with_no_backend() {
         // The fleet comes from a backend, asked every second. The tape is LAM ASM's Worker
         // (`GET /api/data`, five accounts a load generator's PC reported), recorded on
         // 2026-12-05; it replays against any host.
-        live::start_from_api("https://lam.test", None, Feed::new(1, Some(1000)), cx);
+        // Polled only: this tape holds no live frames (`live.json` does).
+        live::start_from_api(
+            "https://lam.test",
+            None,
+            Feed::new(1, Some(1000)).frames(false),
+            cx,
+        );
         route::navigate(Route::parse("/mt-stats"), cx);
         replay
     });
@@ -729,6 +735,70 @@ fn a_recorded_backend_drives_the_fleet_with_no_backend() {
             .iter()
             .all(|r| r == "GET https://lam.test/api/data"),
         "{requests:?}"
+    );
+    tape::stop();
+}
+
+/// LAM ASM's live frames between polls: a tape of the real Worker (2026-12-08, five accounts a
+/// load generator's PC reported each second) with two `/api/data` answers and each account's
+/// `/ws/view/<account>` socket, its `welcome` and the `live` frames of four seconds. The app
+/// opens a socket for each account the first answer lists, and every frame moves its row's
+/// equity, where polling alone would show the answer of ten seconds before.
+#[test]
+fn recorded_live_frames_move_the_fleet_between_polls() {
+    use rustryx::primitives::net::tape::{self, Tape};
+    use rustryx_lam_asm_example::data::money;
+    use rustryx_lam_asm_example::live::{self, Feed};
+
+    let _turn = turn();
+    let recorded = Tape::load(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/tapes/live.json"
+    ))
+    .expect("the tape");
+    let mut h = Headless::new(assets());
+    let replay = h.update(|cx| {
+        init(cx);
+        rustryx::primitives::set_dom_overlays_supported(Some(false), cx);
+        let replay = tape::replay(recorded, cx);
+        // Polled every ten seconds, so only the frames move the fleet in the next four.
+        live::start_from_api("https://lam.test", None, Feed::new(1, Some(10_000)), cx);
+        route::navigate(Route::parse("/mt-stats"), cx);
+        replay
+    });
+    h.open(size(px(1400.), px(900.)), 1.0, |_, cx| LamAsm::view(cx))
+        .expect("the window opens");
+    h.advance(0.3, 30.);
+    h.settle(10);
+
+    // The first answer said 13,823.18 for Acc-0-1; its socket's welcome said the same, and
+    // its first live frame, 117 ms in, 25,852.70.
+    for name in ["Acc-0-0", "Acc-0-1", "Acc-0-2", "Acc-0-3", "Acc-0-4"] {
+        assert!(shows(&mut h, name), "{name} came from the tape");
+    }
+    assert!(
+        shows(&mut h, &money(25_852.70, false)),
+        "the first live frame's equity"
+    );
+    assert!(!shows(&mut h, &money(13_823.18, false)));
+    snapshot(&mut h, "fleet-live-frames");
+
+    // A frame each second, with no poll between them.
+    for equity in [17_712.92, 21_047.48, 27_740.48] {
+        h.advance(1.0, 30.);
+        h.settle(10);
+        assert!(
+            shows(&mut h, &money(equity, false)),
+            "the frame of {equity}"
+        );
+    }
+
+    assert!(replay.misses().is_empty(), "{:?}", replay.misses());
+    let requests = replay.requests();
+    assert_eq!(
+        requests.iter().filter(|r| r.contains("/api/data")).count(),
+        1,
+        "one poll in the four seconds: {requests:?}"
     );
     tape::stop();
 }

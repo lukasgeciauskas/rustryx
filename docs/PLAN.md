@@ -2508,6 +2508,9 @@ The remaining primitives:
       KB), Unicode properties from the page's `RegExp` (R74, −10 KB), `Tokens::set` as a
       table (−1.3 KB); not kept: the account menu and mobile sheet as a lazy part (5.4 KB at
       most: selectable text's context menu reaches the menu list and the sheet anyway).
+      The example reads LAM ASM's live frames (`/ws/view/<account>`, one socket an account,
+      the owner's choice; `/ws/browser` carries no account data): `net::listen_with` for
+      native handshake headers, a tape of the local Worker and its replay test.
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
     `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks

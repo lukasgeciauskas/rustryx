@@ -399,6 +399,66 @@ mod native {
         tape::stop();
     }
 
+    /// A native client sends the handshake headers it was given (a session's cookie and the
+    /// origin a server checks); one that cannot be sent closes the socket saying why.
+    #[test]
+    // tungstenite's handshake callback returns its own error response, a large type.
+    #[allow(clippy::result_large_err)]
+    fn a_socket_sends_the_headers_it_was_given() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("ws://{}", listener.local_addr().unwrap());
+        let served = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut heard = Vec::new();
+            let mut socket = tungstenite::accept_hdr(
+                stream,
+                |request: &tungstenite::handshake::server::Request,
+                 response: tungstenite::handshake::server::Response| {
+                    for name in ["cookie", "origin"] {
+                        heard.push(
+                            request
+                                .headers()
+                                .get(name)
+                                .and_then(|value| value.to_str().ok())
+                                .unwrap_or_default()
+                                .to_string(),
+                        );
+                    }
+                    Ok(response)
+                },
+            )
+            .unwrap();
+            socket
+                .send(tungstenite::Message::text(heard.join(" | ")))
+                .unwrap();
+            socket.read().ok();
+        });
+        let mut socket = Socket::connect_with(
+            &address,
+            &[
+                ("Cookie", "lamasm_session=abc"),
+                ("Origin", "http://127.0.0.1:8799"),
+            ],
+        );
+        assert_eq!(block_on(socket.next()), Some(SocketEvent::Open));
+        assert_eq!(
+            block_on(socket.next()),
+            Some(SocketEvent::Frame(Frame::Text(
+                "lamasm_session=abc | http://127.0.0.1:8799".into()
+            )))
+        );
+        drop(socket);
+        served.join().unwrap();
+
+        let mut refused = Socket::connect_with("ws://127.0.0.1:0", &[("Cookie", "line\nbreak")]);
+        match block_on(refused.next()) {
+            Some(SocketEvent::Closed(Some(reason))) => {
+                assert!(reason.contains("Cookie"), "{reason}")
+            }
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+    }
+
     #[test]
     fn a_socket_that_cannot_connect_closes_with_the_reason() {
         // Port 0, where no connection can be made. A port bound and let go is not safe here:
