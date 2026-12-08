@@ -13,6 +13,12 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Security
+
+- **serde_json 1.0.154 → 1.0.157** (RUSTSEC-2026-0649, "Deserializing RawValue from Map skips
+  JSON validation"). An app that copies Rustryx's `Cargo.lock` takes the fix with this release;
+  one that keeps its own runs `cargo update -p serde_json`.
+
 ### Fixed
 
 - **A split web build is reproducible.** Two release builds of the same source wrote their lazy
