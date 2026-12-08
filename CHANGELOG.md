@@ -80,6 +80,9 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ### Changed
 
+- **serde 1.0.229 → 1.0.230:** 1.0.229 was yanked on 2026-12-08, which the weekly workflow's
+  advisories job caught (cargo-deny fails a yanked crate). An app with a lock of its own runs
+  `cargo update -p serde -p serde_core -p serde_derive`.
 - **GPUI fork at `c931767`** (from `6d43bf6`, still on Zed `c486b4e`): fork patches R72, R73 and R74 (above),
   and the fork's browser crates (gpui, gpui_wgpu, gpui_web, gpui_platform) pass clippy `-D
   warnings` for wasm32, with and without the WebGL2 fallback and the browser's text (`5089d2c`),
