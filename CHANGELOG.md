@@ -13,6 +13,17 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Migrating from 0.4
+
+- Take `tag = "v0.5.0"` and seed `Cargo.lock` again from Rustryx's (a new GPUI revision; nothing
+  else to change: the same toolchain, `[patch.crates-io]` block and API).
+- A browser build made with `rustryx web build` gets the new page, which reloads onto WebGL2
+  after a lost WebGPU device. An app with a page of its own listens for `gpui:graphics-lost`
+  (cancel it, remember the failure, reload) and sets `window.gpuiBackend = 'webgl'` before its
+  module starts on the next load (`tools/web-template/index.html` shows how).
+- Optional: one variable font file in the browser in place of a file a weight
+  (`tools/fetch-fonts.mjs --variable`); natively keep the static files.
+
 ### Fixed
 
 - **A browser that loses its WebGPU device after the app has drawn recovers** (fork patch R72).
