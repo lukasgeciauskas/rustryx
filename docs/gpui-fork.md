@@ -127,6 +127,8 @@ commit in full, so patches that share a commit share its lines. Commits that are
 | R69 | `a89a922` | R68 | 1441 |
 | R70 | `4b47947` |  | 361 |
 | R72 | `a7d9e20` |  | 252 |
+| R73 | `5244988` |  | 199 |
+| R74 | `c931767` |  | 284 |
 
 **Candidates to offer Zed** (the owner approves each pull request): the smallest patches that
 are one commit of their own, so each could go upstream as it is, if Zed wants it. Their size is
@@ -222,6 +224,8 @@ Each patch lands before the components that need it.
 | R69 | Numbers composed from glyphs shaped once (**landed**, `ceb7972`) | gpui_windows: a line made only of digits, `.`, `,`, `%` and a sign is put together from a table of the font's glyphs and their advances before each other character, built once a font and size has shaped 32 such lines; the table is only used when lines holding every pair of those characters, in two orders and after each leading sign, come out of DirectWrite exactly as the table puts them together. A character the font substitutes in context (Inter's figure-height signs) is composed only at a line's start | A changing number costs its line's shaping, 12 to 15 µs in `IDWriteTextLayout`; LAM ASM's fleet changes about ninety a second (M20 stage 2) |
 | R71 | Cached nested views drawn whole once a row changes (**dropped**, 2026-12-08: the branch `astryx-r71` stays unmerged; it saved 0.3 ms of a 4.75 ms tick) | `window.refreshing` scoped so a kept row's unchanged cells replay | LAM ASM's native live tick (M20 stage 2) |
 | R72 | A lost browser graphics device tells the page (**landed**, `a7d9e20`) | gpui_wgpu: `DeviceErrorState::on_lost` (`WgpuContext::on_device_lost`), a hook run once when the device is lost, not destroyed. gpui_web: from that hook a cancelable `gpui:graphics-lost` `CustomEvent` on the window, its `detail` the backend (`"webgpu"` or `"webgl"`); unhandled, an error and a line on the page that drawing stopped. An app that leaves the backend to GPUI (`Auto`) starts on the one the page names in `window.gpuiBackend` (`"webgl"` or `"webgpu"`) | A page that loses WebGPU after its first frame (headless Chrome on SwiftShader's Vulkan does) reloads onto WebGL2 and draws again, a single-module app included (the web template; v0.5.0) |
+| R73 | A variable font draws its weight range in browser text (**landed**, `5244988`) | R59's `sfnt` reads `fvar`'s `wght` axis; a variable face is matched as near as its range comes, draws the weight asked for within it, and its `FontFace` gets the range as its `weight` descriptor | Inter as one 58 KB file for 400 to 700 in LAM ASM's browser build, where three static weights were 116 KB (v0.5.0) |
+| R74 | Unicode properties from the page's `RegExp` in a browser (**landed**, `c931767`) | gpui_web's `unicode_props`: the emoji properties, Han ideographs and joining scripts its text asks about, one `\p{…}` `RegExp` each in a browser (asked once a character), unicode-properties' and unicode-script's tables natively (tests); those two crates are native-only dependencies now | 74 KB raw, 10 KB with brotli, out of the browser build's main module (v0.5.0) |
 | R70 | A screen reader's press scrolls what it presses into view (**landed**, `4b47947`) | Each frame keeps the scroll containers it prepaints (`Window::register_scroll_region`, from div's `clamp_scroll_position`; reused with a cached prepaint, dropped by `transact`). The built-in answer to accesskit's Click first scrolls a node outside its containers' views into view, innermost first, as Chromium's `scrollIntoView` with `nearest` does (`Window::reveal_bounds`), then presses it on the frame after the scroll; `ScrollIntoView` scrolls alone. A node in view is pressed at once, as before | A control below the fold pressed by VoiceOver, NVDA or the browser's ARIA mirror (found by `tools/push-check.mjs`, 2026-12-04) |
 
 ### How each patch works
@@ -1297,6 +1301,33 @@ Each patch lands before the components that need it.
     ScrollIntoView; Rustryx's headless harness test presses and reveals a button below the
     fold, and the gallery's Inputs page, pressed by script (`"type": "press"`), scrolls
     660 px and steps Quantity from 2 to 3.
+- **R73 (a variable font draws its weight range in browser text), as built (`5244988`):**
+  - Why: R59 knew a browser face by one weight (`OS/2`'s), so a variable font drew every weight
+    from its default instance, and an app shipped a file a weight.
+  - `sfnt::read_face` reads `fvar`'s `wght` axis (16.16, rounded, clamped to CSS's 1 to 1000; an
+    axis that runs backwards is none) into `FaceInfo::weights`, else the face's own weight twice.
+  - `FaceInfo::weight_distance` (0 inside the range) replaces the weight difference in
+    `best_face`; `drawn_weight` is the weight asked for, clamped to the range, for a variable
+    face and the face's own for a static one, so the page still synthesizes nothing;
+    `weight_descriptor` is `"400 700"` for the `FontFace` and its feature aliases.
+  - Test: a synthetic `fvar` (a width axis, then `wght`) added to IBM Plex Sans.
+  - Rustryx: `tools/fetch-fonts.mjs --variable 400..700` asks Google Fonts as a browser (it
+    serves variable fonts only as WOFF2), decodes the WOFF2 (`tools/woff2.mjs`, checked against
+    fontTools on all 840 glyphs) and cuts a wider axis with fontTools' instancer.
+- **R74 (Unicode properties from the page's `RegExp`), as built (`c931767`):**
+  - Why: gpui_web's emoji and CJK classification (`canvas_fallback`) and browser text's units
+    (emoji, joining scripts) read unicode-properties' and unicode-script's tables, which the page's
+    `RegExp` already holds.
+  - `unicode_props::CharProps`: seven flags (`Emoji`, `Emoji_Presentation`,
+    `Emoji_Modifier_Base`, `Emoji_Modifier`, `Emoji_Component`, a Han ideograph as
+    `Script=Han` and `Lo`, Chromium's cursive scripts). In a browser one `RegExp` a flag with the
+    `u` flag, tested on the character, the answer kept in a thread-local map; ASCII answered
+    without asking. Natively the crates' tables, so gpui_web's tests run the same logic.
+    Regional indicators are a range.
+  - Checked: on every code point the classes (Node 24, Unicode 17) agree with the crates' tables
+    (Unicode 16) but for what Unicode 17 added (7 emoji, CJK Extension J, 39 Arabic Extended-C
+    code points); emoji, CJK, Hangul, Arabic and Hebrew typed into the LAM ASM example's palette
+    draw pixel for pixel as with the tables.
 - **R72 (a lost browser graphics device tells the page), as built (`a7d9e20`):**
   - Why: a browser that lost its WebGPU device after the app had drawn left GPUI logging the
     loss and drawing nothing more. A browser device cannot be rebuilt in place (`recover` is

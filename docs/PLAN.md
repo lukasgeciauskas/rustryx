@@ -2503,6 +2503,11 @@ The remaining primitives:
       lints them on the fork's stable toolchain. Fork patch R72 (`a7d9e20`): a WebGPU device
       lost after start tells the page (`gpui:graphics-lost`), which reloads onto WebGL2, a
       single-module app through `window.gpuiBackend`; CI's web check runs WebGPU again.
+      The four planned download cuts, each measured (HANDOFF, "The browser build"): 1267 to
+      1198 KB, not the 1 MB the owner aimed at. Kept: Inter as one variable file (R73, −58
+      KB), Unicode properties from the page's `RegExp` (R74, −10 KB), `Tokens::set` as a
+      table (−1.3 KB); not kept: the account menu and mobile sheet as a lazy part (5.4 KB at
+      most: selectable text's context menu reaches the menu list and the sheet anyway).
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
     `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks

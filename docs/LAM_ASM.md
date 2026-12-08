@@ -332,7 +332,11 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   with them (`fonts::map_stacks`). For the browser list them in `web/app.json`: `fonts` for
   the weights the first screen draws with, `fonts_later` for the rest; the app registers
   `web_start::page_fonts().await` before it opens its window and
-  `web_start::later_fonts().await` after.
+  `web_start::later_fonts().await` after. In the browser Inter can be one variable file for
+  all its weights (`node tools/fetch-fonts.mjs --family Inter --variable 400..700 --out
+  <dir>`, which needs Python's fontTools when Google sends a wider axis; fork patch R73): 58
+  KB with brotli where three static weights are 116 KB, as the example's `web/app.json` does.
+  Natively keep the static files: GPUI on the desktop reads one weight a file.
 - **Two modules for the browser:** give the app a `webgl` feature of its own that turns on
   `gpui_platform/webgl`, make it a default, and set `"webgpu_module": true` in
   `web/app.json`. `rustryx web build --release` then builds the app with its

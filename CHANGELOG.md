@@ -22,10 +22,33 @@ and commits its `Cargo.lock`, moving it only with a new release.
   reloads onto WebGL2: onto the module with the fallback where an app has two, and in a
   single-module app (the starter) by telling it to start on WebGL2 (`window.gpuiBackend =
   'webgl'`, which GPUI reads when an app leaves the backend to it). A page that handles nothing
-  gets a line saying drawing stopped. Apps on the web template need nothing more.
+  gets a line saying drawing stopped. Apps on the web template need nothing more. Shown on CI's
+  Linux runners with a real loss: the starter loses WebGPU after its first frame, reloads once
+  and draws again on WebGL2 (`cargo xtask outside-app --graphics-lost`), so the known issue is
+  gone.
+
+### Changed (browser builds)
+
+- **Smaller first download: 1267 → 1198 KB** for the LAM ASM example (the main module 1121 →
+  1109 KB of wasm), from three of the four planned cuts:
+  - **A variable font draws its weight range** in the browser's text (fork patch R73): the
+    example ships Inter as one file for 400 to 700, 58 KB with brotli, where the first screen's
+    three static weights were 116 KB (and Inter 700's 39 KB later is gone too). An app can do
+    the same with `node tools/fetch-fonts.mjs --variable 400..700`; natively keep static files.
+  - **Unicode properties from the page's `RegExp`** (fork patch R74): gpui_web's emoji and
+    script classification no longer links unicode-properties' and unicode-script's tables in a
+    browser build: 74 KB raw, 10 KB with brotli.
+  - **`Tokens::set` by a binary search** of the sorted names instead of one `match` on every
+    name (the generator, `xtask/src/codegen/tokens.rs`): 28 KB raw, 1.3 KB with brotli.
+  - Measured and not kept: the account menu and the mobile navigation sheet as a lazy part,
+    which could save 5.4 KB at most (selectable text's context menu and popovers reach the menu
+    list and the bottom sheet from the home screen anyway).
 
 ### Added
 
+- `tools/fetch-fonts.mjs --variable MIN..MAX`: one variable font cut to those weights,
+  `<Family>-<MIN>-<MAX>.ttf`, from Google Fonts' WOFF2 (`tools/woff2.mjs`, a WOFF2 decoder with
+  Node's built-ins), its axis cut with fontTools' instancer when Google sends a wider one.
 - `tools/browser-check.mjs`'s `{"painted": N}` step: fails unless a screenshot holds at least N
   colours (a canvas that draws nothing leaves one or two). `tools/checks/first-frame.json` uses
   it, and waits 3 s past the first frame, so a page that reloads after a lost device is waited
@@ -38,7 +61,7 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ### Changed
 
-- **GPUI fork at `a7d9e20`** (from `6d43bf6`, still on Zed `c486b4e`): fork patch R72 (above),
+- **GPUI fork at `c931767`** (from `6d43bf6`, still on Zed `c486b4e`): fork patches R72, R73 and R74 (above),
   and the fork's browser crates (gpui, gpui_wgpu, gpui_web, gpui_platform) pass clippy `-D
   warnings` for wasm32, with and without the WebGL2 fallback and the browser's text (`5089d2c`),
   which the weekly workflow lints.

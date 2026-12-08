@@ -19,12 +19,9 @@
   "accent": "#22d3ee",
   "color_scheme": "dark",
   "fonts": [
-    "fonts/inter/Inter-400.ttf",
-    "fonts/inter/Inter-500.ttf",
-    "fonts/inter/Inter-600.ttf"
+    "fonts/inter/Inter-400-700.ttf"
   ],
   "fonts_later": [
-    "fonts/inter/Inter-700.ttf",
     "fonts/jetbrains-mono/JetBrainsMono-400.ttf",
     "fonts/jetbrains-mono/JetBrainsMono-500.ttf",
     "fonts/jetbrains-mono/JetBrainsMono-600.ttf",

@@ -401,13 +401,10 @@ mod native {
 
     #[test]
     fn a_socket_that_cannot_connect_closes_with_the_reason() {
-        // A port nothing listens on: bound, then let go.
-        let port = TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
-        let mut socket = Socket::connect(&format!("ws://127.0.0.1:{port}"));
+        // Port 0, where no connection can be made. A port bound and let go is not safe here:
+        // tests run in parallel, and on Windows another test's server took that very port
+        // (CI, 2026-12-08), so each test reached the other's server.
+        let mut socket = Socket::connect("ws://127.0.0.1:0");
         match block_on(socket.next()) {
             Some(SocketEvent::Closed(Some(reason))) => assert!(!reason.is_empty()),
             other => panic!("expected a refusal, got {other:?}"),

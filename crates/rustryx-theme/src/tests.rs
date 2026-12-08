@@ -16,6 +16,55 @@ fn red() -> Hsla {
     gpui::rgba(0xff0000ff).into()
 }
 
+/// `Tokens::set` finds a name in the sorted `Tokens::NAMES` (since 2026-12-08, in place of one
+/// `match` on every name): every token is reached, each takes only its own kind, and a name
+/// that is no token is refused.
+#[test]
+fn every_token_is_set_by_its_name_and_only_with_its_kind() {
+    assert!(
+        Tokens::NAMES.windows(2).all(|pair| pair[0] < pair[1]),
+        "NAMES is sorted, which the binary search needs"
+    );
+    let mut tokens = Theme::default().dark.clone();
+    let reference = Theme::default().light.clone();
+    for name in Tokens::NAMES {
+        let value = reference.get(name).expect("every name reads");
+        tokens.set(name, value.clone()).expect("every name sets");
+        assert_eq!(
+            format!("{:?}", tokens.get(name)),
+            format!("{:?}", Some(&value)),
+            "{name} took its value"
+        );
+        let other = if matches!(value, TokenValue::Color(_)) {
+            TokenValue::Length(gpui::AbsoluteLength::Pixels(px(1.)))
+        } else {
+            TokenValue::Color(red())
+        };
+        let got = other.kind();
+        assert_eq!(
+            tokens.set(name, other),
+            Err(TokenError::WrongKind {
+                token: name.to_string(),
+                expected: value.kind(),
+                got,
+            }),
+            "{name} takes only its kind"
+        );
+    }
+    for name in [
+        "",
+        "--color-accent-",
+        "--zzz",
+        "color-accent",
+        "--Color-accent",
+    ] {
+        assert_eq!(
+            tokens.set(name, TokenValue::Color(red())),
+            Err(TokenError::Unknown(name.to_string()))
+        );
+    }
+}
+
 #[test]
 fn app_rules_apply_after_theme_rules() {
     let rule = ComponentRule {

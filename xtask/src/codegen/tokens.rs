@@ -199,19 +199,87 @@ pub fn render_types(root: &Node) -> Result<String> {
         ));
     }
     out.push_str("    ];\n\n");
-    out.push_str("    /// Sets a token by its CSS name, as a theme override does.\n");
+    out.push_str("    /// Each shared token's `TokenValue` kind, in `NAMES`' order.\n");
+    out.push_str("    const KINDS: &'static [&'static str] = &[\n");
+    for (_, _, kind) in &leaves {
+        out.push_str(&format!("        {:?},\n", literal::variant(kind)?));
+    }
+    out.push_str("    ];\n\n");
+    // `set` finds the name in the sorted `NAMES` and goes by its index: one `match` on every
+    // name compiled to a chain of string comparisons, 35 KB of a browser build's code
+    // (docs/HANDOFF.md, "The browser build").
+    out.push_str(
+        "    /// Sets a token by its CSS name, as a theme override does. The name is found in\n",
+    );
+    out.push_str("    /// [`Self::NAMES`] by a binary search, and its index picks the field of the value's kind.\n");
     out.push_str(
         "    pub fn set(&mut self, name: &str, value: TokenValue) -> Result<(), TokenError> {\n",
     );
-    out.push_str("        match name {\n");
-    for (token, path, kind) in &leaves {
-        let variant = literal::variant(kind)?;
+    out.push_str("        let Ok(index) = Self::NAMES.binary_search(&name) else {\n");
+    out.push_str("            return Err(TokenError::Unknown(name.to_string()));\n");
+    out.push_str("        };\n");
+    out.push_str(
+        "        let wrong = |got: &TokenValue| TokenError::wrong_kind(name, Self::KINDS[index], got);\n",
+    );
+    out.push_str("        match value {\n");
+    // Each kind the tokens use, in TokenValue's order, and the tokens of each by index.
+    const VARIANTS: [&str; 10] = [
+        "Color", "Length", "Weight", "Leading", "Number", "Duration", "Ease", "Families", "Shadow",
+        "Keyword",
+    ];
+    /// One kind's tokens: the `TokenValue` variant, its Rust type, and each token's index in
+    /// `NAMES` with its field path.
+    struct Kind {
+        variant: &'static str,
+        ty: &'static str,
+        fields: Vec<(usize, String)>,
+    }
+    let mut by_variant: Vec<Kind> = Vec::new();
+    for variant in VARIANTS {
+        let mut fields = Vec::new();
+        let mut ty = "";
+        for (index, (_, path, kind)) in leaves.iter().enumerate() {
+            if literal::variant(kind)? == variant {
+                ty = literal::rust_type(kind)?;
+                fields.push((index, path.clone()));
+            }
+        }
+        if !fields.is_empty() {
+            by_variant.push(Kind {
+                variant,
+                ty,
+                fields,
+            });
+        }
+    }
+    for Kind { variant, .. } in &by_variant {
+        let accessor = format!("{}_at", variant.to_lowercase());
         out.push_str(&format!(
-            "            {token:?} => match value {{ TokenValue::{variant}(v) => self.{path} = v, other => return Err(TokenError::wrong_kind(name, {variant:?}, &other)) }},\n"
+            "            TokenValue::{variant}(v) => match self.{accessor}(index) {{\n                Some(field) => *field = v,\n                None => return Err(wrong(&TokenValue::{variant}(v))),\n            }},\n"
         ));
     }
-    out.push_str("            _ => return Err(TokenError::Unknown(name.to_string())),\n");
+    if by_variant.len() < VARIANTS.len() {
+        out.push_str("            other => return Err(wrong(&other)),\n");
+    }
     out.push_str("        }\n        Ok(())\n    }\n\n");
+    for Kind {
+        variant,
+        ty,
+        fields,
+    } in &by_variant
+    {
+        let accessor = format!("{}_at", variant.to_lowercase());
+        out.push_str(&format!(
+            "    /// The `{variant}` token at `index` in [`Self::NAMES`], when that token holds one.\n"
+        ));
+        out.push_str(&format!(
+            "    fn {accessor}(&mut self, index: usize) -> Option<&mut {ty}> {{\n        Some(match index {{\n"
+        ));
+        for (index, path) in fields {
+            out.push_str(&format!("            {index} => &mut self.{path},\n"));
+        }
+        out.push_str("            _ => return None,\n        })\n    }\n\n");
+    }
     out.push_str("    /// Reads a token by its CSS name.\n");
     out.push_str("    pub fn get(&self, name: &str) -> Option<TokenValue> {\n");
     out.push_str("        Some(match name {\n");

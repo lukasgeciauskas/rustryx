@@ -5,11 +5,14 @@
 //! part of Rustryx's code. Each weight is one file holding Latin, Greek and Cyrillic and
 //! nothing else (`tools/fetch-fonts.mjs`): a third of the full font.
 //!
-//! - Natively every file is in the binary ([`register`]).
-//! - In the browser none is: the page fetches them (`web/app.json`). The three weights of
-//!   Inter the first screen draws with download beside the module; Inter's bold and
-//!   JetBrains Mono once the app has drawn, and text that waited for a face is laid out
-//!   again when it arrives.
+//! - Natively every file is in the binary ([`register`]): Inter's four weights as static
+//!   files, which GPUI on the desktop reads.
+//! - In the browser none is: the page fetches them (`web/app.json`). Inter is one variable
+//!   file for 400 to 700 (`fonts/inter/Inter-400-700.ttf`, `tools/fetch-fonts.mjs
+//!   --variable`; the browser's text draws each weight from its axis, fork patch R73): 59 KB
+//!   with brotli where the three static weights of the first screen were 118 KB, and it
+//!   downloads beside the module. JetBrains Mono comes once the app has drawn, and text that
+//!   waited for a face is laid out again when it arrives.
 
 use std::borrow::Cow;
 

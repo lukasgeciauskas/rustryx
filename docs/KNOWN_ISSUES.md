@@ -786,17 +786,6 @@
 
 ## Tooling
 
-- **Headless Chrome on CI's Linux runners loses GPUI's WebGPU device (2026-12-05).** There
-  Chrome offers WebGPU on SwiftShader's Vulkan; the starter app draws its first frame, then
-  wgpu reports "device lost: A valid external Instance reference no longer exists", GPUI logs
-  that the browser's graphics context was lost, and nothing more is drawn. GPUI neither
-  recreates the device nor falls back to WebGL2 when that happens after start. On Windows
-  SwiftShader offers no WebGPU (the page takes WebGL2), real GPUs draw with WebGPU (`--gpu`
-  runs, Safari in CI), so CI checks the WebGL2 path (`cargo xtask outside-app --webgl`). To
-  find out: whether only SwiftShader loses the device, and whether GPUI should recover from a
-  lost device (recreate it, or reload into the WebGL2 module as the template does when the
-  WebGPU module cannot start).
-
 - **A release build can run rustc out of memory where a debug build takes seconds.** LLVM's
   inliner follows a recursion it cannot see: a function that hands itself to a helper as a
   callback (`&dyn Fn`), which calls it back. No call graph edge marks it recursive, so each

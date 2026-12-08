@@ -1236,1156 +1236,437 @@ impl Tokens {
         ("--text-supporting-weight", "text.supporting.weight"),
     ];
 
-    /// Sets a token by its CSS name, as a theme override does.
+    /// Each shared token's `TokenValue` kind, in `NAMES`' order.
+    const KINDS: &'static [&'static str] = &[
+        "Length", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color", "Color",
+        "Color", "Color", "Color", "Color", "Duration", "Duration", "Duration", "Duration",
+        "Duration", "Duration", "Duration", "Duration", "Duration", "Duration", "Ease", "Ease",
+        "Ease", "Ease", "Color", "Length", "Keyword", "Length", "Families", "Families", "Families",
+        "Length", "Length", "Length", "Length", "Length", "Length", "Length", "Length", "Length",
+        "Length", "Length", "Length", "Weight", "Weight", "Weight", "Weight", "Length", "Length",
+        "Length", "Length", "Length", "Length", "Length", "Shadow", "Shadow", "Shadow", "Shadow",
+        "Shadow", "Shadow", "Shadow", "Shadow", "Length", "Length", "Length", "Length", "Length",
+        "Length", "Length", "Length", "Length", "Length", "Length", "Length", "Length", "Length",
+        "Length", "Length", "Length", "Length", "Leading", "Length", "Weight", "Leading", "Length",
+        "Weight", "Leading", "Length", "Weight", "Leading", "Length", "Weight", "Leading",
+        "Length", "Weight", "Leading", "Length", "Weight", "Leading", "Length", "Weight",
+        "Leading", "Length", "Weight", "Leading", "Length", "Weight", "Leading", "Length",
+        "Weight", "Leading", "Length", "Weight", "Leading", "Length", "Weight", "Leading",
+        "Length", "Weight", "Leading", "Length", "Weight",
+    ];
+
+    /// Sets a token by its CSS name, as a theme override does. The name is found in
+    /// [`Self::NAMES`] by a binary search, and its index picks the field of the value's kind.
     pub fn set(&mut self, name: &str, value: TokenValue) -> Result<(), TokenError> {
-        match name {
-            "--border-width" => match value {
-                TokenValue::Length(v) => self.border.width = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--color-accent" => match value {
-                TokenValue::Color(v) => self.color.accent = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-accent-muted" => match value {
-                TokenValue::Color(v) => self.color.accent_muted = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-blue" => match value {
-                TokenValue::Color(v) => self.color.background_blue = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-body" => match value {
-                TokenValue::Color(v) => self.color.background_body = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-card" => match value {
-                TokenValue::Color(v) => self.color.background_card = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-cyan" => match value {
-                TokenValue::Color(v) => self.color.background_cyan = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-error-inverted" => match value {
-                TokenValue::Color(v) => self.color.background_error_inverted = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-gray" => match value {
-                TokenValue::Color(v) => self.color.background_gray = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-green" => match value {
-                TokenValue::Color(v) => self.color.background_green = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-inverted" => match value {
-                TokenValue::Color(v) => self.color.background_inverted = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-muted" => match value {
-                TokenValue::Color(v) => self.color.background_muted = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-orange" => match value {
-                TokenValue::Color(v) => self.color.background_orange = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-pink" => match value {
-                TokenValue::Color(v) => self.color.background_pink = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-popover" => match value {
-                TokenValue::Color(v) => self.color.background_popover = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-purple" => match value {
-                TokenValue::Color(v) => self.color.background_purple = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-red" => match value {
-                TokenValue::Color(v) => self.color.background_red = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-surface" => match value {
-                TokenValue::Color(v) => self.color.background_surface = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-teal" => match value {
-                TokenValue::Color(v) => self.color.background_teal = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-background-yellow" => match value {
-                TokenValue::Color(v) => self.color.background_yellow = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border" => match value {
-                TokenValue::Color(v) => self.color.border = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-blue" => match value {
-                TokenValue::Color(v) => self.color.border_blue = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-cyan" => match value {
-                TokenValue::Color(v) => self.color.border_cyan = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-emphasized" => match value {
-                TokenValue::Color(v) => self.color.border_emphasized = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-error" => match value {
-                TokenValue::Color(v) => self.color.border_error = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-gray" => match value {
-                TokenValue::Color(v) => self.color.border_gray = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-green" => match value {
-                TokenValue::Color(v) => self.color.border_green = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-info" => match value {
-                TokenValue::Color(v) => self.color.border_info = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-orange" => match value {
-                TokenValue::Color(v) => self.color.border_orange = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-pink" => match value {
-                TokenValue::Color(v) => self.color.border_pink = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-purple" => match value {
-                TokenValue::Color(v) => self.color.border_purple = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-red" => match value {
-                TokenValue::Color(v) => self.color.border_red = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-success" => match value {
-                TokenValue::Color(v) => self.color.border_success = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-teal" => match value {
-                TokenValue::Color(v) => self.color.border_teal = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-warning" => match value {
-                TokenValue::Color(v) => self.color.border_warning = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-border-yellow" => match value {
-                TokenValue::Color(v) => self.color.border_yellow = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-blue-1" => match value {
-                TokenValue::Color(v) => self.color.data_blue_1 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-blue-2" => match value {
-                TokenValue::Color(v) => self.color.data_blue_2 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-blue-3" => match value {
-                TokenValue::Color(v) => self.color.data_blue_3 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-blue-4" => match value {
-                TokenValue::Color(v) => self.color.data_blue_4 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-blue-5" => match value {
-                TokenValue::Color(v) => self.color.data_blue_5 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-categorical-blue" => match value {
-                TokenValue::Color(v) => self.color.data_categorical_blue = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-categorical-brown" => match value {
-                TokenValue::Color(v) => self.color.data_categorical_brown = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-categorical-cyan" => match value {
-                TokenValue::Color(v) => self.color.data_categorical_cyan = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-categorical-green" => match value {
-                TokenValue::Color(v) => self.color.data_categorical_green = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-categorical-indigo" => match value {
-                TokenValue::Color(v) => self.color.data_categorical_indigo = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-categorical-orange" => match value {
-                TokenValue::Color(v) => self.color.data_categorical_orange = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-categorical-pink" => match value {
-                TokenValue::Color(v) => self.color.data_categorical_pink = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-categorical-purple" => match value {
-                TokenValue::Color(v) => self.color.data_categorical_purple = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-categorical-red" => match value {
-                TokenValue::Color(v) => self.color.data_categorical_red = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-categorical-teal" => match value {
-                TokenValue::Color(v) => self.color.data_categorical_teal = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-gray-1" => match value {
-                TokenValue::Color(v) => self.color.data_gray_1 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-gray-2" => match value {
-                TokenValue::Color(v) => self.color.data_gray_2 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-gray-3" => match value {
-                TokenValue::Color(v) => self.color.data_gray_3 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-gray-4" => match value {
-                TokenValue::Color(v) => self.color.data_gray_4 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-gray-5" => match value {
-                TokenValue::Color(v) => self.color.data_gray_5 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-neutral" => match value {
-                TokenValue::Color(v) => self.color.data_neutral = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-orange-1" => match value {
-                TokenValue::Color(v) => self.color.data_orange_1 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-orange-2" => match value {
-                TokenValue::Color(v) => self.color.data_orange_2 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-orange-3" => match value {
-                TokenValue::Color(v) => self.color.data_orange_3 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-orange-4" => match value {
-                TokenValue::Color(v) => self.color.data_orange_4 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-orange-5" => match value {
-                TokenValue::Color(v) => self.color.data_orange_5 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-pink-1" => match value {
-                TokenValue::Color(v) => self.color.data_pink_1 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-pink-2" => match value {
-                TokenValue::Color(v) => self.color.data_pink_2 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-pink-3" => match value {
-                TokenValue::Color(v) => self.color.data_pink_3 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-pink-4" => match value {
-                TokenValue::Color(v) => self.color.data_pink_4 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-pink-5" => match value {
-                TokenValue::Color(v) => self.color.data_pink_5 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-purple-1" => match value {
-                TokenValue::Color(v) => self.color.data_purple_1 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-purple-2" => match value {
-                TokenValue::Color(v) => self.color.data_purple_2 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-purple-3" => match value {
-                TokenValue::Color(v) => self.color.data_purple_3 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-purple-4" => match value {
-                TokenValue::Color(v) => self.color.data_purple_4 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-purple-5" => match value {
-                TokenValue::Color(v) => self.color.data_purple_5 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-red-1" => match value {
-                TokenValue::Color(v) => self.color.data_red_1 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-red-2" => match value {
-                TokenValue::Color(v) => self.color.data_red_2 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-red-3" => match value {
-                TokenValue::Color(v) => self.color.data_red_3 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-red-4" => match value {
-                TokenValue::Color(v) => self.color.data_red_4 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-red-5" => match value {
-                TokenValue::Color(v) => self.color.data_red_5 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-shamrock-1" => match value {
-                TokenValue::Color(v) => self.color.data_shamrock_1 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-shamrock-2" => match value {
-                TokenValue::Color(v) => self.color.data_shamrock_2 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-shamrock-3" => match value {
-                TokenValue::Color(v) => self.color.data_shamrock_3 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-shamrock-4" => match value {
-                TokenValue::Color(v) => self.color.data_shamrock_4 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-shamrock-5" => match value {
-                TokenValue::Color(v) => self.color.data_shamrock_5 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-teal-1" => match value {
-                TokenValue::Color(v) => self.color.data_teal_1 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-teal-2" => match value {
-                TokenValue::Color(v) => self.color.data_teal_2 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-teal-3" => match value {
-                TokenValue::Color(v) => self.color.data_teal_3 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-teal-4" => match value {
-                TokenValue::Color(v) => self.color.data_teal_4 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-teal-5" => match value {
-                TokenValue::Color(v) => self.color.data_teal_5 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-yellow-1" => match value {
-                TokenValue::Color(v) => self.color.data_yellow_1 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-yellow-2" => match value {
-                TokenValue::Color(v) => self.color.data_yellow_2 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-yellow-3" => match value {
-                TokenValue::Color(v) => self.color.data_yellow_3 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-yellow-4" => match value {
-                TokenValue::Color(v) => self.color.data_yellow_4 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-data-yellow-5" => match value {
-                TokenValue::Color(v) => self.color.data_yellow_5 = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-error" => match value {
-                TokenValue::Color(v) => self.color.error = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-error-muted" => match value {
-                TokenValue::Color(v) => self.color.error_muted = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-accent" => match value {
-                TokenValue::Color(v) => self.color.icon_accent = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-blue" => match value {
-                TokenValue::Color(v) => self.color.icon_blue = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-cyan" => match value {
-                TokenValue::Color(v) => self.color.icon_cyan = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-disabled" => match value {
-                TokenValue::Color(v) => self.color.icon_disabled = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-error" => match value {
-                TokenValue::Color(v) => self.color.icon_error = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-gray" => match value {
-                TokenValue::Color(v) => self.color.icon_gray = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-green" => match value {
-                TokenValue::Color(v) => self.color.icon_green = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-info" => match value {
-                TokenValue::Color(v) => self.color.icon_info = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-orange" => match value {
-                TokenValue::Color(v) => self.color.icon_orange = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-pink" => match value {
-                TokenValue::Color(v) => self.color.icon_pink = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-primary" => match value {
-                TokenValue::Color(v) => self.color.icon_primary = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-purple" => match value {
-                TokenValue::Color(v) => self.color.icon_purple = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-red" => match value {
-                TokenValue::Color(v) => self.color.icon_red = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-secondary" => match value {
-                TokenValue::Color(v) => self.color.icon_secondary = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-success" => match value {
-                TokenValue::Color(v) => self.color.icon_success = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-teal" => match value {
-                TokenValue::Color(v) => self.color.icon_teal = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-warning" => match value {
-                TokenValue::Color(v) => self.color.icon_warning = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-icon-yellow" => match value {
-                TokenValue::Color(v) => self.color.icon_yellow = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-info" => match value {
-                TokenValue::Color(v) => self.color.info = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-info-muted" => match value {
-                TokenValue::Color(v) => self.color.info_muted = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-neutral" => match value {
-                TokenValue::Color(v) => self.color.neutral = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-on-accent" => match value {
-                TokenValue::Color(v) => self.color.on_accent = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-on-dark" => match value {
-                TokenValue::Color(v) => self.color.on_dark = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-on-error" => match value {
-                TokenValue::Color(v) => self.color.on_error = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-on-error-muted" => match value {
-                TokenValue::Color(v) => self.color.on_error_muted = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-on-info" => match value {
-                TokenValue::Color(v) => self.color.on_info = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-on-info-muted" => match value {
-                TokenValue::Color(v) => self.color.on_info_muted = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-on-light" => match value {
-                TokenValue::Color(v) => self.color.on_light = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-on-success" => match value {
-                TokenValue::Color(v) => self.color.on_success = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-on-success-muted" => match value {
-                TokenValue::Color(v) => self.color.on_success_muted = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-on-warning" => match value {
-                TokenValue::Color(v) => self.color.on_warning = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-on-warning-muted" => match value {
-                TokenValue::Color(v) => self.color.on_warning_muted = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-overlay" => match value {
-                TokenValue::Color(v) => self.color.overlay = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-overlay-hover" => match value {
-                TokenValue::Color(v) => self.color.overlay_hover = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-overlay-pressed" => match value {
-                TokenValue::Color(v) => self.color.overlay_pressed = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-shadow" => match value {
-                TokenValue::Color(v) => self.color.shadow = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-skeleton" => match value {
-                TokenValue::Color(v) => self.color.skeleton = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-success" => match value {
-                TokenValue::Color(v) => self.color.success = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-success-muted" => match value {
-                TokenValue::Color(v) => self.color.success_muted = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-added" => match value {
-                TokenValue::Color(v) => self.color.syntax_added = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-added-marker" => match value {
-                TokenValue::Color(v) => self.color.syntax_added_marker = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-attribute" => match value {
-                TokenValue::Color(v) => self.color.syntax_attribute = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-background" => match value {
-                TokenValue::Color(v) => self.color.syntax_background = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-comment" => match value {
-                TokenValue::Color(v) => self.color.syntax_comment = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-constant" => match value {
-                TokenValue::Color(v) => self.color.syntax_constant = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-diff-header" => match value {
-                TokenValue::Color(v) => self.color.syntax_diff_header = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-function" => match value {
-                TokenValue::Color(v) => self.color.syntax_function = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-keyword" => match value {
-                TokenValue::Color(v) => self.color.syntax_keyword = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-number" => match value {
-                TokenValue::Color(v) => self.color.syntax_number = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-operator" => match value {
-                TokenValue::Color(v) => self.color.syntax_operator = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-property" => match value {
-                TokenValue::Color(v) => self.color.syntax_property = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-punctuation" => match value {
-                TokenValue::Color(v) => self.color.syntax_punctuation = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-removed" => match value {
-                TokenValue::Color(v) => self.color.syntax_removed = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-removed-marker" => match value {
-                TokenValue::Color(v) => self.color.syntax_removed_marker = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-string" => match value {
-                TokenValue::Color(v) => self.color.syntax_string = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-tag" => match value {
-                TokenValue::Color(v) => self.color.syntax_tag = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-type" => match value {
-                TokenValue::Color(v) => self.color.syntax_type = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-syntax-variable" => match value {
-                TokenValue::Color(v) => self.color.syntax_variable = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-accent" => match value {
-                TokenValue::Color(v) => self.color.text_accent = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-blue" => match value {
-                TokenValue::Color(v) => self.color.text_blue = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-cyan" => match value {
-                TokenValue::Color(v) => self.color.text_cyan = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-disabled" => match value {
-                TokenValue::Color(v) => self.color.text_disabled = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-error" => match value {
-                TokenValue::Color(v) => self.color.text_error = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-gray" => match value {
-                TokenValue::Color(v) => self.color.text_gray = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-green" => match value {
-                TokenValue::Color(v) => self.color.text_green = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-info" => match value {
-                TokenValue::Color(v) => self.color.text_info = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-orange" => match value {
-                TokenValue::Color(v) => self.color.text_orange = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-pink" => match value {
-                TokenValue::Color(v) => self.color.text_pink = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-primary" => match value {
-                TokenValue::Color(v) => self.color.text_primary = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-purple" => match value {
-                TokenValue::Color(v) => self.color.text_purple = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-red" => match value {
-                TokenValue::Color(v) => self.color.text_red = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-secondary" => match value {
-                TokenValue::Color(v) => self.color.text_secondary = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-success" => match value {
-                TokenValue::Color(v) => self.color.text_success = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-teal" => match value {
-                TokenValue::Color(v) => self.color.text_teal = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-warning" => match value {
-                TokenValue::Color(v) => self.color.text_warning = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-text-yellow" => match value {
-                TokenValue::Color(v) => self.color.text_yellow = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-tint-hover" => match value {
-                TokenValue::Color(v) => self.color.tint_hover = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-track" => match value {
-                TokenValue::Color(v) => self.color.track = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-warning" => match value {
-                TokenValue::Color(v) => self.color.warning = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--color-warning-muted" => match value {
-                TokenValue::Color(v) => self.color.warning_muted = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--duration-exit" => match value {
-                TokenValue::Duration(v) => self.duration.exit = v,
-                other => return Err(TokenError::wrong_kind(name, "Duration", &other)),
-            },
-            "--duration-fast" => match value {
-                TokenValue::Duration(v) => self.duration.fast = v,
-                other => return Err(TokenError::wrong_kind(name, "Duration", &other)),
-            },
-            "--duration-fast-max" => match value {
-                TokenValue::Duration(v) => self.duration.fast_max = v,
-                other => return Err(TokenError::wrong_kind(name, "Duration", &other)),
-            },
-            "--duration-fast-min" => match value {
-                TokenValue::Duration(v) => self.duration.fast_min = v,
-                other => return Err(TokenError::wrong_kind(name, "Duration", &other)),
-            },
-            "--duration-medium" => match value {
-                TokenValue::Duration(v) => self.duration.medium = v,
-                other => return Err(TokenError::wrong_kind(name, "Duration", &other)),
-            },
-            "--duration-medium-max" => match value {
-                TokenValue::Duration(v) => self.duration.medium_max = v,
-                other => return Err(TokenError::wrong_kind(name, "Duration", &other)),
-            },
-            "--duration-medium-min" => match value {
-                TokenValue::Duration(v) => self.duration.medium_min = v,
-                other => return Err(TokenError::wrong_kind(name, "Duration", &other)),
-            },
-            "--duration-slow" => match value {
-                TokenValue::Duration(v) => self.duration.slow = v,
-                other => return Err(TokenError::wrong_kind(name, "Duration", &other)),
-            },
-            "--duration-slow-max" => match value {
-                TokenValue::Duration(v) => self.duration.slow_max = v,
-                other => return Err(TokenError::wrong_kind(name, "Duration", &other)),
-            },
-            "--duration-slow-min" => match value {
-                TokenValue::Duration(v) => self.duration.slow_min = v,
-                other => return Err(TokenError::wrong_kind(name, "Duration", &other)),
-            },
-            "--ease-entrance" => match value {
-                TokenValue::Ease(v) => self.ease.entrance = v,
-                other => return Err(TokenError::wrong_kind(name, "Ease", &other)),
-            },
-            "--ease-exit" => match value {
-                TokenValue::Ease(v) => self.ease.exit = v,
-                other => return Err(TokenError::wrong_kind(name, "Ease", &other)),
-            },
-            "--ease-move" => match value {
-                TokenValue::Ease(v) => self.ease.r#move = v,
-                other => return Err(TokenError::wrong_kind(name, "Ease", &other)),
-            },
-            "--ease-standard" => match value {
-                TokenValue::Ease(v) => self.ease.standard = v,
-                other => return Err(TokenError::wrong_kind(name, "Ease", &other)),
-            },
-            "--focus-outline-color" => match value {
-                TokenValue::Color(v) => self.focus.outline_color = v,
-                other => return Err(TokenError::wrong_kind(name, "Color", &other)),
-            },
-            "--focus-outline-offset" => match value {
-                TokenValue::Length(v) => self.focus.outline_offset = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--focus-outline-style" => match value {
-                TokenValue::Keyword(v) => self.focus.outline_style = v,
-                other => return Err(TokenError::wrong_kind(name, "Keyword", &other)),
-            },
-            "--focus-outline-width" => match value {
-                TokenValue::Length(v) => self.focus.outline_width = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--font-family-body" => match value {
-                TokenValue::Families(v) => self.font.family.body = v,
-                other => return Err(TokenError::wrong_kind(name, "Families", &other)),
-            },
-            "--font-family-code" => match value {
-                TokenValue::Families(v) => self.font.family.code = v,
-                other => return Err(TokenError::wrong_kind(name, "Families", &other)),
-            },
-            "--font-family-heading" => match value {
-                TokenValue::Families(v) => self.font.family.heading = v,
-                other => return Err(TokenError::wrong_kind(name, "Families", &other)),
-            },
-            "--font-size-2xl" => match value {
-                TokenValue::Length(v) => self.font.size.s2xl = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--font-size-2xs" => match value {
-                TokenValue::Length(v) => self.font.size.s2xs = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--font-size-3xl" => match value {
-                TokenValue::Length(v) => self.font.size.s3xl = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--font-size-3xs" => match value {
-                TokenValue::Length(v) => self.font.size.s3xs = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--font-size-4xl" => match value {
-                TokenValue::Length(v) => self.font.size.s4xl = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--font-size-4xs" => match value {
-                TokenValue::Length(v) => self.font.size.s4xs = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--font-size-5xl" => match value {
-                TokenValue::Length(v) => self.font.size.s5xl = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--font-size-base" => match value {
-                TokenValue::Length(v) => self.font.size.base = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--font-size-lg" => match value {
-                TokenValue::Length(v) => self.font.size.lg = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--font-size-sm" => match value {
-                TokenValue::Length(v) => self.font.size.sm = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--font-size-xl" => match value {
-                TokenValue::Length(v) => self.font.size.xl = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--font-size-xs" => match value {
-                TokenValue::Length(v) => self.font.size.xs = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--font-weight-bold" => match value {
-                TokenValue::Weight(v) => self.font.weight.bold = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--font-weight-medium" => match value {
-                TokenValue::Weight(v) => self.font.weight.medium = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--font-weight-normal" => match value {
-                TokenValue::Weight(v) => self.font.weight.normal = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--font-weight-semibold" => match value {
-                TokenValue::Weight(v) => self.font.weight.semibold = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--radius-chat" => match value {
-                TokenValue::Length(v) => self.radius.chat = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--radius-container" => match value {
-                TokenValue::Length(v) => self.radius.container = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--radius-element" => match value {
-                TokenValue::Length(v) => self.radius.element = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--radius-full" => match value {
-                TokenValue::Length(v) => self.radius.full = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--radius-inner" => match value {
-                TokenValue::Length(v) => self.radius.inner = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--radius-none" => match value {
-                TokenValue::Length(v) => self.radius.none = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--radius-page" => match value {
-                TokenValue::Length(v) => self.radius.page = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--shadow-high" => match value {
-                TokenValue::Shadow(v) => self.shadow.high = v,
-                other => return Err(TokenError::wrong_kind(name, "Shadow", &other)),
-            },
-            "--shadow-inset-error" => match value {
-                TokenValue::Shadow(v) => self.shadow.inset_error = v,
-                other => return Err(TokenError::wrong_kind(name, "Shadow", &other)),
-            },
-            "--shadow-inset-hover" => match value {
-                TokenValue::Shadow(v) => self.shadow.inset_hover = v,
-                other => return Err(TokenError::wrong_kind(name, "Shadow", &other)),
-            },
-            "--shadow-inset-selected" => match value {
-                TokenValue::Shadow(v) => self.shadow.inset_selected = v,
-                other => return Err(TokenError::wrong_kind(name, "Shadow", &other)),
-            },
-            "--shadow-inset-success" => match value {
-                TokenValue::Shadow(v) => self.shadow.inset_success = v,
-                other => return Err(TokenError::wrong_kind(name, "Shadow", &other)),
-            },
-            "--shadow-inset-warning" => match value {
-                TokenValue::Shadow(v) => self.shadow.inset_warning = v,
-                other => return Err(TokenError::wrong_kind(name, "Shadow", &other)),
-            },
-            "--shadow-low" => match value {
-                TokenValue::Shadow(v) => self.shadow.low = v,
-                other => return Err(TokenError::wrong_kind(name, "Shadow", &other)),
-            },
-            "--shadow-med" => match value {
-                TokenValue::Shadow(v) => self.shadow.med = v,
-                other => return Err(TokenError::wrong_kind(name, "Shadow", &other)),
-            },
-            "--size-element-lg" => match value {
-                TokenValue::Length(v) => self.size.element_lg = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--size-element-md" => match value {
-                TokenValue::Length(v) => self.size.element_md = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--size-element-sm" => match value {
-                TokenValue::Length(v) => self.size.element_sm = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-0" => match value {
-                TokenValue::Length(v) => self.spacing.s0 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-0-5" => match value {
-                TokenValue::Length(v) => self.spacing.s0_5 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-1" => match value {
-                TokenValue::Length(v) => self.spacing.s1 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-1-5" => match value {
-                TokenValue::Length(v) => self.spacing.s1_5 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-10" => match value {
-                TokenValue::Length(v) => self.spacing.s10 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-11" => match value {
-                TokenValue::Length(v) => self.spacing.s11 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-12" => match value {
-                TokenValue::Length(v) => self.spacing.s12 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-2" => match value {
-                TokenValue::Length(v) => self.spacing.s2 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-3" => match value {
-                TokenValue::Length(v) => self.spacing.s3 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-4" => match value {
-                TokenValue::Length(v) => self.spacing.s4 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-5" => match value {
-                TokenValue::Length(v) => self.spacing.s5 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-6" => match value {
-                TokenValue::Length(v) => self.spacing.s6 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-7" => match value {
-                TokenValue::Length(v) => self.spacing.s7 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-8" => match value {
-                TokenValue::Length(v) => self.spacing.s8 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--spacing-9" => match value {
-                TokenValue::Length(v) => self.spacing.s9 = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-body-leading" => match value {
-                TokenValue::Leading(v) => self.text.body.leading = v,
-                other => return Err(TokenError::wrong_kind(name, "Leading", &other)),
-            },
-            "--text-body-size" => match value {
-                TokenValue::Length(v) => self.text.body.size = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-body-weight" => match value {
-                TokenValue::Weight(v) => self.text.body.weight = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--text-code-leading" => match value {
-                TokenValue::Leading(v) => self.text.code.leading = v,
-                other => return Err(TokenError::wrong_kind(name, "Leading", &other)),
-            },
-            "--text-code-size" => match value {
-                TokenValue::Length(v) => self.text.code.size = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-code-weight" => match value {
-                TokenValue::Weight(v) => self.text.code.weight = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--text-display-1-leading" => match value {
-                TokenValue::Leading(v) => self.text.display_1.leading = v,
-                other => return Err(TokenError::wrong_kind(name, "Leading", &other)),
-            },
-            "--text-display-1-size" => match value {
-                TokenValue::Length(v) => self.text.display_1.size = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-display-1-weight" => match value {
-                TokenValue::Weight(v) => self.text.display_1.weight = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--text-display-2-leading" => match value {
-                TokenValue::Leading(v) => self.text.display_2.leading = v,
-                other => return Err(TokenError::wrong_kind(name, "Leading", &other)),
-            },
-            "--text-display-2-size" => match value {
-                TokenValue::Length(v) => self.text.display_2.size = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-display-2-weight" => match value {
-                TokenValue::Weight(v) => self.text.display_2.weight = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--text-display-3-leading" => match value {
-                TokenValue::Leading(v) => self.text.display_3.leading = v,
-                other => return Err(TokenError::wrong_kind(name, "Leading", &other)),
-            },
-            "--text-display-3-size" => match value {
-                TokenValue::Length(v) => self.text.display_3.size = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-display-3-weight" => match value {
-                TokenValue::Weight(v) => self.text.display_3.weight = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--text-heading-1-leading" => match value {
-                TokenValue::Leading(v) => self.text.heading_1.leading = v,
-                other => return Err(TokenError::wrong_kind(name, "Leading", &other)),
-            },
-            "--text-heading-1-size" => match value {
-                TokenValue::Length(v) => self.text.heading_1.size = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-heading-1-weight" => match value {
-                TokenValue::Weight(v) => self.text.heading_1.weight = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--text-heading-2-leading" => match value {
-                TokenValue::Leading(v) => self.text.heading_2.leading = v,
-                other => return Err(TokenError::wrong_kind(name, "Leading", &other)),
-            },
-            "--text-heading-2-size" => match value {
-                TokenValue::Length(v) => self.text.heading_2.size = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-heading-2-weight" => match value {
-                TokenValue::Weight(v) => self.text.heading_2.weight = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--text-heading-3-leading" => match value {
-                TokenValue::Leading(v) => self.text.heading_3.leading = v,
-                other => return Err(TokenError::wrong_kind(name, "Leading", &other)),
-            },
-            "--text-heading-3-size" => match value {
-                TokenValue::Length(v) => self.text.heading_3.size = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-heading-3-weight" => match value {
-                TokenValue::Weight(v) => self.text.heading_3.weight = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--text-heading-4-leading" => match value {
-                TokenValue::Leading(v) => self.text.heading_4.leading = v,
-                other => return Err(TokenError::wrong_kind(name, "Leading", &other)),
-            },
-            "--text-heading-4-size" => match value {
-                TokenValue::Length(v) => self.text.heading_4.size = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-heading-4-weight" => match value {
-                TokenValue::Weight(v) => self.text.heading_4.weight = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--text-heading-5-leading" => match value {
-                TokenValue::Leading(v) => self.text.heading_5.leading = v,
-                other => return Err(TokenError::wrong_kind(name, "Leading", &other)),
-            },
-            "--text-heading-5-size" => match value {
-                TokenValue::Length(v) => self.text.heading_5.size = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-heading-5-weight" => match value {
-                TokenValue::Weight(v) => self.text.heading_5.weight = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--text-heading-6-leading" => match value {
-                TokenValue::Leading(v) => self.text.heading_6.leading = v,
-                other => return Err(TokenError::wrong_kind(name, "Leading", &other)),
-            },
-            "--text-heading-6-size" => match value {
-                TokenValue::Length(v) => self.text.heading_6.size = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-heading-6-weight" => match value {
-                TokenValue::Weight(v) => self.text.heading_6.weight = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--text-label-leading" => match value {
-                TokenValue::Leading(v) => self.text.label.leading = v,
-                other => return Err(TokenError::wrong_kind(name, "Leading", &other)),
-            },
-            "--text-label-size" => match value {
-                TokenValue::Length(v) => self.text.label.size = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-label-weight" => match value {
-                TokenValue::Weight(v) => self.text.label.weight = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--text-large-leading" => match value {
-                TokenValue::Leading(v) => self.text.large.leading = v,
-                other => return Err(TokenError::wrong_kind(name, "Leading", &other)),
-            },
-            "--text-large-size" => match value {
-                TokenValue::Length(v) => self.text.large.size = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-large-weight" => match value {
-                TokenValue::Weight(v) => self.text.large.weight = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            "--text-supporting-leading" => match value {
-                TokenValue::Leading(v) => self.text.supporting.leading = v,
-                other => return Err(TokenError::wrong_kind(name, "Leading", &other)),
-            },
-            "--text-supporting-size" => match value {
-                TokenValue::Length(v) => self.text.supporting.size = v,
-                other => return Err(TokenError::wrong_kind(name, "Length", &other)),
-            },
-            "--text-supporting-weight" => match value {
-                TokenValue::Weight(v) => self.text.supporting.weight = v,
-                other => return Err(TokenError::wrong_kind(name, "Weight", &other)),
-            },
-            _ => return Err(TokenError::Unknown(name.to_string())),
+        let Ok(index) = Self::NAMES.binary_search(&name) else {
+            return Err(TokenError::Unknown(name.to_string()));
+        };
+        let wrong = |got: &TokenValue| TokenError::wrong_kind(name, Self::KINDS[index], got);
+        match value {
+            TokenValue::Color(v) => match self.color_at(index) {
+                Some(field) => *field = v,
+                None => return Err(wrong(&TokenValue::Color(v))),
+            },
+            TokenValue::Length(v) => match self.length_at(index) {
+                Some(field) => *field = v,
+                None => return Err(wrong(&TokenValue::Length(v))),
+            },
+            TokenValue::Weight(v) => match self.weight_at(index) {
+                Some(field) => *field = v,
+                None => return Err(wrong(&TokenValue::Weight(v))),
+            },
+            TokenValue::Leading(v) => match self.leading_at(index) {
+                Some(field) => *field = v,
+                None => return Err(wrong(&TokenValue::Leading(v))),
+            },
+            TokenValue::Duration(v) => match self.duration_at(index) {
+                Some(field) => *field = v,
+                None => return Err(wrong(&TokenValue::Duration(v))),
+            },
+            TokenValue::Ease(v) => match self.ease_at(index) {
+                Some(field) => *field = v,
+                None => return Err(wrong(&TokenValue::Ease(v))),
+            },
+            TokenValue::Families(v) => match self.families_at(index) {
+                Some(field) => *field = v,
+                None => return Err(wrong(&TokenValue::Families(v))),
+            },
+            TokenValue::Shadow(v) => match self.shadow_at(index) {
+                Some(field) => *field = v,
+                None => return Err(wrong(&TokenValue::Shadow(v))),
+            },
+            TokenValue::Keyword(v) => match self.keyword_at(index) {
+                Some(field) => *field = v,
+                None => return Err(wrong(&TokenValue::Keyword(v))),
+            },
+            other => return Err(wrong(&other)),
         }
         Ok(())
+    }
+
+    /// The `Color` token at `index` in [`Self::NAMES`], when that token holds one.
+    fn color_at(&mut self, index: usize) -> Option<&mut Hsla> {
+        Some(match index {
+            1 => &mut self.color.accent,
+            2 => &mut self.color.accent_muted,
+            3 => &mut self.color.background_blue,
+            4 => &mut self.color.background_body,
+            5 => &mut self.color.background_card,
+            6 => &mut self.color.background_cyan,
+            7 => &mut self.color.background_error_inverted,
+            8 => &mut self.color.background_gray,
+            9 => &mut self.color.background_green,
+            10 => &mut self.color.background_inverted,
+            11 => &mut self.color.background_muted,
+            12 => &mut self.color.background_orange,
+            13 => &mut self.color.background_pink,
+            14 => &mut self.color.background_popover,
+            15 => &mut self.color.background_purple,
+            16 => &mut self.color.background_red,
+            17 => &mut self.color.background_surface,
+            18 => &mut self.color.background_teal,
+            19 => &mut self.color.background_yellow,
+            20 => &mut self.color.border,
+            21 => &mut self.color.border_blue,
+            22 => &mut self.color.border_cyan,
+            23 => &mut self.color.border_emphasized,
+            24 => &mut self.color.border_error,
+            25 => &mut self.color.border_gray,
+            26 => &mut self.color.border_green,
+            27 => &mut self.color.border_info,
+            28 => &mut self.color.border_orange,
+            29 => &mut self.color.border_pink,
+            30 => &mut self.color.border_purple,
+            31 => &mut self.color.border_red,
+            32 => &mut self.color.border_success,
+            33 => &mut self.color.border_teal,
+            34 => &mut self.color.border_warning,
+            35 => &mut self.color.border_yellow,
+            36 => &mut self.color.data_blue_1,
+            37 => &mut self.color.data_blue_2,
+            38 => &mut self.color.data_blue_3,
+            39 => &mut self.color.data_blue_4,
+            40 => &mut self.color.data_blue_5,
+            41 => &mut self.color.data_categorical_blue,
+            42 => &mut self.color.data_categorical_brown,
+            43 => &mut self.color.data_categorical_cyan,
+            44 => &mut self.color.data_categorical_green,
+            45 => &mut self.color.data_categorical_indigo,
+            46 => &mut self.color.data_categorical_orange,
+            47 => &mut self.color.data_categorical_pink,
+            48 => &mut self.color.data_categorical_purple,
+            49 => &mut self.color.data_categorical_red,
+            50 => &mut self.color.data_categorical_teal,
+            51 => &mut self.color.data_gray_1,
+            52 => &mut self.color.data_gray_2,
+            53 => &mut self.color.data_gray_3,
+            54 => &mut self.color.data_gray_4,
+            55 => &mut self.color.data_gray_5,
+            56 => &mut self.color.data_neutral,
+            57 => &mut self.color.data_orange_1,
+            58 => &mut self.color.data_orange_2,
+            59 => &mut self.color.data_orange_3,
+            60 => &mut self.color.data_orange_4,
+            61 => &mut self.color.data_orange_5,
+            62 => &mut self.color.data_pink_1,
+            63 => &mut self.color.data_pink_2,
+            64 => &mut self.color.data_pink_3,
+            65 => &mut self.color.data_pink_4,
+            66 => &mut self.color.data_pink_5,
+            67 => &mut self.color.data_purple_1,
+            68 => &mut self.color.data_purple_2,
+            69 => &mut self.color.data_purple_3,
+            70 => &mut self.color.data_purple_4,
+            71 => &mut self.color.data_purple_5,
+            72 => &mut self.color.data_red_1,
+            73 => &mut self.color.data_red_2,
+            74 => &mut self.color.data_red_3,
+            75 => &mut self.color.data_red_4,
+            76 => &mut self.color.data_red_5,
+            77 => &mut self.color.data_shamrock_1,
+            78 => &mut self.color.data_shamrock_2,
+            79 => &mut self.color.data_shamrock_3,
+            80 => &mut self.color.data_shamrock_4,
+            81 => &mut self.color.data_shamrock_5,
+            82 => &mut self.color.data_teal_1,
+            83 => &mut self.color.data_teal_2,
+            84 => &mut self.color.data_teal_3,
+            85 => &mut self.color.data_teal_4,
+            86 => &mut self.color.data_teal_5,
+            87 => &mut self.color.data_yellow_1,
+            88 => &mut self.color.data_yellow_2,
+            89 => &mut self.color.data_yellow_3,
+            90 => &mut self.color.data_yellow_4,
+            91 => &mut self.color.data_yellow_5,
+            92 => &mut self.color.error,
+            93 => &mut self.color.error_muted,
+            94 => &mut self.color.icon_accent,
+            95 => &mut self.color.icon_blue,
+            96 => &mut self.color.icon_cyan,
+            97 => &mut self.color.icon_disabled,
+            98 => &mut self.color.icon_error,
+            99 => &mut self.color.icon_gray,
+            100 => &mut self.color.icon_green,
+            101 => &mut self.color.icon_info,
+            102 => &mut self.color.icon_orange,
+            103 => &mut self.color.icon_pink,
+            104 => &mut self.color.icon_primary,
+            105 => &mut self.color.icon_purple,
+            106 => &mut self.color.icon_red,
+            107 => &mut self.color.icon_secondary,
+            108 => &mut self.color.icon_success,
+            109 => &mut self.color.icon_teal,
+            110 => &mut self.color.icon_warning,
+            111 => &mut self.color.icon_yellow,
+            112 => &mut self.color.info,
+            113 => &mut self.color.info_muted,
+            114 => &mut self.color.neutral,
+            115 => &mut self.color.on_accent,
+            116 => &mut self.color.on_dark,
+            117 => &mut self.color.on_error,
+            118 => &mut self.color.on_error_muted,
+            119 => &mut self.color.on_info,
+            120 => &mut self.color.on_info_muted,
+            121 => &mut self.color.on_light,
+            122 => &mut self.color.on_success,
+            123 => &mut self.color.on_success_muted,
+            124 => &mut self.color.on_warning,
+            125 => &mut self.color.on_warning_muted,
+            126 => &mut self.color.overlay,
+            127 => &mut self.color.overlay_hover,
+            128 => &mut self.color.overlay_pressed,
+            129 => &mut self.color.shadow,
+            130 => &mut self.color.skeleton,
+            131 => &mut self.color.success,
+            132 => &mut self.color.success_muted,
+            133 => &mut self.color.syntax_added,
+            134 => &mut self.color.syntax_added_marker,
+            135 => &mut self.color.syntax_attribute,
+            136 => &mut self.color.syntax_background,
+            137 => &mut self.color.syntax_comment,
+            138 => &mut self.color.syntax_constant,
+            139 => &mut self.color.syntax_diff_header,
+            140 => &mut self.color.syntax_function,
+            141 => &mut self.color.syntax_keyword,
+            142 => &mut self.color.syntax_number,
+            143 => &mut self.color.syntax_operator,
+            144 => &mut self.color.syntax_property,
+            145 => &mut self.color.syntax_punctuation,
+            146 => &mut self.color.syntax_removed,
+            147 => &mut self.color.syntax_removed_marker,
+            148 => &mut self.color.syntax_string,
+            149 => &mut self.color.syntax_tag,
+            150 => &mut self.color.syntax_type,
+            151 => &mut self.color.syntax_variable,
+            152 => &mut self.color.text_accent,
+            153 => &mut self.color.text_blue,
+            154 => &mut self.color.text_cyan,
+            155 => &mut self.color.text_disabled,
+            156 => &mut self.color.text_error,
+            157 => &mut self.color.text_gray,
+            158 => &mut self.color.text_green,
+            159 => &mut self.color.text_info,
+            160 => &mut self.color.text_orange,
+            161 => &mut self.color.text_pink,
+            162 => &mut self.color.text_primary,
+            163 => &mut self.color.text_purple,
+            164 => &mut self.color.text_red,
+            165 => &mut self.color.text_secondary,
+            166 => &mut self.color.text_success,
+            167 => &mut self.color.text_teal,
+            168 => &mut self.color.text_warning,
+            169 => &mut self.color.text_yellow,
+            170 => &mut self.color.tint_hover,
+            171 => &mut self.color.track,
+            172 => &mut self.color.warning,
+            173 => &mut self.color.warning_muted,
+            188 => &mut self.focus.outline_color,
+            _ => return None,
+        })
+    }
+
+    /// The `Length` token at `index` in [`Self::NAMES`], when that token holds one.
+    fn length_at(&mut self, index: usize) -> Option<&mut AbsoluteLength> {
+        Some(match index {
+            0 => &mut self.border.width,
+            189 => &mut self.focus.outline_offset,
+            191 => &mut self.focus.outline_width,
+            195 => &mut self.font.size.s2xl,
+            196 => &mut self.font.size.s2xs,
+            197 => &mut self.font.size.s3xl,
+            198 => &mut self.font.size.s3xs,
+            199 => &mut self.font.size.s4xl,
+            200 => &mut self.font.size.s4xs,
+            201 => &mut self.font.size.s5xl,
+            202 => &mut self.font.size.base,
+            203 => &mut self.font.size.lg,
+            204 => &mut self.font.size.sm,
+            205 => &mut self.font.size.xl,
+            206 => &mut self.font.size.xs,
+            211 => &mut self.radius.chat,
+            212 => &mut self.radius.container,
+            213 => &mut self.radius.element,
+            214 => &mut self.radius.full,
+            215 => &mut self.radius.inner,
+            216 => &mut self.radius.none,
+            217 => &mut self.radius.page,
+            226 => &mut self.size.element_lg,
+            227 => &mut self.size.element_md,
+            228 => &mut self.size.element_sm,
+            229 => &mut self.spacing.s0,
+            230 => &mut self.spacing.s0_5,
+            231 => &mut self.spacing.s1,
+            232 => &mut self.spacing.s1_5,
+            233 => &mut self.spacing.s10,
+            234 => &mut self.spacing.s11,
+            235 => &mut self.spacing.s12,
+            236 => &mut self.spacing.s2,
+            237 => &mut self.spacing.s3,
+            238 => &mut self.spacing.s4,
+            239 => &mut self.spacing.s5,
+            240 => &mut self.spacing.s6,
+            241 => &mut self.spacing.s7,
+            242 => &mut self.spacing.s8,
+            243 => &mut self.spacing.s9,
+            245 => &mut self.text.body.size,
+            248 => &mut self.text.code.size,
+            251 => &mut self.text.display_1.size,
+            254 => &mut self.text.display_2.size,
+            257 => &mut self.text.display_3.size,
+            260 => &mut self.text.heading_1.size,
+            263 => &mut self.text.heading_2.size,
+            266 => &mut self.text.heading_3.size,
+            269 => &mut self.text.heading_4.size,
+            272 => &mut self.text.heading_5.size,
+            275 => &mut self.text.heading_6.size,
+            278 => &mut self.text.label.size,
+            281 => &mut self.text.large.size,
+            284 => &mut self.text.supporting.size,
+            _ => return None,
+        })
+    }
+
+    /// The `Weight` token at `index` in [`Self::NAMES`], when that token holds one.
+    fn weight_at(&mut self, index: usize) -> Option<&mut FontWeight> {
+        Some(match index {
+            207 => &mut self.font.weight.bold,
+            208 => &mut self.font.weight.medium,
+            209 => &mut self.font.weight.normal,
+            210 => &mut self.font.weight.semibold,
+            246 => &mut self.text.body.weight,
+            249 => &mut self.text.code.weight,
+            252 => &mut self.text.display_1.weight,
+            255 => &mut self.text.display_2.weight,
+            258 => &mut self.text.display_3.weight,
+            261 => &mut self.text.heading_1.weight,
+            264 => &mut self.text.heading_2.weight,
+            267 => &mut self.text.heading_3.weight,
+            270 => &mut self.text.heading_4.weight,
+            273 => &mut self.text.heading_5.weight,
+            276 => &mut self.text.heading_6.weight,
+            279 => &mut self.text.label.weight,
+            282 => &mut self.text.large.weight,
+            285 => &mut self.text.supporting.weight,
+            _ => return None,
+        })
+    }
+
+    /// The `Leading` token at `index` in [`Self::NAMES`], when that token holds one.
+    fn leading_at(&mut self, index: usize) -> Option<&mut f32> {
+        Some(match index {
+            244 => &mut self.text.body.leading,
+            247 => &mut self.text.code.leading,
+            250 => &mut self.text.display_1.leading,
+            253 => &mut self.text.display_2.leading,
+            256 => &mut self.text.display_3.leading,
+            259 => &mut self.text.heading_1.leading,
+            262 => &mut self.text.heading_2.leading,
+            265 => &mut self.text.heading_3.leading,
+            268 => &mut self.text.heading_4.leading,
+            271 => &mut self.text.heading_5.leading,
+            274 => &mut self.text.heading_6.leading,
+            277 => &mut self.text.label.leading,
+            280 => &mut self.text.large.leading,
+            283 => &mut self.text.supporting.leading,
+            _ => return None,
+        })
+    }
+
+    /// The `Duration` token at `index` in [`Self::NAMES`], when that token holds one.
+    fn duration_at(&mut self, index: usize) -> Option<&mut Duration> {
+        Some(match index {
+            174 => &mut self.duration.exit,
+            175 => &mut self.duration.fast,
+            176 => &mut self.duration.fast_max,
+            177 => &mut self.duration.fast_min,
+            178 => &mut self.duration.medium,
+            179 => &mut self.duration.medium_max,
+            180 => &mut self.duration.medium_min,
+            181 => &mut self.duration.slow,
+            182 => &mut self.duration.slow_max,
+            183 => &mut self.duration.slow_min,
+            _ => return None,
+        })
+    }
+
+    /// The `Ease` token at `index` in [`Self::NAMES`], when that token holds one.
+    fn ease_at(&mut self, index: usize) -> Option<&mut CubicBezier> {
+        Some(match index {
+            184 => &mut self.ease.entrance,
+            185 => &mut self.ease.exit,
+            186 => &mut self.ease.r#move,
+            187 => &mut self.ease.standard,
+            _ => return None,
+        })
+    }
+
+    /// The `Families` token at `index` in [`Self::NAMES`], when that token holds one.
+    fn families_at(&mut self, index: usize) -> Option<&mut FontStack> {
+        Some(match index {
+            192 => &mut self.font.family.body,
+            193 => &mut self.font.family.code,
+            194 => &mut self.font.family.heading,
+            _ => return None,
+        })
+    }
+
+    /// The `Shadow` token at `index` in [`Self::NAMES`], when that token holds one.
+    fn shadow_at(&mut self, index: usize) -> Option<&mut Shadow> {
+        Some(match index {
+            218 => &mut self.shadow.high,
+            219 => &mut self.shadow.inset_error,
+            220 => &mut self.shadow.inset_hover,
+            221 => &mut self.shadow.inset_selected,
+            222 => &mut self.shadow.inset_success,
+            223 => &mut self.shadow.inset_warning,
+            224 => &mut self.shadow.low,
+            225 => &mut self.shadow.med,
+            _ => return None,
+        })
+    }
+
+    /// The `Keyword` token at `index` in [`Self::NAMES`], when that token holds one.
+    fn keyword_at(&mut self, index: usize) -> Option<&mut Keyword> {
+        Some(match index {
+            190 => &mut self.focus.outline_style,
+            _ => return None,
+        })
     }
 
     /// Reads a token by its CSS name.

@@ -26,7 +26,7 @@ _Last updated: 2026-12-05 (overnight, without the owner; their questions and my 
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `a7d9e2005ae2ba7b2a72f728a909ee841fe9912c` (patches R1 to R3, R5 to R70 and R72 on Zed
+  `c9317676bc37ce620ad33d90202b9423ae4d8d53` (patches R1 to R3, R5 to R70 and R72 to R74 on Zed
   `c486b4e`, 2026-12-05, with R3's Metal path and R16's macOS and Linux pickers; since 2026-12-08
   its browser crates pass clippy for wasm, which the weekly workflow checks, and a lost browser
   graphics device tells the page, R72; see
@@ -314,7 +314,7 @@ machine's GPU (the app picks WebGPU there).
 
 | Measure | The React PWA today | Before | Now, a browser with WebGPU | Budget |
 |---|---|---|---|---|
-| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 1265 KB on 2026-12-05 (the main module 1119 KB of wasm; 1281 KB after the rebase, before its cuts); 1.24 MB, 1268 KB at v0.3.0 (the main module 1.10 MB, 3.79 MB raw, its pages and closed dialogs in lazy parts, its text the browser's; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
+| First download, brotli | 291 KB | 3.96 MB (the module 3.94 MB, 15.84 MB raw) | 1198 KB on 2026-12-08 (the main module 1109 KB of wasm, Inter as one variable file of 58 KB); 1265 KB on 2026-12-05 (the main module 1119 KB of wasm; 1281 KB after the rebase, before its cuts); 1.24 MB, 1268 KB at v0.3.0 (the main module 1.10 MB, 3.79 MB raw, its pages and closed dialogs in lazy parts, its text the browser's; three weights of Inter 113 KB; its JavaScript 17 KB; the page 6 KB), then 157 KB of fonts once the app has drawn | ≤ 2.5 MB (the owner: toward 1 MB) |
 | First paint of the shell | 616 ms cold, 60 to 212 ms warm | 400 ms | 380 to 480 ms, where an empty page paints at 304 to 396 ms in the same browser | ≤ 300 ms |
 | Interactive, a 50 Mbit/s connection | | | 1.07 s | ≤ 1.5 s |
 | Interactive, no network limit | | 0.63 s | 0.54 s | |
@@ -351,6 +351,11 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
 | Step 4: text shaped and drawn by the browser (fork patch R59, the example's `browser-text`; 2026-12-03; the cosmic-text build beside it read 2.89 s) | 1.16 MB (1336 KB transferred in all; 4.05 MB raw); the WebGL2 module 1666 KB | 2.62 s |
 | The shell's closed dialogs as a lazy part; numbers, plurals, lists and units through `Intl` (2026-12-04; the build before read 2.74 s that day) | 1.10 MB (1268 KB transferred in all; 3.79 MB raw) | 2.62 s |
 | The rebase onto Zed `c486b4e` (2026-12-05: jiff 0.2 and its zone database came with it), then jiff and `url` out of GPUI's browser build (fork `993b5bd`, `6d43bf6`) and normalization from the page (`rustryx_intl::normalize`) | 1119 KB of wasm (1265 KB transferred in all; 3.82 MB raw); 1281 KB after the rebase alone | 2.50 s |
+| 2026-12-08, the four planned cuts, measured one after another against the same morning's build (1267 KB transferred, 1121 KB of wasm). Interactive times that day swung with the machine's load (another session's tests and a game on the GPU: the same build read 2.72 to 6.46 s on "Fast 4G"), so the cuts are compared by bytes, and by the start without throttling (interactive 792 ms before, 770 ms after; the start's own cost the same in every build) | | |
+| 1. Fonts, **kept**: Inter as one variable file for 400 to 700 (fork patch R73: a variable face draws its weight range in browser text; `tools/fetch-fonts.mjs --variable`, `tools/woff2.mjs`), where the first screen fetched three static weights. 147 KB raw, 58 KB with brotli, against 116 KB; Inter 700 (39 KB) no longer comes later either. woff2 was 61 KB against 59.7 KB for the TTF with brotli, and GPUI reads the font's tables itself, so the page keeps TTF. Natively the four static files stay in the binary. Chrome and Firefox draw the same text (glyph edges differ by antialiasing only) | 1120 KB of wasm (1209 KB transferred in all) | |
+| 2. The account menu and the mobile navigation sheet as a lazy part, **not kept**: `MenuList::render` and `BottomSheet`'s `render_sheet` stay in the main module whatever the shell does, since selectable text's context menu (`SelectableText` → `with_context_menu`) and `Popover` reach them on the home screen. Removing the account switcher and both mobile drawers outright (an experiment, not a change) took the main module from 1147.0 to 1141.6 KB with brotli: 5.4 KB at most, less with a part's trigger and loader | (1209 KB) | |
+| 3. gpui_web's Unicode tables through the page's `RegExp`, **kept** (fork patch R74): unicode-properties' and unicode-script's tables (46 and 27 KB raw) leave the main module, 74 KB raw; the classification agrees with the crates' tables on every code point both know, and emoji, CJK, Hangul, Arabic and Hebrew typed in the palette draw pixel for pixel as before | the WebGPU module 1147.0 → 1137.1 KB with brotli (−9.9 KB; the WebGL2 module −12.5 KB) | |
+| 4. `Tokens::set` by a binary search of the sorted names, **kept**: 14,394 instructions → 1,710, the main module 3,854 → 3,826 KB raw, but only 1137.1 → 1135.8 KB with brotli (−1.3 KB): the match's string comparisons were repetitive and compressed well. `Tokens::get` (5,258 instructions) is the same kind of match, left as it is | 1109 KB of wasm (1198 KB transferred in all; 3.83 MB raw) | |
 
 - **Before's times are for the same moment as now's.** The page of that commit took its
   splash away when the module's `init` returned, which is 0.2 s (0.7 s on the slow CPU)
@@ -367,7 +372,8 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
   LAM ASM's typefaces, Inter and JetBrains Mono, one file a weight holding Latin, Greek and
   Cyrillic (`tools/fetch-fonts.mjs`: 94 and 70 KB, 39 and 31 KB with brotli, a third of the
   full fonts). Natively they are in the binary. In a browser the page fetches them
-  (`web/app.json`'s `fonts` and `fonts_later`): Inter's three weights of the first screen
+  (`web/app.json`'s `fonts` and `fonts_later`; since 2026-12-08 Inter is one variable file in
+  the browser, 58 KB, fork patch R73): Inter's three weights of the first screen
   beside the module, Inter's bold and JetBrains Mono once the app has drawn
   (`web_start::page_fonts`, `later_fonts`). The first download barely moved (31 KB less):
   Inter with three scripts is twice the Latin-only Figtree it replaces. What it buys is
@@ -385,7 +391,8 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
   paths. Since fork patch R72 (2026-12-08) a WebGPU device lost after the app has drawn does
   the same (`gpui:graphics-lost`), and the page tells a module with the fallback to start on
   WebGL2 (`window.gpuiBackend`), so a single-module app recovers too
-  (`tools/checks/webgpu-lost-init.js` simulates the loss; CI's Linux Chrome has a real one).
+  (`tools/checks/webgpu-lost-init.js` simulates the loss; CI's Linux Chrome has a real one, and
+  its web job checks the reload: `33963c9`, two loads, 165 colours on the reloaded page).
 - **What moved the time:** the page (`tools/web-template`). The module and its script are
   preloaded, so both downloads start with the page instead of after the script ran; the
   response goes straight to `WebAssembly.instantiateStreaming`; the service worker
@@ -515,6 +522,20 @@ borrow from its neighbours).
   fork's stable toolchain with `--no-default-features` (gpui_web's `multithreaded` needs
   nightly). Zed never lints them for the browser, so Zed's own code can trip a lint there: allow
   it with a comment rather than change it.
+- **Bytes saved raw are not bytes saved on the wire.** `Tokens::set`'s `match` on every name was
+  28 KB of code and 1.3 KB with brotli: string comparisons repeat. Compare a cut by its brotli
+  size (`node -e` with zlib's brotli at quality 11 on the module) before estimating.
+- **An upper-bound experiment must let the optimizer see the constant.** `std::hint::black_box(false)`
+  keeps the code it guards in the module; a plain `false` removes it.
+- **What keeps a function in the main module** can be read from the named split module: a
+  walrus-based walk of calls and table entries (a scratch tool, 2026-12-08) showed selectable
+  text's context menu reaching `MenuList` and `BottomSheet` from the home screen.
+- **Google Fonts does not answer a variable range the same way twice:** the same request came
+  back cut to 400–700 and as the whole 100–900 axis on the same day. `fetch-fonts.mjs --variable`
+  cuts a wider axis with fontTools.
+- **Timing the browser build needs a quiet machine.** With another session's tests and a game on
+  the GPU the same build read 2.7 to 6.5 s on "Fast 4G"; compare builds back to back, and by
+  their start without throttling when the machine is busy.
 - **`cargo test -p gpui_wgpu` in the fork needs `--features test-support`:** its dev-dependency
   turns on gpui's `bench-support` alone, which compiles the test platform without the fields
   `test-support` adds, and gpui fails to build.
