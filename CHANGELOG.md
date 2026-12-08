@@ -13,11 +13,35 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A browser that loses its WebGPU device after the app has drawn recovers** (fork patch R72).
+  Before, GPUI logged the loss and drew nothing more (headless Chrome on SwiftShader's Vulkan
+  loses it after the first frame). Now GPUI dispatches a cancelable `gpui:graphics-lost` event,
+  its `detail` the lost backend, and the web template remembers the failure for the version and
+  reloads onto WebGL2: onto the module with the fallback where an app has two, and in a
+  single-module app (the starter) by telling it to start on WebGL2 (`window.gpuiBackend =
+  'webgl'`, which GPUI reads when an app leaves the backend to it). A page that handles nothing
+  gets a line saying drawing stopped. Apps on the web template need nothing more.
+
+### Added
+
+- `tools/browser-check.mjs`'s `{"painted": N}` step: fails unless a screenshot holds at least N
+  colours (a canvas that draws nothing leaves one or two). `tools/checks/first-frame.json` uses
+  it, and waits 3 s past the first frame, so a page that reloads after a lost device is waited
+  for. `tools/checks/graphics-lost.json` checks the reload, and
+  `tools/checks/webgpu-lost-init.js` makes a browser with WebGPU lose the device a second after
+  the first frame, for checking the recovery on a machine that keeps it.
+- `cargo xtask outside-app --web --webgl` checks the page twice, as the browser is (WebGPU where it
+  has it) and without WebGPU (before, `--webgl` replaced the first); `--graphics-lost` expects the
+  loss and the reload. CI's web job runs WebGPU again, with both.
+
 ### Changed
 
-- **GPUI fork at `5089d2c`** (from `6d43bf6`, still on Zed `c486b4e`): the fork's browser
-  crates (gpui, gpui_wgpu, gpui_web, gpui_platform) pass clippy `-D warnings` for wasm32, with
-  and without the WebGL2 fallback and the browser's text, and the weekly workflow lints them.
+- **GPUI fork at `a7d9e20`** (from `6d43bf6`, still on Zed `c486b4e`): fork patch R72 (above),
+  and the fork's browser crates (gpui, gpui_wgpu, gpui_web, gpui_platform) pass clippy `-D
+  warnings` for wasm32, with and without the WebGL2 fallback and the browser's text (`5089d2c`),
+  which the weekly workflow lints.
   Three redundant clones in our browser patches (R8's file dialog, R16's pickers) are gone; two
   in Zed's own code are allowed with a comment. No API change: apps pin the new revision through
   `rustryx::gpui` as before.

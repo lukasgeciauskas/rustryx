@@ -48,6 +48,8 @@
 //                          {"until": "JS", "timeout": ms}  wait until it is truthy (default 15 s),
 //                                                   and fail the page if it never is
 //                          {"shot": "file.png"}     a screenshot now
+//                          {"painted": N}           fail the page unless a screenshot now holds at
+//                                                   least N colours (a blank canvas holds one or two)
 //                        each followed by "wait" ms (default 150). Kept checks: tools/checks/*.json
 //   --size WxH           the window (default 1300x900)
 //   --wait MS            time after load before sampling (default 4000)
@@ -299,6 +301,20 @@ class Network {
   }
 }
 
+// The colours of a base64 PNG, counted in the page (every seventh pixel; at most 4096).
+async function countColours(png) {
+  const image = new Image();
+  image.src = 'data:image/png;base64,' + png;
+  await image.decode();
+  const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  const seen = new Set();
+  for (let i = 0; i < pixels.length && seen.size < 4096; i += 28) seen.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]);
+  return seen.size;
+}
+
 // A step of --steps that is not input: the network, a script, a check, a screenshot.
 async function pageStep(cdp, net, step, report) {
   const evaluate = async (expression) => {
@@ -326,6 +342,13 @@ async function pageStep(cdp, net, step, report) {
       await sleep(100);
     }
     report.steps.push({ step: 'until', name: step.name ?? step.until, value: answer.error ?? answer.value, ms: Date.now() - started, ok: !answer.error && Boolean(answer.value) });
+  } else if (step.painted !== undefined) {
+    // The page as it is on screen (a screenshot) decoded by the page's own image decoder:
+    // how many colours it holds, sampled. A canvas that draws nothing leaves the page's
+    // background, one or two colours.
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
+    const answer = await evaluate('(' + countColours.toString() + ')(' + JSON.stringify(data) + ')');
+    report.steps.push({ step: 'painted', name: step.name ?? 'at least ' + step.painted + ' colours on screen', value: answer.error ?? answer.value + ' colours', ok: !answer.error && answer.value >= step.painted });
   } else if (step.shot) {
     mkdirSync(dirname(resolve(step.shot)), { recursive: true });
     const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
@@ -586,7 +609,7 @@ try {
       (slow ? ', slow' : '') + (stepsFailed ? ', a step failed' : '') + (consoleErrors ? ', ' + consoleErrors + ' console errors' : ''));
     for (const s of report.steps) {
       const value = s.value === undefined ? '' : ': ' + (typeof s.value === 'string' ? s.value : JSON.stringify(s.value));
-      log('  ' + (s.ok ? 'step ' : 'STEP FAILED ') + (s.step === 'eval' || s.step === 'check' || s.step === 'until' ? s.step + ' ' + s.name : s.step === 'shot' ? 'shot ' + s.name : s.step) + (s.ms !== undefined ? ' (' + s.ms + ' ms)' : '') + value.slice(0, 400));
+      log('  ' + (s.ok ? 'step ' : 'STEP FAILED ') + (s.step === 'eval' || s.step === 'check' || s.step === 'until' || s.step === 'painted' ? s.step + ' ' + s.name : s.step === 'shot' ? 'shot ' + s.name : s.step) + (s.ms !== undefined ? ' (' + s.ms + ' ms)' : '') + value.slice(0, 400));
     }
     for (const e of report.expected) log('  ' + (e.count ? 'found ' : 'MISSING ') + e.count + ' x ' + e.selector);
     if (report.wheel) log('  ' + (wheelWrong ? 'WRONG ' : '') + 'wheel: the app ' + (report.wheel.plainPrevented ? 'took' : 'left') + ' a plain wheel and ' + (report.wheel.ctrlPrevented ? 'took' : 'left') + ' a Ctrl+wheel');

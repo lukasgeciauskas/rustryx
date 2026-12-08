@@ -172,9 +172,11 @@ jobs:
       # app `rustryx new --split` writes, whose Details page is a lazy part; the page must fetch
       # it only when "Show details" is pressed, then draw from it.
       - name: An app outside the workspace, for the browser
-        # --webgl: headless Chrome here has WebGPU on SwiftShader's Vulkan, where GPUI's device is
-        # lost after the first frame (docs/KNOWN_ISSUES.md); the WebGL2 path is what it checks.
-        run: cargo xtask outside-app --wasm-only --web --webgl --split
+        # Headless Chrome here draws with WebGPU on SwiftShader's Vulkan, and loses the device after
+        # the first frame: the page must hear it from GPUI, reload onto WebGL2 and draw again (fork
+        # patch R72, --graphics-lost: tools/checks/graphics-lost.json). --webgl opens the page a
+        # second time as a browser without WebGPU, so the WebGL2 module's own start is checked too.
+        run: cargo xtask outside-app --wasm-only --web --webgl --graphics-lost --split
       - name: Upload the outside app's page
         if: always()
         uses: actions/upload-artifact@v4
@@ -183,6 +185,8 @@ jobs:
           path: |
             target/headless/outside-app-web.png
             target/headless/outside-app-web.json
+            target/headless/outside-app-webgl.png
+            target/headless/outside-app-webgl.json
           if-no-files-found: warn
       # The LAM ASM-like example (M25), as LAM ASM's hosted web app builds; natively it
       # builds, lints and runs its headless snapshot tests in the jobs above (`--workspace`),

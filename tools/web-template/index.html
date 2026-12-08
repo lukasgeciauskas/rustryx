@@ -116,6 +116,10 @@
         try {
           refused = localStorage.getItem('rustryx:webgpu-failed') === '{{VERSION}}';
         } catch {}
+        // A module with the WebGL2 fallback tries WebGPU first. Once WebGPU failed or was
+        // lost in this version, GPUI is told to start on WebGL2 (fork patch R72 reads
+        // window.gpuiBackend as the app starts, where the app leaves the choice to GPUI).
+        if (refused) window.gpuiBackend = 'webgl';
         if (!webgpu || refused || !navigator.gpu) {
           preload(fallback);
           // Where WebGPU can start, a module with the fallback draws with it.
@@ -255,6 +259,13 @@
           if (retreat()) event.preventDefault();
         }, {once: true});
       }
+      // The browser lost the WebGPU device after the app had drawn (fork patch R72's event;
+      // headless Chrome on SwiftShader's Vulkan does): remembered for this version as a
+      // failure, and the page reloads onto WebGL2, in the other module or in this one
+      // (window.gpuiBackend above). A lost WebGL2 context is left to GPUI, which says so.
+      window.addEventListener('gpui:graphics-lost', (event) => {
+        if (event.detail === 'webgpu' && retreat()) event.preventDefault();
+      }, {once: true});
 
       try {
         const [{default: init}, response] = await Promise.all([import('./' + NAME + '.js'), fetch(MODULE)]);

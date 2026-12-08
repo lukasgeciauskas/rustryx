@@ -1,6 +1,7 @@
 [
-  {"until":"window.__firstFrame !== undefined","timeout":120000,"name":"the app drew its first frame (rustryx:first-frame)"},
+  {"until":"window.__firstFrame !== undefined && performance.now() - window.__firstFrame > 3000","timeout":120000,"name":"the app drew its first frame (rustryx:first-frame) and kept the page for 3 s (one that reloads after a lost device is waited for)"},
   {"until":"!document.getElementById('splash')","timeout":10000,"name":"the page took its shell away"},
   {"check":"!!document.querySelector('canvas') && 'a canvas'","name":"the app draws on the page's canvas"},
-  {"eval":"Math.round(window.__firstFrame) + ' ms to the first frame'","wait":1000}
+  {"painted":16,"name":"the canvas shows the app (at least 16 colours on screen)"},
+  {"eval":"Math.round(window.__firstFrame) + ' ms to the first frame; ' + sessionStorage.getItem('rustryx:loads') + ' load(s); lost device: ' + (sessionStorage.getItem('rustryx:lost') || 'none') + '; WebGPU refused for this version: ' + (Object.keys(localStorage).some((k) => k === 'rustryx:webgpu-failed'))","wait":1000}
 ]

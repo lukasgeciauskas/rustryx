@@ -26,9 +26,10 @@ _Last updated: 2026-12-05 (overnight, without the owner; their questions and my 
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `5089d2c0fca7aebb66b04d28cb5800cacd31c378` (patches R1 to R3 and R5 to R70 on Zed `c486b4e`,
-  2026-12-05, with R3's Metal path and R16's macOS and Linux pickers; since 2026-12-08 its
-  browser crates pass clippy for wasm, which the weekly workflow checks; see
+  `a7d9e2005ae2ba7b2a72f728a909ee841fe9912c` (patches R1 to R3, R5 to R70 and R72 on Zed
+  `c486b4e`, 2026-12-05, with R3's Metal path and R16's macOS and Linux pickers; since 2026-12-08
+  its browser crates pass clippy for wasm, which the weekly workflow checks, and a lost browser
+  graphics device tells the page, R72; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
 - **Look at the gallery headless:** `target/debug/rustryx-gallery.exe --snap shot.png --scene
@@ -381,7 +382,10 @@ The steps, each measured (the module's brotli size, and "Fast 4G" with the slowe
   there is none. If the WebGPU module cannot start after all, GPUI's
   `gpui:graphics-unavailable` event makes the page remember that for the version and reload
   onto the other. `web-load --simulate no-webgpu` and `--simulate webgpu-fails` run both
-  paths.
+  paths. Since fork patch R72 (2026-12-08) a WebGPU device lost after the app has drawn does
+  the same (`gpui:graphics-lost`), and the page tells a module with the fallback to start on
+  WebGL2 (`window.gpuiBackend`), so a single-module app recovers too
+  (`tools/checks/webgpu-lost-init.js` simulates the loss; CI's Linux Chrome has a real one).
 - **What moved the time:** the page (`tools/web-template`). The module and its script are
   preloaded, so both downloads start with the page instead of after the script ran; the
   response goes straight to `WebAssembly.instantiateStreaming`; the service worker

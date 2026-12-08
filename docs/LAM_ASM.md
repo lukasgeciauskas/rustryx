@@ -338,7 +338,7 @@ before and after, are in [HANDOFF.md](HANDOFF.md), "Performance". What holds tod
   `web/app.json`. `rustryx web build --release` then builds the app with its
   default features and with none; the page loads the smaller, WebGPU-only module where the
   browser has an adapter and the other where it has not (or where WebGPU failed to start
-  once). The fallback module costs 0.46 MB more and starts more slowly (KNOWN_ISSUES).
+  once, or was lost after the app had drawn: fork patch R72, and the page reloads onto WebGL2). The fallback module costs 0.46 MB more and starts more slowly (KNOWN_ISSUES).
 - **The page** (`tools/web-template`, `rustryx web build` in LAM ASM's repository: README,
   "The browser build"): put the app's frame in
   `web/shell.html` as plain HTML and CSS (the example's mirrors its header, side navigation

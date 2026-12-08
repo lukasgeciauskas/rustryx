@@ -13,8 +13,14 @@
 //! (`tools/browser-check.mjs --host`, as a static host serves it): it fails on a panic, an
 //! exception or a console error, or when the app never draws its first frame
 //! (`tools/checks/first-frame.json`), and leaves the page's picture in
-//! `target/headless/outside-app-web.png`. `--webgl` opens it as a browser without WebGPU does
-//! (`tools/checks/no-webgpu-init.js`), so the WebGL2 path draws. `--split` writes the app
+//! `target/headless/outside-app-web.png`. The browser draws with what it has (WebGPU, on CI's
+//! Linux runners SwiftShader's); a page that reloads after a lost device is waited for.
+//! `--webgl` opens it a second time as a browser without WebGPU does
+//! (`tools/checks/no-webgpu-init.js`), so the WebGL2 path draws too
+//! (`target/headless/outside-app-webgl.png`). `--graphics-lost` expects the browser to lose
+//! the WebGPU device after the first frame, as headless Chrome on CI's Linux runners does, and
+//! the page to have reloaded onto WebGL2 and drawn again (fork patch R72;
+//! `tools/checks/graphics-lost.json`). `--split` writes the app
 //! `rustryx new --split` writes, with its Details page in a lazy part; with `--web` the release
 //! build splits it, and the page must not fetch the part until "Show details" is pressed, then
 //! fetch it and draw the page from it (`tools/checks/split-details.json`). Every build uses this repository's target directory, so
@@ -35,12 +41,13 @@ use crate::workspace_root;
 #[allow(dead_code)] // the CLI's own entry point is not called here
 mod new;
 
-const USAGE: &str = "usage: cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap] [--web] [--webgl] [--split]";
+const USAGE: &str = "usage: cargo xtask outside-app [--dir <dir>] [--wasm] [--wasm-only] [--snap] [--web] [--webgl] [--graphics-lost] [--split]";
 
 pub fn run(args: &[String]) -> Result<()> {
     let mut dir = None;
     let (mut wasm, mut wasm_only, mut snap, mut web, mut webgl, mut split) =
         (false, false, false, false, false, false);
+    let mut graphics_lost = false;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
@@ -50,12 +57,13 @@ pub fn run(args: &[String]) -> Result<()> {
             "--snap" => snap = true,
             "--web" => web = true,
             "--webgl" => webgl = true,
+            "--graphics-lost" => graphics_lost = true,
             "--split" => split = true,
             other => bail!("unknown option `{other}`\n{USAGE}"),
         }
     }
-    if webgl && !web {
-        bail!("--webgl opens the web build, which only --web makes");
+    if (webgl || graphics_lost) && !web {
+        bail!("--webgl and --graphics-lost open the web build, which only --web makes");
     }
     if (wasm_only || web) && snap {
         bail!("--snap draws the native build, which --wasm-only and --web leave out");
@@ -138,46 +146,63 @@ pub fn run(args: &[String]) -> Result<()> {
             .borrow_mut()
             .push((label.to_string(), started.elapsed()));
         let dist = target.join("web").join(&name);
-        let png = target.join("headless").join("outside-app-web.png");
-        fs::create_dir_all(png.parent().unwrap())?;
-        let port = free_port()?;
         let tools = workspace_root().join("tools");
-        // The first frame, then with --split the lazy page.
-        let mut steps: Vec<serde_json::Value> =
-            serde_json::from_str(&fs::read_to_string(tools.join("checks/first-frame.json"))?)?;
-        if split {
-            let more: Vec<serde_json::Value> = serde_json::from_str(&fs::read_to_string(
-                tools.join("checks/split-details.json"),
-            )?)?;
-            steps.extend(more);
-        }
-        let steps_file = png.with_file_name("outside-app-web-steps.json");
-        fs::write(&steps_file, serde_json::to_string_pretty(&steps)?)?;
-        let mut chrome = Command::new("node");
-        chrome.arg(tools.join("browser-check.mjs"));
+        let read_steps = |file: &str| -> Result<Vec<serde_json::Value>> {
+            Ok(serde_json::from_str(&fs::read_to_string(
+                tools.join("checks").join(file),
+            )?)?)
+        };
+        // The page as the browser is (WebGPU where it has it), then with --webgl as a browser
+        // without WebGPU: each a fresh profile.
+        let mut runs = vec![("outside-app-web", "headless Chrome on the page", false)];
         if webgl {
-            chrome
-                .arg("--init")
-                .arg(tools.join("checks/no-webgpu-init.js"));
+            runs.push((
+                "outside-app-webgl",
+                "headless Chrome on the page, without WebGPU",
+                true,
+            ));
         }
-        step(
-            "headless Chrome on the page",
-            chrome
-                .arg("--host")
-                .arg(&dist)
-                .args(["--port", &port.to_string()])
-                .args(["--url", &format!("http://127.0.0.1:{port}/")])
-                .arg("--init")
-                .arg(tools.join("checks/first-frame-init.js"))
-                .arg("--steps")
-                .arg(&steps_file)
-                .args(["--wait", "500", "--sample", "1000", "--no-console-errors"])
-                .arg("--json")
-                .arg(png.with_extension("json"))
-                .arg("--out")
-                .arg(&png),
-        )?;
-        println!("outside-app: the page drew {}", png.display());
+        for (file, label, without_webgpu) in runs {
+            let png = target.join("headless").join(format!("{file}.png"));
+            fs::create_dir_all(png.parent().unwrap())?;
+            // The first frame; after a lost device, the page drawn again (--graphics-lost);
+            // then with --split the lazy page.
+            let mut steps = read_steps("first-frame.json")?;
+            if graphics_lost && !without_webgpu {
+                steps.extend(read_steps("graphics-lost.json")?);
+            }
+            if split {
+                steps.extend(read_steps("split-details.json")?);
+            }
+            let steps_file = png.with_file_name(format!("{file}-steps.json"));
+            fs::write(&steps_file, serde_json::to_string_pretty(&steps)?)?;
+            let port = free_port()?;
+            let mut chrome = Command::new("node");
+            chrome.arg(tools.join("browser-check.mjs"));
+            if without_webgpu {
+                chrome
+                    .arg("--init")
+                    .arg(tools.join("checks/no-webgpu-init.js"));
+            }
+            step(
+                label,
+                chrome
+                    .arg("--host")
+                    .arg(&dist)
+                    .args(["--port", &port.to_string()])
+                    .args(["--url", &format!("http://127.0.0.1:{port}/")])
+                    .arg("--init")
+                    .arg(tools.join("checks/first-frame-init.js"))
+                    .arg("--steps")
+                    .arg(&steps_file)
+                    .args(["--wait", "500", "--sample", "1000", "--no-console-errors"])
+                    .arg("--json")
+                    .arg(png.with_extension("json"))
+                    .arg("--out")
+                    .arg(&png),
+            )?;
+            println!("outside-app: the page drew {}", png.display());
+        }
     }
     let times = times.into_inner();
     for (label, time) in &times {

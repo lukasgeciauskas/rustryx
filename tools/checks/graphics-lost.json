@@ -1,0 +1,7 @@
+[
+  {"check":"sessionStorage.getItem('rustryx:lost') === 'webgpu' && 'GPUI said the WebGPU device was lost'","name":"the browser lost the WebGPU device and GPUI said so (gpui:graphics-lost)"},
+  {"check":"sessionStorage.getItem('rustryx:loads') === '2' && 'two loads'","name":"the page reloaded once"},
+  {"check":"!!localStorage.getItem('rustryx:webgpu-failed') && 'remembered'","name":"the page remembered WebGPU's failure for this version"},
+  {"check":"performance.getEntriesByName('rustryx:interactive').length === 1 && window.__firstFrame !== undefined && 'drawn again'","name":"the reloaded page drew its first frame (a second rustryx:interactive mark, on the new page)"},
+  {"painted":16,"name":"the reloaded page's canvas shows the app"}
+]

@@ -2500,7 +2500,9 @@ The remaining primitives:
       v0.4.1 released (serde_json's RUSTSEC-2026-0649, caught by the weekly advisories job, and
       the reproducible split build). The fork's browser crates pass clippy for wasm (`5089d2c`:
       three redundant clones in R8 and R16 removed, Zed's two allowed), and the weekly workflow
-      lints them on the fork's stable toolchain.
+      lints them on the fork's stable toolchain. Fork patch R72 (`a7d9e20`): a WebGPU device
+      lost after start tells the page (`gpui:graphics-lost`), which reloads onto WebGL2, a
+      single-module app through `window.gpuiBackend`; CI's web check runs WebGPU again.
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
     `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks
