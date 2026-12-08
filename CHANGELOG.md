@@ -13,6 +13,15 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Changed
+
+- **GPUI fork at `5089d2c`** (from `6d43bf6`, still on Zed `c486b4e`): the fork's browser
+  crates (gpui, gpui_wgpu, gpui_web, gpui_platform) pass clippy `-D warnings` for wasm32, with
+  and without the WebGL2 fallback and the browser's text, and the weekly workflow lints them.
+  Three redundant clones in our browser patches (R8's file dialog, R16's pickers) are gone; two
+  in Zed's own code are allowed with a comment. No API change: apps pin the new revision through
+  `rustryx::gpui` as before.
+
 ## [0.4.1] - 2026-12-08
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `6d43bf68fa96fd1e071fd68f89f41141301e32e0` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

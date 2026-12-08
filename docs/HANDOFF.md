@@ -26,8 +26,9 @@ _Last updated: 2026-12-05 (overnight, without the owner; their questions and my 
   check it with `gh run list`.
 - **GPUI:** the owner's public fork, https://github.com/lukasgeciauskas/zed,
   branch `astryx`, cloned at `../zed-astryx`. The workspace pins rev
-  `6d43bf68fa96fd1e071fd68f89f41141301e32e0` (patches R1 to R3 and R5 to R70 on Zed `c486b4e`,
-  2026-12-05, with R3's Metal path and R16's macOS and Linux pickers; see
+  `5089d2c0fca7aebb66b04d28cb5800cacd31c378` (patches R1 to R3 and R5 to R70 on Zed `c486b4e`,
+  2026-12-05, with R3's Metal path and R16's macOS and Linux pickers; since 2026-12-08 its
+  browser crates pass clippy for wasm, which the weekly workflow checks; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
 - **Look at the gallery headless:** `target/debug/rustryx-gallery.exe --snap shot.png --scene
@@ -503,6 +504,16 @@ borrow from its neighbours).
      dependencies are built; the gallery's release build is CI's)
    - `cargo fmt --all -- --check`
 7. Commit, push, and watch CI: `gh run list --limit 3`, `gh run watch <id>`.
+
+## Lessons from the v0.4.1 and v0.5.0 session (2026-12-08)
+
+- **Lint the fork's browser crates for wasm** (`docs/gpui-fork.md`, "Working on a patch"): on the
+  fork's stable toolchain with `--no-default-features` (gpui_web's `multithreaded` needs
+  nightly). Zed never lints them for the browser, so Zed's own code can trip a lint there: allow
+  it with a comment rather than change it.
+- **`cargo test -p gpui_wgpu` in the fork needs `--features test-support`:** its dev-dependency
+  turns on gpui's `bench-support` alone, which compiles the test platform without the fields
+  `test-support` adds, and gpui fails to build.
 
 ## Lessons from the overnight session (2026-12-05)
 

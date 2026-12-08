@@ -2496,6 +2496,11 @@ The remaining primitives:
       builds it through the CLI's code and checks it in headless Chrome (first frame 0.9 s,
       no console errors); CI's web job runs it. The Node tools work from an app's directory
       (`push-check` takes `--path`).
+    - v0.4.1 and toward v0.5.0 (2026-12-08; the owner's answers to the overnight questions):
+      v0.4.1 released (serde_json's RUSTSEC-2026-0649, caught by the weekly advisories job, and
+      the reproducible split build). The fork's browser crates pass clippy for wasm (`5089d2c`:
+      three redundant clones in R8 and R16 removed, Zed's two allowed), and the weekly workflow
+      lints them on the fork's stable toolchain.
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
     `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks

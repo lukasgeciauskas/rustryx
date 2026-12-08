@@ -26,11 +26,17 @@ Astryx itself; see `docs/guide/effects.md`.
    - add a gallery page here;
    - capture it natively on Windows (`tools/capture-window.ps1`) and in the browser
      (`cargo xtask web`);
+   - lint the browser crates in the fork, on its stable toolchain (without gpui_web's
+     `multithreaded` default, whose `wasm_thread` asks for a nightly feature):
+     `cargo clippy -p gpui -p gpui_wgpu -p gpui_web -p gpui_platform --target
+     wasm32-unknown-unknown --no-default-features --features
+     gpui_platform/webgl,gpui_platform/browser-text -- -D warnings`, and once more with no
+     `--features` (the WebGPU-only build with canvas text). Zed's own code is never linted
+     for wasm: where it trips a lint, allow it with a comment rather than change Zed's code
+     (two `redundant_clone`s in `gpui_web`, 2026-12-08). The weekly workflow runs both;
    - check the browser build through this workspace (`cargo xtask gpui-local on`, then
      `cargo build -p rustryx-gallery --target wasm32-unknown-unknown` and
-     `node tools/wasm-guard.mjs --package rustryx-lam-asm-example`): `cargo check -p gpui_web
-     --target wasm32-unknown-unknown` in the fork fails on a stable toolchain, since
-     `wasm_thread` asks for a nightly feature;
+     `node tools/wasm-guard.mjs --package rustryx-lam-asm-example`);
    - Linux CI builds it.
 3. **Pin it:**
    - commit and push the fork branch;
@@ -47,7 +53,7 @@ Generated from the fork's history on 2026-12-05, after the rebase onto Zed `c486
 Most patches are one commit, but some span several and some commits hold several patches; a
 conflict in a rebase is traced through this table and `git range-diff`. "Lines" counts each
 commit in full, so patches that share a commit share its lines. Commits that are no patch:
-`109e06b` (a benchmark of what shaping a short line costs); `7efa6b7` (fixes after rebasing onto Zed c486b4e); `993b5bd` (the browser build bundles no time zone database, after Zed #67089). Regenerate the table after each rebase (stability plan, step 6).
+`109e06b` (a benchmark of what shaping a short line costs); `7efa6b7` (fixes after rebasing onto Zed c486b4e); `993b5bd` (the browser build bundles no time zone database, after Zed #67089); `af4f741` (the fork's Cargo.lock follows `6d43bf6`); `5089d2c` (the browser crates pass clippy for wasm: three redundant clones in R8 and R16 removed, Zed's two allowed). Regenerate the table after each rebase (stability plan, step 6).
 
 | Patch | Commits | Shares a commit with | Lines |
 |---|---|---|---|

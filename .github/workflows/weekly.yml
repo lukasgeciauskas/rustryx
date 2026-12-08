@@ -137,3 +137,13 @@ jobs:
       - name: GPUI's tests
         working-directory: zed
         run: cargo test -p gpui -p gpui_platform --features gpui_platform/test-support --lib
+      # The browser crates linted for wasm32 (docs/gpui-fork.md, "Working on a patch"): Zed's CI
+      # never builds them for the browser, so nothing else would notice a lint there. On the
+      # fork's stable toolchain, without gpui_web's `multithreaded` (it needs nightly); with
+      # the WebGL2 fallback and the browser's text, then the WebGPU-only build.
+      - name: The browser crates pass clippy for wasm
+        if: runner.os == 'Linux'
+        working-directory: zed
+        run: |
+          cargo clippy -p gpui -p gpui_wgpu -p gpui_web -p gpui_platform --target wasm32-unknown-unknown --no-default-features --features gpui_platform/webgl,gpui_platform/browser-text -- -D warnings
+          cargo clippy -p gpui -p gpui_wgpu -p gpui_web -p gpui_platform --target wasm32-unknown-unknown --no-default-features -- -D warnings
