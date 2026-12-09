@@ -6113,7 +6113,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "gpui",
  "gpui_platform",
@@ -6135,7 +6135,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-charts"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "gpui",
  "jiff 1.0.3",
@@ -6153,7 +6153,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-cli"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "rustryx-charts",
  "rustryx-components",
@@ -6167,7 +6167,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-components"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "gpui",
@@ -6194,14 +6194,14 @@ dependencies = [
 
 [[package]]
 name = "rustryx-consumer-example"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "rustryx",
 ]
 
 [[package]]
 name = "rustryx-effects"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "gpui",
  "smallvec",
@@ -6209,7 +6209,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-gallery"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "backtrace",
@@ -6223,7 +6223,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-headless"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "gpui",
@@ -6238,7 +6238,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-i18n"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "gpui",
  "icu_calendar",
@@ -6254,7 +6254,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-icons"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "gpui",
@@ -6263,7 +6263,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-intl"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "icu_calendar",
  "icu_datetime",
@@ -6284,7 +6284,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-lab"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "gpui",
  "jiff 1.0.3",
@@ -6304,7 +6304,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-lam-asm-example"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "gpui",
@@ -6320,7 +6320,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-markdown"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "rustryx-intl",
  "rustryx-regex",
@@ -6331,7 +6331,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-primitives"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -6367,7 +6367,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-regex"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "fancy-regex",
  "js-sys",
@@ -6377,7 +6377,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-richtext"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "fancy-regex",
  "gpui",
@@ -6400,7 +6400,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-syntax"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "rustryx-regex",
  "serde_json",
@@ -6409,7 +6409,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-theme"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "gpui",
@@ -6420,7 +6420,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-themes"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "gpui",
  "rustryx-theme",
@@ -6429,7 +6429,7 @@ dependencies = [
 
 [[package]]
 name = "rustryx-web"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "serde_json",
@@ -8980,7 +8980,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "rustryx-web",
