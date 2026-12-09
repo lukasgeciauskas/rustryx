@@ -2510,7 +2510,10 @@ The remaining primitives:
       most: selectable text's context menu reaches the menu list and the sheet anyway).
       The example reads LAM ASM's live frames (`/ws/view/<account>`, one socket an account,
       the owner's choice; `/ws/browser` carries no account data): `net::listen_with` for
-      native handshake headers, a tape of the local Worker and its replay test.
+      native handshake headers, a tape of the local Worker and its replay test. v0.5.0
+      released (`e0aa3a9`, 2026-12-09) after the weekly run caught serde 1.0.229's yank;
+      checked as an app takes it (built from the tag, its test, `--snap`, 0 packages at a
+      version ours lacks), and the gallery deployed to https://rustryx-gallery.vercel.app.
   - Stage 1, API review across every crate: consistent names and builders, `#[must_use]`
     where it helps, no `todo!`, `unimplemented!`, `dbg!`, TODO or FIXME left,
     `#![deny(missing_docs)]` everywhere, rustdoc examples that compile (`ignore` blocks

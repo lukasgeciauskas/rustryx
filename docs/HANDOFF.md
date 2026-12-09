@@ -5,7 +5,7 @@ of the work, the owner's standing instructions, the workflow that every
 milestone has followed, and what comes next. Update it at the end of each
 milestone.
 
-_Last updated: 2026-12-08 (v0.4.1, then v0.5.0's work, from the owner's answers of 2026-12-08 in `../missed questions.md`). v0.4.1 is released (serde_json's RUSTSEC-2026-0649, which the weekly advisories job caught; the reproducible split build). GPUI is at fork `c931767`: its browser crates are linted for wasm, R72 reloads a page that lost its WebGPU device onto WebGL2 (shown on CI's Linux runners with a real loss), R73 draws a variable font's weights in browser text and R74 asks the page's `RegExp` for Unicode properties. The browser build's first download is 1198 KB (from 1267; not 1 MB). The LAM ASM example reads LAM ASM's live frames (`/ws/view/<account>`, `net::listen_with`). v0.5.0 waits for the owner's word._
+_Last updated: 2026-12-08 (v0.4.1, then v0.5.0's work, from the owner's answers of 2026-12-08 in `../missed questions.md`). v0.4.1 is released (serde_json's RUSTSEC-2026-0649, which the weekly advisories job caught; the reproducible split build). GPUI is at fork `c931767`: its browser crates are linted for wasm, R72 reloads a page that lost its WebGPU device onto WebGL2 (shown on CI's Linux runners with a real loss), R73 draws a variable font's weights in browser text and R74 asks the page's `RegExp` for Unicode properties. The browser build's first download is 1198 KB (from 1267; not 1 MB). The LAM ASM example reads LAM ASM's live frames (`/ws/view/<account>`, `net::listen_with`). v0.5.0 is released (`e0aa3a9`, 2026-12-09, with the owner's yes; serde 1.0.230 in it after 1.0.229's yank) and checked as an app would take it, and the gallery is deployed._
 
 ## State
 
