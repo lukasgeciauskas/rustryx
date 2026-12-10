@@ -1193,11 +1193,20 @@ time:
 
 - **2026-12-08's session (v0.4.1, toward v0.5.0):** done as the owner decided, each stage gated
   and green on CI: the fork's wasm lint, R72 (a lost WebGPU device), the four download cuts
-  (three kept, "The browser build"), the example's live frames. Left from that list:
-  `Tokens::get` is the same kind of name `match` as `set` was (5,258 instructions; going by `set`,
-  well under 1 KB with brotli to gain), and JetBrains Mono could be one variable file too
-  (its four weights are 123 KB with brotli, fetched after the first frame); neither was asked
-  for. The fork's squash to one commit per patch is the first step of January's rebase.
+  (three kept, "The browser build"), the example's live frames. The two left from that list
+  are done: `Tokens::get` finds the name by a binary search (**v0.5.1**, 2026-12-10; LAM ASM's
+  build went from 1,630 to 1,629 KB with brotli), and LAM ASM fetches JetBrains Mono as one
+  variable file (its own change, 2026-12-10). The fork's squash to one commit per patch is the
+  first step of January's rebase.
+- **The `web` job's outside-app check is flaky on CI's software WebGPU** (seen 2026-12-10): on
+  90e0cf0 it failed twice and passed the third time, the parent commit passed twice the same
+  evening. When it fails, the first paint shows one colour and wgpu panics on the `unwrap` of
+  the browser's `copyExternalImageToTexture` (`wgpu/src/backend/webgpu.rs:3027` at 40f4aac),
+  then the lost-device steps fail after it. 90e0cf0 changed only `Tokens::get`, semantically
+  the same (every name maps to the same field), so the cause is more likely a race in the
+  image upload or the device's start on SwiftShader. Worth a look before the next release:
+  run the outside app under `--use-angle=swiftshader` locally, and keep the wgpu error
+  instead of the `unwrap` (a fork patch) so the page can say what failed.
 
 - **M25, LAM ASM readiness, is done (2026-11-30).** Rustryx is the UI layer of LAM ASM's Rust
   rewrite, desktop and web both; `docs/LAM_ASM.md` maps LAM ASM's UI onto Rustryx, lists
