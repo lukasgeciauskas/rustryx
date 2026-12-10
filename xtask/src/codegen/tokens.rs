@@ -280,10 +280,15 @@ pub fn render_types(root: &Node) -> Result<String> {
         }
         out.push_str("            _ => return None,\n        })\n    }\n\n");
     }
-    out.push_str("    /// Reads a token by its CSS name.\n");
+    // `get` finds the name the same way and matches on its index (a jump table), not on the
+    // name: a `match` on every name is a chain of string comparisons, as `set` was.
+    out.push_str(
+        "    /// Reads a token by its CSS name, found in [`Self::NAMES`] by a binary search.\n",
+    );
     out.push_str("    pub fn get(&self, name: &str) -> Option<TokenValue> {\n");
-    out.push_str("        Some(match name {\n");
-    for (token, path, kind) in &leaves {
+    out.push_str("        let index = Self::NAMES.binary_search(&name).ok()?;\n");
+    out.push_str("        Some(match index {\n");
+    for (index, (_, path, kind)) in leaves.iter().enumerate() {
         let variant = literal::variant(kind)?;
         let clone = if matches!(kind.as_str(), "families" | "shadow" | "keyword") {
             ".clone()"
@@ -291,7 +296,7 @@ pub fn render_types(root: &Node) -> Result<String> {
             ""
         };
         out.push_str(&format!(
-            "            {token:?} => TokenValue::{variant}(self.{path}{clone}),\n"
+            "            {index} => TokenValue::{variant}(self.{path}{clone}),\n"
         ));
     }
     out.push_str("            _ => return None,\n        })\n    }\n}\n");

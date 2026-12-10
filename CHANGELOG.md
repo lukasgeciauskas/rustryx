@@ -13,6 +13,11 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Changed
+
+- `Tokens::get` finds the name in the sorted `Tokens::NAMES` by a binary search and reads the field by its index, as `Tokens::set` has since 0.5.0, in
+  place of one `match` on every name (5,258 instructions of string comparisons in a browser build). The API is the same.
+
 ## [0.5.0] - 2026-12-08
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `c9317676bc37ce620ad33d90202b9423ae4d8d53` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

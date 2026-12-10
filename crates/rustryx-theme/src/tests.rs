@@ -17,8 +17,8 @@ fn red() -> Hsla {
 }
 
 /// `Tokens::set` finds a name in the sorted `Tokens::NAMES` (since 2026-12-08, in place of one
-/// `match` on every name): every token is reached, each takes only its own kind, and a name
-/// that is no token is refused.
+/// `match` on every name), and `Tokens::get` too (since 2026-12-10): every token is reached,
+/// each takes only its own kind, and a name that is no token is refused and reads as nothing.
 #[test]
 fn every_token_is_set_by_its_name_and_only_with_its_kind() {
     assert!(
@@ -62,6 +62,7 @@ fn every_token_is_set_by_its_name_and_only_with_its_kind() {
             tokens.set(name, TokenValue::Color(red())),
             Err(TokenError::Unknown(name.to_string()))
         );
+        assert!(tokens.get(name).is_none(), "{name:?} reads as nothing");
     }
 }
 
