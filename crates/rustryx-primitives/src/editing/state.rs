@@ -93,6 +93,16 @@ actions!(
 /// The key context of focused text fields.
 pub const KEY_CONTEXT: &str = "AstryxTextInput";
 
+/// The key context a text field carries: [`KEY_CONTEXT`] for its editing keys, and
+/// [`crate::modality::TYPING_TARGET`], so global shortcuts ([`crate::hotkeys`]) skip what is
+/// typed into it, as upstream skips `input` and `textarea`.
+pub(crate) fn field_context() -> gpui::KeyContext {
+    let mut context = gpui::KeyContext::default();
+    context.add(KEY_CONTEXT);
+    context.add(crate::modality::TYPING_TARGET);
+    context
+}
+
 /// Binds the editing keys in text fields: the platform's conventions, Ctrl
 /// for shortcuts on Windows and Linux and Cmd on macOS.
 pub fn init(cx: &mut App) {

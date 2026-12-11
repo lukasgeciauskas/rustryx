@@ -37,6 +37,8 @@ pub use credential::{
     purpose_for_autocomplete,
 };
 pub use element::EditorStyle;
+#[cfg(test)]
+pub(crate) use state::field_context;
 pub use state::{
     Backspace, Copy, Cut, Delete, DeleteWordBackward, DeleteWordForward, DocumentEnd,
     DocumentStart, Down, End, Enter, Home, Left, Paste, Redo, Right, SelectAll, SelectDocumentEnd,
@@ -79,7 +81,7 @@ pub fn text_editor(
     use Granularity::{All, Grapheme, Line, Word};
     let mut el = div()
         .id(id)
-        .key_context(KEY_CONTEXT)
+        .key_context(state::field_context())
         .track_focus(&focus)
         .cursor(CursorStyle::IBeam)
         .w_full();

@@ -13,6 +13,14 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Fixed
+
+- Global shortcuts ([`hotkeys`]) no longer fire while typing into a text field (TextInput, TextArea, NumberInput and the other
+  fields on the editing engine). A field's key context was `AstryxTextInput` only, while the hotkeys (and
+  `modality::is_typing_target_focused`) skip `AstryxTypingTarget`, so a "g" then "h" typed into a field fired those
+  shortcuts (an app with "g h" for Home left the page). The field now carries both identifiers; the API is the same.
+  Found by LAM ASM's Rustryx UI, which has guarded its own shortcuts since.
+
 ## [0.5.1] - 2026-12-10
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `c9317676bc37ce620ad33d90202b9423ae4d8d53` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

@@ -103,6 +103,13 @@ fn word_key(cx: &mut VisualTestContext) -> &'static str {
 }
 
 #[gpui::test]
+fn a_focused_field_is_a_typing_target(cx: &mut TestAppContext) {
+    // global shortcuts (`crate::hotkeys`) skip what is typed into it: "tight" must not fire "g" then "h"
+    let (cx, _state, _log) = field(cx, "", false);
+    assert!(cx.update(|window, _| crate::modality::is_typing_target_focused(window)));
+}
+
+#[gpui::test]
 fn typing_edits_and_reports_each_change(cx: &mut TestAppContext) {
     let (cx, state, log) = field(cx, "", false);
     cx.simulate_input("hey");

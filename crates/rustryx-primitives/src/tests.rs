@@ -258,6 +258,7 @@ mod hotkey_tests {
         handle: gpui::FocusHandle,
         consume: bool,
         typing: bool,
+        field: bool,
     }
 
     impl Render for Focused {
@@ -267,6 +268,9 @@ mod hotkey_tests {
             let mut field = div().track_focus(&self.handle).size_full();
             if self.typing {
                 field = field.key_context(crate::modality::TYPING_TARGET);
+            }
+            if self.field {
+                field = field.key_context(crate::editing::field_context());
             }
             hotkeys(
                 [Hotkey::new("escape", move |_, _, _| {
@@ -281,7 +285,7 @@ mod hotkey_tests {
         }
     }
 
-    fn focused_presses(cx: &mut TestAppContext, consume: bool, typing: bool) -> usize {
+    fn focused_presses(cx: &mut TestAppContext, consume: bool, typing: bool, field: bool) -> usize {
         let presses = Rc::new(Cell::new(0));
         let (view, cx) = cx.add_window_view({
             let presses = presses.clone();
@@ -290,6 +294,7 @@ mod hotkey_tests {
                 handle: cx.focus_handle(),
                 consume,
                 typing,
+                field,
             }
         });
         cx.update(|window, cx| {
@@ -303,9 +308,11 @@ mod hotkey_tests {
 
     #[gpui::test]
     fn focused_handlers_and_typing_targets_win(cx: &mut TestAppContext) {
-        assert_eq!(focused_presses(cx, false, false), 1);
-        assert_eq!(focused_presses(cx, true, false), 0);
-        assert_eq!(focused_presses(cx, false, true), 0);
+        assert_eq!(focused_presses(cx, false, false, false), 1);
+        assert_eq!(focused_presses(cx, true, false, false), 0);
+        assert_eq!(focused_presses(cx, false, true, false), 0);
+        // a text field's own context marks it a typing target: "g" typed into one fires no "g" shortcut
+        assert_eq!(focused_presses(cx, false, false, true), 0);
     }
 }
 
