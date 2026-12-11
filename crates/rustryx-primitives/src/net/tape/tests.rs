@@ -342,3 +342,104 @@ fn a_client_installed_while_recording_is_recorded_too(cx: &mut gpui::TestAppCont
     });
     assert!(Arc::ptr_eq(&client_for(plain.clone()), &plain));
 }
+
+fn flags_tape() -> Tape {
+    Tape::from_json(
+        r#"{
+          "http": [
+            { "method": "POST", "url": "https://lam.test/api/replay", "status": 409,
+              "request": { "json": { "id": 7 } },
+              "response": { "json": { "error": "open trades" } } },
+            { "method": "POST", "url": "https://lam.test/api/replay", "status": 200,
+              "request": { "json": { "id": 7, "confirm_restart": true, "allow_open_trades": true } },
+              "response": { "json": { "ok": true } } },
+            { "method": "POST", "url": "https://lam.test/api/note", "status": 200,
+              "response": { "text": "noted" } }
+          ]
+        }"#,
+    )
+    .expect("the tape parses")
+}
+
+fn post(
+    client: &Arc<dyn HttpClient>,
+    url: &str,
+    body: serde_json::Value,
+) -> Result<serde_json::Value, u16> {
+    block_on(send_json::<_, serde_json::Value>(
+        client,
+        Method::POST,
+        url,
+        &body,
+    ))
+    .map_err(|error| {
+        error
+            .downcast::<HttpError>()
+            .map(|refused| refused.status)
+            .unwrap_or(0)
+    })
+}
+
+#[gpui::test]
+fn a_replay_that_matches_bodies_answers_each_body_its_own(cx: &mut gpui::TestAppContext) {
+    let replay = cx.update(|cx| replay(flags_tape(), cx));
+    replay.match_request_bodies(true);
+    let client = cx.update(|cx| cx.http_client());
+    let url = "https://lam.test/api/replay";
+    // The flags' request first: it takes its own exchange, not the first in order. Key
+    // order does not matter, JSON is compared as values.
+    assert_eq!(
+        post(
+            &client,
+            url,
+            json!({ "allow_open_trades": true, "confirm_restart": true, "id": 7 })
+        ),
+        Ok(json!({ "ok": true }))
+    );
+    assert_eq!(post(&client, url, json!({ "id": 7 })), Err(409));
+    // An exchange that names no body takes any (its text answer is not JSON: an error
+    // here, but an answer, not a miss).
+    let _ = block_on(send_json::<_, serde_json::Value>(
+        &client,
+        Method::POST,
+        "https://lam.test/api/note",
+        &json!({ "anything": [1, 2] }),
+    ));
+    assert_eq!(
+        replay.requests().last().map(String::as_str),
+        Some("POST https://lam.test/api/note")
+    );
+    assert!(replay.misses().is_empty(), "{:?}", replay.misses());
+    // A body no exchange names is a miss, and the miss says what it sent.
+    assert_eq!(
+        post(&client, url, json!({ "id": 7, "confirm_restart": true })),
+        Err(0)
+    );
+    assert_eq!(
+        replay.misses(),
+        [r#"POST https://lam.test/api/replay with the body {"confirm_restart":true,"id":7}"#]
+    );
+    stop();
+}
+
+#[gpui::test]
+fn a_replay_that_does_not_match_bodies_answers_in_order(cx: &mut gpui::TestAppContext) {
+    let replay = cx.update(|cx| replay(flags_tape(), cx));
+    let client = cx.update(|cx| cx.http_client());
+    let url = "https://lam.test/api/replay";
+    // Off (the default): the bodies are not compared, the exchanges come in order.
+    assert_eq!(
+        post(
+            &client,
+            url,
+            json!({ "id": 7, "confirm_restart": true, "allow_open_trades": true })
+        ),
+        Err(409)
+    );
+    assert_eq!(
+        post(&client, url, json!({ "anything": "else" })),
+        Ok(json!({ "ok": true }))
+    );
+    assert!(replay.misses().is_empty());
+    stop();
+}

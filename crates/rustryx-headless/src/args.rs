@@ -127,7 +127,7 @@ const FLAGS: &[Flag] = &[
     flag(
         "--net-replay",
         FlagValue::Required("TAPE.json"),
-        "answer the app's HTTP requests and WebSockets from a recorded tape, with no backend",
+        "answer the app's HTTP requests and WebSockets from a recorded tape, with no backend (\"match_request_bodies\": true at its top compares the bodies its exchanges name)",
     ),
     flag(
         "--fps",

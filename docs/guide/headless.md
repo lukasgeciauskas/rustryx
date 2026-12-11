@@ -96,6 +96,13 @@ A tape is recorded in the real app (the example: `LAM_ASM_NET_RECORD=tape.json` 
 with `--features net`), or written by hand. In Rust, `tape::replay(tape, cx)` in
 `Headless::update` does the same and returns what was asked and missed.
 
+A replay matches a request by its method and address, not its body. A tape with
+`"match_request_bodies": true` at its top (`Replay::match_request_bodies` in Rust) also
+compares bodies: an exchange that names a `request` body answers only a request that sends
+that body (JSON compared as values), one that names none answers any, and a request whose
+body no exchange names is a miss that says what it sent. Two requests to one address with
+different payloads then take their own answers, and a lost field fails the run.
+
 ### Keycaps and press ripples: `--keys` and `--pointer`
 
 `--keys [CORNER]` draws the script's keys over the frames, screencast style, as rune does:

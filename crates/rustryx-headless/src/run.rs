@@ -154,7 +154,12 @@ pub fn run(args: &Args, assets: impl AssetSource, app: &mut impl HeadlessApp) ->
     let replay = match &args.net_replay {
         Some(path) => {
             let tape = rustryx_primitives::net::tape::Tape::load(path)?;
-            Some(h.update(|cx| rustryx_primitives::net::tape::replay(tape, cx)))
+            let match_bodies = std::fs::read_to_string(path)
+                .map(|json| matches_request_bodies(&json))
+                .unwrap_or(false);
+            let replay = h.update(|cx| rustryx_primitives::net::tape::replay(tape, cx));
+            replay.match_request_bodies(match_bodies);
+            Some(replay)
         }
         None => None,
     };
@@ -310,4 +315,34 @@ fn write_json(path: &std::path::Path, value: &serde_json::Value, what: &str) -> 
     std::fs::write(path, json).with_context(|| format!("writing {}", path.display()))?;
     eprintln!("rustryx: {what} {}", path.display());
     Ok(())
+}
+
+/// Whether a tape asks its replay to match request bodies: `"match_request_bodies": true`
+/// at its top (`Replay::match_request_bodies`). A tape without it replays by method and
+/// address alone.
+fn matches_request_bodies(tape_json: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(tape_json)
+        .ok()
+        .and_then(|json| json.get("match_request_bodies").and_then(|on| on.as_bool()))
+        .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tape_tests {
+    #[test]
+    fn a_tape_asks_for_its_bodies_to_be_matched_at_its_top() {
+        assert!(super::matches_request_bodies(
+            r#"{"match_request_bodies": true, "http": []}"#
+        ));
+        assert!(!super::matches_request_bodies(r#"{"http": []}"#));
+        assert!(!super::matches_request_bodies(
+            r#"{"match_request_bodies": "yes"}"#
+        ));
+        // The tape itself still reads: the key is not one of its fields.
+        let tape = rustryx_primitives::net::tape::Tape::from_json(
+            r#"{"match_request_bodies": true, "http": []}"#,
+        )
+        .unwrap();
+        assert!(tape.http.is_empty());
+    }
 }

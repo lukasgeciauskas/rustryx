@@ -233,7 +233,10 @@ assert!(replay.misses().is_empty());
   address, and the last one again once they are used up, so a polled endpoint shows its
   recorded changes and then holds. The address is matched whole, or by its path and query
   (a tape recorded against one host replays against another). Request bodies are kept for
-  the reader and not compared.
+  the reader and not compared, unless the replay matches them
+  (`replay.match_request_bodies(true)`, or `"match_request_bodies": true` at the top of a
+  tape a headless run replays): then an exchange that names a `request` body takes only a
+  request that sends that body (JSON compared as values), and one that names none takes any.
 - **Sockets replay on the app's clock**: each connection plays the next session recorded
   for its address, its events at the times they arrived; in a headless run that is the
   virtual clock, so a tick due after 1.2 s arrives when the run has advanced 1.2 s. What

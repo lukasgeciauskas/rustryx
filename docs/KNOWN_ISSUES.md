@@ -52,10 +52,14 @@
   `pin_header_on(surface)` for a table that does not sit on a card) keeps it at the top;
   it is not the default because upstream has no such thing.
 
-- **Tapes (`net::tape`): what a replay does not check.** A request is matched by its
-  method and address only: its body and headers are kept for the reader and not compared,
-  so a wrong payload replays as a right one (assert on `Replay::requests` and on what the
-  screen shows). What the app sends over a replayed socket is kept, not answered: the
+- **Tapes (`net::tape`): what a replay does not check.** By default a request is matched
+  by its method and address only: its body and headers are kept for the reader and not
+  compared, so a wrong payload replays as a right one (assert on `Replay::requests` and on
+  what the screen shows). Since 0.5.3 a replay can match bodies:
+  `Replay::match_request_bodies(true)`, or `"match_request_bodies": true` at the top of a
+  tape a headless run replays. Then an exchange that names a `request` body takes only a
+  request sending an equal body (JSON as values, text exactly), one that names none takes
+  any, and a miss says the body it sent. Headers are never compared. What the app sends over a replayed socket is kept, not answered: the
   session plays as recorded whatever is sent. A recording buffers each body, so a
   streamed answer arrives whole; bodies that are not JSON are kept as text, which loses
   binary ones. In a browser a recording has no file (`Recording::tape` has it in memory).

@@ -27,6 +27,15 @@ and commits its `Cargo.lock`, moving it only with a new release.
   content starts. Found by LAM ASM, whose account pages ate the first wheel notch; a headless test now checks that a
   script's wheel scrolls what is under it.
 
+### Added
+
+- A tape replay can match request bodies (opt-in): `Replay::match_request_bodies(true)`, or `"match_request_bodies": true`
+  at the top of a tape a headless run replays (`--net-replay`). An exchange that names a `request` body then answers only
+  a request that sends an equal body (JSON compared as values, so key order does not matter; text exactly), one that
+  names none answers any, and a request no exchange answers is a miss that says the body it sent. Without it a tape
+  replays as before, by method and address. Two requests to one address with different payloads take their own
+  answers, so a test can prove what a request carried.
+
 ## [0.5.2] - 2026-12-11
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `c9317676bc37ce620ad33d90202b9423ae4d8d53` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

@@ -31,7 +31,12 @@
 //!   the order they were recorded; when one is left it answers every further request, so a
 //!   polled endpoint keeps answering. An address is matched whole, or else by its path and
 //!   query (a tape recorded against one host replays against another). A request with no
-//!   exchange fails, and is listed by [`Replay::misses`].
+//!   exchange fails, and is listed by [`Replay::misses`]. The bodies are not compared,
+//!   unless the replay matches them ([`Replay::match_request_bodies`]; a headless run
+//!   whose tape has `"match_request_bodies": true` at its top): then an exchange that
+//!   names a `request` body takes only a request that sends that body (JSON compared as
+//!   values, so the order of its keys does not matter; text exactly), and one that names
+//!   none takes any, so the requests that send one body take their exchanges in order.
 //! - **WebSocket**: each connection to an address plays its next recorded session: its
 //!   events at the times they arrived, on the app's clock (a headless run's virtual one).
 //!   What the app sends is kept ([`Replay::sent`]), not checked. A connection with no
@@ -112,7 +117,8 @@ pub struct Exchange {
     pub method: String,
     /// The request's whole address.
     pub url: String,
-    /// What the request sent. Kept for the reader; a replay does not compare it.
+    /// What the request sent. Kept for the reader; a replay compares it only when it
+    /// matches bodies ([`Replay::match_request_bodies`]).
     #[serde(default, skip_serializing_if = "Body::is_empty")]
     pub request: Body,
     /// The answer's status.
@@ -342,6 +348,46 @@ pub(super) struct Player {
     tape: Tape,
     executor: BackgroundExecutor,
     log: Mutex<ReplayLog>,
+    /// An exchange that names a request body takes only a request that sends it.
+    match_bodies: AtomicBool,
+}
+
+/// A body as a key: JSON with its objects' keys sorted, so two bodies equal as values are
+/// one key.
+fn body_key(body: &Body) -> String {
+    fn sorted(value: &serde_json::Value) -> serde_json::Value {
+        match value {
+            serde_json::Value::Object(map) => {
+                let mut keys: Vec<&String> = map.keys().collect();
+                keys.sort();
+                serde_json::Value::Object(
+                    keys.into_iter()
+                        .map(|key| (key.clone(), sorted(&map[key])))
+                        .collect(),
+                )
+            }
+            serde_json::Value::Array(items) => {
+                serde_json::Value::Array(items.iter().map(sorted).collect())
+            }
+            other => other.clone(),
+        }
+    }
+    match body {
+        Body::Empty => String::new(),
+        Body::Json(json) => sorted(json).to_string(),
+        Body::Text(text) => text.clone(),
+    }
+}
+
+/// Whether an exchange that names `expected` takes a request that sent `sent`: one that
+/// names nothing takes any body.
+fn body_matches(expected: &Body, sent: &Body) -> bool {
+    match (expected, sent) {
+        (Body::Empty, _) => true,
+        (Body::Json(a), Body::Json(b)) => a == b,
+        (Body::Text(a), Body::Text(b)) => a == b,
+        _ => false,
+    }
 }
 
 /// An address without its scheme and host: what a tape recorded against one host is matched
@@ -361,8 +407,9 @@ impl Player {
     }
 
     /// The exchange that answers a request: the next one recorded for its method and
-    /// address, the last of them again once they are used up.
-    fn answer(&self, method: &str, url: &str) -> Option<Exchange> {
+    /// address (and, matching bodies, for the body it `sent`), the last of them again once
+    /// they are used up.
+    fn answer(&self, method: &str, url: &str, sent: Option<&Body>) -> Option<Exchange> {
         let matching = |whole: bool| -> Vec<&Exchange> {
             self.tape
                 .http
@@ -374,6 +421,7 @@ impl Player {
                         } else {
                             path_and_query(&exchange.url) == path_and_query(url)
                         }
+                        && sent.is_none_or(|sent| body_matches(&exchange.request, sent))
                 })
                 .collect()
         };
@@ -383,12 +431,21 @@ impl Player {
         }
         let mut log = self.log();
         let Some(last) = candidates.len().checked_sub(1) else {
-            log.misses.push(format!("{method} {url}"));
+            log.misses.push(match sent {
+                Some(sent) if *sent != Body::Empty => {
+                    format!("{method} {url} with the body {}", body_key(sent))
+                }
+                _ => format!("{method} {url}"),
+            });
             return None;
         };
+        let mut address = path_and_query(url).to_string();
+        if let Some(sent) = sent {
+            address = format!("{address} {}", body_key(sent));
+        }
         let played = log
             .played
-            .entry((method.to_ascii_uppercase(), path_and_query(url).to_string()))
+            .entry((method.to_ascii_uppercase(), address))
             .or_default();
         let exchange = candidates[(*played).min(last)].clone();
         *played += 1;
@@ -481,8 +538,21 @@ impl HttpClient for ReplayClient {
         request: Request<AsyncBody>,
     ) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
         let (method, url) = (request.method().to_string(), request.uri().to_string());
-        let answer = self.0.answer(&method, &url);
+        let player = self.0.clone();
+        // Without body matching the answer is taken now, as the request is made, so a
+        // request's place in the tape's order is the order the app sent them in.
+        let answer = (!player.match_bodies.load(Ordering::SeqCst))
+            .then(|| player.answer(&method, &url, None));
         async move {
+            let answer = match answer {
+                Some(answer) => answer,
+                None => {
+                    let mut body = request.into_body();
+                    let mut sent = Vec::new();
+                    body.read_to_end(&mut sent).await?;
+                    player.answer(&method, &url, Some(&Body::from_bytes(&sent)))
+                }
+            };
             let Some(exchange) = answer else {
                 anyhow::bail!("the tape has no answer for {method} {url}");
             };
@@ -501,6 +571,15 @@ impl HttpClient for ReplayClient {
 pub struct Replay(Arc<Player>);
 
 impl Replay {
+    /// Matches request bodies from now on (`false` stops): an exchange that names a
+    /// `request` body takes only a request that sends an equal body (JSON as values, text
+    /// exactly), one that names none takes any, and a request no exchange takes is a miss
+    /// that says the body it sent. Off by default: a tape replays by method and address.
+    pub fn match_request_bodies(&self, on: bool) -> &Self {
+        self.0.match_bodies.store(on, Ordering::SeqCst);
+        self
+    }
+
     /// Every request the tape answered, as `GET https://…`, in order.
     pub fn requests(&self) -> Vec<String> {
         self.0.log().requests.clone()
@@ -527,6 +606,7 @@ pub fn replay(tape: Tape, cx: &mut App) -> Replay {
         tape,
         executor: cx.background_executor().clone(),
         log: Mutex::default(),
+        match_bodies: AtomicBool::new(false),
     });
     ACTIVE.with(|active| *active.borrow_mut() = Some(Active::Replay(player.clone())));
     cx.set_http_client(Arc::new(ReplayClient(player.clone())));
