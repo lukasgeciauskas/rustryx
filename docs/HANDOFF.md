@@ -1201,9 +1201,30 @@ time:
 - **v0.5.2 (2026-12-11):** text fields are typing targets. The editing engine's field carried
   `AstryxTextInput` only while `hotkeys` skip `AstryxTypingTarget`, so LAM ASM's "g h" fired
   while typing "tight"; the field now carries both (`editing::state::field_context`, tests on a
-  real field). LAM ASM's UI is on it. Still open from LAM ASM: a DropdownMenu item picked by
-  keyboard leaves the space under the closed menu unclickable (System Functions' Network tab);
-  pointer picks and Escape are fine. A patch release when it is found.
+  real field). LAM ASM's UI is on it.
+- **v0.5.3 (2026-12-11), the five LAM ASM asked for** (its owner's decisions of 2026-12-11), each
+  test-first with a planted revert:
+  - *The menu's "keyboard pick":* two bugs. A headless script's keys were pressed and never
+    released, and GPUI clicks a focused control on Enter's or Space's release, so a script's
+    Enter picked nothing and its next click landed on the open list (`Headless::keys` now
+    releases). And a closed menu's press model kept its surfaces and rows, so a press where
+    the list had been picked a row no longer drawn (`MenuPress::reset` forgets them).
+    Left open: a menu opened by the pointer gives focus back to what had it before, not to
+    its trigger (KNOWN_ISSUES).
+  - *The headless wheel* worked; a padded LayoutContent scrolled by its top padding (its
+    zero-size probes sat at the padding box's corner, and GPUI measures content from the first
+    child), and GPUI's gesture latch kept the first wheel with it. The probes now sit where
+    the content starts. Other padded scrollers with a probe at the corner (Dialog bodies,
+    popovers, menus) may do the same; the real fix is GPUI's content measure (a fork patch).
+  - *Markdown's text in the tree:* Text's inline flow paints its runs itself, so `--tree`
+    had none of its words (the accessibility tree had them). The flow reports its runs
+    (`primitives::painted_text`) while a tool records, and the tree adds them.
+  - *An app's purple:* the generated themes hold rule colours, not `var(--token)`;
+    `with_token_values` now moves a rule's colour that equals the token's old value (the
+    owner's choice over a 0.6 with real references).
+  - *Tapes matching bodies,* opt-in: `Replay::match_request_bodies`, or
+    `"match_request_bodies": true` at a tape's top (no new `Args` field: its fields are
+    public, so one would break struct literals).
 - **The `web` job's outside-app check is flaky on CI's software WebGPU** (seen 2026-12-10): on
   90e0cf0 it failed twice and passed the third time, the parent commit passed twice the same
   evening. When it fails, the first paint shows one colour and wgpu panics on the `unwrap` of
