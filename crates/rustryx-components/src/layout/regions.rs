@@ -641,6 +641,14 @@ impl LayoutHeader {
 // ----------------------------------------------------------------------------
 // LayoutContent and LayoutPanel
 
+/// A region's zero-size probe, placed where its content starts (`start`, its top padding).
+/// GPUI measures a scroller's content from its first child's top and adds the padding, so a
+/// probe at the padding box's corner counted the top padding twice: a region whose content
+/// fits scrolled by its padding, and took the wheel from the page around it.
+fn at_start(start: Pixels, probe: impl IntoElement) -> Div {
+    div().absolute().top(start).size_0().child(probe)
+}
+
 /// A scrolling region's shared parts.
 struct Region {
     id: ElementId,
@@ -665,8 +673,15 @@ impl Region {
         }
     }
 
-    /// The region's box: scrolling and named while it scrolls (AR3), or clipped.
-    fn viewport(&self, el: Div, window: &mut Window, cx: &mut App) -> gpui::Stateful<Div> {
+    /// The region's box: scrolling and named while it scrolls (AR3), or clipped. `start` is
+    /// its top padding, where the content starts (see [`at_start`]).
+    fn viewport(
+        &self,
+        el: Div,
+        start: Pixels,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> gpui::Stateful<Div> {
         let i18n = i18n(cx);
         let label = self
             .label
@@ -681,7 +696,10 @@ impl Region {
                 el = el.aria_label(label.clone());
             }
             // No scroller here; the caller's `scroll_end` after the content balances it.
-            return el.child(scroll_begin(self.id.clone(), None, (false, false)));
+            return el.child(at_start(
+                start,
+                scroll_begin(self.id.clone(), None, (false, false)),
+            ));
         }
         let area = use_scrollable_area(
             &self.id,
@@ -698,7 +716,7 @@ impl Region {
         // The region scrolls its content: a press inside waits out a scroll (the caller
         // closes it with `scroll_end` after the content).
         let begin = scroll_begin(self.id.clone(), Some(area.scroll_handle()), (false, true));
-        let mut el = area.viewport(el).child(begin);
+        let mut el = area.viewport(el).child(at_start(start, begin));
         // A caller's role takes only the caller's label (AR1).
         if let Some(role) = self.role {
             el = el.role(role);
@@ -897,7 +915,7 @@ impl RenderOnce for LayoutContent {
             |_, _, _, _| {},
         )
         .absolute()
-        .top_0()
+        .top(shown.block_start)
         .left_0()
         .w_full()
         .h(px(0.));
@@ -915,9 +933,9 @@ impl RenderOnce for LayoutContent {
             .text_direction(crate::gpui_direction(dir))
             .child(probe);
         self.0
-            .viewport(el, window, cx)
+            .viewport(el, shown.block_start, window, cx)
             .child(children)
-            .child(scroll_end())
+            .child(at_start(shown.block_start, scroll_end()))
             .flex_1()
             .min_h_0()
     }
@@ -1042,9 +1060,9 @@ impl RenderOnce for LayoutPanel {
         );
         let panel = self
             .region
-            .viewport(el, window, cx)
+            .viewport(el, applied.block_start, window, cx)
             .child(children)
-            .child(scroll_end())
+            .child(at_start(applied.block_start, scroll_end()))
             .track_focus(&panel_focus);
         // The slide: a still clip at the extent shown, the panel anchored at its outer
         // edge inside it, so its content stays put and enters and leaves at the edge

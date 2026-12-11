@@ -264,6 +264,41 @@ fn content_ar3_a_scrolling_region_is_a_tab_stop_only_while_it_scrolls(cx: &mut T
     assert!(at(cx, "row-0").top() < top, "the focused region scrolled");
 }
 
+// A padded region whose content fits takes no wheel: GPUI's content box counted the
+// region's top padding twice (the zero-size probes sit at the padding box's corner), so the
+// region scrolled by its padding and latched the wheel, and the page under it never moved
+// (LAM ASM's account page, 2026-12-11).
+#[gpui::test]
+fn content_a_padded_region_that_fits_leaves_the_wheel_to_the_page(cx: &mut TestAppContext) {
+    let cx = host(cx, |_, _| {
+        div()
+            .id("page")
+            .size_full()
+            .overflow_y_scroll()
+            .child(
+                Layout::new().height(LayoutHeight::Auto).content(
+                    LayoutContent::new("content")
+                        .padding(SpacingStep::S6)
+                        .child(div().debug_selector(|| "tall".into()).h(px(1000.))),
+                ),
+            )
+            .into_any_element()
+    });
+    let top = at(cx, "tall").top();
+    cx.simulate_event(gpui::ScrollEvent {
+        position: gpui::point(px(400.), px(300.)),
+        delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), px(-200.))),
+        touch_phase: gpui::TouchPhase::Moved,
+        ..Default::default()
+    });
+    settle(cx);
+    assert_eq!(
+        at(cx, "tall").top(),
+        top - px(200.),
+        "the page scrolled by the wheel's 200 px"
+    );
+}
+
 // ---- The pane slide (LayoutPanel FR7, AR2; Resizable FR8) -------------------------
 
 fn frames(cx: &mut VisualTestContext, ms: u64) {

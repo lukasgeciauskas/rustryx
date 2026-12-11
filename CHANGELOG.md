@@ -20,6 +20,12 @@ and commits its `Cargo.lock`, moving it only with a new release.
   the window on every frame, so a press on a button under the closed list picked the row that had been there, and a
   click meant for that button could be lost. Closing the menu now forgets them. Found by LAM ASM's System Functions,
   where a PC picked by keyboard left Run diagnosis, under the closed list, answering wrongly.
+- A padded LayoutContent or LayoutPanel whose content fits no longer scrolls by its padding. Their zero-size probes sat at
+  the padding box's corner, and GPUI measures a scroller's content from its first child, so the top padding counted
+  twice: the region scrolled by it, and the first wheel over it scrolled that and nothing else (GPUI keeps a wheel
+  gesture with the scroller that took it), leaving the page around it where it was. The probes now sit where the
+  content starts. Found by LAM ASM, whose account pages ate the first wheel notch; a headless test now checks that a
+  script's wheel scrolls what is under it.
 
 ## [0.5.2] - 2026-12-11
 

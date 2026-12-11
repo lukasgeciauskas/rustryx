@@ -180,6 +180,37 @@ fn a_screen_readers_press_reaches_a_control_below_the_fold() {
     assert!(h.press("Nothing by this name").is_err());
 }
 
+// A script's wheel scrolls the scroller under the pointer, as a mouse's does: the content
+// moves up by the wheel's pixels (LAM ASM's scene tests, 2026-12-11).
+#[test]
+fn a_wheel_scrolls_the_scroller_under_the_pointer() {
+    let _turn = turn();
+    let mut h = Headless::new(());
+    h.open(size(px(100.), px(50.)), 1.0, |_, cx| {
+        cx.new(|_| LongList { presses: 0 })
+    })
+    .unwrap();
+    let before = h.tree().find("Far away, pressed 0").unwrap().bounds;
+    assert_eq!(f32::from(before.top()), 300., "{before:?}");
+    h.wheel(gpui::point(px(50.), px(25.)), 0., 240.).unwrap();
+    h.advance(0.1, 60.);
+    let after = h.tree().find("Far away, pressed 0").unwrap().bounds;
+    assert_eq!(
+        f32::from(after.top()),
+        60.,
+        "the content moved up by the wheel's 240 px: {after:?}"
+    );
+    // A second wheel in the same gesture goes on from there, clamped at the end.
+    h.wheel(gpui::point(px(50.), px(25.)), 0., 240.).unwrap();
+    h.advance(0.1, 60.);
+    let end = h.tree().find("Far away, pressed 0").unwrap().bounds;
+    assert_eq!(
+        f32::from(end.bottom()),
+        -50.,
+        "at the end of the list: {end:?}"
+    );
+}
+
 /// A disclosure whose button controls a region named by a heading.
 struct Disclosure;
 
