@@ -358,3 +358,44 @@ fn a_selector_option_takes_any_element_as_its_icon(cx: &mut TestAppContext) {
     });
     assert!(cx.debug_bounds("apple-icon").is_some());
 }
+
+// An app's value for a token reaches the neutral theme's rules generated from it
+// (upstream's `var(--color-background-purple)`): a purple Badge paints the app's purple,
+// as LAM ASM's LIVE pill needs (2026-12-11).
+#[gpui::test]
+fn an_apps_purple_reaches_the_neutral_themes_purple_badge(cx: &mut TestAppContext) {
+    let violet = Hsla::from(gpui::rgb(0xc084fc));
+    let cx = host(cx, false, || {
+        Badge::new("LIVE")
+            .variant(BadgeVariant::Purple)
+            .into_any_element()
+    });
+    let theme = rustryx_themes::neutral::theme()
+        .with_token_values(
+            Some(rustryx_theme::Appearance::Dark),
+            [
+                (
+                    "--color-background-purple",
+                    rustryx_theme::TokenValue::Color(violet),
+                ),
+                (
+                    "--color-text-purple",
+                    rustryx_theme::TokenValue::Color(gpui::rgb(0x12081f).into()),
+                ),
+            ],
+        )
+        .unwrap();
+    cx.update(|window, cx| {
+        rustryx_theme::set_theme(theme, cx);
+        rustryx_theme::set_mode(rustryx_theme::ThemeMode::Dark, cx);
+        window.refresh();
+    });
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(
+        fills(cx).contains(&violet),
+        "the badge's fill is the app's purple: {:?}",
+        fills(cx)
+    );
+}

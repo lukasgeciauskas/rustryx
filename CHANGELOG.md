@@ -26,6 +26,12 @@ and commits its `Cargo.lock`, moving it only with a new release.
   gesture with the scroller that took it), leaving the page around it where it was. The probes now sit where the
   content starts. Found by LAM ASM, whose account pages ate the first wheel notch; a headless test now checks that a
   script's wheel scrolls what is under it.
+- An app's value for a colour token now reaches the theme's component rules generated from that token. Upstream writes
+  them as `var(--token)` (a purple Badge's `var(--color-background-purple)`), which reaches Rustryx's themes as the
+  token's colour, so `Theme::with_token_values` changed the token while the Badge kept the theme's own purple. It now
+  also moves a rule's background, text or border colour that equals the token's old value in that appearance to the
+  new one. A rule that wrote the same colour for another reason follows too (KNOWN_ISSUES, "Theme rules"). Found by
+  LAM ASM's LIVE pill, which had been styled directly.
 
 ### Added
 

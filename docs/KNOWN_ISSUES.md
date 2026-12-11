@@ -52,6 +52,15 @@
   `pin_header_on(surface)` for a table that does not sit on a card) keeps it at the top;
   it is not the default because upstream has no such thing.
 
+- **Theme rules hold colours, not token references.** A theme's component rules come from
+  upstream's CSS, where most colours are `var(--token)`; the generated rules hold the
+  token's colour instead. Since 0.5.3 `Theme::with_token_values` moves a rule's background,
+  text or border colour that equals the token's old value to the new one, so an app's
+  token reaches the rules made from it; a rule that wrote the same colour for another
+  reason follows too, and a rule's token re-definitions (`Declaration::Token`) are left as
+  they are. Rules that keep the reference itself need a new declaration kind (an API
+  change, so a 0.6).
+
 - **Tapes (`net::tape`): what a replay does not check.** By default a request is matched
   by its method and address only: its body and headers are kept for the reader and not
   compared, so a wrong payload replays as a right one (assert on `Replay::requests` and on

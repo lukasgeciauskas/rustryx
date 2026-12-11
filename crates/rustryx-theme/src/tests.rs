@@ -103,6 +103,72 @@ fn token_values_set_one_or_both_modes() {
     );
 }
 
+/// A theme's rules baked from a token (upstream's `var(--color-background-purple)`, a
+/// colour by the time it is generated) follow an app's value for that token, in the
+/// appearance it is set for (LAM ASM's LIVE pill, 2026-12-11).
+#[test]
+fn token_values_reach_the_rules_baked_from_them() {
+    let old = Theme::default().dark.color.background_purple;
+    let old_text = Theme::default().dark.color.text_purple;
+    let rule = |light: Hsla, dark: Hsla, text: Hsla| ComponentRule {
+        target: Cow::Borrowed("badge"),
+        when: Cow::Owned(vec![(Cow::Borrowed("variant"), Cow::Borrowed("purple"))]),
+        state: None,
+        light: Cow::Owned(vec![Declaration::Style(StyleProp::Background(light))]),
+        dark: Cow::Owned(vec![
+            Declaration::Style(StyleProp::Background(dark)),
+            Declaration::Style(StyleProp::TextColor(text)),
+            Declaration::Style(StyleProp::BorderColor(gpui::rgba(0x00ff00ff).into())),
+        ]),
+    };
+    let light_old = Theme::default().light.color.background_purple;
+    let theme = Theme::default()
+        .with_rules([rule(light_old, old, old_text)])
+        .with_token_values(
+            Some(Appearance::Dark),
+            [
+                ("--color-background-purple", TokenValue::Color(red())),
+                (
+                    "--color-text-purple",
+                    TokenValue::Color(gpui::rgba(0x0000ffff).into()),
+                ),
+            ],
+        )
+        .unwrap();
+    let theme = Arc::new(theme);
+    let style = |appearance: Appearance| {
+        let mut style = gpui::StyleRefinement::default();
+        ResolvedTheme::new(theme.clone(), appearance, 1280.0, Pointer::Fine).refine(
+            &mut style,
+            "badge",
+            &[("variant", "purple")],
+            None,
+        );
+        style
+    };
+    let dark = style(Appearance::Dark);
+    assert_eq!(
+        dark.background,
+        Some(gpui::Fill::from(red())),
+        "the app's purple"
+    );
+    assert_eq!(
+        dark.text.color,
+        Some(gpui::rgba(0x0000ffff).into()),
+        "the app's purple text"
+    );
+    assert_eq!(
+        dark.border_color,
+        Some(gpui::rgba(0x00ff00ff).into()),
+        "a colour no token gave stays"
+    );
+    assert_eq!(
+        style(Appearance::Light).background,
+        Some(gpui::Fill::from(light_old)),
+        "light mode keeps its own"
+    );
+}
+
 #[derive(IntoElement)]
 struct AccentProbe(Rc<RefCell<Vec<Hsla>>>);
 

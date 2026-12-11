@@ -103,17 +103,33 @@ impl Theme {
 
     /// Re-defines tokens in one appearance, or both when `appearance` is
     /// `None`. Fails on an unknown token or a value of the wrong kind.
+    ///
+    /// A colour token's new value also reaches the theme's component rules that were
+    /// generated from it: upstream writes them as `var(--token)`, which reaches Rustryx as
+    /// the token's colour, so a rule's background, text or border colour equal to the
+    /// token's old value in that appearance follows the new one (a purple Badge paints the
+    /// app's purple). A rule that wrote the same colour for another reason follows too.
     pub fn with_token_values(
         mut self,
         appearance: Option<Appearance>,
         overrides: impl IntoIterator<Item = (&'static str, TokenValue)>,
     ) -> Result<Self, TokenError> {
         for (name, value) in overrides {
-            if appearance != Some(Appearance::Dark) {
-                self.light.set(name, value.clone())?;
-            }
-            if appearance != Some(Appearance::Light) {
-                self.dark.set(name, value)?;
+            for mode in [Appearance::Light, Appearance::Dark] {
+                if appearance.is_some_and(|only| only != mode) {
+                    continue;
+                }
+                let tokens = match mode {
+                    Appearance::Light => &mut self.light,
+                    Appearance::Dark => &mut self.dark,
+                };
+                let old = tokens.get(name);
+                tokens.set(name, value.clone())?;
+                if let (Some(TokenValue::Color(old)), TokenValue::Color(new)) = (old, &value)
+                    && old != *new
+                {
+                    repoint_rules(&mut self.components, mode, old, *new);
+                }
             }
         }
         Ok(self)
@@ -123,6 +139,58 @@ impl Theme {
         match appearance {
             Appearance::Dark => self.on_dark.as_ref(),
             Appearance::Light => self.on_light.as_ref(),
+        }
+    }
+}
+
+/// Moves the colours `rules` set in `mode` from `old` to `new`: a token's value the
+/// rules were generated from ([`Theme::with_token_values`]). Only a rule that has such a
+/// colour is copied.
+fn repoint_rules(
+    rules: &mut Cow<'static, [ComponentRule]>,
+    mode: Appearance,
+    old: Hsla,
+    new: Hsla,
+) {
+    fn colour(declaration: &mut Declaration) -> Option<&mut Hsla> {
+        match declaration {
+            Declaration::Style(
+                StyleProp::Background(c) | StyleProp::TextColor(c) | StyleProp::BorderColor(c),
+            ) => Some(c),
+            _ => None,
+        }
+    }
+    let uses = |rule: &ComponentRule| {
+        let declarations: &[Declaration] = match mode {
+            Appearance::Light => &rule.light,
+            Appearance::Dark => &rule.dark,
+        };
+        declarations.iter().any(|d| {
+            matches!(
+                d,
+                Declaration::Style(
+                    StyleProp::Background(c) | StyleProp::TextColor(c) | StyleProp::BorderColor(c)
+                ) if *c == old
+            )
+        })
+    };
+    if !rules.iter().any(uses) {
+        return;
+    }
+    for rule in rules.to_mut().iter_mut() {
+        if !uses(rule) {
+            continue;
+        }
+        let declarations = match mode {
+            Appearance::Light => &mut rule.light,
+            Appearance::Dark => &mut rule.dark,
+        };
+        for declaration in declarations.to_mut().iter_mut() {
+            if let Some(c) = colour(declaration)
+                && *c == old
+            {
+                *c = new;
+            }
         }
     }
 }
