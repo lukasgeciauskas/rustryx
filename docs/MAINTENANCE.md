@@ -134,7 +134,8 @@ version.
 
 - commits its `Cargo.lock`, seeded from Rustryx's at that tag (`cargo xtask lock-check
   <the app's Cargo.lock>` from a checkout at the tag fails on any crate it has at another
-  version or source; README, "Your lockfile");
+  version or source, but for a crates.io crate in another semver series, the app's own; README,
+  "Your lockfile");
 - commits a `rust-toolchain.toml` copied from it;
 - repeats README's `[patch.crates-io]` block.
 

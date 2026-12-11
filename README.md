@@ -183,8 +183,10 @@ newest versions, as an early warning, not a promise). So, with `tag` the tag of 
 - **Check it** from a Rustryx checkout at the same tag: `cargo xtask lock-check
   ../my-app/Cargo.lock`. It fails on every package your lock has at a version or source
   Rustryx's lacks, GPUI's graph first, with the `cargo update -p <crate>@<yours> --precise
-  <ours>` that moves each crates.io one back. With `--warn` it only reports, for a crate
-  you need newer on purpose. Without a checkout, in your CI after the build (the fork is
+  <ours>` that moves each crates.io one back. A crates.io crate your own code needs in
+  another semver series than ours (tungstenite 0.29 beside GPUI's 0.28) is listed "beside
+  ours", not failed: Cargo keeps both, and Rustryx's crates never resolve to yours. With
+  `--warn` it only reports, for a crate you need newer on purpose. Without a checkout, in your CI after the build (the fork is
   then in Cargo's cache, and xtask builds in about a minute):
 
   ```sh

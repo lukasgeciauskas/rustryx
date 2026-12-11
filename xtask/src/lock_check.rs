@@ -12,7 +12,9 @@
 //!
 //! With a path it compares an app's lock with ours, as `outside-app` reports it, and fails
 //! (unless `--warn`) on any package the app locks at a version or source ours lacks: the drift
-//! that leaves an app building with crates Rustryx never tested. GPUI's graph comes first.
+//! that leaves an app building with crates Rustryx never tested. GPUI's graph comes first. A
+//! crates.io package whose extra version is in a semver series none of ours is in is the app's
+//! own, listed beside ours and not failed: our crates' requirements never resolve to it.
 //! `outside-app` prints the same comparison ([`drift_report`]).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -24,6 +26,8 @@ use anyhow::{Context, Result, bail};
 use crate::gpui_fork::FORK_URL;
 use crate::release::REPOSITORY;
 use crate::workspace_root;
+
+const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
 
 const USAGE: &str = "usage: cargo xtask lock-check [<app's Cargo.lock, or its directory>] [--warn]";
 
@@ -193,6 +197,9 @@ pub struct Comparison<'a> {
     pub shared: usize,
     /// GPUI's graph first, then by name.
     pub drift: Vec<Drift<'a>>,
+    /// The app's own versions beside ours: in a semver series none of ours is in, so our crates
+    /// and GPUI's never resolve to them (Cargo keeps both); only the app's crates use them.
+    pub beside: Vec<Drift<'a>>,
     /// Locked at fewer of our versions (the others are this workspace's): not drift.
     pub fewer: Vec<&'a str>,
     pub only_app: Vec<&'a str>,
@@ -207,7 +214,8 @@ pub fn compare<'a>(ours: &'a str, app: &'a str) -> Comparison<'a> {
     let mut gpui = gpui_graph(&our_packages);
     gpui.extend(gpui_graph(&app_packages));
     let (ours, app) = (locked(&our_packages), locked(&app_packages));
-    let (mut drift, mut fewer, mut only_app) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut drift, mut beside, mut fewer, mut only_app) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for (name, versions) in &app {
         let Some(locked) = ours.get(name) else {
             only_app.push(*name);
@@ -224,12 +232,33 @@ pub fn compare<'a>(ours: &'a str, app: &'a str) -> Comparison<'a> {
                 fewer.push(*name);
             }
         } else {
-            drift.push(Drift {
+            let entry = Drift {
                 name,
                 ours: locked.clone(),
                 app: versions.clone(),
                 in_gpui: gpui.contains(name),
-            });
+            };
+            // A crates.io package whose every version ours lacks is in a series none of ours is
+            // in: the app's own. Our crates' and GPUI's requirements lie in the series ours locks,
+            // so they never resolve to it (and when the app's lock lacks ours, the app's graph
+            // holds none of the crates that need ours: an optional feature it leaves off).
+            // Rustryx's own crates and the fork's come from git or a path: never the app's own.
+            let crates_io = |set: &BTreeSet<(&str, &str)>| set.iter().all(|(_, s)| *s == CRATES_IO);
+            let own = crates_io(versions)
+                && crates_io(locked)
+                && versions
+                    .iter()
+                    .filter(|e| matched(e) == 0)
+                    .all(|(version, _)| {
+                        locked
+                            .iter()
+                            .all(|(ours, _)| series(ours) != series(version))
+                    });
+            if own {
+                beside.push(entry);
+            } else {
+                drift.push(entry);
+            }
         }
     }
     drift.sort_by_key(|d| (!d.in_gpui, d.name));
@@ -238,10 +267,24 @@ pub fn compare<'a>(ours: &'a str, app: &'a str) -> Comparison<'a> {
         app_packages: app.len(),
         shared,
         drift,
+        beside,
         fewer,
         only_app,
         only_ours: ours.len() - shared,
     }
+}
+
+/// A version's semver series, which Cargo resolves a requirement within: its major, or for a
+/// 0.x version its minor too (0.28 and 0.29 never stand in for each other).
+fn series(version: &str) -> (u64, u64) {
+    let mut parts = version.split('.').map(|part| {
+        part.split(|c: char| !c.is_ascii_digit())
+            .next()
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(0)
+    });
+    let (major, minor) = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
+    if major == 0 { (0, minor) } else { (major, 0) }
 }
 
 fn describe(set: &BTreeSet<(&str, &str)>) -> String {
@@ -273,8 +316,27 @@ impl Comparison<'_> {
                 )
             })
             .collect();
+        let beside: String = self
+            .beside
+            .iter()
+            .map(|d| {
+                format!(
+                    "    {}: the app's {}, ours {}\n",
+                    d.name,
+                    describe(&d.app),
+                    describe(&d.ours)
+                )
+            })
+            .collect();
+        let beside = if beside.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "  beside ours (another semver series, which our crates and GPUI's never resolve to; the app's own):\n{beside}"
+            )
+        };
         format!(
-            "Cargo.lock: the app locks {} packages, {} of them ours too; {} at a version or source ours lacks{}\n{drift}  \
+            "Cargo.lock: the app locks {} packages, {} of them ours too; {} at a version or source ours lacks{}\n{drift}{beside}  \
              at fewer of our versions (the others are this workspace's): {}\n  \
              only in the app's: {}\n  \
              only in ours (this workspace's other members and theirs): {}\n",
@@ -291,7 +353,6 @@ impl Comparison<'_> {
     /// How to bring the app's lock back to ours: `cargo update --precise` for each drift that
     /// is one crates.io version against one of ours.
     fn fixes(&self) -> Vec<String> {
-        const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
         self.drift
             .iter()
             .filter(|d| d.ours.len() == 1 && d.app.len() == 1)
@@ -815,5 +876,53 @@ mod tests {
         for name in ["rustryx", "rustryx-gallery", "xtask"] {
             assert!(names.iter().any(|n| n == name), "{names:?}");
         }
+    }
+
+    #[test]
+    fn an_apps_own_version_in_another_series_sits_beside_ours() {
+        let ours = [
+            package("tungstenite", "0.28.0", Some(CRATES)),
+            package("rustls", "0.23.46", Some(CRATES)),
+        ]
+        .concat();
+        // the app keeps GPUI's 0.28 and adds its own 0.29: beside, not drift
+        let app = [
+            package("tungstenite", "0.28.0", Some(CRATES)),
+            package("tungstenite", "0.29.0", Some(CRATES)),
+            package("rustls", "0.23.46", Some(CRATES)),
+        ]
+        .concat();
+        let c = compare(&ours, &app);
+        assert!(c.drift.is_empty(), "{:?}", c.drift);
+        assert_eq!(
+            c.beside.iter().map(|d| d.name).collect::<Vec<_>>(),
+            ["tungstenite"]
+        );
+        assert!(c.report().contains("beside ours"), "{}", c.report());
+        // a newer version in the same series is drift: our crates would build against it
+        let bumped = [
+            package("tungstenite", "0.28.0", Some(CRATES)),
+            package("rustls", "0.23.49", Some(CRATES)),
+        ]
+        .concat();
+        let c = compare(&ours, &bumped);
+        assert_eq!(
+            c.drift.iter().map(|d| d.name).collect::<Vec<_>>(),
+            ["rustls"]
+        );
+        assert!(c.beside.is_empty());
+        // and the same version from another source is drift too
+        let other = package("tungstenite", "0.28.0", Some("git+https://example.com/t#1"));
+        assert_eq!(compare(&ours, &other).drift.len(), 1);
+        // the app's own in place of ours (the feature of ours that needs ours left off) too
+        let replaced = package("tungstenite", "0.29.0", Some(CRATES));
+        let c = compare(&ours, &replaced);
+        assert!(c.drift.is_empty() && c.beside.len() == 1, "{c:?}");
+        // but only on crates.io: another series from git is drift
+        let git = package("tungstenite", "0.29.0", Some("git+https://example.com/t#1"));
+        assert_eq!(compare(&ours, &git).drift.len(), 1);
+        assert_eq!(series("0.28.3"), (0, 28));
+        assert_eq!(series("1.4.0"), series("1.9.2"));
+        assert_ne!(series("2.0.0"), series("1.0.0"));
     }
 }

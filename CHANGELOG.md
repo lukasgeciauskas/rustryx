@@ -13,6 +13,15 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Changed
+
+- The lock moves rustls to 0.23.48 (from 0.23.46), the release an app's own rustls needs to offer the post-quantum
+  X25519MLKEM768 first (LAM ASM's connector, which its Windows app will link). The `net` module builds and tests on it.
+- `lock-check` lists an app's own crates.io version in another semver series than ours "beside ours" instead of failing on
+  it (LAM ASM's connector needs tungstenite 0.29, GPUI's `net` path 0.28): Cargo keeps both, and our crates' and GPUI's
+  requirements never resolve to the app's. A version in the same series, from another source, or of Rustryx's or the
+  fork's own crates still fails.
+
 ### Documentation
 
 - A split app's split points must be in a library crate, the app a library with a thin binary as `examples/lam-asm` is: in a
