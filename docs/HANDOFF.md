@@ -1225,6 +1225,15 @@ time:
   - *Tapes matching bodies,* opt-in: `Replay::match_request_bodies`, or
     `"match_request_bodies": true` at a tape's top (no new `Args` field: its fields are
     public, so one would break struct literals).
+- **v0.5.4 (2026-12-11), for LAM ASM's Windows app** (its block 7, which links LAM ASM's
+  connector into an app on Rustryx's lock): the lock moves rustls to 0.23.48 (the connector's
+  X25519MLKEM768 first needs it), and `lock-check` lists an app's own crates.io version in a
+  semver series none of ours is in "beside ours" instead of failing (the connector's
+  tungstenite 0.29 beside GPUI's 0.28, which the fork's async-tungstenite pins; Cargo keeps
+  both and our requirements never resolve to the app's). Same series, another source, or
+  Rustryx's and the fork's own crates still fail. Next candidates from LAM ASM: a click on a
+  chart's bar, and icon-only menus that don't close on an outside press or Escape in its
+  headless runs (a first Rustryx test didn't reproduce it).
 - **The `web` job's outside-app check is flaky on CI's software WebGPU** (seen 2026-12-10): on
   90e0cf0 it failed twice and passed the third time, the parent commit passed twice the same
   evening. When it fails, the first paint shows one colour and wgpu panics on the `unwrap` of
