@@ -13,6 +13,11 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Documentation
+
+- A split app's split points must be in a library crate, the app a library with a thin binary as `examples/lam-asm` is: in a
+  binary crate the splitter moves nothing (the guide's `split` row, KNOWN_ISSUES). Found by LAM ASM's split build.
+
 ## [0.5.3] - 2026-12-11
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `c9317676bc37ce620ad33d90202b9423ae4d8d53` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

@@ -926,6 +926,10 @@ measurements are in HANDOFF's "Performance" section.
   (0.55 to 0.76 s on "Fast 4G"); one whose part cannot arrive is retried until the
   network is back. Parts' file names carry no version: a page left open across a deploy
   can fetch the newer build's part (a missing or broken one fails cleanly with a reload).
+  An app's split points must be in a library crate: with them in the binary crate (LAM ASM's
+  first try, 2026-12-11) the splitter kept every function in the main module and wrote parts of
+  a few hundred bytes; as a library with a thin binary (the example's layout) the parts took
+  their code.
 - **Web, a browser without WebGPU starts more slowly.** The WebGL2 module is interactive in
   3.83 s on "Fast 4G" with a 4x slower CPU (4.82 s before fork patch R67, which compiles
   GPUI's programs in parallel while the module downloads so wgpu's links hit the

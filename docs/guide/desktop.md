@@ -231,7 +231,7 @@ The `rustryx` CLI builds an app in any repository as `cargo xtask web --app <exa
 | `package`, `bin` | The package and binary to build; by default the manifest's package and its one binary |
 | `features` | The app's features every browser build turns on (`["browser-text"]`) |
 | `webgpu_module` | `true`: a release build also makes a WebGPU-only module, built without default features, which the page loads where the browser has an adapter |
-| `split` | `true`: a release build splits the pages the app marks (its `split` feature, `wasm_split::lazy_loader!`) into lazy parts |
+| `split` | `true`: a release build splits the pages the app marks (its `split` feature, `wasm_split::lazy_loader!`) into lazy parts. The split points must be in a library crate, the app a library with a thin binary as `examples/lam-asm` is: in a binary crate the splitter moves nothing (every part a few hundred bytes) |
 | `fonts`, `fonts_later` | Font files, as paths from the app's folder, fetched beside the module and when the app asks (`rustryx::primitives::web_start`) |
 | `network_only` | The paths the service worker leaves to the network (above) |
 | `dev_proxy` | What `rustryx web serve` forwards to the app's backend (above) |
