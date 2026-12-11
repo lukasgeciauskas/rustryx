@@ -1004,6 +1004,18 @@ pub struct FlowPaint {
     proxies: Vec<bool>,
 }
 
+/// A run of the flow's text, for a tool that records the frame's elements (GPUI's own
+/// text element reports itself; this flow paints its text itself).
+fn report_run(text: &str, at: Bounds<Pixels>, window: &Window, cx: &mut App) {
+    use rustryx_primitives::painted_text::{PaintedRun, is_recording, record};
+    if is_recording(cx) {
+        record(
+            PaintedRun::in_text_style(SharedString::from(text.to_string()), at, window),
+            cx,
+        );
+    }
+}
+
 /// How far a flow's paint has reported its text (fork patch R41).
 struct TextReport {
     /// The next piece to report.
@@ -1038,7 +1050,9 @@ impl TextReport {
                     }
                 }
                 TextPiece::Text { text, .. } => {
-                    window.record_text_content(text.clone(), piece_bounds[ix].unwrap_or(flow));
+                    let at = piece_bounds[ix].unwrap_or(flow);
+                    report_run(text, at, window, cx);
+                    window.record_text_content(text.clone(), at);
                 }
                 TextPiece::Group(group) => {
                     let text = frame.data.group_text(*group);
@@ -1046,6 +1060,7 @@ impl TextReport {
                         .iter()
                         .map(|(b, _)| *b)
                         .reduce(|a, b| a.union(&b));
+                    report_run(&text, placed.unwrap_or(flow), window, cx);
                     let entry = &mut frame.groups[*group];
                     match (paint.proxies[*group], entry.proxy.as_mut(), &entry.text) {
                         (true, Some(proxy), Some(sink)) => {

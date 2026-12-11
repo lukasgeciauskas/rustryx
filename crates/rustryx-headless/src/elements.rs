@@ -3,6 +3,7 @@
 //! rune's `--tree`. GPUI records it while a tool asks (fork patch R26).
 
 use gpui::{Bounds, Hsla, PaintedElement, Pixels, Rgba};
+use rustryx_primitives::painted_text::PaintedRun;
 use serde_json::{Map, Value, json};
 
 /// The text style an element paints text in.
@@ -104,8 +105,9 @@ pub struct Elements {
 
 impl Elements {
     /// The tree of `painted`, leaving out the elements under any path segment `skip`
-    /// names (the harness's own overlay).
-    pub(crate) fn new(painted: &[PaintedElement], skip: Option<&str>) -> Self {
+    /// names (the harness's own overlay), with the `runs` of text components painted
+    /// themselves as text elements, each inside the innermost element that holds it.
+    pub(crate) fn new(painted: &[PaintedElement], skip: Option<&str>, runs: &[PaintedRun]) -> Self {
         let mut index_of = vec![None; painted.len()];
         let mut elements: Vec<Element> = Vec::new();
         for (source_index, element) in painted.iter().enumerate() {
@@ -181,6 +183,70 @@ impl Elements {
                 hovered: element.hovered,
                 pressed: element.active,
                 focused: element.focused,
+            });
+        }
+        for run in runs {
+            let center = run.bounds.center();
+            let Some(parent) = elements
+                .iter()
+                .filter(|element| element.kind != "text" && element.bounds.contains(&center))
+                .max_by_key(|element| (element.depth, element.index))
+                .map(|element| element.index)
+            else {
+                continue;
+            };
+            let index = elements.len();
+            let (depth, path, opacity, visible) = {
+                let parent = &elements[parent];
+                let visible = parent
+                    .visible
+                    .map(|shown| shown.intersect(&run.bounds))
+                    .filter(|shown| {
+                        shown.size.width > Pixels::ZERO && shown.size.height > Pixels::ZERO
+                    });
+                (
+                    parent.depth + 1,
+                    parent.path.clone(),
+                    parent.opacity,
+                    visible,
+                )
+            };
+            elements[parent].children.push(index);
+            elements.push(Element {
+                index,
+                parent: Some(parent),
+                children: Vec::new(),
+                depth,
+                kind: "text",
+                path,
+                selector: None,
+                role: None,
+                label: None,
+                text: Some(run.text.to_string()),
+                source: None,
+                bounds: run.bounds,
+                visible,
+                opacity,
+                layer_opacity: None,
+                fill: None,
+                gradient: false,
+                border_color: None,
+                border_widths: [0.0; 4],
+                radius: [0.0; 4],
+                shadows: Vec::new(),
+                blur: None,
+                backdrop_blur: None,
+                color: run.color,
+                text_style: TextStyle {
+                    family: run.font_family.to_string(),
+                    size: f32::from(run.font_size),
+                    weight: run.font_weight,
+                    line_height: f32::from(run.line_height),
+                    italic: run.italic,
+                },
+                hovered: false,
+                pressed: false,
+                focused: false,
             });
         }
         Elements { elements }

@@ -211,6 +211,70 @@ fn a_wheel_scrolls_the_scroller_under_the_pointer() {
     );
 }
 
+/// Markdown's paragraphs paint their text themselves (an inline flow of runs and links), not
+/// through GPUI's text element, yet the element tree reads it as it reads any text.
+struct MarkdownView;
+
+impl Render for MarkdownView {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .child(rustryx_components::markdown::Markdown::new(
+                "md",
+                "# Title\n\nSome **bold** text",
+            ))
+    }
+}
+
+#[test]
+fn the_tree_reads_the_text_markdown_paints() {
+    let _turn = turn();
+    let mut h = Headless::new(());
+    h.update(|cx| {
+        rustryx_theme::init(cx);
+        rustryx_primitives::focus::init(cx);
+    });
+    h.open(size(px(400.), px(200.)), 1.0, |_, cx| {
+        cx.new(|_| MarkdownView)
+    })
+    .unwrap();
+    h.advance(0.5, 60.);
+    let elements = h.elements();
+    let texts: Vec<&str> = elements
+        .elements
+        .iter()
+        .filter_map(|element| element.text.as_deref())
+        .collect();
+    assert!(
+        texts.contains(&"Title"),
+        "{texts:?} in {:#?}",
+        elements
+            .elements
+            .iter()
+            .map(|e| (e.kind, e.path.clone(), e.role.clone(), e.label.clone()))
+            .collect::<Vec<_>>()
+    );
+    let body = elements
+        .with_text("Some bold text")
+        .next()
+        .unwrap_or_else(|| panic!("the paragraph's text: {texts:?}"));
+    assert_eq!(body.kind, "text");
+    assert!(f32::from(body.bounds.size.width) > 0.0, "{body:?}");
+    assert!(
+        body.parent.is_some(),
+        "inside the paragraph that painted it"
+    );
+    // A screen reader has had it all along (fork patch R41's text nodes).
+    let tree = h.tree();
+    assert!(
+        tree.nodes
+            .iter()
+            .any(|node| format!("{node:?}").contains("Some bold text")),
+        "{:#?}",
+        tree.nodes
+    );
+}
+
 /// A disclosure whose button controls a region named by a heading.
 struct Disclosure;
 

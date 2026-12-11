@@ -32,6 +32,12 @@ and commits its `Cargo.lock`, moving it only with a new release.
   also moves a rule's background, text or border colour that equals the token's old value in that appearance to the
   new one. A rule that wrote the same colour for another reason follows too (KNOWN_ISSUES, "Theme rules"). Found by
   LAM ASM's LIVE pill, which had been styled directly.
+- The headless element tree (`--tree`, `Headless::elements`) now has the text of Markdown's headings and paragraphs, and
+  of any Text with inline content (links, nested Texts, inline boxes). That text is shaped and painted by Text's inline
+  flow, not GPUI's text element, so the tree had the boxes and none of the words. The flow now reports each run while a
+  tool records (`primitives::painted_text`, new), and the tree adds it as a text element inside the box that painted it.
+  The accessibility tree had the text already, so screen readers were not affected. Found by LAM ASM's AI Review, which
+  stopped using Markdown partly for this.
 
 ### Added
 

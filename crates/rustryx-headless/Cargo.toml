@@ -19,6 +19,10 @@ rustryx-i18n.workspace = true
 rustryx-primitives.workspace = true
 rustryx-theme.workspace = true
 
+[dev-dependencies]
+# The element tree's tests render components that paint their own text (Markdown's paragraphs).
+rustryx-components.workspace = true
+
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform = { workspace = true, features = ["wayland", "x11", "test-support"] }
 

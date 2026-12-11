@@ -300,17 +300,21 @@ impl Headless {
     pub fn elements(&mut self) -> Elements {
         let window = self.window();
         self.cx
-            .update_window(window, |_, window, _| {
-                window.set_record_painted_elements(true)
+            .update_window(window, |_, window, cx| {
+                window.set_record_painted_elements(true);
+                // And the text the components that paint their own report (Markdown's).
+                rustryx_primitives::painted_text::set_recording(true, cx);
             })
             .ok();
         self.redraw();
-        let painted = self
+        let (painted, runs) = self
             .cx
-            .update_window(window, |_, window, _| {
+            .update_window(window, |_, window, cx| {
                 let painted = window.painted_elements().to_vec();
                 window.set_record_painted_elements(false);
-                painted
+                let runs = rustryx_primitives::painted_text::take(cx);
+                rustryx_primitives::painted_text::set_recording(false, cx);
+                (painted, runs)
             })
             .unwrap_or_default();
         // The keycaps and ripples are the harness's, not the app's.
@@ -318,7 +322,7 @@ impl Headless {
             .layer
             .as_ref()
             .map(|layer| format!("view-{}", layer.entity_id()));
-        Elements::new(&painted, overlay.as_deref())
+        Elements::new(&painted, overlay.as_deref(), &runs)
     }
 
     /// The bounds of the element `name` names, in logical pixels: its debug selector, its

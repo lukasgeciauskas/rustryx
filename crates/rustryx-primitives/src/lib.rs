@@ -30,6 +30,7 @@ pub mod modality;
 pub mod motion;
 pub mod net;
 pub mod notify;
+pub mod painted_text;
 pub mod platform;
 pub mod props;
 pub mod route;
