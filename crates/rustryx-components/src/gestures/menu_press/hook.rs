@@ -384,10 +384,17 @@ impl MenuPress {
         *self.0.activation.borrow_mut() = Some(subscription);
     }
 
-    /// Ends the gesture without the window (the menu closed under it).
+    /// Ends the gesture without the window (the menu closed under it). The closed
+    /// menu's surfaces and rows go with it: its trigger keeps listening, and a press
+    /// where the list was must reach what is under it, not a row no longer drawn.
     pub(crate) fn reset(&self) {
         if let Some(hold) = self.0.hold.borrow().as_ref() {
             hold.cancel();
+        }
+        {
+            let mut registry = self.0.registry.borrow_mut();
+            registry.surfaces.clear();
+            registry.rows.clear();
         }
         self.0.lit.borrow_mut().take();
         *self.0.autoscroll.borrow_mut() = None;

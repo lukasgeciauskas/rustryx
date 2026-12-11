@@ -31,8 +31,10 @@ impl Render for Host {
             .pl(px(120.))
             .child((self.build)())
             .child(
-                Button::new("after", "After")
-                    .on_click(move |_, _, _| log.borrow_mut().push("after".into())),
+                gpui::InteractiveElement::debug_selector(div(), || "after".into()).child(
+                    Button::new("after", "After")
+                        .on_click(move |_, _, _| log.borrow_mut().push("after".into())),
+                ),
             )
     }
 }
@@ -1246,4 +1248,90 @@ fn a_breadcrumb_item_s_menu_trigger_names_its_menu(cx: &mut TestAppContext) {
         [(Role::Menu, Some("Projects".into()))],
         "upstream's aria-controls: menuId"
     );
+}
+
+/// A pick by Enter closes the menu as a pointer pick does: the space under the
+/// closed list takes a click again, and Tab moves on from the trigger (LAM ASM's
+/// System Functions, 2026-12-11).
+fn after_point(cx: &mut VisualTestContext) -> Point<Pixels> {
+    row(cx, "after").expect("the After button is drawn")
+}
+
+#[gpui::test]
+fn a_keyboard_pick_leaves_the_space_under_the_menu_clickable(cx: &mut TestAppContext) {
+    let log = Log::default();
+    let cx = host(cx, &log, menu(&log));
+    let after = after_point(cx);
+    // Opened by a click, picked by keys.
+    cx.simulate_click(at(TRIGGER.0, TRIGGER.1), Modifiers::none());
+    assert!(open(cx));
+    press(cx, "down");
+    press(cx, "enter");
+    assert!(!open(cx), "Enter picked and closed the menu");
+    wait(cx, 1000);
+    assert_eq!(logged(&log).len(), 1, "Enter picked a row");
+    log.borrow_mut().clear();
+    cx.simulate_click(after, Modifiers::none());
+    assert_eq!(
+        logged(&log),
+        ["after"],
+        "a click under the closed menu reaches the button"
+    );
+}
+
+#[gpui::test]
+fn a_keyboard_opened_pick_leaves_the_space_under_the_menu_clickable(cx: &mut TestAppContext) {
+    let log = Log::default();
+    let cx = host(cx, &log, menu(&log));
+    let after = after_point(cx);
+    keyboard_open(cx);
+    press(cx, "down");
+    press(cx, "enter");
+    assert_eq!(logged(&log), ["oldest"]);
+    assert!(!open(cx));
+    wait(cx, 1000);
+    cx.simulate_click(after, Modifiers::none());
+    assert_eq!(
+        logged(&log),
+        ["oldest", "after"],
+        "a click under the closed menu reaches the button"
+    );
+}
+
+#[gpui::test]
+fn after_a_keyboard_pick_tab_moves_on_from_the_trigger(cx: &mut TestAppContext) {
+    let log = Log::default();
+    let cx = host(cx, &log, menu(&log));
+    keyboard_open(cx);
+    press(cx, "down");
+    press(cx, "enter");
+    assert_eq!(logged(&log), ["oldest"]);
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(
+        logged(&log),
+        ["oldest", "after"],
+        "Tab reached the next control"
+    );
+}
+
+#[gpui::test]
+fn a_pointer_pick_and_escape_leave_the_space_under_the_menu_clickable(cx: &mut TestAppContext) {
+    let log = Log::default();
+    let cx = host(cx, &log, menu(&log));
+    let after = after_point(cx);
+    cx.simulate_click(at(TRIGGER.0, TRIGGER.1), Modifiers::none());
+    let oldest = row(cx, "m-list-oldest").expect("open");
+    cx.simulate_click(oldest, Modifiers::none());
+    assert!(!open(cx));
+    wait(cx, 1000);
+    cx.simulate_click(after, Modifiers::none());
+    assert_eq!(logged(&log), ["oldest", "after"]);
+    cx.simulate_click(at(TRIGGER.0, TRIGGER.1), Modifiers::none());
+    assert!(open(cx));
+    press(cx, "escape");
+    assert!(!open(cx));
+    wait(cx, 1000);
+    cx.simulate_click(after, Modifiers::none());
+    assert_eq!(logged(&log), ["oldest", "after", "after"]);
 }
