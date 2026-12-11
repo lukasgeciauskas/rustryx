@@ -52,6 +52,13 @@
   `pin_header_on(surface)` for a table that does not sit on a card) keeps it at the top;
   it is not the default because upstream has no such thing.
 
+- **A menu opened by the pointer gives focus back to what had it before.** A press on a
+  DropdownMenu's trigger opens the menu without focusing the trigger (its press model
+  takes the press), and the popover returns focus on close to whatever was focused when it
+  opened, so after a pick by keys the focus goes back there (or nowhere), where upstream
+  (Radix) returns it to the trigger. Opened by the keyboard, it returns to the trigger as
+  upstream's does. Giving the popover the built-in trigger's focus handle would close it.
+
 - **Theme rules hold colours, not token references.** A theme's component rules come from
   upstream's CSS, where most colours are `var(--token)`; the generated rules hold the
   token's colour instead. Since 0.5.3 `Theme::with_token_values` moves a rule's background,

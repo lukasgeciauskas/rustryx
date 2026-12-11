@@ -20,6 +20,10 @@ and commits its `Cargo.lock`, moving it only with a new release.
   the window on every frame, so a press on a button under the closed list picked the row that had been there, and a
   click meant for that button could be lost. Closing the menu now forgets them. Found by LAM ASM's System Functions,
   where a PC picked by keyboard left Run diagnosis, under the closed list, answering wrongly.
+- A headless script's keys (`"type": "key"`, `Headless::keys`) are now released as well as pressed. GPUI clicks a
+  focused control on Enter's or Space's release, so a script's Enter picked no menu row and pressed no button: the menu
+  stayed open, and the script's next click landed on its list. This, not the menu, is what LAM ASM's System Functions
+  test met (its "keyboard pick" was the click that followed); a real keyboard was never affected.
 - A padded LayoutContent or LayoutPanel whose content fits no longer scrolls by its padding. Their zero-size probes sat at
   the padding box's corner, and GPUI measures a scroller's content from its first child, so the top padding counted
   twice: the region scrolled by it, and the first wheel over it scrolled that and nothing else (GPUI keeps a wheel

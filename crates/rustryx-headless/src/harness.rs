@@ -540,9 +540,9 @@ impl Headless {
         Ok(())
     }
 
-    /// Presses keystrokes separated by spaces, in GPUI's notation (`"cmd-s"`,
-    /// `"shift-tab enter"`, `"down down space"`). With keycaps on ([`Self::set_overlay`]),
-    /// they show as caps.
+    /// Presses and releases keystrokes separated by spaces, in GPUI's notation (`"cmd-s"`,
+    /// `"shift-tab enter"`, `"down down space"`): Enter or Space on a focused control clicks
+    /// it, as on a keyboard. With keycaps on ([`Self::set_overlay`]), they show as caps.
     pub fn keys(&mut self, keystrokes: &str) {
         if self.overlay.keys.is_some() {
             let os = self.cx.update(|cx| cx.platform_info().os);
@@ -554,8 +554,17 @@ impl Headless {
                 .collect();
             self.record_keys(caps);
         }
+        // Each key is pressed and released, as a keyboard does: GPUI clicks a focused
+        // control (a button, a menu's row) on Enter's or Space's release.
         let window = self.window();
-        self.cx.simulate_keystrokes(window, keystrokes);
+        let os = self.cx.update(|cx| cx.platform_info().os);
+        for source in keystrokes.split(' ').filter(|source| !source.is_empty()) {
+            let Ok(keystroke) = Keystroke::parse_with_os(source, os) else {
+                continue;
+            };
+            self.cx.simulate_keystrokes(window, source);
+            self.send(PlatformInput::KeyUp(gpui::KeyUpEvent { keystroke }));
+        }
     }
 
     /// Types `text` into whatever has focus. With keycaps on ([`Self::set_overlay`]), it

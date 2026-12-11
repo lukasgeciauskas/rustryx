@@ -275,6 +275,129 @@ fn the_tree_reads_the_text_markdown_paints() {
     );
 }
 
+/// A PC picked from a menu, then the button under where its list was (LAM ASM's System
+/// Functions): the button waits for a pick.
+struct PickThenPress {
+    picked: Option<&'static str>,
+    pressed: usize,
+    in_region: bool,
+}
+
+impl Render for PickThenPress {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        use rustryx_components::button::Button;
+        use rustryx_components::layout::{Layout, LayoutContent};
+        use rustryx_components::overlay::{DropdownMenu, MenuItem};
+        let entity = cx.entity();
+        let mut menu = DropdownMenu::new("pc").button_label(self.picked.unwrap_or("Choose a PC"));
+        for name in ["Home", "Office"] {
+            let entity = entity.clone();
+            menu = menu.entry(MenuItem::new(name, name).on_click(move |_, cx| {
+                entity.update(cx, |this, cx| {
+                    this.picked = Some(name);
+                    cx.notify();
+                })
+            }));
+        }
+        let body = div().flex().flex_col().gap(px(8.)).child(menu).child(
+            Button::new("run", format!("Run, pressed {}", self.pressed))
+                .disabled(self.picked.is_none())
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.pressed += 1;
+                    cx.notify();
+                })),
+        );
+        if self.in_region {
+            div()
+                .size_full()
+                .child(Layout::new().content(LayoutContent::new("page").child(body)))
+        } else {
+            div().size_full().child(body)
+        }
+    }
+}
+
+/// Opens the menu with a click, picks by keys (Down, Enter) or by the pointer, then
+/// presses the button by a click or by Tab and Enter: whether a PC was picked, and
+/// whether the button was pressed.
+fn pick_then_press(in_region: bool, pick_by_keys: bool, press_by_keys: bool) -> (bool, bool) {
+    let mut h = Headless::new(());
+    h.update(|cx| {
+        rustryx_theme::init(cx);
+        rustryx_primitives::focus::init(cx);
+    });
+    h.open(size(px(600.), px(400.)), 1.0, |_, cx| {
+        cx.new(|_| PickThenPress {
+            picked: None,
+            pressed: 0,
+            in_region,
+        })
+    })
+    .unwrap();
+    h.advance(0.3, 60.);
+    if press_by_keys {
+        // Tab to the trigger, Down opens the menu on its first row.
+        h.keys("tab");
+        h.advance(0.1, 60.);
+    } else {
+        h.click("Choose a PC").unwrap();
+    }
+    h.advance(0.3, 60.);
+    if pick_by_keys {
+        h.keys("down");
+        h.advance(0.2, 60.);
+        h.keys("enter");
+    } else {
+        let office = h
+            .elements()
+            .with_text("Office")
+            .next()
+            .unwrap()
+            .bounds
+            .center();
+        h.click(office).unwrap();
+    }
+    h.advance(0.5, 60.);
+    let picked = h.elements().with_text("Choose a PC").next().is_none();
+    if press_by_keys {
+        // Opened by the keyboard, the menu gives focus back to its trigger: Tab moves on.
+        h.keys("tab");
+        h.advance(0.1, 60.);
+        h.keys("enter");
+    } else {
+        h.click("Run, pressed 0").unwrap();
+    }
+    h.advance(0.3, 60.);
+    let pressed = h.elements().with_text("Run, pressed 1").next().is_some();
+    (picked, pressed)
+}
+
+// A script's keys are pressed and released, as a keyboard's are: GPUI clicks a focused
+// control on Enter's release, so Enter picks a menu's row and presses a button. With key
+// presses alone a script's Enter picked nothing, the menu stayed open, and the next click
+// landed on its list (LAM ASM's System Functions, 2026-12-11).
+#[test]
+fn a_scripts_enter_picks_from_a_menu_and_the_page_takes_the_next_press() {
+    let _turn = turn();
+    for in_region in [false, true] {
+        assert_eq!(
+            pick_then_press(in_region, true, false),
+            (true, true),
+            "picked by keys, then a click (in a region: {in_region})"
+        );
+    }
+    assert_eq!(
+        pick_then_press(false, true, true),
+        (true, true),
+        "opened and picked by keys, then Tab and Enter"
+    );
+    assert_eq!(
+        pick_then_press(false, false, false),
+        (true, true),
+        "picked by the pointer, then a click"
+    );
+}
+
 /// A disclosure whose button controls a region named by a heading.
 struct Disclosure;
 
