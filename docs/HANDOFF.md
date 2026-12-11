@@ -1198,6 +1198,12 @@ time:
   build went from 1,630 to 1,629 KB with brotli), and LAM ASM fetches JetBrains Mono as one
   variable file (its own change, 2026-12-10). The fork's squash to one commit per patch is the
   first step of January's rebase.
+- **v0.5.2 (2026-12-11):** text fields are typing targets. The editing engine's field carried
+  `AstryxTextInput` only while `hotkeys` skip `AstryxTypingTarget`, so LAM ASM's "g h" fired
+  while typing "tight"; the field now carries both (`editing::state::field_context`, tests on a
+  real field). LAM ASM's UI is on it. Still open from LAM ASM: a DropdownMenu item picked by
+  keyboard leaves the space under the closed menu unclickable (System Functions' Network tab);
+  pointer picks and Escape are fine. A patch release when it is found.
 - **The `web` job's outside-app check is flaky on CI's software WebGPU** (seen 2026-12-10): on
   90e0cf0 it failed twice and passed the third time, the parent commit passed twice the same
   evening. When it fails, the first paint shows one colour and wgpu panics on the `unwrap` of
