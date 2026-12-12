@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId, Hsla,
+    AnyElement, App, AvailableSpace, Bounds, ClickEvent, Element, ElementId, GlobalElementId, Hsla,
     InspectorElementId, LayoutId, MouseMoveEvent, Pixels, Role, SharedString, Style,
     StyleRefinement, Window, div, point, px, relative,
 };
@@ -72,9 +72,14 @@ pub struct Chart {
     title: Option<SharedString>,
     subtitle: Option<SharedString>,
     sync_id: Option<SharedString>,
+    on_point_click: Option<PointClick>,
     style: StyleRefinement,
     source: &'static Location<'static>,
 }
+
+/// What a press on the plot calls: the index of the row nearest the press by x (the row the
+/// tooltip shows), in the data the chart draws.
+pub type PointClick = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 impl Chart {
     /// A chart of `data` (upstream `data`), reading each row's `x_key` (upstream
@@ -105,9 +110,19 @@ impl Chart {
             title: None,
             subtitle: None,
             sync_id: None,
+            on_point_click: None,
             style: StyleRefinement::default(),
             source: Location::caller(),
         }
+    }
+
+    /// Rustryx's own (0.6.1; recharts' `onClick` on a bar or a point): a press on the plot
+    /// calls `f` with the index of the row nearest it by x, the row the tooltip shows, in the
+    /// rows the chart draws. A day of a daily bar chart, say, which the app may then mark
+    /// with a per-row colour (`ColorAccessor::per_datum`). The plot shows a pointer cursor.
+    pub fn on_point_click(mut self, f: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
+        self.on_point_click = Some(Rc::new(f));
+        self
     }
 
     /// Recharts' `syncId`: charts with the same id share a cursor. Pointing at a row in
@@ -466,6 +481,7 @@ impl RenderOnce for Chart {
             label: accessible_label,
             subtitle: self.subtitle.clone(),
             sync_id: self.sync_id.clone(),
+            on_point_click: self.on_point_click.clone(),
             state,
         };
         let plot = PlotArea {
@@ -613,6 +629,7 @@ struct PlotInput {
     label: SharedString,
     subtitle: Option<SharedString>,
     sync_id: Option<SharedString>,
+    on_point_click: Option<PointClick>,
     state: gpui::Entity<ChartState>,
 }
 
@@ -714,6 +731,7 @@ fn build_plot(
         label,
         subtitle,
         sync_id,
+        on_point_click,
         state,
     } = input;
     let width = f64::from(bounds.size.width);
@@ -826,6 +844,8 @@ fn build_plot(
     let plot_origin = bounds.origin + point(ml, mt);
     let handlers = chart.handlers.clone();
     let leave_handlers = chart.handlers.clone();
+    // A press picks the row nearest it by x, as the pointer's hover does (`on_point_click`).
+    let click_points = on_point_click.as_ref().map(|_| resolved.clone());
     let event_layer = div()
         .id("chart-pointer")
         .debug_selector(|| "chart-pointer".into())
@@ -861,6 +881,19 @@ fn build_plot(
             for handler in listeners {
                 handler(&event, window, cx);
             }
+        })
+        .when_some(on_point_click.zip(click_points), |el, (f, resolved)| {
+            el.cursor_pointer()
+                .on_click(move |e: &ClickEvent, window, cx| {
+                    let x = f64::from(e.position().x - plot_origin.x);
+                    let nearest = resolved
+                        .iter()
+                        .flat_map(|(_, points)| points.iter())
+                        .min_by(|a, b| (a.px - x).abs().total_cmp(&(b.px - x).abs()));
+                    if let Some(p) = nearest {
+                        f(p.data_index, window, cx);
+                    }
+                })
         })
         .on_hover(move |hovered, window, cx| {
             if !*hovered {

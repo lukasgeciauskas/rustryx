@@ -33,6 +33,10 @@ today's text). Nothing else breaks. LAM ASM's redesign (its block 5.5) is the re
   asking. The subset keeps the numeric features (`tnum`, `zero`, fractions). A static weight names itself as
   Google's files do, with the typographic family beside, so Windows finds each weight of a family.
 
+- **`Chart::on_point_click(|index, window, cx| ..)`**: a press on the plot calls back with the row nearest it by x, the
+  row the tooltip shows (recharts' `onClick` on a bar or point). The plot shows a pointer cursor. An app marks the pick
+  with a per-row colour (`ColorAccessor::per_datum`). The tooltip's swatches still show the series' colours, not a
+  per-row one.
 - **`AppShell::top_nav_beside_side_nav(true)`**: the top nav sits beside the side nav, which runs from the banner to the
   window's bottom, instead of across both; the banner still spans the window (Rustryx's own; upstream has none). In the
   fill height while the side nav is inline; the auto height and the phone's bar and drawer are upstream's.

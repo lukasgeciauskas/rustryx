@@ -424,3 +424,31 @@ fn charts_with_one_sync_id_share_the_cursor(cx: &mut TestAppContext) {
         "leaving clears the group"
     );
 }
+
+/// Rustryx's own `on_point_click` (0.6.1): a press on the plot calls back with the row
+/// nearest it by x, the row the tooltip shows (LAM ASM's Daily P/L day click).
+#[gpui::test]
+fn a_press_on_the_plot_picks_the_nearest_row(cx: &mut TestAppContext) {
+    let picked = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = picked.clone();
+    let cx = host(cx, move || {
+        let log = log.clone();
+        Chart::new("c", data(), "month")
+            .series([bar("revenue", BarOptions::new())])
+            .height(300.)
+            .on_point_click(move |index, _, _| log.borrow_mut().push(index))
+            .into_any_element()
+    });
+    cx.run_until_parked();
+    let plot = cx.debug_bounds("chart-pointer").unwrap();
+    // three bands across the plot: press near the first, then the last
+    let y = plot.center().y;
+    cx.simulate_click(point(plot.origin.x + px(20.), y), Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_click(
+        point(plot.origin.x + plot.size.width - px(20.), y),
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    assert_eq!(*picked.borrow(), vec![0, 2], "the first row, then the last");
+}
