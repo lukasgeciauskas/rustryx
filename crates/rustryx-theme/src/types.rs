@@ -105,7 +105,20 @@ impl Shadow {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Keyword(pub Cow<'static, str>);
 
-/// One type style: the size, weight and line height that draw together.
+/// How tightly an app lays out its controls, rows and cards: a setting the app offers (LAM
+/// ASM's Settings → Display), applied over a theme by [`crate::Theme::with_density`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Density {
+    /// The theme as it is.
+    #[default]
+    Comfortable,
+    /// Controls 4 px lower (`--size-element-*`), and the spacing steps 4 and 6 one step
+    /// smaller (16 px to 12, 24 px to 16 in the default scale), in both modes: tables and
+    /// lists fit about a quarter more rows.
+    Compact,
+}
+
+/// One type style: the size, weight, line height and letter spacing that draw together.
 #[derive(Clone, Copy, Debug)]
 pub struct TextStyleTokens {
     /// The font size.
@@ -114,6 +127,10 @@ pub struct TextStyleTokens {
     pub weight: FontWeight,
     /// Line height as a multiple of the font size.
     pub leading: f32,
+    /// Letter spacing in em, CSS's `letter-spacing` (0 is normal; negative tightens).
+    /// Rustryx's own token, `--text-<style>-tracking` (upstream has none): every theme
+    /// leaves it at 0, and an app sets it with `Theme::with_token_values`.
+    pub tracking: f32,
 }
 
 /// Any token's value, for reading and writing tokens by name.

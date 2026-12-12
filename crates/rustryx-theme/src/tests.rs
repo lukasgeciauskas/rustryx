@@ -485,3 +485,65 @@ fn the_json_reader_keeps_contrast_and_motion_conditions() {
         ]
     );
 }
+
+/// A text style's tracking (Rustryx's own `--text-<style>-tracking`, 0.6): every theme leaves
+/// it at 0, an app sets it by name, and `text_style` draws it as letter spacing in em.
+#[test]
+fn a_text_styles_tracking_is_set_by_name_and_drawn_as_letter_spacing() {
+    let theme = Theme::default();
+    assert_eq!(
+        theme.dark.text.body.tracking, 0.0,
+        "no theme sets a tracking"
+    );
+    let theme = theme
+        .with_token_values(
+            Some(Appearance::Dark),
+            [("--text-display-3-tracking", TokenValue::Number(-0.017))],
+        )
+        .expect("a tracking is a token");
+    assert_eq!(theme.dark.text.display_3.tracking, -0.017);
+    assert_eq!(
+        theme.light.text.display_3.tracking, 0.0,
+        "only the mode asked"
+    );
+    let mut el = div().text_style(&theme.dark.text.display_3);
+    assert_eq!(
+        el.style().text.letter_spacing,
+        Some(gpui::DefiniteLength::Fraction(-0.017)),
+        "the style's tracking, in em"
+    );
+}
+
+/// `Theme::with_density` (0.6): compact lowers every control by 4 px and moves the spacing
+/// steps 4 and 6 down a step, in both modes; comfortable leaves the theme as it is.
+#[test]
+fn a_compact_density_lowers_controls_and_tightens_two_spacing_steps() {
+    let theme = Theme::default();
+    let compact = theme.clone().with_density(Density::Compact);
+    for (before, after) in [(&theme.light, &compact.light), (&theme.dark, &compact.dark)] {
+        let lower = |a: gpui::AbsoluteLength, b: gpui::AbsoluteLength| {
+            f32::from(a.to_pixels(px(16.)) - b.to_pixels(px(16.)))
+        };
+        assert_eq!(lower(before.size.element_md, after.size.element_md), 4.0);
+        assert_eq!(lower(before.size.element_sm, after.size.element_sm), 4.0);
+        assert_eq!(lower(before.size.element_lg, after.size.element_lg), 4.0);
+        assert_eq!(
+            format!("{:?}", after.spacing.s4),
+            format!("{:?}", before.spacing.s3)
+        );
+        assert_eq!(
+            format!("{:?}", after.spacing.s6),
+            format!("{:?}", before.spacing.s4)
+        );
+        assert_eq!(
+            format!("{:?}", after.spacing.s8),
+            format!("{:?}", before.spacing.s8),
+            "the rest stays"
+        );
+    }
+    let same = theme.clone().with_density(Density::Comfortable);
+    assert_eq!(
+        format!("{:?}", same.dark.size),
+        format!("{:?}", theme.dark.size)
+    );
+}

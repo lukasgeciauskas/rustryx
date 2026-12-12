@@ -171,6 +171,7 @@ pub struct AppShell {
     top_nav: Option<SlotFn>,
     side_nav: Option<SlotFn>,
     mobile_nav: AppShellMobileNav,
+    top_beside_side: bool,
     style: StyleRefinement,
 }
 
@@ -187,6 +188,7 @@ impl AppShell {
             top_nav: None,
             side_nav: None,
             mobile_nav: AppShellMobileNav::default(),
+            top_beside_side: false,
             style: StyleRefinement::default(),
         }
     }
@@ -224,6 +226,16 @@ impl AppShell {
     /// Upstream `sideNav`: a SideNav, built each time AppShell draws it.
     pub fn side_nav<E: IntoElement>(mut self, build: impl Fn() -> E + 'static) -> Self {
         self.side_nav = Some(Rc::new(move || build().into_any_element()));
+        self
+    }
+
+    /// Rustryx's own (0.6; upstream has none): the top nav sits beside the side nav, which
+    /// runs from the banner to the window's bottom, instead of across both; the banner still
+    /// spans the window. It applies to the fill height (the default) while the side nav is
+    /// inline: in the auto height, and below the mobile breakpoint (the phone's bar and
+    /// drawer), the layout is upstream's.
+    pub fn top_nav_beside_side_nav(mut self, beside: bool) -> Self {
+        self.top_beside_side = beside;
         self
     }
 
@@ -336,6 +348,8 @@ impl RenderOnce for AppShell {
             }))
         };
 
+        // Rustryx's own (0.6): the top nav beside the inline side nav, in fill.
+        let beside = self.top_beside_side && !is_auto && has_top && has_side && !is_mobile;
         // FR3: the header region, with the banner above the top nav.
         let top_takes_bar = !disabled && node.is_none();
         let top_content = self.top_nav.as_ref().map(|top| {
@@ -354,7 +368,14 @@ impl RenderOnce for AppShell {
         // They are physical sides, so right to left changes nothing here.
         let safe = window.insets().safe_area;
         let header_height = state.read(cx).header_height.clone();
-        let header = (has_top || has_banner).then(|| {
+        // Beside the side nav, the top nav leaves the header region to the banner and heads
+        // the content column instead (`top_nav_beside_side_nav`).
+        let (top_content, top_beside) = if beside {
+            (None, top_content)
+        } else {
+            (top_content, None)
+        };
+        let header = ((has_top && !beside) || has_banner).then(|| {
             let probe = {
                 let cell = header_height.clone();
                 canvas(
@@ -384,7 +405,7 @@ impl RenderOnce for AppShell {
                 .child(
                     LayoutHeader::new()
                         .padding(SpacingStep::S0)
-                        .has_divider(dividers && has_top)
+                        .has_divider(dividers && has_top && !beside)
                         .children(self.banner.map(|b| {
                             div()
                                 .flex_none()
@@ -642,6 +663,37 @@ impl RenderOnce for AppShell {
                 .child(held)
                 .children(cover)
                 .into_any_element()
+        };
+
+        // Beside the side nav, the top nav heads the content column, with the header's
+        // background and divider.
+        let content = match top_beside {
+            Some(top) => div()
+                .relative()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .size_full()
+                .child(
+                    div()
+                        .id(ElementId::Name(format!("{}-top", self.id).into()))
+                        .debug_selector({
+                            let s = format!("{}-top", self.id);
+                            move || s
+                        })
+                        .flex_none()
+                        .when_some(header_bg, |el, bg| el.bg(bg))
+                        .child(
+                            LayoutHeader::new()
+                                .padding(SpacingStep::S0)
+                                .has_divider(dividers)
+                                .child(top),
+                        ),
+                )
+                .child(content)
+                .into_any_element(),
+            None => content,
         };
 
         // FR5: the skip link, hidden until focused, moves focus to main.

@@ -539,3 +539,65 @@ fn fr13_the_toggle_names_the_mobile_drawer(cx: &mut TestAppContext) {
         "upstream's mobileNavId: the toggle's aria-controls names the drawer"
     );
 }
+
+/// Rustryx's own `top_nav_beside_side_nav` (0.6): on a wide window the side nav runs from
+/// under the banner to the bottom and the top nav sits beside it, above main; the banner
+/// still spans the window. Without it the top nav spans the side nav too, as upstream's.
+#[gpui::test]
+fn the_top_nav_can_sit_beside_the_side_nav_under_the_banner(cx: &mut TestAppContext) {
+    let beside = Rc::new(std::cell::Cell::new(true));
+    let log = Log::default();
+    let shell_beside = beside.clone();
+    let cx = host(cx, move || {
+        div()
+            .size_full()
+            .child(
+                AppShell::new("shell")
+                    .mobile_nav(wide())
+                    .top_nav_beside_side_nav(shell_beside.get())
+                    .banner(
+                        div()
+                            .debug_selector(|| "notice".into())
+                            .h(px(40.))
+                            .child("Notice"),
+                    )
+                    .top_nav(|| TopNav::new("top").start_content(TopNavItem::new("docs", "Docs")))
+                    .side_nav(side_nav(log.clone()))
+                    .child(div().debug_selector(|| "content".into()).child("Content")),
+            )
+            .into_any_element()
+    });
+    settle(cx);
+    let notice = cx.debug_bounds("notice").unwrap();
+    let home = cx.debug_bounds("home").unwrap();
+    let docs = cx.debug_bounds("docs").unwrap();
+    let main = cx.debug_bounds("shell-main").unwrap();
+    assert!(
+        notice.origin.x <= home.origin.x
+            && notice.origin.x + notice.size.width >= docs.origin.x + docs.size.width,
+        "the banner spans the side nav and the top nav: {notice:?}"
+    );
+    assert!(
+        docs.origin.x >= home.origin.x + home.size.width,
+        "the top nav sits right of the side nav: {docs:?} {home:?}"
+    );
+    assert!(
+        home.origin.y < main.origin.y,
+        "the side nav starts above main, beside the top nav: {home:?} {main:?}"
+    );
+    assert!(
+        shown(cx, "shell-top"),
+        "the top nav heads the content column"
+    );
+
+    beside.set(false);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    let home = cx.debug_bounds("home").unwrap();
+    let docs = cx.debug_bounds("docs").unwrap();
+    assert!(
+        docs.origin.x < home.origin.x + home.size.width,
+        "upstream's: the top nav spans the side nav"
+    );
+    assert!(!shown(cx, "shell-top"));
+}

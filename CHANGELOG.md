@@ -13,6 +13,35 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+What an app must change for 0.6: a `TextStyleTokens` it builds itself needs `tracking` (0.0 keeps
+today's text). Nothing else breaks. LAM ASM's redesign (its block 5.5) is the reason for this release.
+
+### Added
+
+- **A text style's tracking.** `TextStyleTokens` has a `tracking` (letter spacing in em; 0 is normal), and
+  every text style a token `--text-<style>-tracking` an app sets with `Theme::with_token_values`
+  (`--text-body-tracking` at `TokenValue::Number(-0.011)`, say). No theme sets one, so every text draws as
+  before. `ThemeStyled::text_style`, and so `Text`, `Heading` and the 130 components that draw through it,
+  draws it as letter spacing. Rustryx's own token, not upstream's: the codegen adds it to every text style.
+- **`Theme::with_density(Density::Compact)`**: controls 4 px lower (`--size-element-*`) and the spacing steps
+  4 and 6 one step smaller, in both modes; `Density::Comfortable` leaves the theme as it is. What LAM ASM's
+  compact setting did by hand, for every app.
+- **`tools/fetch-fonts.mjs --full`**: a family's files cut here from its full font in google/fonts (fontTools),
+  where Google's subset service drops every stylistic set and character variant. `--weights` are static
+  instances (any weight, so JetBrains Mono's 450), `--variable` a cut of the axis, `--opsz N` pins an optical
+  size, and `--freeze cv11,ss01,ss03` makes those features' glyphs the defaults, so every text has them without
+  asking. The subset keeps the numeric features (`tnum`, `zero`, fractions). A static weight names itself as
+  Google's files do, with the typographic family beside, so Windows finds each weight of a family.
+
+- **`AppShell::top_nav_beside_side_nav(true)`**: the top nav sits beside the side nav, which runs from the banner to the
+  window's bottom, instead of across both; the banner still spans the window (Rustryx's own; upstream has none). In the
+  fill height while the side nav is inline; the auto height and the phone's bar and drawer are upstream's.
+
+### Changed
+
+- The LAM ASM example's fonts are cut with `--full`: Inter with cv11, ss01 and ss03 frozen at the text optical
+  size (14), and JetBrains Mono with a 450 weight natively and one variable file in the browser.
+
 ## [0.5.4] - 2026-12-11
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `c9317676bc37ce620ad33d90202b9423ae4d8d53` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

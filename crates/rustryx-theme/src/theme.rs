@@ -135,6 +135,32 @@ impl Theme {
         Ok(self)
     }
 
+    /// The theme at a density: [`Density::Comfortable`] leaves it as it is;
+    /// [`Density::Compact`] makes controls 4 px lower and the spacing steps 4 and 6 one step
+    /// smaller, in both modes. Apply it after the app's own token values, so it shrinks
+    /// what the app set.
+    #[must_use]
+    pub fn with_density(mut self, density: crate::Density) -> Self {
+        if density == crate::Density::Compact {
+            for tokens in [&mut self.light, &mut self.dark] {
+                let lower = |length: gpui::AbsoluteLength| match length {
+                    gpui::AbsoluteLength::Pixels(p) => {
+                        gpui::AbsoluteLength::Pixels(p - gpui::px(4.))
+                    }
+                    gpui::AbsoluteLength::Rems(r) => {
+                        gpui::AbsoluteLength::Rems(gpui::rems(r.0 - 0.25))
+                    }
+                };
+                tokens.size.element_sm = lower(tokens.size.element_sm);
+                tokens.size.element_md = lower(tokens.size.element_md);
+                tokens.size.element_lg = lower(tokens.size.element_lg);
+                tokens.spacing.s6 = tokens.spacing.s4;
+                tokens.spacing.s4 = tokens.spacing.s3;
+            }
+        }
+        self
+    }
+
     fn surface(&self, appearance: Appearance) -> Option<&SurfaceOverride> {
         match appearance {
             Appearance::Dark => self.on_dark.as_ref(),

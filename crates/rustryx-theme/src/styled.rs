@@ -15,13 +15,14 @@ pub trait ThemeStyled: Styled + Sized {
         self
     }
 
-    /// Draws text in a type style: size, weight and line height together.
+    /// Draws text in a type style: size, weight, line height and letter spacing together.
     #[must_use]
     fn text_style(mut self, style: &TextStyleTokens) -> Self {
         let text = &mut self.style().text;
         text.font_size = Some(style.size);
         text.font_weight = Some(style.weight);
         text.line_height = Some(DefiniteLength::Fraction(style.leading));
+        text.letter_spacing = Some(DefiniteLength::Fraction(style.tracking));
         self
     }
 

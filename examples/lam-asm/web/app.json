@@ -22,9 +22,6 @@
     "fonts/inter/Inter-400-700.ttf"
   ],
   "fonts_later": [
-    "fonts/jetbrains-mono/JetBrainsMono-400.ttf",
-    "fonts/jetbrains-mono/JetBrainsMono-500.ttf",
-    "fonts/jetbrains-mono/JetBrainsMono-600.ttf",
-    "fonts/jetbrains-mono/JetBrainsMono-700.ttf"
+    "fonts/jetbrains-mono/JetBrainsMono-400-700.ttf"
   ]
 }

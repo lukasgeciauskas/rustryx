@@ -3,16 +3,19 @@
 //!
 //! The app brings them itself: it builds `rustryx` without `bundled-fonts`, so no font is
 //! part of Rustryx's code. Each weight is one file holding Latin, Greek and Cyrillic and
-//! nothing else (`tools/fetch-fonts.mjs`): a third of the full font.
+//! nothing else, cut from the full font (`tools/fetch-fonts.mjs --full`, 0.6): Inter with
+//! its single-storey a, open digits and round quotes (cv11, ss01, ss03) as the default
+//! glyphs and its numeric features kept, and JetBrains Mono with a 450 weight for numbers.
 //!
-//! - Natively every file is in the binary ([`register`]): Inter's four weights as static
-//!   files, which GPUI on the desktop reads.
+//! - Natively every file is in the binary ([`register`]): Inter's four weights and JetBrains
+//!   Mono's five (450 among them) as static files, which GPUI on the desktop reads.
 //! - In the browser none is: the page fetches them (`web/app.json`). Inter is one variable
 //!   file for 400 to 700 (`fonts/inter/Inter-400-700.ttf`, `tools/fetch-fonts.mjs
 //!   --variable`; the browser's text draws each weight from its axis, fork patch R73): 59 KB
 //!   with brotli where the three static weights of the first screen were 118 KB, and it
-//!   downloads beside the module. JetBrains Mono comes once the app has drawn, and text that
-//!   waited for a face is laid out again when it arrives.
+//!   downloads beside the module. JetBrains Mono, one variable file for 400 to 700 too,
+//!   comes once the app has drawn, and text that waited for a face is laid out again when it
+//!   arrives.
 
 use std::borrow::Cow;
 
@@ -47,6 +50,10 @@ const FILES: &[&[u8]] = &[
     include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/fonts/jetbrains-mono/JetBrainsMono-400.ttf"
+    )),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/fonts/jetbrains-mono/JetBrainsMono-450.ttf"
     )),
     include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),

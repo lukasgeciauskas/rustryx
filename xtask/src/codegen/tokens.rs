@@ -97,8 +97,8 @@ pub fn surface(tokens: &Map<String, Value>) -> Result<Node> {
         )
         .with_context(|| format!("placing {token}"))?;
     }
-    if let Some(Node::Group(text)) = root.get("text") {
-        for (style, node) in text {
+    if let Some(Node::Group(text)) = root.get_mut("text") {
+        for (style, node) in text.iter_mut() {
             let Node::Group(parts) = node else {
                 bail!("text.{style} is not a style")
             };
@@ -107,9 +107,28 @@ pub fn surface(tokens: &Map<String, Value>) -> Result<Node> {
                     bail!("text style {style} has no {part}");
                 }
             }
+            // Rustryx's own part of a text style, not upstream's: its letter spacing in em
+            // (`--text-<style>-tracking`, 0 unless an app sets it; LAM ASM's redesign, 0.6).
+            parts.insert(
+                "tracking".into(),
+                Node::Leaf {
+                    token: tracking_token(style),
+                    kind: "number".into(),
+                },
+            );
         }
     }
     Ok(Node::Group(root))
+}
+
+/// A text style's tracking token: `--text-display-1-tracking` for the field `display_1`.
+fn tracking_token(style: &str) -> String {
+    format!("--text-{}-tracking", style.replace('_', "-"))
+}
+
+/// Whether a token is a text style's tracking, which no theme sets (0 unless an app does).
+fn is_tracking(token: &str) -> bool {
+    token.starts_with("--text-") && token.ends_with("-tracking")
 }
 
 fn insert(group: &mut BTreeMap<String, Node>, path: &[String], leaf: Node) -> Result<()> {
@@ -336,7 +355,7 @@ fn render_struct(node: &Node, path: &mut Vec<String>, out: &mut String) -> Resul
                 path.push(name.clone());
                 let ty = if is_text_style(path) {
                     out.push_str(&format!(
-                        "    /// The `{}` text style: its size, weight and leading.\n",
+                        "    /// The `{}` text style: its size, weight, leading and tracking.\n",
                         path.join(".")
                     ));
                     "TextStyleTokens".to_string()
@@ -369,6 +388,10 @@ pub fn render_value(
     ) -> Result<String> {
         match node {
             Node::Leaf { token, kind } => {
+                if is_tracking(token) && tokens.get(token).or_else(|| fallback.get(token)).is_none()
+                {
+                    return Ok("0.0".into());
+                }
                 let value = tokens
                     .get(token)
                     .or_else(|| fallback.get(token))
