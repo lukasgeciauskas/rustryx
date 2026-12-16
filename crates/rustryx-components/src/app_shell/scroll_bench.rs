@@ -11,7 +11,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
-use std::time::Instant;
+use web_time::Instant;
 
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement, IntoElement, Modifiers,
