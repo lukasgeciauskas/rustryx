@@ -6,6 +6,8 @@ pub mod examples;
 mod mobile;
 
 #[cfg(test)]
+mod scroll_bench;
+#[cfg(test)]
 mod tests;
 
 pub use app_shell::{

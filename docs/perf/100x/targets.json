@@ -1,0 +1,41 @@
+{
+ "baseline": "docs/perf/100x/ledger.jsonl (the first line: 2026-12-16, before attempt 15)",
+ "rule": "a metric is a group of rows of one kind, judged by its worst row; target = that row ÷ 100 (LAM ASM's rule, its docs/perf/100x/targets.json)",
+ "machine": "the dev machine (Windows 10, 16 threads, RTX 3060); the bench runs on GPUI's test platform in a debug build, so its numbers are CPU work per scroll frame, not GPU time or a release build's",
+ "count": 3,
+ "metrics": [
+  {
+   "id": "scroll.appshell-dense.frame_p50_ms",
+   "what": "A scroll frame (a wheel step's event and the frame it draws) on an AppShell around a page as dense as LAM ASM's MT5 Stats > Historical, p50 of 130 frames (30 wheel steps of 40 px, a fling of 2,400 px down and back in 48 px steps)",
+   "unit": "ms",
+   "better": "lower",
+   "baseline": 54.11,
+   "worstRow": "inline page",
+   "target": 0.5411,
+   "suite": "cargo test -p rustryx-components --lib app_shell::scroll_bench -- --ignored --nocapture --test-threads 1",
+   "family": "F4"
+  },
+  {
+   "id": "scroll.appshell-dense.frame_p95_ms",
+   "what": "The same scroll frames, p95",
+   "unit": "ms",
+   "better": "lower",
+   "baseline": 63.78,
+   "worstRow": "inline page",
+   "target": 0.6378,
+   "suite": "cargo test -p rustryx-components --lib app_shell::scroll_bench -- --ignored --nocapture --test-threads 1",
+   "family": "F4"
+  },
+  {
+   "id": "scroll.appshell-dense.page_builds_per_frame",
+   "what": "How often the page is built per scroll frame (its render and layout)",
+   "unit": "builds/frame",
+   "better": "lower",
+   "baseline": 1,
+   "worstRow": "inline page",
+   "target": 0.01,
+   "suite": "cargo test -p rustryx-components --lib app_shell::scroll_bench -- --ignored --nocapture --test-threads 1",
+   "family": "F4"
+  }
+ ]
+}

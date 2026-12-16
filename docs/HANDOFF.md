@@ -462,6 +462,30 @@ borrow from its neighbours).
 - **The table above is the module of `614a8e1`,** before the first cuts; run the tool again
   for today's.
 
+### Scrolling (LAM ASM's 100× run, attempt 15, 2026-12-16)
+
+LAM ASM's heaviest pages drop nearly every frame of a scroll at 200 Hz: a scroll notifies the view that
+paints the scroll area (the root), so every step builds, lays out and paints the whole page, and a kept
+view (R68) moved by a scroll is drawn again because its bounds changed. Rustryx's own bench and ledger
+for it are in [`docs/perf/100x`](perf/100x/README.md) (`app_shell::scroll_bench`). On it (debug build,
+GPUI's test platform, other builds running; two runs each):
+
+| The page in AppShell's scroll area | Scroll frame p50 | p95 | Page built |
+|---|---|---|---|
+| Drawn inline in the root's render (LAM ASM today) | 53.8-54.1 ms | 63.5-63.8 ms | every frame |
+| A kept view (R68) | 53.8-56.0 ms | 63.1-67.3 ms | every frame |
+| A kept view replayed moved (fork patch R75, `Window::set_moved_view_reuse(true)`) | 4.7-4.9 ms | 6.6-8.1 ms | once (its first frame, 62-66 ms) |
+
+- R75 is a prototype behind a switch that is off; its limits are in `docs/gpui-fork.md`. An app turns it
+  on with `window.set_moved_view_reuse(true)` and draws its page as a kept view (`entity.kept()`) inside
+  AppShell; AppShell needs no change for that (a kept view is a child like any other).
+- A scroll area as a view of its own would not by itself spare the page: `notify` marks the notified view's
+  ancestors dirty too, and the root view is drawn on every frame, so the page built in the root's render is
+  built again whoever is notified. What spares it is the page as a kept view that the scroll only moves.
+- What the 4.7 ms still holds: the root's render (AppShell and its navs, not kept in the bench) and the
+  replay, which inserts every primitive the page painted (all of it, mostly clipped away). Next: replay only
+  the primitives that land in view, and the navs as kept views.
+
 ## The owner's standing instructions
 
 - **A 1:1 replica.** Every upstream prop, behavior and FR item is ported. Where

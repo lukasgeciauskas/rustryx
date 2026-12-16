@@ -13,6 +13,22 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+Built on (so far): the GPUI fork at `60c82c3dd1ae2ba9afdc8d175d41a758b259adec` (its branch
+`perf/s3-moved-origin`: `c9317676` plus patches R75 and R76); Rust 1.100.0; upstream Astryx `5d3a652`.
+
+### Added
+
+- **Fork patch R75, a prototype that is off** (`Window::set_moved_view_reuse(true)` turns it on): a kept
+  view moved by a scroll replays its last frame moved instead of being drawn again (`docs/gpui-fork.md`).
+  Nothing changes while it is off.
+- **The scroll bench** (`app_shell::scroll_bench`, `docs/perf/100x`): an AppShell around a page as dense
+  as LAM ASM's Historical, scrolled as LAM ASM's scroll suite scrolls.
+
+### Changed
+
+- **Fork patch R76**: a request from the page's main thread reaches `fetch()` before the next frame
+  (`FetchHttpClient` no longer goes through the foreground executor's queue there).
+
 ## [0.6.0] - 2026-12-12
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `c9317676bc37ce620ad33d90202b9423ae4d8d53` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.
