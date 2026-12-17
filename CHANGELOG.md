@@ -13,6 +13,10 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-17
+
+Built on: the GPUI fork (`lukasgeciauskas/zed`) at `5429f71b1b5bd2639bb0b81ecb1829415f3fa913` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.
+
 What an app must change for 0.7: nothing breaks; an app that names `gpui` itself moves its pin to this
 revision of the fork (patches R75, R76 and R77 on top of 0.6.0's).
 
