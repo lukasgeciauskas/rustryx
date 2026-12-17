@@ -167,6 +167,9 @@ split-debuginfo = "unpacked"
 incremental = true
 codegen-units = 16
 debug = "limited"
+# Light optimisation for every crate of a dev or test build: the tests run about 3x faster (395 -> 123-137 s for the workspace on LAM ASM's PC,
+# 2026-12-17: GPUI's drawing in the headless tests is most of it) for a slower first build. Debug assertions and overflow checks stay on.
+opt-level = 1
 
 [profile.dev.build-override]
 codegen-units = 16

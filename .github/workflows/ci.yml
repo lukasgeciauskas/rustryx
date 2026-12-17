@@ -37,6 +37,10 @@ jobs:
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav ffmpeg \
             libgtk-4-dev
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Only main's runs save: a pull request's cache serves no other branch, and with
+          # main's five it went over the repository's 10 GB, so GitHub evicted main's.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # Every later step builds with the committed lockfile: one that needs updating (a
       # manifest changed without it, or entries left by gpui-local) fails here rather than
       # being rewritten on the runner.
@@ -129,6 +133,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: release
+          # Only main's runs save: a pull request's cache serves no other branch, and with
+          # main's five it went over the repository's 10 GB, so GitHub evicted main's.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build the LAM ASM example and the gallery in release
         run: cargo build --release -p rustryx-lam-asm-example -p rustryx-gallery
       - name: The release binaries draw a frame
@@ -155,6 +162,10 @@ jobs:
           df -h /
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Only main's runs save: a pull request's cache serves no other branch, and with
+          # main's five it went over the repository's 10 GB, so GitHub evicted main's.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build the gallery for the browser
         run: cargo build -p rustryx-gallery --target wasm32-unknown-unknown
       # The wasm-bindgen CLI and test runner, for the steps below. They must match Cargo.lock's
@@ -228,15 +239,21 @@ jobs:
       - name: Web Push's encryption and signature
         run: node tools/push-test.mjs selftest
 
-  # macOS: the same checks, then the platform's own proof. The gallery and the
-  # GPUI fork's astryx_* examples run and are captured (tools/ci-macos.sh), and
-  # the fork's Metal renderer tests run; the screenshots are the
-  # `macos-screenshots` artifact (`gh run download <id> -n macos-screenshots`).
+  # macOS: the same checks (this job), then the platform's own proof in two jobs of their own that run
+  # beside it (they waited for this one's tests before, and the whole ran 58 minutes): the gallery and the
+  # GPUI fork's astryx_* examples run and are captured (tools/ci-macos.sh), and the fork's Metal renderer
+  # tests run; the screenshots are the `macos-screenshots` artifact (`gh run download <id> -n macos-screenshots`).
   macos:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Shared with macos-shots, which reads it and never saves.
+          shared-key: macos
+          # Only main's runs save: a pull request's cache serves no other branch, and with
+          # main's five it went over the repository's 10 GB, so GitHub evicted main's.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
@@ -254,6 +271,17 @@ jobs:
           name: headless-macOS
           path: target/headless
           if-no-files-found: warn
+
+  macos-shots:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: macos
+          save-if: false
+      - name: Build the gallery
+        run: cargo build -p rustryx-gallery
       - name: Gallery screenshots
         run: tools/ci-macos.sh gallery
       - name: The GPUI fork's Metal tests and astryx examples
@@ -265,10 +293,17 @@ jobs:
           name: macos-screenshots
           path: target/screenshots
           if-no-files-found: warn
-      # The LAM ASM example's web build in Safari through safaridriver (fork patch R59: the
-      # page shapes and draws the text): its pages, mixed scripts typed and a selection
-      # copied, with the console's errors and panics (tools/safari-check.mjs). The pictures
-      # and reports are the `safari-screenshots` artifact. Allowed to fail while it is new.
+
+  # The LAM ASM example's web build in Safari through safaridriver (fork patch R59: the
+  # page shapes and draws the text): its pages, mixed scripts typed and a selection
+  # copied, with the console's errors and panics (tools/safari-check.mjs). The pictures
+  # and reports are the `safari-screenshots` artifact. Allowed to fail while it is new.
+  # No rust-cache: its release build for the browser would be a sixth cache of main's,
+  # over the repository's 10 GB; it builds from scratch, beside the other jobs.
+  macos-safari:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
       - name: Safari, the example's web build
         timeout-minutes: 75
         # The release build: split, with browser text, and without a debug build's logging

@@ -13,11 +13,13 @@ use crate::{App, BuildOptions, build, deploy, serve, value};
 pub const USAGE: &str = "rustryx web: an app's browser build with the web template's page (an app's web/app.json;
 docs/guide/desktop.md, \"The web\"). Run it in the app's directory, or give --manifest-path.
 
-  rustryx web build [--release] [--split|--no-split] [--manifest-path <Cargo.toml>] [--out <dir>]
+  rustryx web build [--release | --check] [--split|--no-split] [--manifest-path <Cargo.toml>] [--out <dir>]
         cargo for wasm32-unknown-unknown, wasm-bindgen (the version the app's Cargo.lock has),
         the splitter (web/app.json's \"split\"), wasm-opt when installed (or WASM_OPT), and the
         page: index.html, sw.js, diag.js, the manifest and icons, GPUI's WebGL prewarm, fonts.
-        Into <target>/web/<package> unless --out names a folder.
+        Into <target>/web/<package> unless --out names a folder. --check: the quick build for checks
+        (the wasm-check profile: no LTO, opt-level 1; one module) into <target>/web-check/<package>,
+        never one to ship or measure.
   rustryx web serve [the build's options] [--port <n>] [--proxy <url>] [--proxy-paths /a,/b] [--proxy-change-host] [--no-proxy]
         builds, then serves it on http://127.0.0.1:8080 (local testing only), forwarding
         web/app.json's \"dev_proxy\" paths to the app's backend.
@@ -29,7 +31,13 @@ docs/guide/desktop.md, \"The web\"). Run it in the app's directory, or give --ma
   the app's features), --without <feature> (one of app.json's \"features\" left out).
 ";
 
-const BUILD_FLAGS: [&str; 4] = ["--release", "--split", "--no-split", "--page-only"];
+const BUILD_FLAGS: [&str; 5] = [
+    "--release",
+    "--check",
+    "--split",
+    "--no-split",
+    "--page-only",
+];
 const BUILD_VALUES: [&str; 4] = ["--manifest-path", "--out", "--features", "--without"];
 
 /// Runs `rustryx web <args>`.

@@ -43,6 +43,9 @@ use crate::App;
 pub const TARGET: &str = "wasm32-unknown-unknown";
 /// The size-tuned release profile.
 pub const RELEASE_PROFILE: &str = "wasm-release";
+/// The quick profile of `--check` (a build that checks the app builds and runs, never one to ship or measure): `release` without LTO, at
+/// opt-level 1, in 16 incremental codegen units. After a one-line edit about 22 s where `--release` took about 180 s (LAM ASM's UI, 2026-12-17).
+pub const CHECK_PROFILE: &str = "wasm-check";
 /// What the WebGPU-only module's files are called after the app's: `<bin>-webgpu.js`.
 pub const WEBGPU_SUFFIX: &str = "-webgpu";
 
@@ -54,6 +57,9 @@ const RUSTRYX_WORKSPACE: &str = include_str!("../../../Cargo.toml");
 pub struct BuildOptions {
     /// The `wasm-release` profile, `wasm-opt`, the WebGPU-only module and the split.
     pub release: bool,
+    /// The quick `wasm-check` profile (`--check`): one module, no split, no `wasm-opt`, into
+    /// `<target>/web-check/<package>`, so it is never taken for the build that ships.
+    pub check: bool,
     /// Split an app whose `app.json` does not ask for it (`--split`).
     pub force_split: bool,
     /// Build an app whose `app.json` asks for a split as one module (`--no-split`).
@@ -76,6 +82,7 @@ impl BuildOptions {
         let flag = |name: &str| args.iter().any(|a| a == name);
         BuildOptions {
             release: flag("--release"),
+            check: flag("--check"),
             force_split: flag("--split"),
             no_split: flag("--no-split"),
             page_only: flag("--page-only"),
@@ -122,13 +129,21 @@ pub fn build(app: &App, options: &BuildOptions) -> Result<Built> {
     let mut features = app.features.clone();
     features.retain(|feature| !options.without.contains(feature));
     features.extend(options.features.iter().cloned());
+    if options.check && (options.release || options.force_split) {
+        bail!(
+            "--check is the quick build for checks (one module, never shipped or measured): it takes neither --release nor --split"
+        );
+    }
     let split = options.split(app.split)?;
-    let dist = options
-        .out
-        .clone()
-        .unwrap_or_else(|| app.target_dir.join("web").join(&app.package));
+    let dist = options.out.clone().unwrap_or_else(|| {
+        app.target_dir
+            .join(if options.check { "web-check" } else { "web" })
+            .join(&app.package)
+    });
     let profile = if options.release {
         RELEASE_PROFILE
+    } else if options.check {
+        CHECK_PROFILE
     } else {
         "debug"
     };
@@ -143,6 +158,8 @@ pub fn build(app: &App, options: &BuildOptions) -> Result<Built> {
     }
     let config = if options.release && !options.page_only {
         wasm_release_config(&app.workspace_root.join("Cargo.toml"))?
+    } else if options.check && !options.page_only {
+        check_config(&fs::read_to_string(app.workspace_root.join("Cargo.toml"))?)
     } else {
         Vec::new()
     };
@@ -165,6 +182,7 @@ pub fn build(app: &App, options: &BuildOptions) -> Result<Built> {
             features: &features,
             default_features,
             release: options.release,
+            check: options.check,
             split,
             wasm: &wasm,
             dist: &dist,
@@ -240,6 +258,8 @@ pub struct Module<'a> {
     pub features: &'a [String],
     pub default_features: bool,
     pub release: bool,
+    /// The quick `wasm-check` profile ([`CHECK_PROFILE`]).
+    pub check: bool,
     pub split: bool,
     /// Cargo's output, `<target>/wasm32-unknown-unknown/<profile>/<bin>.wasm`.
     pub wasm: &'a Path,
@@ -259,6 +279,7 @@ pub fn build_module(module: &Module) -> Result<()> {
         features,
         default_features,
         release,
+        check,
         split,
         wasm,
         dist,
@@ -300,6 +321,9 @@ pub fn build_module(module: &Module) -> Result<()> {
             // broke naga's GLSL in the WebGL2 module).
             build.args(["-C", "link-arg=--emit-relocs", "-C", "link-arg=-O0"]);
         }
+    }
+    if check {
+        build.args(["--profile", CHECK_PROFILE]);
     }
     status(&mut build, "cargo rustc")?;
 
@@ -437,6 +461,27 @@ pub fn wasm_release_config(manifest: &Path) -> Result<Vec<String>> {
     Ok(settings)
 }
 
+/// Cargo's `--config` settings for the `wasm-check` profile ([`CHECK_PROFILE`]) when the workspace's manifest has none: `release` without
+/// LTO, at opt-level 1, in 16 incremental codegen units, no debug info.
+pub fn check_config(manifest: &str) -> Vec<String> {
+    let header = format!("[profile.{CHECK_PROFILE}]");
+    if manifest.lines().any(|line| line.trim() == header) {
+        return Vec::new();
+    }
+    [
+        "inherits=\"release\"",
+        "opt-level=1",
+        "lto=false",
+        "codegen-units=16",
+        "incremental=true",
+        "debug=false",
+        "panic=\"abort\"",
+    ]
+    .iter()
+    .map(|setting| format!("profile.{CHECK_PROFILE}.{setting}"))
+    .collect()
+}
+
 /// `ours`'s `[profile.wasm-release]` as `--config` settings, unless `manifest` has the section.
 fn profile_settings(manifest: &str, ours: &str) -> Vec<String> {
     let header = format!("[profile.{RELEASE_PROFILE}]");
@@ -542,6 +587,18 @@ mod tests {
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|a| a.to_string()).collect()
+    }
+
+    /// `--check`: its own flag, never split, and a profile of its own unless the app's workspace defines one.
+    #[test]
+    fn the_check_build_is_its_own() {
+        let check = BuildOptions::from_args(&args(&["--check"]));
+        assert!(check.check && !check.release);
+        assert!(!check.split(true).unwrap(), "a check build is one module");
+        let settings = check_config("[workspace]\n");
+        assert!(settings.contains(&"profile.wasm-check.lto=false".to_string()));
+        assert!(settings.contains(&"profile.wasm-check.inherits=\"release\"".to_string()));
+        assert!(check_config("[profile.wasm-check]\nopt-level = 2\n").is_empty());
     }
 
     #[test]

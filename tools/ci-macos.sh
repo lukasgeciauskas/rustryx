@@ -20,8 +20,14 @@ if [ ! -x "$window_id_tool" ]; then
     swiftc -O "$here/mac-window-id.swift" -o "$window_id_tool" || exit 1
 fi
 
-# capture <name> <seconds to wait> <command...>: runs the command, waits, then
-# captures its window and quits it.
+# How long a window is given to draw once it is on screen (its fonts, pictures, a
+# scroll, the first frames of an animation) before it is captured.
+settle=3
+
+# capture <name> <seconds at most> <command...>: runs the command, waits for its
+# window (looked for every half second, up to the given seconds), lets it draw for
+# `settle` seconds, then captures it and quits it. (It waited the whole time before:
+# 17 captures of 20 s and 11 of 15 s in every macOS run.)
 capture() {
     local name="$1" wait="$2"
     shift 2
@@ -29,12 +35,15 @@ capture() {
     "$@" >"$shots/$name.log" 2>&1 &
     local pid=$!
     local id=""
-    for _ in $(seq 1 "$wait"); do
-        sleep 1
+    for _ in $(seq 1 $((wait * 2))); do
+        sleep 0.5
         kill -0 "$pid" 2>/dev/null || break
+        id="$("$window_id_tool" "$pid")" && break
+        id=""
     done
-    if kill -0 "$pid" 2>/dev/null; then
-        id="$("$window_id_tool" "$pid")"
+    if [ -n "$id" ]; then
+        sleep "$settle"
+        kill -0 "$pid" 2>/dev/null || id=""
     fi
     if [ -n "$id" ]; then
         screencapture -x -o -l "$id" "$shots/$name.png" || status=1

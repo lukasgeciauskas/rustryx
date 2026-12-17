@@ -37,7 +37,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use rustryx_web::build::{self, Module, RELEASE_PROFILE, TARGET};
+use rustryx_web::build::{self, CHECK_PROFILE, Module, RELEASE_PROFILE, TARGET};
 use rustryx_web::{App, BuildOptions, serve, value};
 
 use crate::workspace_root;
@@ -107,10 +107,20 @@ fn gallery(
         Some(_) => serve::proxy_settings(args, None)?,
         None => None,
     };
+    if options.check && options.release {
+        bail!("--check is the quick build for checks: it does not take --release");
+    }
     let profile = if options.release {
         RELEASE_PROFILE
+    } else if options.check {
+        CHECK_PROFILE
     } else {
         "debug"
+    };
+    let check_config = if options.check {
+        build::check_config(&fs::read_to_string(root.join("Cargo.toml"))?)
+    } else {
+        Vec::new()
     };
     let target_dir = std::env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
@@ -137,11 +147,12 @@ fn gallery(
             features: &options.features,
             default_features: true,
             release: options.release,
+            check: options.check,
             split: false,
             wasm: &wasm,
             dist: &dist,
             name: GALLERY.to_string(),
-            config: &[],
+            config: &check_config,
         })?;
     }
     let gpui_web = crate::gpui_src::package_dir("gpui_wgpu")?.map(|dir| dir.join("web"));

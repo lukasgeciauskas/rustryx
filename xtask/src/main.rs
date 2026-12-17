@@ -1,5 +1,7 @@
 //! Repository tasks: `cargo xtask <task>`.
 //!
+//! - `check [--base <rev>] [--full] [--dry-run]`: CLAUDE.md's "Before you finish" list for what the change touches (its crates and every
+//!   crate that depends on them); `--full` is the whole list, as CI runs it.
 //! - `codegen [--check]`: generate Rust sources from `spec/`.
 //! - `dev`: run the gallery with hot-patching (needs `dx` 0.7.10).
 //! - `gpui-src`: print where the pinned GPUI source is checked out.
@@ -22,7 +24,7 @@
 //!   picture, and with `--web` its release web build through the CLI's code (`rustryx web
 //!   build`) opened in headless Chrome; then report how its Cargo.lock differs from ours.
 //! - `install-dx`: install Dioxus CLI 0.7.10 with our Windows hot-patch fix.
-//! - `web [--release] [--split|--no-split] [--no-serve] [--page-only] [--port N] [--app <example>]`: build the gallery (or an
+//! - `web [--release | --check] [--split|--no-split] [--no-serve] [--page-only] [--port N] [--app <example>]`: build the gallery (or an
 //!   example with a `web/app.json`, into `target/web/<example>` with the web template's
 //!   page, by `crates/rustryx-web`, the code of the CLI's `rustryx web`) for the browser and
 //!   serve it on localhost; `--release` builds the size-tuned
@@ -35,6 +37,7 @@
 //!   gallery (or an example's web build, for testing on real devices) to Vercel;
 //!   `--no-deploy` only assembles the site and lists it.
 
+mod check;
 mod codegen;
 mod deploy;
 mod dev;
@@ -55,10 +58,11 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some((task, rest)) = args.split_first() else {
         bail!(
-            "usage: cargo xtask <codegen|dev|deploy|gpui-src|gpui-local|bump-gpui|check-pins|fork-reach|patch-check|install-dx|licenses|lock-check|outside-app|release|web> [options]"
+            "usage: cargo xtask <check|codegen|dev|deploy|gpui-src|gpui-local|bump-gpui|check-pins|fork-reach|patch-check|install-dx|licenses|lock-check|outside-app|release|web> [options]"
         );
     };
     match task.as_str() {
+        "check" => check::run(rest),
         "codegen" => codegen::run(rest),
         "deploy" => deploy::run(rest),
         "dev" => dev::run(rest),
