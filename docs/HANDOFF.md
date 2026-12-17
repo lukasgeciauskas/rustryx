@@ -485,6 +485,15 @@ GPUI's test platform, other builds running; two runs each):
 - What the 4.7 ms still holds: the root's render (AppShell and its navs, not kept in the bench) and the
   replay, which inserts every primitive the page painted (all of it, mostly clipped away). Next: replay only
   the primitives that land in view, and the navs as kept views.
+- **Its second step (2026-12-17, `6a3c8fa` and `c3e96a4`)**: the replay copies only the primitives that land
+  in view (each recorded once, shared between frames with its offset), and replays paths, accessibility
+  nodes and inner scroll containers, which kept LAM ASM's pages from it: their charts are paths, and a
+  browser's accessibility mirror is always on (gpui_web), so the first step never replayed a LAM ASM page in
+  a browser. An app's frame must not be notified by its own scrolls for the page to stay kept: LAM ASM draws
+  its frame (AppShell) in a view of its own, so the scroll notifies that view, and marks the page stale on
+  any notify of its app (its `shell::FrameView` and `shell::PageView`). Known limits: a hover under a
+  pointer that stays still while the page moves waits for the next pointer move (LAM ASM draws the page once
+  more 200 ms after a scroll settles); a listener reading the window's mouse position sees the unmoved one.
 
 ## The owner's standing instructions
 
