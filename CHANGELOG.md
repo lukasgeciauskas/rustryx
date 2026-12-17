@@ -13,19 +13,20 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
-Built on (so far): the GPUI fork at `c3e96a4b5d3fee7220525e6bbaa615a7caeb1544` (its branch
+Built on (so far): the GPUI fork at `9ff11a2747491ffcb521d6f5bcf9e217c6034d84` (its branch
 `perf/s3-moved-origin`: `c9317676` plus patches R75 and R76); Rust 1.100.0; upstream Astryx `5d3a652`.
 
 ### Added
 
 - **Fork patch R75, a prototype that is off** (`Window::set_moved_view_reuse(true)` turns it on): a kept
   view moved by a scroll replays its last frame moved instead of being drawn again (`docs/gpui-fork.md`).
-  Nothing changes while it is off. Its second step (`6a3c8fa`, `c3e96a4`): a moved replay draws paths
+  Nothing changes while it is off. Its second step (`6a3c8fa`, `c3e96a4`, `9ff11a2`): a moved replay draws paths
   (their tiles and curves moved), accessibility nodes (a browser's mirror is always on) and the scroll
   containers inside the view, and copies only the primitives that land in view (the rest are shared
   between frames); a sticky element sticks where the view shows, and a view with one is drawn again when
   moved; `Window::moved_view_counts` counts replays and says why a view could not be replayed, for an
-  app's tests.
+  app's tests. In a browser, the accessibility mirror leaves a node that moved with its parent as it is
+  (it rewrote every node of a moved view each frame: a third of a scroll frame on LAM ASM's Analytics).
 - **The scroll bench** (`app_shell::scroll_bench`, `docs/perf/100x`): an AppShell around a page as dense
   as LAM ASM's Historical, scrolled as LAM ASM's scroll suite scrolls.
 

@@ -485,7 +485,7 @@ GPUI's test platform, other builds running; two runs each):
 - What the 4.7 ms still holds: the root's render (AppShell and its navs, not kept in the bench) and the
   replay, which inserts every primitive the page painted (all of it, mostly clipped away). Next: replay only
   the primitives that land in view, and the navs as kept views.
-- **Its second step (2026-12-17, `6a3c8fa` and `c3e96a4`)**: the replay copies only the primitives that land
+- **Its second step (2026-12-17, `6a3c8fa`, `c3e96a4`, `9ff11a2`)**: the replay copies only the primitives that land
   in view (each recorded once, shared between frames with its offset), and replays paths, accessibility
   nodes and inner scroll containers, which kept LAM ASM's pages from it: their charts are paths, and a
   browser's accessibility mirror is always on (gpui_web), so the first step never replayed a LAM ASM page in
@@ -494,6 +494,10 @@ GPUI's test platform, other builds running; two runs each):
   any notify of its app (its `shell::FrameView` and `shell::PageView`). Known limits: a hover under a
   pointer that stays still while the page moves waits for the next pointer move (LAM ASM draws the page once
   more 200 ms after a scroll settles); a listener reading the window's mouse position sees the unmoved one.
+  In a browser the accessibility mirror rewrote every node of the moved view each frame (a third of a scroll
+  frame on LAM ASM's Analytics); a node that moved with its parent is now left as it is, and text painted
+  outside a page's own nodes hangs under its nearest node, so an app gives its page's box a node (LAM ASM: a
+  `Pane`) for that text to move with it.
 
 ## The owner's standing instructions
 
