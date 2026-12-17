@@ -13,8 +13,8 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
-Built on (so far): the GPUI fork at `9ff11a2747491ffcb521d6f5bcf9e217c6034d84` (its branch
-`perf/s3-moved-origin`: `c9317676` plus patches R75 and R76); Rust 1.100.0; upstream Astryx `5d3a652`.
+What an app must change for 0.7: nothing breaks; an app that names `gpui` itself moves its pin to this
+revision of the fork (patches R75, R76 and R77 on top of 0.6.0's).
 
 ### Added
 
@@ -27,6 +27,10 @@ Built on (so far): the GPUI fork at `9ff11a2747491ffcb521d6f5bcf9e217c6034d84` (
   moved; `Window::moved_view_counts` counts replays and says why a view could not be replayed, for an
   app's tests. In a browser, the accessibility mirror leaves a node that moved with its parent as it is
   (it rewrote every node of a moved view each frame: a third of a scroll frame on LAM ASM's Analytics).
+  Its third step (`b197e19`): a kept view is drawn over more than shows only while it is scrolled (from the
+  first frame a scroll moves it until 2 s after the last), so a page that stands still or only changes
+  pays nothing for what is out of view (LAM ASM's phone-sized Home: a cold load's first data frame 700 →
+  500 ms at 4× CPU, a warm one's 249 → 175, 1.6 MB less memory).
 - **The scroll bench** (`app_shell::scroll_bench`, `docs/perf/100x`): an AppShell around a page as dense
   as LAM ASM's Historical, scrolled as LAM ASM's scroll suite scrolls.
 
@@ -34,6 +38,8 @@ Built on (so far): the GPUI fork at `9ff11a2747491ffcb521d6f5bcf9e217c6034d84` (
 
 - **Fork patch R76**: a request from the page's main thread reaches `fetch()` before the next frame
   (`FetchHttpClient` no longer goes through the foreground executor's queue there).
+- **Fork patch R77**: a scene's paint operations hold no primitive in place (24 bytes each), so a frame
+  with thousands of them, a page drawn for moved replays above all, takes less of a browser's memory.
 
 ## [0.6.0] - 2026-12-12
 

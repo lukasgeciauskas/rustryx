@@ -485,6 +485,12 @@ GPUI's test platform, other builds running; two runs each):
 - What the 4.7 ms still holds: the root's render (AppShell and its navs, not kept in the bench) and the
   replay, which inserts every primitive the page painted (all of it, mostly clipped away). Next: replay only
   the primitives that land in view, and the navs as kept views.
+- **Its third step (2026-12-17, `b197e19`)**: the wider draw happens only while the view is scrolled (from the first
+  frame a scroll moves it until 2 s after the last, `MOVED_REPLAY_HOLD`). Until then every draw of a kept page
+  painted the whole page, in view or not: LAM ASM's phone-sized Home took 190 ms more for a cold load's first
+  data frame (4× CPU) and 70 ms for a warm one's. The first step of a scroll now draws the page once, as the
+  bench's table counts it. A first version without the hold drew the page twice for each change during a
+  scroll (as it shows, then wider), and lost half the gain on LAM ASM's heavy pages.
 - **Its second step (2026-12-17, `6a3c8fa`, `c3e96a4`, `9ff11a2`)**: the replay copies only the primitives that land
   in view (each recorded once, shared between frames with its offset), and replays paths, accessibility
   nodes and inner scroll containers, which kept LAM ASM's pages from it: their charts are paths, and a
