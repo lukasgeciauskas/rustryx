@@ -13,6 +13,10 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-18
+
+Built on: the GPUI fork (`lukasgeciauskas/zed`) at `cc60303e2b75f31e88360a3780d04edd7389fbcf` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.
+
 ### Added
 
 - **A mouse wheel glides** (fork patch R79, LAM ASM's `scroll-smooth` goal): a wheel's notch no longer jumps a
