@@ -66,6 +66,15 @@
 //   --wheel              send a wheel and a Ctrl+wheel to the page's middle and fail unless the
 //                        app took the first and left the second to the browser (its zoom,
 //                        which is also how a trackpad's pinch arrives; fork patch R55)
+//   --wheel-glide        a person's mouse wheel over the page's middle (a notch of deltaY 100, Chrome's on
+//                        Windows, every 60 ms: 20 down, 20 up), then a trackpad-like stream (deltaY 4 a frame,
+//                        0.5 s down and up), every frame recording how far the content moved (the median move of
+//                        up to five leaf nodes of the accessibility mirror #gpui-a11y, as LAM ASM's
+//                        ui/perf/perf.mjs --suite wheel reads it): the share of the frames that moved while the
+//                        wheel turned (and of those whose anchors could be read), the largest step, and precise
+//                        input's lag (fork patch R79;
+//                        LAM ASM's scroll-smooth goal: 90% of the frames, a quarter of a notch at most). It fails
+//                        nothing: the numbers are the report's (wheelGlide in --json)
 //   --pinch page|app     as a phone (390x844, touch): pinch the page's middle with two fingers
 //                        and fail unless the page zoomed (page) or did not (app); what an
 //                        app chose with web_start::zoom_page_on_pinch (fork patch R56)
@@ -148,6 +157,7 @@ for (let i = 0; i < argv.length; i++) {
     case '--expect': (opts.expect ??= []).push(next()); break;
     case '--no-console-errors': opts.noConsoleErrors = true; break;
     case '--wheel': opts.wheel = true; break;
+    case '--wheel-glide': opts.wheelGlide = true; break;
     case '--eval': opts.eval = next(); break;
     case '--pinch': opts.pinch = next(); if (!['page', 'app'].includes(opts.pinch)) fail('--pinch takes page or app'); break;
     case '--grant': (opts.grant ??= []).push(next()); break;
@@ -395,6 +405,86 @@ function stats(intervals) {
   };
 }
 
+// --wheel-glide's sampler: each animation frame, the median move since the frame before of up to five
+// leaf nodes of the accessibility mirror right of the page's first quarter (the content, not a side
+// nav; they move with the content in the frame that draws it), and each wheel event the page heard.
+const GLIDE_SAMPLER = '(' + function () {
+  const W = { samples: [], wheels: [] };
+  window.__glide = W;
+  addEventListener('wheel', (e) => W.wheels.push([e.timeStamp, e.deltaY, e.deltaMode, e.wheelDeltaY]), { capture: true, passive: true });
+  let anchors = [];
+  let last = null;
+  const pick = () => [...document.querySelectorAll('#gpui-a11y span')]
+    .filter((e) => !e.childElementCount && e.textContent.trim())
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.left > innerWidth / 4 && r.top > 40 && r.bottom < innerHeight - 40; })
+    .slice(0, 5);
+  const frame = (t) => {
+    anchors = anchors.filter((e) => e.isConnected);
+    let fresh = false;
+    if (anchors.length < 3) { anchors = pick(); fresh = true; }
+    const tops = new Map(anchors.map((e) => [e, e.getBoundingClientRect().top]));
+    const moves = [];
+    if (last && !fresh) for (const [e, top] of tops) if (last.has(e)) moves.push(top - last.get(e));
+    last = tops;
+    if ([...tops.values()].some((top) => top < 0 || top > innerHeight)) anchors = [];
+    moves.sort((a, b) => a - b);
+    W.samples.push([t, moves.length ? moves[moves.length >> 1] : null]);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}.toString() + ')()';
+
+async function wheelGlide(cdp) {
+  const at = { x: Math.round(width / 2), y: Math.round(height / 2) };
+  const wheel = (dy) => cdp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...at, deltaX: 0, deltaY: dy }).catch(() => {});
+  const take = async () => {
+    const answer = await cdp.send('Runtime.evaluate', { expression: 'JSON.stringify((() => { const W = window.__glide; return { samples: W.samples.splice(0), wheels: W.wheels.splice(0) }; })())', returnByValue: true });
+    return JSON.parse(answer.result.value);
+  };
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const q = (v, k) => (v.length ? r1([...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * k))]) : null);
+  await cdp.send('Runtime.evaluate', { expression: GLIDE_SAMPLER });
+  await sleep(500);
+  await take();
+  // A person's wheel: a notch every 60 ms, 20 down then 20 up.
+  const started = Date.now();
+  for (let i = 0; i < 40; i++) {
+    const wait = started + i * 60 - Date.now();
+    if (wait > 0) await sleep(wait);
+    await wheel(i < 20 ? 100 : -100);
+  }
+  await sleep(500);
+  const n = await take();
+  const first = n.wheels.length ? n.wheels[0][0] : 0;
+  const lastWheel = n.wheels.length ? n.wheels[n.wheels.length - 1][0] : 0;
+  const during = n.samples.filter((s) => s[0] >= first && s[0] <= lastWheel);
+  const known = during.filter((s) => s[1] !== null);
+  const moved = known.filter((s) => Math.abs(s[1]) >= 0.5);
+  const steps = moved.map((s) => Math.abs(s[1]));
+  const notches = {
+    sent: n.wheels.length,
+    frames: during.length,
+    unknown: during.length - known.length,
+    movedShare: during.length ? r1((100 * moved.length) / during.length) : null,
+    movedShareRead: known.length ? r1((100 * moved.length) / known.length) : null,
+    stepMax: steps.length ? r1(Math.max(...steps)) : null,
+    stepP50: q(steps, 0.5),
+    events: [...new Set(n.wheels.map((w) => w[1] + '/' + w[2] + '/' + w[3]))].slice(0, 4),
+  };
+  // Precise input: deltaY 4 a frame, 0.5 s down then up; the lag from each event to the frame that moved after it.
+  for (const dy of [4, -4]) {
+    const from = Date.now();
+    while (Date.now() - from < 500) { await wheel(dy); await sleep(5); }
+  }
+  await sleep(300);
+  const p = await take();
+  const movedFrames = p.samples.filter((s) => s[1] !== null && Math.abs(s[1]) >= 0.5);
+  const lags = [];
+  for (const [t] of p.wheels) { const f = movedFrames.find((s) => s[0] >= t); if (f) lags.push(f[0] - t); }
+  const precise = { sent: p.wheels.length, lagP50: q(lags, 0.5), lagP95: q(lags, 0.95), stepMax: movedFrames.length ? r1(Math.max(...movedFrames.map((s) => Math.abs(s[1])))) : null };
+  return { notches, precise };
+}
+
 // One step of --steps, dispatched as the user's input.
 async function inputStep(cdp, step) {
   const mouse = (type, x, y, extra = {}) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', ...extra });
@@ -521,6 +611,7 @@ async function checkPage(port, url, shot) {
     const prevented = (ctrl) => wheels.find((w) => w[0] === ctrl)?.[1];
     report.wheel = { plainPrevented: prevented(false), ctrlPrevented: prevented(true) };
   }
+  if (opts.wheelGlide) report.wheelGlide = await wheelGlide(cdp);
   if (opts.pinch) {
     // Two fingers that start close together and move apart, as touches the browser's own
     // gesture recognition sees.
@@ -613,6 +704,11 @@ try {
     }
     for (const e of report.expected) log('  ' + (e.count ? 'found ' : 'MISSING ') + e.count + ' x ' + e.selector);
     if (report.wheel) log('  ' + (wheelWrong ? 'WRONG ' : '') + 'wheel: the app ' + (report.wheel.plainPrevented ? 'took' : 'left') + ' a plain wheel and ' + (report.wheel.ctrlPrevented ? 'took' : 'left') + ' a Ctrl+wheel');
+    if (report.wheelGlide) {
+      const { notches: n, precise: p } = report.wheelGlide;
+      log('  wheel glide: ' + n.sent + ' notches, the content moved on ' + n.movedShare + '% of ' + n.frames + ' frames (' + n.movedShareRead + '% of the ' + (n.frames - n.unknown) + ' read), largest step ' + n.stepMax +
+        ' px (median ' + n.stepP50 + '); precise (4 px a frame): lag p50 ' + p.lagP50 + ' ms, p95 ' + p.lagP95 + ' ms, largest step ' + p.stepMax + ' px; events ' + n.events.join(', '));
+    }
     for (const p of report.panics) log('  panic: ' + p.split('\n')[0]);
     for (const e of report.exceptions.slice(0, 5)) log('  exception: ' + e.split('\n')[0]);
     for (const c of report.console.filter((c) => c.type === 'error' || c.type === 'log-error').slice(0, 5)) log('  ' + c.type + ': ' + c.text.split('\n')[0]);
