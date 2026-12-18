@@ -19,6 +19,8 @@
 //   without the mark is interactive two animation frames after its splash (#splash) goes,
 //   or after its first canvas arrives.
 // - transferred: bytes on the wire until then; wasm: the module's share.
+// - "its GPU device made ahead": GPUI drew with the WebGPU device the page's head asked for
+//   while the module downloaded (the web template's `rustryx:gpu-early` mark).
 // The repeat visit reloads the page once the service worker holds the app's files.
 //
 // Options:
@@ -44,7 +46,8 @@
 //   --simulate WHAT    no-webgpu: the browser has no `navigator.gpu`, so a page with two
 //                      modules loads the one with the WebGL2 fallback. webgpu-fails: the
 //                      page finds an adapter and the app then finds none, so the
-//                      WebGPU-only module cannot start and the page must retreat
+//                      WebGPU-only module cannot start and the page must retreat (no
+//                      adapter makes a device either: the page's head asks for the app's)
 //   --port N           the server's port (default 8090)
 //   --quality N        brotli quality for the served files (default 11)
 //   --timeout MS       give up on a load after this long (default 120000)
@@ -210,8 +213,10 @@ async function devtoolsPort(profile, child) {
 // --simulate, in the page before any of its scripts.
 const SIMULATE = {
   'no-webgpu': 'Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined, configurable: true });',
-  // The first request (the page's own check) finds the real adapter; later ones find none.
-  'webgpu-fails': '(() => { if (!navigator.gpu) return; const real = GPU.prototype.requestAdapter; let asked = 0; GPU.prototype.requestAdapter = function (...args) { return asked++ === 0 ? real.apply(this, args) : Promise.resolve(null); }; })();',
+  // The first request (the page's own check) finds the real adapter; later ones find none,
+  // and no adapter makes a device (the web template asks for the app's adapter and device
+  // itself, early, and hands them to GPUI).
+  'webgpu-fails': '(() => { if (!navigator.gpu) return; const real = GPU.prototype.requestAdapter; let asked = 0; GPU.prototype.requestAdapter = function (...args) { return asked++ === 0 ? real.apply(this, args) : Promise.resolve(null); }; GPUAdapter.prototype.requestDevice = function () { return Promise.reject(new DOMException("simulated: no device", "OperationError")); }; })();',
 };
 if (opts.simulate && !(opts.simulate in SIMULATE)) fail('--simulate takes ' + Object.keys(SIMULATE).join(' or '));
 
@@ -299,6 +304,10 @@ async function measure(cdp, navigate, shot = null, paintOnly = false) {
     moduleResponse: state?.marks?.['rustryx:module'] ?? null,
     moduleEnd: round(state?.wasmEnd),
     started: state?.marks?.['rustryx:started'] ?? null,
+    // GPUI took the GPU device the page's head made while the module downloaded (the web
+    // template asks for the adapter and the device early; a GPUI that asks for another device
+    // gets its own, and the mark is absent).
+    gpuEarly: state?.marks?.['rustryx:gpu-early'] ?? null,
     // A shell that is a form (a sign-in the visitor uses while the module downloads) says
     // when it can be used.
     shellReady: state?.marks?.['rustryx:shell-ready'] ?? null,
@@ -451,7 +460,7 @@ try {
     const result = await run(i === 0 ? opts.shotShell ?? null : null);
     runs.push(result);
     const c = result.cold;
-    console.log('run ' + (i + 1) + ': first paint ' + ms(c.firstPaint) + (c.shellReady != null ? ", the shell's form usable at " + ms(c.shellReady) : '') + (c.started != null ? ', module in ' + ms(c.moduleEnd) + ', app started ' + ms(c.started) : '') + ', interactive ' + ms(c.interactive) + ', ' + kb(c.transferred) + ' transferred' +
+    console.log('run ' + (i + 1) + ': first paint ' + ms(c.firstPaint) + (c.shellReady != null ? ", the shell's form usable at " + ms(c.shellReady) : '') + (c.started != null ? ', module in ' + ms(c.moduleEnd) + ', app started ' + ms(c.started) : '') + (c.gpuEarly != null ? ' (its GPU device made ahead)' : '') + ', interactive ' + ms(c.interactive) + ', ' + kb(c.transferred) + ' transferred' +
       (result.repeats ? '; repeat visits: ' + result.repeats.map((r) => 'first paint ' + ms(r.firstPaint) + (r.started != null ? ', app started ' + ms(r.started) : '') + ', interactive ' + ms(r.interactive)).join(' | ') : '') +
       (result.repeatSkipped ? '; no repeat visit: ' + result.repeatSkipped : '') + (c.failed ? '  FAILED: ' + c.failed : ''));
     if (opts.verbose) {

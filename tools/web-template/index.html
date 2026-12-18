@@ -120,20 +120,153 @@
         // lost in this version, GPUI is told to start on WebGL2 (fork patch R72 reads
         // window.gpuiBackend as the app starts, where the app leaves the choice to GPUI).
         if (refused) window.gpuiBackend = 'webgl';
+
+        // The GPU asked for while the module downloads. GPUI's first steps in a browser with
+        // WebGPU are to ask it for an adapter (twice: its probe, then high performance) and a
+        // device, after the module has started; the first answer takes a cold browser's GPU
+        // process 100-200 ms. Asked here, the adapter is ready when the app asks: GPUI's asks
+        // with the same options get this answer, until a device is made from it; any other
+        // ask, one after that, or one when this answer had no adapter goes to the browser as
+        // before. Nothing else changes: the adapter is the one the browser gives that ask.
+        // GPUI's device, as gpui_wgpu's create_device asks for it in a browser with WebGPU and
+        // wgpu's WebGPU backend passes it on: Limits::downlevel_defaults() (wgpu-types), its
+        // texture sizes and buffer alignments the adapter's (using_resolution, using_alignment),
+        // every limit named; dual-source blending when the adapter has it; the label
+        // "gpui_device". A GPUI that asks for anything else simply gets a device of its own.
+        const gpuiDevice = (found) => {
+          const own = found.limits;
+          return {
+            label: 'gpui_device',
+            requiredFeatures: found.features.has('dual-source-blending') ? ['dual-source-blending'] : [],
+            requiredLimits: {
+              maxTextureDimension1D: own.maxTextureDimension1D, maxTextureDimension2D: own.maxTextureDimension2D,
+              maxTextureDimension3D: own.maxTextureDimension3D, maxTextureArrayLayers: 256, maxBindGroups: 4,
+              maxBindGroupsPlusVertexBuffers: 24, maxBindingsPerBindGroup: 1000, maxDynamicUniformBuffersPerPipelineLayout: 8,
+              maxDynamicStorageBuffersPerPipelineLayout: 4, maxSampledTexturesPerShaderStage: 16, maxSamplersPerShaderStage: 16,
+              maxStorageBuffersPerShaderStage: 4, maxStorageBuffersInVertexStage: 4, maxStorageBuffersInFragmentStage: 4,
+              maxStorageTexturesPerShaderStage: 4, maxStorageTexturesInVertexStage: 4, maxStorageTexturesInFragmentStage: 4,
+              maxUniformBuffersPerShaderStage: 12, maxUniformBufferBindingSize: 16384, maxStorageBufferBindingSize: 134217728,
+              minUniformBufferOffsetAlignment: own.minUniformBufferOffsetAlignment,
+              minStorageBufferOffsetAlignment: own.minStorageBufferOffsetAlignment, maxVertexBuffers: 8,
+              maxBufferSize: 268435456, maxVertexAttributes: 16, maxVertexBufferArrayStride: 2048,
+              maxInterStageShaderVariables: 15, maxColorAttachments: 4, maxColorAttachmentBytesPerSample: 32,
+              maxComputeWorkgroupStorageSize: 16352, maxComputeInvocationsPerWorkgroup: 256, maxComputeWorkgroupSizeX: 256,
+              maxComputeWorkgroupSizeY: 256, maxComputeWorkgroupSizeZ: 64, maxComputeWorkgroupsPerDimension: 65535,
+            },
+          };
+        };
+        // A device ask as text, to compare two: its features, each limit, its labels.
+        const deviceKey = (asked) => {
+          const limits = (asked && asked.requiredLimits) || {};
+          return JSON.stringify([
+            [...((asked && asked.requiredFeatures) || [])].map(String).sort(),
+            Object.keys(limits).sort().map((name) => [name, Number(limits[name])]),
+            (asked && asked.label) || '',
+            (asked && asked.defaultQueue && asked.defaultQueue.label) || '',
+          ]);
+        };
+        const adapter = (() => {
+          if (!navigator.gpu || refused) return null;
+          const gpu = navigator.gpu;
+          const ask = gpu.requestAdapter;
+          const options = {powerPreference: 'high-performance'};
+          // A device made for GPUI's ask that GPUI did not take is destroyed once the app has
+          // drawn (window.__rustryxGpuDone, below).
+          let spare = null;
+          window.__rustryxGpuDone = () => {
+            if (spare) spare.then((made) => made && made.destroy());
+            spare = null;
+          };
+          let early = ask.call(gpu, options).catch(() => null).then((found) => {
+            if (!found) {
+              early = null;
+              return null;
+            }
+            // The device too, made from this adapter at once: what GPUI asks for (gpui_wgpu's
+            // create_device) is wgpu's downlevel_defaults limits with the adapter's own texture
+            // sizes and buffer alignments, and dual-source blending where the adapter has it.
+            // GPUI's ask gets this device only when it asks for exactly this (every feature,
+            // every limit, the label, once); any other ask gets a device of its own from a new
+            // adapter (this one has made its device), and this one goes.
+            const descriptor = gpuiDevice(found);
+            const made = found.requestDevice(descriptor).catch(() => null);
+            spare = made;
+            const fresh = (asked) => ask.call(gpu, options).then((other) => {
+              if (!other) throw new DOMException('No adapter for the device', 'OperationError');
+              return other.requestDevice(asked);
+            });
+            found.requestDevice = function (asked) {
+              early = null;
+              const mine = spare;
+              spare = null;
+              if (mine && deviceKey(asked) === deviceKey(descriptor)) {
+                performance.mark('rustryx:gpu-early');
+                return mine.then((device) => device || fresh(asked));
+              }
+              if (mine) mine.then((device) => device && device.destroy());
+              return fresh(asked);
+            };
+            return found;
+          });
+          const first = early;
+          gpu.requestAdapter = function (options) {
+            const same = !options || ((options.powerPreference === undefined || options.powerPreference === 'high-performance')
+              && !options.forceFallbackAdapter && !options.xrCompatible && (options.featureLevel === undefined || options.featureLevel === 'core'));
+            if (!early || !same) return ask.call(gpu, options);
+            return early.then((found) => found || ask.call(gpu, options));
+          };
+          return first;
+        })();
+
         if (!webgpu || refused || !navigator.gpu) {
           preload(fallback);
           // Where WebGPU can start, a module with the fallback draws with it.
           if (refused || !navigator.gpu) prewarm();
           window.__rustryxModule = Promise.resolve(fallback);
-          return;
+        } else {
+          const started = preload(webgpu);
+          window.__rustryxModule = adapter.then((found) => {
+            if (found) return webgpu;
+            for (const link of started) link.remove();
+            preload(fallback);
+            prewarm();
+            return fallback;
+          });
         }
-        const started = preload(webgpu);
-        window.__rustryxModule = navigator.gpu.requestAdapter().catch(() => null).then((adapter) => {
-          if (adapter) return webgpu;
-          for (const link of started) link.remove();
-          preload(fallback);
-          prewarm();
-          return fallback;
+
+        // The browser's own start-up work that the app's first frame would otherwise wait on,
+        // done while the module downloads, once the shell has painted: Chrome makes the GPU
+        // context every 2D canvas shares when a page first draws on one (20-35 ms on the main
+        // thread, here before the app's glyph canvas needs it), and the first number and date
+        // formats load the locale's data. Nothing here is kept or read; a browser without
+        // OffscreenCanvas or Intl skips it.
+        requestAnimationFrame(() => setTimeout(() => {
+          try {
+            if (typeof OffscreenCanvas === 'function') {
+              const context = new OffscreenCanvas(1, 1).getContext('2d', {willReadFrequently: true});
+              if (context) context.fillRect(0, 0, 1, 1);
+            }
+          } catch {}
+          try {
+            new Intl.NumberFormat(undefined, {maximumFractionDigits: 2}).format(1234.5);
+            new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: 'numeric'}).format(0);
+          } catch {}
+        }, 0));
+
+        // The module compiled while the page is still being read: its bytes (the preload's,
+        // or the 103's) are compiled as they arrive, so the app can start as soon as the
+        // page's script below runs, not a compile after it. The bar follows a copy of the
+        // response (a service worker's answer needs none). A host that serves the module under
+        // another type (compileStreaming wants application/wasm), or a browser without
+        // compileStreaming, has it compiled below as before.
+        window.__rustryxStart = window.__rustryxModule.then((name) => {
+          const cached = Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
+          const streaming = typeof WebAssembly.compileStreaming === 'function';
+          const response = fetch('./' + name + '_bg.wasm').then((r) => ({response: r, copy: !cached && r.ok && r.body ? r.clone() : null}));
+          const compiled = streaming
+            ? response.then(({response: r}) => (r.ok ? WebAssembly.compileStreaming(r) : null)).catch(() => null)
+            : Promise.resolve(null);
+          return {name, response, compiled, streaming};
         });
       })();
     </script>
@@ -238,6 +371,9 @@
       const drawn = new Promise((resolve) => {
         window.addEventListener('rustryx:first-frame', () => { interactive(); resolve(); }, {once: true});
       });
+      // A device the page's head made for GPUI and GPUI did not take (it drew with WebGL2) goes
+      // once the app has drawn.
+      drawn.then(() => window.__rustryxGpuDone && window.__rustryxGpuDone());
       const frames = (n) => new Promise((resolve) => {
         const tick = () => (n-- > 0 ? requestAnimationFrame(tick) : resolve());
         tick();
@@ -268,14 +404,18 @@
       }, {once: true});
 
       try {
-        const [{default: init}, response] = await Promise.all([import('./' + NAME + '.js'), fetch(MODULE)]);
+        const start = await window.__rustryxStart;
+        const [{default: init}, {response, copy}] = await Promise.all([import('./' + NAME + '.js'), start.response]);
         if (!response.ok) throw new Error(response.status + ' ' + response.statusText);
         // Marks for tools/web-load.mjs: the module's response began, the app started, it drew.
         performance.mark('rustryx:module');
         // With a service worker in charge the module came from its cache: nothing to follow.
-        const cached = Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
-        if (!cached && response.body) follow(response.clone()).catch(() => {});
-        const exports = await init({module_or_path: response});
+        if (copy) follow(copy).catch(() => {});
+        // The module the page's head compiled as it arrived; else the response (a browser
+        // without compileStreaming), or the module fetched again when that compile refused it
+        // (the response is spent), for wasm-bindgen to compile as it always did.
+        const compiled = await start.compiled;
+        const exports = await init({module_or_path: compiled || (start.streaming ? fetch(MODULE) : response)});
         performance.mark('rustryx:started');
         if (diag) diag.started(exports);
         started = true;
