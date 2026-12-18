@@ -769,7 +769,7 @@ impl<T: 'static> Element for Block<T> {
         let weak = Rc::downgrade(&self.machine);
         window.on_mouse_event(move |event: &ScrollEvent, phase, _, _| {
             if phase == DispatchPhase::Capture
-                && event.source == ScrollSource::Pointer
+                && event.source != ScrollSource::Touch
                 && viewport.contains(&event.position)
                 && let Some(m) = weak.upgrade()
             {
