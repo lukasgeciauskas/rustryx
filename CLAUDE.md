@@ -60,14 +60,20 @@ Don't guess. GPUI changes often, and upstream Astryx is the specification.
 | How the browser build loads | `node tools/web-load.mjs --serve target/web/lam-asm --gpu --network fast4g --cpu 4 --floor`: headless Chrome, the directory served with brotli as a static host does; first paint, interactive (the app's first frame), bytes and the repeat visit from the service worker; `--network broadband`, `--max-interactive MS`, `--shot-shell PNG`, `--verbose`; `--idle 10 --max-idle-frames 0` counts the animation-frame callbacks of a page with nothing to draw; `--path '?signed-in#/console'` opens a route (the example's page opens on its sign-in form, an HTML shell, unless the address says `signed-in`) |
 | Measure a native app (Windows) | `powershell -File tools/measure-native.ps1 -Exe target/release/lam-asm-example.exe`: time to the window, idle CPU (by the cycle counter) and wakeups by thread, memory and size, with the window off-screen (`LAM_ASM_HEADLESS=1`, `GALLERY_HEADLESS=1`); the numbers and budgets are in HANDOFF's "Performance" |
 | What a frame costs (native) | `cargo build --release -p rustryx-lam-asm-example --features profiler`, then run it with `LAM_ASM_FRAMES=frames.log`: every five seconds a line with the frames drawn and their median render, layout, paint and present times (`rustryx::primitives::frame_times`). `LAM_ASM_LIVE=40` makes the fleet forty accounts that report every second (`?live=40` in the browser) and `LAM_ASM_ROUTE=mt-stats` opens on a page (no leading slash from Git Bash, which rewrites one as a path) |
-| Tests | `cargo test --workspace` |
+| Tests | `cargo xtask check` while working: fmt, clippy and the tests of the crates a change touches and every crate that depends on them, plus the quick xtask checks (27 s after a one-crate edit on the dev machine; `--dry-run` lists the steps); `cargo xtask check --full` (the whole finish list, as CI) before a release; `cargo test --workspace` alone runs every test. Dev and test builds are at opt-level 1 (`[profile.dev]`): the tests run about 3× faster for a slower first build; never measure speed on them |
 | A new app on Rustryx | `cargo run -q -p rustryx-cli -- new ../my-app` (`--path .` takes `rustryx` from this checkout rather than README's tag; `--split` adds a page in a lazy browser part): its own workspace, README's dependency and `[patch.crates-io]`, our toolchain, build profiles and `Cargo.lock`, a window, `--snap`, a test and a CI workflow (`apps/cli/src/new.rs`, `apps/cli/starter/`) |
 | Check an app outside the workspace | `cargo xtask outside-app --wasm --snap` (`--web --split`: its split release web build in headless Chrome): that app in the OS's temp dir with a path to this checkout, built on this repo's target dir (here about 1 min natively, 50 s for wasm32), its test run, its window drawn to `target/headless/outside-app.png`, then how its `Cargo.lock` differs from ours (`--dir`, `--wasm-only`; CI runs it) |
 | Regenerate from upstream | `node tools/export/export-all.mjs ../Astryx`, then `cargo xtask codegen` (see `UPSTREAM.md`) |
 
 Measured on the dev machine (Windows, debug): an edit in `rustryx-theme` or
 `rustryx-primitives` rebuilds the gallery in about 3.7 s, and `cargo check` takes
-1–2 s. The first build of GPUI takes minutes.
+1–2 s. The first build of GPUI takes minutes. A worktree or a helper agent builds into a
+slot of this checkout's build folder (`CARGO_TARGET_DIR=<this checkout>/target/agent-<letter>`),
+kept from session to session, not a fresh `target/` of its own: a cold build of the
+workspace is 4-7 minutes. A try of an app's browser build that only has to build and run
+takes `rustryx web build --check`; a release build is for numbers and what ships. CI takes
+about 32 minutes (the macOS checks run as three jobs, and only `main` saves caches): push
+early and keep working while it runs.
 
 ## Rules
 
