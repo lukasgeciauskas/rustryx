@@ -267,7 +267,7 @@ fn scrolled(
     // The inline axis: a horizontal scroll, or a shift-wheel.
     let along = if dx != 0. {
         dx
-    } else if event.modifiers.shift && event.source == ScrollSource::Pointer {
+    } else if event.modifiers.shift && event.source != ScrollSource::Touch {
         dy
     } else {
         return false;

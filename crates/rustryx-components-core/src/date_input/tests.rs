@@ -793,3 +793,25 @@ fn ar_the_open_field_controls_the_calendar_popover(cx: &mut TestAppContext) {
         "upstream's aria-controls: the open popover"
     );
 }
+
+/// Shift with a mouse wheel's notch moves the months sideways, as with a trackpad: a notch is
+/// `ScrollSource::Wheel` since fork patch R79, no longer `Pointer`.
+#[gpui::test]
+fn shift_and_a_wheels_notch_page_to_the_next_month(cx: &mut TestAppContext) {
+    let (cx, _) = sheet(cx, Some(d(2026, 11, 18)), |f| f);
+    open_sheet(cx);
+    let port = bounds_of(cx, "di-months".into()).unwrap();
+    cx.simulate_event(ScrollEvent {
+        position: port.center(),
+        delta: ScrollDelta::Pixels(point(px(0.), -port.size.width * 0.7)),
+        modifiers: Modifiers {
+            shift: true,
+            ..Default::default()
+        },
+        source: ScrollSource::Wheel,
+        ..Default::default()
+    });
+    settle(cx);
+    wait(cx, 1000);
+    assert!(shows_month_of(cx, d(2026, 12, 10)));
+}
