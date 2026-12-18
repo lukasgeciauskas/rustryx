@@ -21,9 +21,10 @@ and commits its `Cargo.lock`, moving it only with a new release.
   about 16,000) above both. `rustryx-components` stays, and puts them back together: every
   `rustryx_components::<module>` and `rustryx::components::<module>` path resolves as before, and it
   holds the registry of every component's doc (`doc::REGISTRY`; the doc types are the core's). An app
-  changes nothing. What does change: a type's name as `std::any::type_name` gives it, and so the
-  element paths of a headless `--tree`, now names the crate that defines it
-  (`rustryx_components_core::button::Button`, `rustryx_table::table::Table`).
+  changes nothing. What does change: a type's name as `std::any::type_name` gives it now names the
+  crate that defines it (`rustryx_components_core::button::Button`, `rustryx_table::table::Table`), and
+  a source location the crate's folder (`crates/rustryx-components-core/src/…`), so the element paths
+  of a headless `--tree` name them so too; the gallery's 126 scenes draw the same trees otherwise.
 - The crates above the core reach a few of its internals: those are public now and hidden from the
   docs (`#[doc(hidden)]`), not part of the API. Their tests use the core's test helpers (its test
   host, the accessibility tree, the focus rings' record) through its `test-support` feature, which

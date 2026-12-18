@@ -32,6 +32,13 @@ _Last updated: 2026-12-08 (v0.4.1, then v0.5.0's work, from the owner's answers 
   graphics device tells the page, R72; see
   [`gpui-fork.md`](gpui-fork.md)). The `[patch.crates-io]` block in
   `Cargo.toml` (async-task, calloop) is legitimate and stays.
+- **The components' crates** (2026-12-18, LAM ASM's session Job A): `rustryx-components-core` (every
+  component but four), `rustryx-table` (Table, Power Search) above it, `rustryx-chat` (Chat, Markdown)
+  above both, and `rustryx-components` re-exporting them under one path with the docs' registry
+  (`doc::REGISTRY`). The core's base is one cycle of modules (in its non-test code twelve:
+  overlay, button, input, field, choice, list, layout, text, status, containers, slider, link), so
+  the cut runs along its leaves. A crate above the core reaches its internals only through items
+  marked `#[doc(hidden)] pub`, and its tests the core's helpers through the `test-support` feature.
 - **Look at the gallery headless:** `target/debug/rustryx-gallery.exe --snap shot.png --scene
   Buttons` (and `--tree` for every painted element, `--a11y`, `--script`, `--keys`, `--dir rtl`,
   `--mode dark`; `rustryx docs headless`) draws
