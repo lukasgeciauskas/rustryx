@@ -15,24 +15,13 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ### Added
 
-- **A mouse wheel glides** (fork patch R79, LAM ASM's `scroll-smooth` goal): a wheel's notch no longer jumps a
-  scroller by a whole notch in one frame; GPUI's scrollers (the `overflow_scroll` div, `uniform_list`) glide it over
-  150 ms, eased out, to exactly where the jump would have ended, a notch during the glide extending it, a quarter of a
-  notch at most in one frame. Windows' whole notches and a browser's line or page wheel (Chromium's pixel notch too, off
-  macOS) are notches; a trackpad, touch, the scrollbar, keys and `set_offset` move at once as before, and reduced motion
-  jumps. LAM ASM's pages, headed on a 182 Hz screen: the content moves on 94-96% of the frames while the wheel turns (9%
-  before).
 - `tools/browser-check.mjs --wheel-glide`: the wheel bench (per-frame steps of a person's wheel, from the accessibility
-  mirror), with its numbers in `docs/perf/100x`.
+  mirror), with its numbers in `docs/perf/100x` (fork patch R79, the glide it measures, is not in this release).
 - The web page starts the GPU adapter and device, and compiles the module, while it loads; the readback probe draws on a
   canvas made to be read back (fork patch R80): LAM ASM's app starts 70-180 ms sooner.
 
 ### Changed
 
-- **`gpui::ScrollSource::Wheel`** (fork patch R79): a mouse wheel's notch is no longer `ScrollSource::Pointer`. Code that
-  tests `source == ScrollSource::Pointer` to mean "not a finger" should test `!= ScrollSource::Touch` (the date input's
-  month scroller and the lab's chat virtualizer do now). In a scroll-snap container a browser's wheel notch now goes to the
-  next snap position, as it does natively.
 - **`rustryx-components` is split into crates**, so that an edit rebuilds a fraction of it:
   `rustryx-components-core` (every component but four, about 162,000 lines), `rustryx-table` (the
   Table and Power Search, about 25,000) above it, and `rustryx-chat` (Chat and the Markdown component,
