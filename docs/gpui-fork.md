@@ -133,7 +133,7 @@ commit in full, so patches that share a commit share its lines. Commits that are
 | R76 | `60c82c3` |  | 76 |
 | R77 | `5429f71` |  | 75 |
 | R78 | `991460f` |  | 223 |
-| R79 | `aa6b3ac` |  | 603 |
+| R79 | `aa6b3ac`, `b357b0d` |  | 603, 28 |
 
 **Candidates to offer Zed** (the owner approves each pull request): the smallest patches that
 are one commit of their own, so each could go upstream as it is, if Zed wants it. Their size is
