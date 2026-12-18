@@ -28,7 +28,7 @@ use crate::overlay::{ContextMenuOptions, MenuItem, use_context_menu};
 ///
 /// ```
 /// # use gpui::{IntoElement, ParentElement, Styled};
-/// # use rustryx_components::selectable::SelectableText;
+/// # use rustryx_components_core::selectable::SelectableText;
 /// # fn page(content: impl IntoElement) -> impl IntoElement {
 /// SelectableText::new("page-text").size_full().child(content)
 /// # }

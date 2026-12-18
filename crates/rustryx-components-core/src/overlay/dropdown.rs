@@ -122,7 +122,7 @@ pub(crate) fn menu_disclosure(
 /// A menu of actions behind a button, upstream `DropdownMenu`.
 ///
 /// ```
-/// # use rustryx_components::overlay::{DropdownMenu, MenuItem};
+/// # use rustryx_components_core::overlay::{DropdownMenu, MenuItem};
 /// # fn example() -> impl gpui::IntoElement {
 /// DropdownMenu::new("sort")
 ///     .button_label("Sort")

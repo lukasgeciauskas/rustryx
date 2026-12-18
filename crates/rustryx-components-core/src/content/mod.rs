@@ -176,7 +176,7 @@ pub fn parse_keys(keys: &str) -> Vec<String> {
 /// A keyboard shortcut drawn as key caps, upstream `Kbd`.
 ///
 /// ```
-/// # use rustryx_components::content::Kbd;
+/// # use rustryx_components_core::content::Kbd;
 /// # fn example() -> impl gpui::IntoElement {
 /// Kbd::new("mod+k")
 /// # }

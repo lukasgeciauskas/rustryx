@@ -161,7 +161,7 @@ pub struct ButtonRadius(pub Pixels);
 /// An action trigger, upstream `Button`.
 ///
 /// ```
-/// # use rustryx_components::button::{Button, ButtonVariant};
+/// # use rustryx_components_core::button::{Button, ButtonVariant};
 /// # fn example() -> impl gpui::IntoElement {
 /// Button::new("save", "Save changes").variant(ButtonVariant::Primary).on_click(|_, _, _| {})
 /// # }

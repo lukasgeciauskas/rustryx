@@ -52,7 +52,7 @@ pub enum DisplayType {
 /// A heading. Its level sets the type style and the accessibility level.
 ///
 /// ```
-/// # use rustryx_components::text::{Heading, HeadingLevel};
+/// # use rustryx_components_core::text::{Heading, HeadingLevel};
 /// # fn example() -> impl gpui::IntoElement {
 /// Heading::new(HeadingLevel::H2, "Billing").id("billing-heading")
 /// # }

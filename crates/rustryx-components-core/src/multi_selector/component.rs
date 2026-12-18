@@ -350,7 +350,7 @@ fn has_label(options: &[SelectorOptionData], query: &str) -> bool {
 ///
 /// ```
 /// # use gpui::SharedString;
-/// # use rustryx_components::multi_selector::MultiSelector;
+/// # use rustryx_components_core::multi_selector::MultiSelector;
 /// # fn example(shown: Vec<SharedString>) -> impl gpui::IntoElement {
 /// MultiSelector::new("columns", "Columns", ["Name", "Owner", "Status"], shown.clone())
 ///     .on_change(|values, _, _, _| { /* store them */ })

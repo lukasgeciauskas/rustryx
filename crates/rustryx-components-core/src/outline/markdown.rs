@@ -52,7 +52,7 @@ pub fn parse_outline_from_markdown(
 ///
 /// ```
 /// # use gpui::{App, IntoElement, Window};
-/// # use rustryx_components::outline::{Outline, use_outline_from_markdown};
+/// # use rustryx_components_core::outline::{Outline, use_outline_from_markdown};
 /// # fn example(source: String, window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let items = use_outline_from_markdown("doc-outline", &source, Default::default(), window, cx);
 /// Outline::new("doc-outline", items)

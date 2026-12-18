@@ -174,7 +174,7 @@ fn pointed(part: Part, hsv: Hsv, bounds: Bounds<Pixels>, position: Point<Pixels>
 /// preset swatches. A Rustryx extension: Astryx has no color picker.
 ///
 /// ```
-/// # use rustryx_components::color_picker::{ColorPicker, ColorSwatch, RgbColor};
+/// # use rustryx_components_core::color_picker::{ColorPicker, ColorSwatch, RgbColor};
 /// # fn example(accent: RgbColor) -> impl gpui::IntoElement {
 /// ColorPicker::new("accent", "Accent color")
 ///     .value(accent)

@@ -105,8 +105,8 @@ impl TokenizerController {
 /// Several items from a search, as tokens, upstream `Tokenizer`.
 ///
 /// ```
-/// # use rustryx_components::search::{SearchItem, static_source};
-/// # use rustryx_components::tokenizer::Tokenizer;
+/// # use rustryx_components_core::search::{SearchItem, static_source};
+/// # use rustryx_components_core::tokenizer::Tokenizer;
 /// # fn example(tags: Vec<SearchItem>, chosen: Vec<SearchItem>) -> impl gpui::IntoElement {
 /// Tokenizer::new("tags", "Tags", static_source(tags), chosen.clone())
 ///     .on_change(|items, _change, _, _| { /* store them */ })

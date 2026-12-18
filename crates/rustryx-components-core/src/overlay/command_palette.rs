@@ -547,8 +547,8 @@ fn ordered<T: Searchable>(items: &[T]) -> Vec<(Option<SharedString>, Vec<T>)> {
 ///
 /// ```
 /// # use gpui::SharedString;
-/// # use rustryx_components::overlay::CommandPalette;
-/// # use rustryx_components::search::{SearchItem, static_source};
+/// # use rustryx_components_core::overlay::CommandPalette;
+/// # use rustryx_components_core::search::{SearchItem, static_source};
 /// # fn run_command(id: &SharedString) {}
 /// # fn example(open: bool, items: Vec<SearchItem>) -> impl gpui::IntoElement {
 /// CommandPalette::new("commands", open, static_source(items))

@@ -43,7 +43,7 @@ type ActivateFn = Rc<dyn Fn(&mut Window, &mut App)>;
 /// One row of a List, upstream `ListItem`.
 ///
 /// ```
-/// # use rustryx_components::list::ListItem;
+/// # use rustryx_components_core::list::ListItem;
 /// # fn open_profile() {}
 /// # fn example() -> impl gpui::IntoElement {
 /// ListItem::new("profile", "Profile").on_click(|_, _, _| open_profile())

@@ -273,10 +273,10 @@ fn popover_state(id: &ElementId, window: &mut Window, cx: &mut App) -> Entity<Po
 ///
 /// ```
 /// # use gpui::ParentElement;
-/// # use rustryx_components::button::Button;
-/// # use rustryx_components::choice::Switch;
-/// # use rustryx_components::layout::Stack;
-/// # use rustryx_components::overlay::Popover;
+/// # use rustryx_components_core::button::Button;
+/// # use rustryx_components_core::choice::Switch;
+/// # use rustryx_components_core::layout::Stack;
+/// # use rustryx_components_core::overlay::Popover;
 /// # fn example() -> impl gpui::IntoElement {
 /// Popover::new("filters", "Filters")
 ///     .content(Stack::vertical().child(Switch::new("archived", "Show archived", false)))

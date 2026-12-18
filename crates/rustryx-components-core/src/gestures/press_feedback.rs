@@ -568,7 +568,7 @@ pub struct PressFeedback {
 ///
 /// ```
 /// # use gpui::{App, Hsla, InteractiveElement, IntoElement, Styled, Window, div};
-/// # use rustryx_components::gestures::use_press_feedback;
+/// # use rustryx_components_core::gestures::use_press_feedback;
 /// # use rustryx_theme::color::composite;
 /// # fn example(rest: Hsla, window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// # let theme = rustryx_theme::current(window, cx);

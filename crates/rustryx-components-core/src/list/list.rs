@@ -251,7 +251,7 @@ pub fn list_name(id: &ElementId) -> SharedString {
 ///
 /// ```
 /// # use gpui::ParentElement;
-/// # use rustryx_components::list::{List, ListItem};
+/// # use rustryx_components_core::list::{List, ListItem};
 /// # fn example() -> impl gpui::IntoElement {
 /// List::new("settings")
 ///     .dividers(true)

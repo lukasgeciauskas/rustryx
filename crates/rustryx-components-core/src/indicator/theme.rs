@@ -18,7 +18,7 @@
 //!
 //! ```
 //! # use gpui::{IntoElement, Styled, svg};
-//! # use rustryx_components::indicator::{SPINNER, set_theme_indicator};
+//! # use rustryx_components_core::indicator::{SPINNER, set_theme_indicator};
 //! # fn example(cx: &mut gpui::App) {
 //! set_theme_indicator(SPINNER, |request, _, _| {
 //!     svg().path("icons/dots.svg").size(request.size).into_any_element()

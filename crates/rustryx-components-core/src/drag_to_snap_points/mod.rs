@@ -272,8 +272,8 @@ impl DragToSnapPoints {
 ///
 /// ```
 /// # use gpui::{App, InteractiveElement, Window, div};
-/// # use rustryx_components::drag_to_snap_points::{DragToSnapPointsOptions, SnapElement, create_drag_to_snap_points};
-/// # use rustryx_components::gestures::PanAxis;
+/// # use rustryx_components_core::drag_to_snap_points::{DragToSnapPointsOptions, SnapElement, create_drag_to_snap_points};
+/// # use rustryx_components_core::gestures::PanAxis;
 /// # use rustryx_primitives::gestures::host::gesture_host;
 /// # fn example(window: &mut Window, cx: &mut App) {
 /// let element = SnapElement::new();
@@ -405,8 +405,8 @@ fn hook_key(options: &DragToSnapPointsOptions) -> (PanAxis, Vec<u64>, Option<u64
 ///
 /// ```
 /// # use gpui::{App, Entity, InteractiveElement, IntoElement, Window, div};
-/// # use rustryx_components::drag_to_snap_points::{DragToSnapPointsOptions, use_drag_to_snap_points};
-/// # use rustryx_components::gestures::PanAxis;
+/// # use rustryx_components_core::drag_to_snap_points::{DragToSnapPointsOptions, use_drag_to_snap_points};
+/// # use rustryx_components_core::gestures::PanAxis;
 /// # fn example(place: Entity<usize>, window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let snap = use_drag_to_snap_points("drawer",
 ///     DragToSnapPointsOptions::new(PanAxis::Y, [0., 240., 480.], move |i, _, cx| {

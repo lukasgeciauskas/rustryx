@@ -511,7 +511,7 @@ fn natural_size(source: &ImageSource, window: &mut Window, cx: &mut App) -> Opti
 /// A full-window viewer for photos and videos, upstream `Lightbox`.
 ///
 /// ```
-/// # use rustryx_components::overlay::{Lightbox, LightboxMedia};
+/// # use rustryx_components_core::overlay::{Lightbox, LightboxMedia};
 /// # fn example(open: bool) -> impl gpui::IntoElement {
 /// Lightbox::new("photos", open, [LightboxMedia::image("a.jpg", "A lake")])
 ///     .on_open_change(|open, _, _| { /* store it */ })
@@ -1934,7 +1934,7 @@ fn caption_band(
 ///
 /// ```
 /// # use gpui::{AnyElement, App, IntoElement, ParentElement, Window, div};
-/// # use rustryx_components::overlay::{LightboxMedia, use_lightbox};
+/// # use rustryx_components_core::overlay::{LightboxMedia, use_lightbox};
 /// # fn example(media: Vec<LightboxMedia>, thumbnail_a: AnyElement, thumbnail_b: AnyElement, window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let lightbox = use_lightbox("photos", media.clone(), window, cx);
 /// div()

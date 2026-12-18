@@ -196,7 +196,7 @@ type SelectFn = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
 /// Single choice from a list, upstream `RadioList`.
 ///
 /// ```
-/// # use rustryx_components::choice::{RadioList, RadioListItem};
+/// # use rustryx_components_core::choice::{RadioList, RadioListItem};
 /// # fn example() -> impl gpui::IntoElement {
 /// RadioList::new("plan", "Plan", "pro")
 ///     .item(RadioListItem::new("free", "Free"))
@@ -766,7 +766,7 @@ impl RenderOnce for CheckboxListItem {
 ///
 /// ```
 /// # use gpui::SharedString;
-/// # use rustryx_components::choice::{CheckboxList, CheckboxListItem};
+/// # use rustryx_components_core::choice::{CheckboxList, CheckboxListItem};
 /// # fn example(selected: Vec<SharedString>) -> impl gpui::IntoElement {
 /// CheckboxList::new("toppings", "Toppings")
 ///     .value(selected.clone())

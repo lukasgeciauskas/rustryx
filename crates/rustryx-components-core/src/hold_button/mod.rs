@@ -64,7 +64,7 @@ pub const DEFAULT_HOLD: Duration = Duration::from_millis(1500);
 /// extension for an action that can't be undone.
 ///
 /// ```
-/// # use rustryx_components::hold_button::HoldButton;
+/// # use rustryx_components_core::hold_button::HoldButton;
 /// # fn example() -> impl gpui::IntoElement {
 /// HoldButton::new("close-all", "Hold to close all trades").on_confirm(|_, _| {})
 /// # }

@@ -95,7 +95,7 @@ const SEGMENT_BASIS: f32 = 196.;
 /// A combined date and time field, upstream `DateTimeInput`.
 ///
 /// ```
-/// # use rustryx_components::date_time_input::DateTimeInput;
+/// # use rustryx_components_core::date_time_input::DateTimeInput;
 /// # use rustryx_i18n::date::PlainDateTime;
 /// # fn example(value: Option<PlainDateTime>) -> impl gpui::IntoElement {
 /// DateTimeInput::new("meeting", "Meeting", value).on_change(|dt, _, _| println!("{dt:?}"))

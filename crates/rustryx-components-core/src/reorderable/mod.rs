@@ -92,7 +92,7 @@ pub enum HandleRevealBehavior {
 ///
 /// ```
 /// # use gpui::{App, Window};
-/// # use rustryx_components::reorderable::{HandlePlacement, HandleRevealBehavior, ReorderHandleOptions, ReorderMove, ReorderableOptions};
+/// # use rustryx_components_core::reorderable::{HandlePlacement, HandleRevealBehavior, ReorderHandleOptions, ReorderMove, ReorderableOptions};
 /// # fn on_reorder(m: &ReorderMove, window: &mut Window, cx: &mut App) {}
 /// # fn example() -> ReorderableOptions {
 /// ReorderableOptions::new(on_reorder).handle(
@@ -314,10 +314,10 @@ pub(crate) struct ReorderableInner {
 /// # use std::cell::RefCell;
 /// # use std::rc::Rc;
 /// # use gpui::{IntoElement, ParentElement};
-/// # use rustryx_components::list::{List, ListItem};
-/// # use rustryx_components::reorderable::{ReorderableOptions, create_reorderable};
+/// # use rustryx_components_core::list::{List, ListItem};
+/// # use rustryx_components_core::reorderable::{ReorderableOptions, create_reorderable};
 /// # struct Tasks;
-/// # impl Tasks { fn move_item(&mut self, key: &rustryx_components::reorderable::ItemKey, to: usize) {} }
+/// # impl Tasks { fn move_item(&mut self, key: &rustryx_components_core::reorderable::ItemKey, to: usize) {} }
 /// # fn example(tasks: Rc<RefCell<Tasks>>, rows: Vec<ListItem>) -> impl IntoElement {
 /// let reorderable = create_reorderable(ReorderableOptions::new(move |m, window, _| {
 ///     tasks.borrow_mut().move_item(&m.key, m.to);

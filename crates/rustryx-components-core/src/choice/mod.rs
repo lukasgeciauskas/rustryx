@@ -111,7 +111,7 @@ fn toggled(state: IndicatorState) -> Toggled {
 /// A single on/off choice, upstream `CheckboxInput`.
 ///
 /// ```
-/// # use rustryx_components::choice::CheckboxInput;
+/// # use rustryx_components_core::choice::CheckboxInput;
 /// # fn example(accepted: bool) -> impl gpui::IntoElement {
 /// CheckboxInput::new("terms", "I accept the terms", accepted)
 ///     .on_change(|checked, _, _| { /* store it */ })
@@ -359,7 +359,7 @@ pub(crate) fn thumb_at(size: ChoiceSize, p: f32) -> (f32, f32) {
 /// A binary on/off toggle, upstream `Switch`.
 ///
 /// ```
-/// # use rustryx_components::choice::Switch;
+/// # use rustryx_components_core::choice::Switch;
 /// # fn example(enabled: bool) -> impl gpui::IntoElement {
 /// Switch::new("wifi", "Wi-Fi", enabled).on_change(|on, _, _| { /* store it */ })
 /// # }

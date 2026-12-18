@@ -296,7 +296,7 @@ type ClickFn = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 /// A numbered sequence of steps, upstream `Stepper`.
 ///
 /// ```
-/// # use rustryx_components::stepper::{Step, Stepper};
+/// # use rustryx_components_core::stepper::{Step, Stepper};
 /// # fn example() -> impl gpui::IntoElement {
 /// Stepper::new("checkout", 1)
 ///     .step(Step::new("Cart"))

@@ -43,8 +43,8 @@ type TrailingKeyFn = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App)>;
 /// Search-as-you-type for one item, upstream `Typeahead`.
 ///
 /// ```
-/// # use rustryx_components::search::{SearchItem, static_source};
-/// # use rustryx_components::typeahead::Typeahead;
+/// # use rustryx_components_core::search::{SearchItem, static_source};
+/// # use rustryx_components_core::typeahead::Typeahead;
 /// # fn example(users: Vec<SearchItem>, assignee: Option<SearchItem>) -> impl gpui::IntoElement {
 /// Typeahead::new("assignee", "Assignee", static_source(users))
 ///     .value(assignee.clone())

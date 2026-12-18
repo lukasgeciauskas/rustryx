@@ -107,7 +107,7 @@ type SizeFn = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 /// Controls for moving between pages, upstream `Pagination`.
 ///
 /// ```
-/// # use rustryx_components::pagination::Pagination;
+/// # use rustryx_components_core::pagination::Pagination;
 /// # fn example(page: usize) -> impl gpui::IntoElement {
 /// Pagination::new("results", page).total_pages(12).on_change(|page, _, _| { /* store it */ })
 /// # }

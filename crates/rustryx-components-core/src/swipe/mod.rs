@@ -259,9 +259,9 @@ impl<Id> Clone for Swipe<Id> {
 ///
 /// ```
 /// # use gpui::SharedString;
-/// # use rustryx_components::list::ListItem;
-/// # use rustryx_components::swipe::{CreateSwipeOptions, ItemSwipeActionVariant, SwipeAction, create_swipe};
-/// # use rustryx_components::reorderable::ItemKey;
+/// # use rustryx_components_core::list::ListItem;
+/// # use rustryx_components_core::swipe::{CreateSwipeOptions, ItemSwipeActionVariant, SwipeAction, create_swipe};
+/// # use rustryx_components_core::reorderable::ItemKey;
 /// # fn archive(key: Option<ItemKey>) {}
 /// # fn remove(key: Option<ItemKey>) {}
 /// # struct Message { id: SharedString }

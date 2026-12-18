@@ -90,7 +90,7 @@ type ClickFn = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 /// A compact chip for metadata, filters and selections, upstream `Token`.
 ///
 /// ```
-/// # use rustryx_components::token::{Token, TokenColor};
+/// # use rustryx_components_core::token::{Token, TokenColor};
 /// # fn example() -> impl gpui::IntoElement {
 /// Token::new("tag-design", "Design").color(TokenColor::Blue).on_remove(|_, _, _| {})
 /// # }

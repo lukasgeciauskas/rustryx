@@ -121,8 +121,8 @@ pub struct ContainerReveal {
 /// ```
 /// # use std::time::Duration;
 /// # use gpui::{App, IntoElement, ParentElement, Styled, Window};
-/// # use rustryx_components::button::Button;
-/// # use rustryx_components::container_reveal::{ContainerRevealOptions, use_container_reveal};
+/// # use rustryx_components_core::button::Button;
+/// # use rustryx_components_core::container_reveal::{ContainerRevealOptions, use_container_reveal};
 /// # fn example(window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let reveal = use_container_reveal("row", Default::default(), window, cx);
 /// reveal

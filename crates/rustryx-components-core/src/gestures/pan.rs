@@ -253,7 +253,7 @@ pub(crate) fn create_pan(host: &GestureHost, config: PanConfig) -> PanGesture {
 /// # use std::cell::Cell;
 /// # use std::rc::Rc;
 /// # use gpui::{App, InteractiveElement, Styled, Window, div, px};
-/// # use rustryx_components::gestures::{PanAxis, PanGestureOptions, PanState, create_pan_gesture};
+/// # use rustryx_components_core::gestures::{PanAxis, PanGestureOptions, PanState, create_pan_gesture};
 /// # use rustryx_primitives::gestures::host::gesture_host;
 /// # fn example(window: &mut Window, cx: &mut App) {
 /// let offset = Rc::new(Cell::new(0.));
@@ -329,7 +329,7 @@ fn hook_pan(
 /// # use std::cell::Cell;
 /// # use std::rc::Rc;
 /// # use gpui::{App, InteractiveElement, IntoElement, Window, div};
-/// # use rustryx_components::gestures::{PanAxis, PanGestureOptions, use_pan_gesture};
+/// # use rustryx_components_core::gestures::{PanAxis, PanGestureOptions, use_pan_gesture};
 /// # fn example(offset: Rc<Cell<f64>>, window: &mut Window, cx: &mut App) -> impl IntoElement {
 /// let pan = use_pan_gesture("card", PanGestureOptions::new(move |e| offset.set(e.translation.x))
 ///     .axis(PanAxis::X), window, cx);

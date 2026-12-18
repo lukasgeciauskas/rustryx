@@ -30,8 +30,8 @@ use super::tooltip::{
 /// Content on hover and focus of a trigger, upstream `HoverCard`.
 ///
 /// ```
-/// # use rustryx_components::overlay::HoverCard;
-/// # use rustryx_components::text::Text;
+/// # use rustryx_components_core::overlay::HoverCard;
+/// # use rustryx_components_core::text::Text;
 /// # fn example() -> impl gpui::IntoElement {
 /// HoverCard::new("author")
 ///     .label("Ada Lovelace")
@@ -232,9 +232,11 @@ impl Default for HoverCardOptions {
 /// ```
 /// # use std::rc::Rc;
 /// # use gpui::{App, FocusHandle, IntoElement, Window};
-/// # use rustryx_components::overlay::{HoverCardContentFn, HoverCardOptions, use_hover_card};
-/// # use rustryx_components::table::BodyRowProps;
-/// # use rustryx_components::text::Text;
+/// # use rustryx_components_core::overlay::{HoverCardContentFn, HoverCardOptions, use_hover_card};
+/// # // The Table's `BodyRowProps` (`rustryx_components::table`, a crate above this one):
+/// # // its hooks, as `rustryx-table` defines them.
+/// # struct BodyRowProps { hooks: Vec<Box<dyn FnOnce(gpui::Stateful<gpui::Div>) -> gpui::Stateful<gpui::Div>>> }
+/// # use rustryx_components_core::text::Text;
 /// # fn profile() -> Text { Text::new("Ada Lovelace") }
 /// # fn example(props: &mut BodyRowProps, row_focus: FocusHandle, window: &mut Window, cx: &mut App) {
 /// let card = use_hover_card("row-7-card", HoverCardOptions::default(), window, cx);

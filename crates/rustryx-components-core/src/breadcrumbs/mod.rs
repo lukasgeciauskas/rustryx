@@ -97,7 +97,7 @@ impl BreadcrumbItem {
 /// The trail from the root to the current page, upstream `Breadcrumbs`.
 ///
 /// ```
-/// # use rustryx_components::breadcrumbs::{BreadcrumbItem, Breadcrumbs};
+/// # use rustryx_components_core::breadcrumbs::{BreadcrumbItem, Breadcrumbs};
 /// # fn example() -> impl gpui::IntoElement {
 /// Breadcrumbs::new("trail")
 ///     .item(BreadcrumbItem::new("Home").href("/"))

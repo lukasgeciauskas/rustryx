@@ -211,7 +211,7 @@ pub fn resolve_icon(
 /// An icon in the theme's colors and sizes, upstream `Icon`.
 ///
 /// ```
-/// # use rustryx_components::icon::{Icon, IconColor};
+/// # use rustryx_components_core::icon::{Icon, IconColor};
 /// # fn example() -> impl gpui::IntoElement {
 /// Icon::new("close").color(IconColor::Secondary).label("Close")
 /// # }

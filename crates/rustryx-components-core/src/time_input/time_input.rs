@@ -46,7 +46,7 @@ type ValueFn = Rc<dyn Fn(Option<PlainTime>, &mut Window, &mut App)>;
 /// A time field, upstream `TimeInput`.
 ///
 /// ```
-/// # use rustryx_components::time_input::TimeInput;
+/// # use rustryx_components_core::time_input::TimeInput;
 /// # use rustryx_i18n::date::PlainTime;
 /// # fn example(time: Option<PlainTime>) -> impl gpui::IntoElement {
 /// TimeInput::new("start", "Start time", time).on_change(|time, _, _| println!("{time:?}"))

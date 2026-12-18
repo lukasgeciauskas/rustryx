@@ -72,9 +72,9 @@ struct OverflowState {
 ///
 /// ```
 /// # use gpui::IntoElement;
-/// # use rustryx_components::overflow::OverflowList;
-/// # use rustryx_components::status::Badge;
-/// # use rustryx_components::token::Token;
+/// # use rustryx_components_core::overflow::OverflowList;
+/// # use rustryx_components_core::status::Badge;
+/// # use rustryx_components_core::token::Token;
 /// # fn example() -> impl IntoElement {
 /// OverflowList::new("tags")
 ///     .item(|_, _| Token::new("tag-a", "Design").into_any_element())

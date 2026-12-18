@@ -23,7 +23,7 @@ pub(crate) struct SelectorRowLayout(pub ItemLayout);
 ///
 /// ```
 /// # use gpui::IntoElement;
-/// # use rustryx_components::selector::{Selector, SelectorOption, SelectorOptionData};
+/// # use rustryx_components_core::selector::{Selector, SelectorOption, SelectorOptionData};
 /// # fn example(owners: Vec<SelectorOptionData>) -> impl IntoElement {
 /// Selector::new("owner", "Owner", owners)
 ///     .render_option(|option, _, _| {

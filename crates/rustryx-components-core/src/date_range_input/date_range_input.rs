@@ -61,7 +61,7 @@ impl DateRangePreset {
 /// A date range field, upstream `DateRangeInput`.
 ///
 /// ```
-/// # use rustryx_components::date_range_input::{DateRange, DateRangeInput, DateRangePreset};
+/// # use rustryx_components_core::date_range_input::{DateRange, DateRangeInput, DateRangePreset};
 /// # fn next_week() -> DateRange {
 /// #     let start = rustryx_i18n::date::PlainDate::new(2026, 12, 1).unwrap();
 /// #     DateRange::new(start, start.add_days(6))

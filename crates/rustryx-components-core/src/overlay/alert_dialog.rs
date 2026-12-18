@@ -197,7 +197,7 @@ impl AlertMotion {
 ///
 /// ```
 /// # use gpui::{App, Window};
-/// # use rustryx_components::overlay::AlertDialog;
+/// # use rustryx_components_core::overlay::AlertDialog;
 /// # fn delete_project(window: &mut Window, cx: &mut App) {}
 /// # fn set_open(open: bool, window: &mut Window, cx: &mut App) {}
 /// # fn example(open: bool) -> impl gpui::IntoElement {

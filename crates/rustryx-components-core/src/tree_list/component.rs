@@ -335,7 +335,7 @@ fn initial_tab_stop(items: &[TreeListItemData]) -> Option<SharedString> {
 /// A tree of nested items, upstream `TreeList`.
 ///
 /// ```
-/// # use rustryx_components::tree_list::{TreeList, TreeListItemData};
+/// # use rustryx_components_core::tree_list::{TreeList, TreeListItemData};
 /// # fn example() -> impl gpui::IntoElement {
 /// TreeList::new("files", [
 ///     TreeListItemData::new("src", "src").expanded(true).children([TreeListItemData::new("main", "main.rs")]),

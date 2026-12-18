@@ -209,7 +209,7 @@ impl TabItem {
 /// A strip of tabs, upstream `TabList`.
 ///
 /// ```
-/// # use rustryx_components::tabs::{Tab, TabList};
+/// # use rustryx_components_core::tabs::{Tab, TabList};
 /// # fn example() -> impl gpui::IntoElement {
 /// TabList::new("sections", "overview")
 ///     .tab(Tab::new("overview", "Overview"))

@@ -189,8 +189,8 @@ fn popup_name(id: &ElementId) -> SharedString {
 ///
 /// ```
 /// # use gpui::{IntoElement, SharedString};
-/// # use rustryx_components::choice::RadioList;
-/// # use rustryx_components::complex_selector::ComplexSelector;
+/// # use rustryx_components_core::choice::RadioList;
+/// # use rustryx_components_core::complex_selector::ComplexSelector;
 /// # fn example(priority: SharedString) -> impl IntoElement {
 /// ComplexSelector::new("priority", "Priority", priority.clone())
 ///     .trigger_label(priority.clone())

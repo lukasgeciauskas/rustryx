@@ -40,7 +40,7 @@ pub(crate) enum LinkForm {
 /// A navigation link, upstream `Link`.
 ///
 /// ```
-/// # use rustryx_components::link::Link;
+/// # use rustryx_components_core::link::Link;
 /// # fn example() -> impl gpui::IntoElement {
 /// Link::new("docs", "Read the docs").href("https://example.com/docs")
 /// # }

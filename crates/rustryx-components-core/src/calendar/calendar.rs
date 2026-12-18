@@ -138,7 +138,7 @@ impl CalendarHandle {
 /// A month grid for picking a date or a range, upstream `Calendar`.
 ///
 /// ```
-/// # use rustryx_components::calendar::Calendar;
+/// # use rustryx_components_core::calendar::Calendar;
 /// # use rustryx_i18n::date::PlainDate;
 /// # fn example(due: Option<PlainDate>) -> impl gpui::IntoElement {
 /// Calendar::new("due").value(due).on_change(|date, _, _| println!("{date:?}"))

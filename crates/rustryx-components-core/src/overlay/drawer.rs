@@ -44,9 +44,9 @@ pub enum DrawerSide {
 ///
 /// ```
 /// # use gpui::{App, ParentElement, Window};
-/// # use rustryx_components::layout::{Layout, LayoutContent};
-/// # use rustryx_components::overlay::{Drawer, DrawerHeader};
-/// # use rustryx_components::text::Text;
+/// # use rustryx_components_core::layout::{Layout, LayoutContent};
+/// # use rustryx_components_core::overlay::{Drawer, DrawerHeader};
+/// # use rustryx_components_core::text::Text;
 /// # fn set_open(open: bool, window: &mut Window, cx: &mut App) {}
 /// # fn example(open: bool) -> impl gpui::IntoElement {
 /// Drawer::new("inspector", open, "Order 1042")

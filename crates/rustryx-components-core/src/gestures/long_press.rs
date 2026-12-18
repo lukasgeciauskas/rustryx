@@ -545,7 +545,7 @@ fn detector_options(
 ///
 /// ```
 /// # use gpui::{App, InteractiveElement, IntoElement, ParentElement, Window, div};
-/// # use rustryx_components::gestures::{LongPressOptions, use_long_press};
+/// # use rustryx_components_core::gestures::{LongPressOptions, use_long_press};
 /// # use rustryx_primitives::gestures::Point;
 /// # fn open_menu(at: Point, window: &mut Window, cx: &mut App) {}
 /// # fn example(window: &mut Window, cx: &mut App) -> impl IntoElement {

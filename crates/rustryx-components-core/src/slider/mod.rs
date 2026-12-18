@@ -185,7 +185,7 @@ struct DragState {
 /// A numeric value or range picked by dragging, upstream `Slider`.
 ///
 /// ```
-/// # use rustryx_components::slider::Slider;
+/// # use rustryx_components_core::slider::Slider;
 /// # fn example(volume: f64) -> impl gpui::IntoElement {
 /// Slider::new("volume", "Volume", volume).on_change(|value, _, _| { /* store it */ })
 /// # }

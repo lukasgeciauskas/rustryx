@@ -124,7 +124,7 @@ const COLUMN_MIN: f32 = 280.;
 ///
 /// ```
 /// # use gpui::ParentElement;
-/// # use rustryx_components::metadata::{MetadataList, MetadataListItem};
+/// # use rustryx_components_core::metadata::{MetadataList, MetadataListItem};
 /// # fn example() -> impl gpui::IntoElement {
 /// MetadataList::new("details")
 ///     .child(MetadataListItem::new("Name", "MetadataList"))

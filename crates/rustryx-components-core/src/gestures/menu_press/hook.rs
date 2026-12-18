@@ -280,7 +280,7 @@ pub struct MenuPress(Rc<Inner>);
 ///
 /// ```
 /// # use gpui::{AnyElement, App, FocusHandle, Window};
-/// # use rustryx_components::gestures::menu_press::{MenuPressOptions, MenuPressRow, MenuRelease, use_menu_press};
+/// # use rustryx_components_core::gestures::menu_press::{MenuPressOptions, MenuPressRow, MenuRelease, use_menu_press};
 /// # fn open(window: &mut Window, cx: &mut App) {}
 /// # fn close(window: &mut Window, cx: &mut App) {}
 /// # fn copy(release: &MenuRelease, window: &mut Window, cx: &mut App) {}

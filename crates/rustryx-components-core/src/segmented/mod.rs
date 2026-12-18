@@ -293,7 +293,7 @@ fn press_tracking(
 /// `SegmentedControl`.
 ///
 /// ```
-/// # use rustryx_components::segmented::{SegmentedControl, SegmentedControlItem};
+/// # use rustryx_components_core::segmented::{SegmentedControl, SegmentedControlItem};
 /// # fn example() -> impl gpui::IntoElement {
 /// SegmentedControl::new("view", "View", "list")
 ///     .item(SegmentedControlItem::new("list", "List"))

@@ -46,7 +46,7 @@ type ValueFn = Rc<dyn Fn(Option<PlainDate>, &mut Window, &mut App)>;
 /// A date field with a calendar, upstream `DateInput`.
 ///
 /// ```
-/// # use rustryx_components::date_input::DateInput;
+/// # use rustryx_components_core::date_input::DateInput;
 /// # use rustryx_i18n::date::PlainDate;
 /// # fn example(due: Option<PlainDate>) -> impl gpui::IntoElement {
 /// DateInput::new("due", "Due date", due).on_change(|date, _, _| println!("{date:?}"))

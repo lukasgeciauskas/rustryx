@@ -78,8 +78,8 @@ impl StackWrap {
 ///
 /// ```
 /// # use gpui::ParentElement;
-/// # use rustryx_components::layout::{SpacingStep, Stack};
-/// # use rustryx_components::text::Text;
+/// # use rustryx_components_core::layout::{SpacingStep, Stack};
+/// # use rustryx_components_core::text::Text;
 /// # fn example() -> impl gpui::IntoElement {
 /// Stack::vertical().gap(SpacingStep::S4).child(Text::new("One")).child(Text::new("Two"))
 /// # }

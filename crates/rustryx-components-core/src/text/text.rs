@@ -322,7 +322,7 @@ impl Common {
 /// type style; its color from the theme's text colors.
 ///
 /// ```
-/// # use rustryx_components::text::{Text, TextType};
+/// # use rustryx_components_core::text::{Text, TextType};
 /// # fn example() -> impl gpui::IntoElement {
 /// Text::new("Saved 3 minutes ago").text_type(TextType::Supporting)
 /// # }

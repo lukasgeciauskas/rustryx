@@ -23,9 +23,9 @@ use crate::layout::{Orientation, SpacingStep};
 ///
 /// ```
 /// # use gpui::ParentElement;
-/// # use rustryx_components::button::{Button, ButtonGroup, IconButton};
-/// # use rustryx_components::icon::Icon;
-/// # use rustryx_components::toolbar::Toolbar;
+/// # use rustryx_components_core::button::{Button, ButtonGroup, IconButton};
+/// # use rustryx_components_core::icon::Icon;
+/// # use rustryx_components_core::toolbar::Toolbar;
 /// # fn example() -> impl gpui::IntoElement {
 /// Toolbar::new("format", "Formatting")
 ///     .start_content(ButtonGroup::new("style", "Style").child(Button::new("bold", "Bold")))

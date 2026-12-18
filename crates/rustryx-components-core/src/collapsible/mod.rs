@@ -62,8 +62,8 @@ struct Shown(bool);
 ///
 /// ```
 /// # use gpui::ParentElement;
-/// # use rustryx_components::collapsible::Collapsible;
-/// # use rustryx_components::text::Text;
+/// # use rustryx_components_core::collapsible::Collapsible;
+/// # use rustryx_components_core::text::Text;
 /// # fn example() -> impl gpui::IntoElement {
 /// Collapsible::new("faq-1", "What is Astryx?").child(Text::new("A design system."))
 /// # }
@@ -384,9 +384,9 @@ struct GroupState(Option<Vec<SharedString>>);
 ///
 /// ```
 /// # use gpui::ParentElement;
-/// # use rustryx_components::button::SelectionMode;
-/// # use rustryx_components::collapsible::{Collapsible, CollapsibleGroup};
-/// # use rustryx_components::text::Text;
+/// # use rustryx_components_core::button::SelectionMode;
+/// # use rustryx_components_core::collapsible::{Collapsible, CollapsibleGroup};
+/// # use rustryx_components_core::text::Text;
 /// # fn example() -> impl gpui::IntoElement {
 /// CollapsibleGroup::new("faq", SelectionMode::Single)
 ///     .dividers(true)

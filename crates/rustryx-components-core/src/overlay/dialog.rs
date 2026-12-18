@@ -163,10 +163,10 @@ pub fn focus_scope(cx: &App) -> Option<FocusScope> {
 ///
 /// ```
 /// # use gpui::{App, ParentElement, SharedString, Window};
-/// # use rustryx_components::input::TextInput;
-/// # use rustryx_components::layout::{Layout, LayoutContent};
-/// # use rustryx_components::overlay::{Dialog, DialogHeader};
-/// # use rustryx_components::text::Text;
+/// # use rustryx_components_core::input::TextInput;
+/// # use rustryx_components_core::layout::{Layout, LayoutContent};
+/// # use rustryx_components_core::overlay::{Dialog, DialogHeader};
+/// # use rustryx_components_core::text::Text;
 /// # fn set_open(open: bool, window: &mut Window, cx: &mut App) {}
 /// # fn example(open: bool, value: SharedString) -> impl gpui::IntoElement {
 /// Dialog::new("rename", open)

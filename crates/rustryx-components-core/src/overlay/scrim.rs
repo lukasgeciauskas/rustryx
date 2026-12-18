@@ -86,8 +86,8 @@ struct OverlayState {
 ///
 /// ```
 /// # use gpui::{ParentElement, img};
-/// # use rustryx_components::overlay::{Overlay, OverlayPosition, OverlayShowOn};
-/// # use rustryx_components::text::Text;
+/// # use rustryx_components_core::overlay::{Overlay, OverlayPosition, OverlayShowOn};
+/// # use rustryx_components_core::text::Text;
 /// # fn example() -> impl gpui::IntoElement {
 /// Overlay::new("cover")
 ///     .show_on(OverlayShowOn::Hover)

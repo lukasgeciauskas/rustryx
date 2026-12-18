@@ -459,7 +459,7 @@ impl Shared {
 ///
 /// ```
 /// # use gpui::SharedString;
-/// # use rustryx_components::selector::Selector;
+/// # use rustryx_components_core::selector::Selector;
 /// # fn example(fruit: Option<SharedString>) -> impl gpui::IntoElement {
 /// Selector::new("fruit", "Fruit", ["Apple", "Banana", "Orange"])
 ///     .value(fruit.clone())

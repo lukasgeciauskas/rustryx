@@ -4,7 +4,7 @@
 //! size or in another variant, or hide, for each of the component's states.
 //!
 //! ```
-//! # use rustryx_components::icon::{ComponentIconChoice, ComponentIconRequest, IconSize, LIST_REORDER_HANDLE, TABLE_SORT_INDICATOR, set_component_icon};
+//! # use rustryx_components_core::icon::{ComponentIconChoice, ComponentIconRequest, IconSize, LIST_REORDER_HANDLE, TABLE_SORT_INDICATOR, set_component_icon};
 //! # fn example(cx: &mut gpui::App) {
 //! set_component_icon(TABLE_SORT_INDICATOR, |state| match state {
 //!     "none" => ComponentIconChoice::Hidden,

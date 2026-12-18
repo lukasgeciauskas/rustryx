@@ -154,8 +154,8 @@ fn close(state: &Entity<ContextState>, window: &mut Window, cx: &mut App) {
 ///
 /// ```
 /// # use gpui::ParentElement;
-/// # use rustryx_components::list::ListItem;
-/// # use rustryx_components::overlay::{ContextMenu, MenuItem};
+/// # use rustryx_components_core::list::ListItem;
+/// # use rustryx_components_core::overlay::{ContextMenu, MenuItem};
 /// # fn example(file: &str) -> impl gpui::IntoElement {
 /// ContextMenu::new("file")
 ///     .entry(MenuItem::new("rename", "Rename"))
