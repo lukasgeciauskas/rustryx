@@ -234,6 +234,25 @@
           });
         }
 
+        // The browser's own start-up work that the app's first frame would otherwise wait on,
+        // done while the module downloads, once the shell has painted: Chrome makes the GPU
+        // context every 2D canvas shares when a page first draws on one (20-35 ms on the main
+        // thread, here before the app's glyph canvas needs it), and the first number and date
+        // formats load the locale's data. Nothing here is kept or read; a browser without
+        // OffscreenCanvas or Intl skips it.
+        requestAnimationFrame(() => setTimeout(() => {
+          try {
+            if (typeof OffscreenCanvas === 'function') {
+              const context = new OffscreenCanvas(1, 1).getContext('2d', {willReadFrequently: true});
+              if (context) context.fillRect(0, 0, 1, 1);
+            }
+          } catch {}
+          try {
+            new Intl.NumberFormat(undefined, {maximumFractionDigits: 2}).format(1234.5);
+            new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: 'numeric'}).format(0);
+          } catch {}
+        }, 0));
+
         // The module compiled while the page is still being read: its bytes (the preload's,
         // or the 103's) are compiled as they arrive, so the app can start as soon as the
         // page's script below runs, not a compile after it. The bar follows a copy of the
