@@ -39,6 +39,7 @@ _Last updated: 2026-12-08 (v0.4.1, then v0.5.0's work, from the owner's answers 
   overlay, button, input, field, choice, list, layout, text, status, containers, slider, link), so
   the cut runs along its leaves. A crate above the core reaches its internals only through items
   marked `#[doc(hidden)] pub`, and its tests the core's helpers through the `test-support` feature.
+  What it saves, and how to measure a further cut: [`perf/BUILD_TIMES.md`](perf/BUILD_TIMES.md).
 - **Look at the gallery headless:** `target/debug/rustryx-gallery.exe --snap shot.png --scene
   Buttons` (and `--tree` for every painted element, `--a11y`, `--script`, `--keys`, `--dir rtl`,
   `--mode dark`; `rustryx docs headless`) draws

@@ -18,7 +18,8 @@ and commits its `Cargo.lock`, moving it only with a new release.
 - **`rustryx-components` is split into crates**, so that an edit rebuilds a fraction of it:
   `rustryx-components-core` (every component but four, about 162,000 lines), `rustryx-table` (the
   Table and Power Search, about 25,000) above it, and `rustryx-chat` (Chat and the Markdown component,
-  about 16,000) above both. `rustryx-components` stays, and puts them back together: every
+  about 16,000) above both. An edit's tests now rebuild in 16-37% of the time before in a leaf crate and
+  in 75% in the core ([docs/perf/BUILD_TIMES.md](docs/perf/BUILD_TIMES.md)). `rustryx-components` stays, and puts them back together: every
   `rustryx_components::<module>` and `rustryx::components::<module>` path resolves as before, and it
   holds the registry of every component's doc (`doc::REGISTRY`; the doc types are the core's). An app
   changes nothing. What does change: a type's name as `std::any::type_name` gives it now names the
