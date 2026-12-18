@@ -30,7 +30,10 @@ and in the browser (WebAssembly), with no React or web view.
 | `rustryx-effects` | CSS effects GPUI lacks: multi-stop gradients, edge fades, shapes |
 | `rustryx-themes` | The seven published themes and their fonts, one cargo feature each |
 | `rustryx-icons` | Built-in icons |
-| `rustryx-components` | The components |
+| `rustryx-components` | The components, under one path (`rustryx::components`), and the registry of their docs |
+| `rustryx-components-core` | The components but the four below, one module per upstream component |
+| `rustryx-table` | The Table and Power Search, above the core |
+| `rustryx-chat` | Chat and the Markdown component, above the core and the Table |
 | `rustryx-syntax` | Syntax highlighting for CodeBlock and the code editors |
 | `rustryx-markdown` | Markdown: upstream's parser and its mdast-aligned AST |
 | `rustryx-charts` | Charts: scales, shapes, `Chart` and its marks |

@@ -6152,6 +6152,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustryx-chat"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "gpui",
+ "js-sys",
+ "rustryx-components-core",
+ "rustryx-effects",
+ "rustryx-i18n",
+ "rustryx-markdown",
+ "rustryx-primitives",
+ "rustryx-regex",
+ "rustryx-syntax",
+ "rustryx-table",
+ "rustryx-theme",
+ "rustryx-themes",
+ "serde_json",
+ "smallvec",
+ "unicode-segmentation",
+ "wasm-bindgen",
+ "web-time",
+]
+
+[[package]]
 name = "rustryx-cli"
 version = "0.7.0"
 dependencies = [
@@ -6169,6 +6193,15 @@ dependencies = [
 name = "rustryx-components"
 version = "0.7.0"
 dependencies = [
+ "rustryx-chat",
+ "rustryx-components-core",
+ "rustryx-table",
+]
+
+[[package]]
+name = "rustryx-components-core"
+version = "0.7.0"
+dependencies = [
  "anyhow",
  "gpui",
  "gpui_web",
@@ -6179,7 +6212,6 @@ dependencies = [
  "rustryx-icons",
  "rustryx-markdown",
  "rustryx-primitives",
- "rustryx-regex",
  "rustryx-syntax",
  "rustryx-theme",
  "rustryx-themes",
@@ -6406,6 +6438,22 @@ dependencies = [
  "rustryx-regex",
  "serde_json",
  "wasm-bindgen-test",
+]
+
+[[package]]
+name = "rustryx-table"
+version = "0.7.0"
+dependencies = [
+ "gpui",
+ "rustryx-components-core",
+ "rustryx-effects",
+ "rustryx-i18n",
+ "rustryx-primitives",
+ "rustryx-theme",
+ "rustryx-themes",
+ "smallvec",
+ "unicode-segmentation",
+ "web-time",
 ]
 
 [[package]]

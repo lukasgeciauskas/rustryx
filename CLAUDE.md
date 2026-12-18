@@ -90,8 +90,11 @@ early and keep working while it runs.
   else is filled in this layer (see `rustryx docs effects`).
 - **Licensing:** code adapted from GPUI or gpui-component (Apache-2.0) keeps an
   attribution comment. Never copy from Zed's GPL crates (`editor`, `ui`, the Zed app).
-- **New components:** follow `rustryx docs porting`. That includes registering a
-  `ComponentDoc` in `crates/rustryx-components/src/doc.rs` and a gallery example.
+- **New components:** follow `rustryx docs porting`. A component's module goes into
+  `crates/rustryx-components-core/src/<name>/` (the Table and Power Search are `rustryx-table`'s,
+  Chat and Markdown `rustryx-chat`'s, above the core); `rustryx-components` re-exports every module
+  under one path (`rustryx::components::<name>`). That includes registering a `ComponentDoc` in
+  `crates/rustryx-components/src/doc.rs` (the registry; the types are the core's) and a gallery example.
 - **Before you finish** (`cargo fmt --all`, then `cargo xtask check` runs the rest of this list for what
   the change touches: its crates and every crate that depends on them, and the quick xtask checks always;
   a change outside the crates, or `--full`, is all of it. Without `--full` it leaves the release build

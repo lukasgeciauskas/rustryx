@@ -13,6 +13,22 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Changed
+
+- **`rustryx-components` is split into crates**, so that an edit rebuilds a fraction of it:
+  `rustryx-components-core` (every component but four, about 162,000 lines), `rustryx-table` (the
+  Table and Power Search, about 25,000) above it, and `rustryx-chat` (Chat and the Markdown component,
+  about 16,000) above both. `rustryx-components` stays, and puts them back together: every
+  `rustryx_components::<module>` and `rustryx::components::<module>` path resolves as before, and it
+  holds the registry of every component's doc (`doc::REGISTRY`; the doc types are the core's). An app
+  changes nothing. What does change: a type's name as `std::any::type_name` gives it, and so the
+  element paths of a headless `--tree`, now names the crate that defines it
+  (`rustryx_components_core::button::Button`, `rustryx_table::table::Table`).
+- The crates above the core reach a few of its internals: those are public now and hidden from the
+  docs (`#[doc(hidden)]`), not part of the API. Their tests use the core's test helpers (its test
+  host, the accessibility tree, the focus rings' record) through its `test-support` feature, which
+  only a dev-dependency turns on.
+
 ## [0.7.0] - 2026-12-17
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `5429f71b1b5bd2639bb0b81ecb1829415f3fa913` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

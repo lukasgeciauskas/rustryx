@@ -7,6 +7,9 @@ members = [
     "crates/rustryx-i18n",
     "crates/rustryx-effects",
     "crates/rustryx-icons",
+    "crates/rustryx-components-core",
+    "crates/rustryx-table",
+    "crates/rustryx-chat",
     "crates/rustryx-components",
     "crates/rustryx-themes",
     "crates/rustryx-syntax",
@@ -67,6 +70,9 @@ rustryx-primitives = { path = "crates/rustryx-primitives" }
 rustryx-i18n = { path = "crates/rustryx-i18n", default-features = false }
 rustryx-effects = { path = "crates/rustryx-effects" }
 rustryx-icons = { path = "crates/rustryx-icons" }
+rustryx-components-core = { path = "crates/rustryx-components-core" }
+rustryx-table = { path = "crates/rustryx-table" }
+rustryx-chat = { path = "crates/rustryx-chat" }
 rustryx-components = { path = "crates/rustryx-components" }
 rustryx-themes = { path = "crates/rustryx-themes", default-features = false }
 rustryx-syntax = { path = "crates/rustryx-syntax" }

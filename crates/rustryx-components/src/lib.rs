@@ -1,97 +1,19 @@
 //! Rustryx components for GPUI. See `rustryx docs porting` for how each one
 //! is ported, and `rustryx parity` for what is done.
+//!
+//! Every component is at `rustryx_components::<module>` (`rustryx::components::<module>`),
+//! whichever crate builds it: `rustryx-components-core` the bulk, `rustryx-table` the
+//! Table and Power Search, `rustryx-chat` Chat and Markdown. They are separate crates
+//! so that an edit rebuilds only its own crate and the ones above it; this one puts them
+//! back together and holds the registry of every component's doc ([`doc::REGISTRY`]).
 
 #![deny(missing_docs)]
 
-pub mod animated_layout;
-pub mod animator;
-pub mod app_shell;
-pub mod breadcrumbs;
-pub mod button;
-pub mod calendar;
-pub mod carousel;
-pub mod chat;
-pub mod choice;
-pub mod code_block;
-pub mod collapsible;
-pub mod color_picker;
-pub mod complex_selector;
-pub mod container_reveal;
-pub mod containers;
-pub mod content;
-pub mod date_input;
-pub mod date_range_input;
-pub mod date_time_input;
-pub mod doc;
-pub mod dom_host;
-pub mod drag_to_snap_points;
-pub mod feedback;
-pub mod field;
-pub mod focus;
-pub mod gestures;
-pub mod hold_button;
-pub mod icon;
-pub mod indicator;
-pub mod input;
-pub mod item;
-pub mod keyboard_hint;
-pub mod layout;
-pub mod link;
-pub mod list;
-pub mod markdown;
-pub mod media;
-pub mod metadata;
-pub mod mobile_nav;
-pub mod motion;
-pub mod multi_selector;
-pub mod nav;
-pub mod outline;
-pub mod overflow;
-pub mod overlay;
-pub mod pagination;
-pub mod people;
-pub mod power_search;
-mod press;
-pub mod reorderable;
-pub mod resizable;
-pub mod scrollable_area;
-pub mod search;
-pub mod segmented;
-pub mod selectable;
-pub mod selector;
-pub mod side_nav;
-pub mod slider;
-pub mod status;
-pub mod stepper;
-pub mod swipe;
-pub mod syntax_theme;
-pub mod table;
-pub mod tabs;
-pub mod text;
-pub mod theming;
-pub mod time;
-pub mod time_input;
-pub mod token;
-pub mod tokenizer;
-pub mod toolbar;
-pub mod top_nav;
-pub mod tree_list;
-pub mod typeahead;
-pub(crate) mod wheel;
+pub use rustryx_components_core::*;
 
-#[cfg(test)]
-mod a11y_support;
-#[cfg(test)]
-mod m15_tests;
+pub use rustryx_chat::{chat, markdown};
+pub use rustryx_table::{power_search, table};
+
+pub mod doc;
 
 pub use doc::{ComponentDoc, PropMapping, RustApi};
-
-/// GPUI's inline direction for `dir` (fork patch R25), which places a scroller's
-/// vertical scrollbar on its left right to left, as browsers do.
-pub(crate) fn gpui_direction(dir: rustryx_i18n::Direction) -> gpui::TextDirection {
-    if dir.is_rtl() {
-        gpui::TextDirection::Rtl
-    } else {
-        gpui::TextDirection::Ltr
-    }
-}

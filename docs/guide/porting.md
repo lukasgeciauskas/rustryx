@@ -9,7 +9,9 @@ Repeat this for every upstream component.
    - `../Astryx/docs/specs/components/<Name>/<Name>.spec.md` (numbered FR/AR items);
    - the family contract in `../Astryx/docs/families/`;
    - the Playwright specs in `__tests__/`.
-3. **Implement** in `crates/rustryx-components/src/<name>/`:
+3. **Implement** in `crates/rustryx-components-core/src/<name>/` (the Table and Power Search are
+   in `crates/rustryx-table`, Chat and Markdown in `crates/rustryx-chat`, above the core;
+   `rustryx-components` re-exports every module at `rustryx::components::<name>`):
    - every prop, or a `RustApi::Waived` reason;
    - token styles;
    - theming targets through `theme.refine`;
@@ -17,7 +19,8 @@ Repeat this for every upstream component.
    - accessibility roles from the AR items.
 4. **Examples:** write `examples.rs` in that folder. The gallery renders it, and it
    becomes the `example` in the component's `ComponentDoc`.
-5. **Register:** add the `ComponentDoc` (prop → Rust mapping) to `doc::REGISTRY`.
+5. **Register:** add the `ComponentDoc` (prop → Rust mapping) to `doc::REGISTRY`
+   (`crates/rustryx-components/src/doc.rs`, above every component crate).
 6. **Tests:** `#[gpui::test]` cases for the FR items: keyboard, pointer, state.
 7. **Check:** compare the gallery with Astryx Storybook (`pnpm storybook` in `../Astryx`)
    in light and dark, neutral plus one other theme. Capture the native gallery with

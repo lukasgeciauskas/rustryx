@@ -535,9 +535,10 @@ GPUI's test platform, other builds running; two runs each):
    read `../Astryx/packages/core/src/<Name>/` and
    `../Astryx/docs/specs/components/<Name>/<Name>.spec.md`. Number the tests after
    the FR items.
-2. Implement in `crates/rustryx-components/src/<module>/`, with every prop mapped
-   in a `ComponentDoc` (`doc.rs` registry) and a gallery example in
-   `examples.rs`.
+2. Implement in `crates/rustryx-components-core/src/<module>/` (the Table and Power Search in
+   `crates/rustryx-table`, Chat and Markdown in `crates/rustryx-chat`), with every prop mapped
+   in a `ComponentDoc` (registered in `crates/rustryx-components/src/doc.rs`) and a gallery
+   example in `examples.rs`.
 3. Tests: `#[gpui::test]` with a host view; see the patterns in
    `overlay/menu_tests.rs`, `overlay/lightbox_tests.rs` and
    `overlay/palette_tests.rs`.

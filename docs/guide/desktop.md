@@ -269,7 +269,7 @@ GPUI's test platform records instead of showing. Test tray and notification code
 - **Notifications.** `shown_system_notifications()`, `delivered_system_notifications()` and `dismissed_system_notifications()` list them. `simulate_system_notification_response(..)` clicks one. `set_notification_permission(..)` sets the answer, and `notification_permission_requests()` counts the questions. Like Windows, the test platform records notifications only after `set_app_identity`.
 - **The rest.** `quit_requests()`, `opened_url()` and `app_identity()`.
 
-`cargo test -p rustryx-lam-asm-example --test desktop` runs the example's tests, `cargo test -p rustryx-primitives notify` the alert's, `cargo test -p rustryx-components alert_toast` its Toast's, and `cargo test -p rustryx-icons tray` the picture's pixel checks.
+`cargo test -p rustryx-lam-asm-example --test desktop` runs the example's tests, `cargo test -p rustryx-primitives notify` the alert's, `cargo test -p rustryx-components-core alert_toast` its Toast's, and `cargo test -p rustryx-icons tray` the picture's pixel checks.
 
 ## LAM ASM, from Go to Rust
 

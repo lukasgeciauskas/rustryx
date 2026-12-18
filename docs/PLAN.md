@@ -51,7 +51,9 @@ crates/
   rustryx-theme/           Tokens (generated), Theme, Appearance, registry, cx.theme(), scopes, color math, overrides, theme builder
   rustryx-primitives/      headless behavior (list below)
   rustryx-icons/           core fallback SVGs + Lucide subset, IconName registry, embedded AssetSource
-  rustryx-components/      every core component, one module per upstream directory
+  rustryx-components/      every core component under one path, and the registry of their docs
+  rustryx-components-core/ the components, one module per upstream directory (but the four below)
+  rustryx-table/  rustryx-chat/   the Table and Power Search; Chat and Markdown (above the core)
   rustryx-themes/          7 generated themes + TTF fonts, one cargo feature per theme
   rustryx-charts/  rustryx-lab/  astryx-richtext/
 apps/gallery/             Storybook equivalent: sidebar, per-component Default + Theme Sheet pages, Tokens page, Templates

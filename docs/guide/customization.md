@@ -28,4 +28,6 @@ the same four levels.
    ```
    App rules apply after the theme's rules, so they win.
 4. **The component itself: swizzle.** Copy the component's module from
-   `crates/rustryx-components/src/<name>/` into your app and edit it (MIT).
+   `crates/rustryx-components-core/src/<name>/` (the Table's, Power Search's, Chat's and
+   Markdown's: `crates/rustryx-table/src/` and `crates/rustryx-chat/src/`) into your app and
+   edit it (MIT).
