@@ -367,3 +367,37 @@ fn dec4_under_a_coarse_primary_pointer_the_boundary_takes_no_pointer(cx: &mut Te
     assert!(ends.borrow().is_empty(), "no drag starts");
     assert!((f32::from(bounds(cx, "t-header-name").size.width) - 200.).abs() < 1.);
 }
+
+/// The view of `ast025_fr22_a_table_laid_out_after_its_first_render_fades_without_a_refresh`.
+struct FirstFrames;
+
+impl gpui::Render for FirstFrames {
+    fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        wide_plain(window, cx)
+    }
+}
+
+/// AST-025 FR22: the fades come from the scroll region's layout, which a table's first render
+/// does not have yet. Once laid out, the table is drawn again with it by itself: its hidden
+/// edge fades without a window refresh (one drew every view again when a scroll area's edge
+/// state changed, and a table on a new page waited for it).
+#[gpui::test]
+fn ast025_fr22_a_table_laid_out_after_its_first_render_fades_without_a_refresh(
+    cx: &mut TestAppContext,
+) {
+    cx.update(|cx| {
+        rustryx_theme::init(cx);
+        rustryx_primitives::focus::init(cx);
+        rustryx_primitives::modality::set_primary_pointer_coarse(Some(true), cx);
+    });
+    let (_, cx) = cx.add_window_view(|_, _| FirstFrames);
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("t-scroll-fade-end").is_some(),
+        "the hidden end fades"
+    );
+    assert!(
+        cx.debug_bounds("t-scroll-fade-start").is_none(),
+        "nothing hides at the start"
+    );
+}

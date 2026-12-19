@@ -21,6 +21,13 @@ and commits its `Cargo.lock`, moving it only with a new release.
   that reads the state in its render. What that view shows is the same. In LAM ASM's fling (down 2,400 px and back) the
   four edge crossings were four of the 7-9 long frames (10-25 ms) on every page whose AppShell main region scrolls.
 
+### Fixed
+
+- **A Table fades its hidden edge from its first frames**: it drew its edge fades, tab stop and overscroll containment
+  from its scroll region's last layout, which its first render does not have, and waited for something else to draw
+  it again (the window refresh above came along). It now draws itself again when a frame's layout changes what it
+  drew from.
+
 ## [0.9.0] - 2026-12-19
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `90b47c5f05eaa0bc1859d6ad5fe6b95850d7ad86` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.
