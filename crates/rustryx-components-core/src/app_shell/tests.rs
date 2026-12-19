@@ -291,6 +291,47 @@ fn fr9_a_top_nav_becomes_the_phones_bar_and_carries_the_side_nav_in_its_drawer(
     assert!(shown(cx, "home"), "and the side nav's");
 }
 
+/// A phone draws its shell every frame: the side nav AppShell carries in TopNav's
+/// drawer is built only while the drawer shows (a closed drawer draws none of it), and
+/// the open drawer shows it as before.
+#[gpui::test]
+fn fr9_a_closed_drawer_builds_no_side_nav(cx: &mut TestAppContext) {
+    let log = Log::default();
+    let built = Rc::new(std::cell::Cell::new(0usize));
+    let cx = host(cx, {
+        let (log, built) = (log.clone(), built.clone());
+        move || {
+            let (side, built) = (side_nav(log.clone()), built.clone());
+            AppShell::new("shell")
+                .mobile_nav(mobile())
+                .top_nav(|| TopNav::new("top").start_content(TopNavItem::new("docs", "Docs")))
+                .side_nav(move || {
+                    built.set(built.get() + 1);
+                    side()
+                })
+                .child(div().child("Content"))
+                .into_any_element()
+        }
+    });
+    phone(cx);
+    built.set(0);
+    settle(cx);
+    assert_eq!(built.get(), 0, "a closed drawer builds no side nav");
+    click(cx, "top-toggle");
+    wait(cx, 600);
+    assert!(shown(cx, "home"), "the open drawer shows the side nav");
+    assert!(built.get() > 0);
+    click(cx, "top-drawer-close");
+    wait(cx, 600);
+    assert!(
+        !shown(cx, "top-drawer-drawer"),
+        "the close button closed the drawer"
+    );
+    built.set(0);
+    settle(cx);
+    assert_eq!(built.get(), 0, "closed again, it builds none");
+}
+
 #[gpui::test]
 fn fr11_fr12_false_leaves_no_toggle_and_no_side_nav(cx: &mut TestAppContext) {
     let log = Log::default();

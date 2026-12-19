@@ -28,6 +28,42 @@ and commits its `Cargo.lock`, moving it only with a new release.
   it again (the window refresh above came along). It now draws itself again when a frame's layout changes what it
   drew from.
 
+## [0.10.0] - 2026-12-19
+
+Built on: the GPUI fork (`lukasgeciauskas/zed`) at `ccf3192d82c02bd05c584a9f209046fac9fe6a4f` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.
+
+### Added
+
+- **The push bench** (LAM ASM's Overview, fork patch R84): the scroll bench's `push_bench` and `push_bench_sections`
+  draw a page kept inside AppShell again on every push (a push moves one stat card's figure), its cards and table drawn
+  in its render or as kept sections, time 60 pushes and count the table's builds (`docs/perf/100x`). On R84 a push
+  draws the cards and replays the table: frame p50 13.9-14.8 → 1.22-1.25 ms (a debug build).
+
+### Changed
+
+- **A kept view inside a kept view drawn again replays** (fork patch R84, LAM ASM's `idle` and `actions-phone`
+  goals): a kept view drawn again no longer draws every kept view inside it again. One that was not notified or called
+  stale, under the same text style, direction and rem size and at the same bounds, clip and opacity, replays its last
+  frame when it was drawn or replayed by itself in the frame before; so a page drawn again on each push draws only the
+  sections whose figures moved. A cached view drawn again, `Window::refresh` and the inspector draw everything under
+  them again, as before; what a frame draws is the same (the fork's equivalence test).
+- **MobileNav takes `child_when_shown`**: a child built only in a frame that shows the drawer. TopNav's drawer hands
+  it AppShell's side nav, so a phone, which draws its shell every frame, no longer builds the whole side nav for a
+  closed drawer (LAM ASM's phone frame: 2.5-2.9% of a scroll's work, headless at 4x; nothing drawn changes).
+
+### Fixed
+
+- **Firefox's mouse notches glide** (fork patch R85, LAM ASM's `scroll-smooth` goal): Firefox gives a notch in pixels
+  to a page whose script read the wheel's deltas before GPUI did, and those pixels jumped as a trackpad's; the legacy
+  `wheelDelta`'s whole ticks now mark them as a notch, which glides as Chromium's does. A notch in lines reaches the
+  app in CSS pixels at Firefox's line, 17 px: a notch moves 102 px, as in Firefox's own pages, where it moved six lines
+  of the app's line height (120 px on LAM ASM's pages). A trackpad, touch, Chromium and Safari as before.
+- **A scroll lifts an inactive window's frame limit** (fork patch R86, LAM ASM's `scroll-smooth` goal): a mouse wheel
+  scrolls a window without the focus (Windows; a browser page whose document lacks it) at a person's pace, under the
+  input rate that lifted the inactive window's 30 fps limit, so a glide moved once in about 6.5 frames on a 200 Hz
+  display. A scroll now lifts the limit for a second; it asks for no frame itself, and a window nobody scrolled still
+  waits for its frame.
+
 ## [0.9.0] - 2026-12-19
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `90b47c5f05eaa0bc1859d6ad5fe6b95850d7ad86` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.
