@@ -22,6 +22,8 @@ use gpui::{
 use gpui::prelude::FluentBuilder as _;
 
 use super::*;
+use crate::overlay::{CommandPalette, Dialog};
+use crate::search::{SearchItem, static_source};
 use crate::side_nav::{SideNav, SideNavItem};
 use crate::top_nav::{TopNav, TopNavItem};
 
@@ -96,6 +98,37 @@ impl Render for Page {
 struct Bench {
     page: Option<Entity<Page>>,
     builds: Rc<Cell<usize>>,
+    /// LAM ASM's frame also draws its closed overlays on every frame: two CommandPalettes (the
+    /// command palette and the account switcher, their items built each frame) and a Dialog
+    /// (the shortcuts, its rows built each frame).
+    overlays: bool,
+}
+
+/// The palette's items, built every frame as LAM ASM builds its palettes'.
+fn palette_items() -> Vec<SearchItem> {
+    (0..40)
+        .map(|i| SearchItem::new(format!("item-{i}"), format!("Go to page {i}")).group("Pages"))
+        .collect()
+}
+
+/// LAM ASM's closed overlays (`Bench::overlays`).
+fn closed_overlays() -> impl Iterator<Item = AnyElement> {
+    [
+        CommandPalette::new("bench-palette", false, static_source(palette_items()))
+            .into_any_element(),
+        CommandPalette::new("bench-switcher", false, static_source(palette_items()))
+            .into_any_element(),
+        Dialog::new("bench-shortcuts", false)
+            .child(div().flex().flex_col().children((0..30).map(|i| {
+                div()
+                    .flex()
+                    .justify_between()
+                    .child(format!("Shortcut {i}"))
+                    .child(format!("Ctrl+{i}"))
+            })))
+            .into_any_element(),
+    ]
+    .into_iter()
 }
 
 impl Render for Bench {
@@ -104,22 +137,25 @@ impl Render for Bench {
             Some(page) => page.clone().kept().into_any_element(),
             None => dense(&self.builds),
         };
-        div().size_full().child(
-            AppShell::new("bench")
-                .top_nav_beside_side_nav(true)
-                .top_nav(|| TopNav::new("top").start_content(TopNavItem::new("docs", "Docs")))
-                .side_nav(|| {
-                    SideNav::new("nav")
-                        .child(SideNavItem::new("home", "Home"))
-                        .child(SideNavItem::new("stats", "MT5 Stats"))
-                })
-                .child(
-                    div()
-                        .id("bench-page")
-                        .debug_selector(|| "bench-page".into())
-                        .child(content),
-                ),
-        )
+        div()
+            .size_full()
+            .children(self.overlays.then(closed_overlays).into_iter().flatten())
+            .child(
+                AppShell::new("bench")
+                    .top_nav_beside_side_nav(true)
+                    .top_nav(|| TopNav::new("top").start_content(TopNavItem::new("docs", "Docs")))
+                    .side_nav(|| {
+                        SideNav::new("nav")
+                            .child(SideNavItem::new("home", "Home"))
+                            .child(SideNavItem::new("stats", "MT5 Stats"))
+                    })
+                    .child(
+                        div()
+                            .id("bench-page")
+                            .debug_selector(|| "bench-page".into())
+                            .child(content),
+                    ),
+            )
     }
 }
 
@@ -134,6 +170,16 @@ fn open_with(
     kept: bool,
     moved_reuse: bool,
 ) -> (&mut VisualTestContext, Rc<Cell<usize>>) {
+    open_shell(cx, kept, moved_reuse, false)
+}
+
+/// `overlays`: LAM ASM's closed overlays drawn on every frame too (`Bench::overlays`).
+fn open_shell(
+    cx: &mut TestAppContext,
+    kept: bool,
+    moved_reuse: bool,
+    overlays: bool,
+) -> (&mut VisualTestContext, Rc<Cell<usize>>) {
     cx.update(|cx| {
         rustryx_theme::init(cx);
         rustryx_primitives::focus::init(cx);
@@ -147,6 +193,7 @@ fn open_with(
                 cx.new(|_| Page { builds })
             }),
             builds,
+            overlays,
         }
     });
     cx.update(|window, _| window.set_moved_view_reuse(moved_reuse));
@@ -253,6 +300,21 @@ fn scroll_bench_kept_moved(cx: &mut TestAppContext) {
     let (cx, builds) = open_with(cx, true, true);
     let (frames, built) = scroll(cx, &builds);
     report("kept page, moved replays (R75)", &frames, built);
+}
+
+/// The bench as LAM ASM draws its frame today: the page kept and replayed moved (R75), and the
+/// frame's closed overlays drawn on every frame (two CommandPalettes and a Dialog):
+/// `--ignored --nocapture`. Against `scroll_bench_kept_moved`, what the closed overlays cost.
+#[gpui::test]
+#[ignore]
+fn scroll_bench_kept_moved_overlays(cx: &mut TestAppContext) {
+    let (cx, builds) = open_shell(cx, true, true, true);
+    let (frames, built) = scroll(cx, &builds);
+    report(
+        "kept page, moved replays (R75), closed overlays",
+        &frames,
+        built,
+    );
 }
 
 /// Fork patch R75 on the bench's page: a kept page that a scroll moves is replayed, not built

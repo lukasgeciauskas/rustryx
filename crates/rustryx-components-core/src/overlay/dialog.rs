@@ -299,6 +299,19 @@ impl Styled for Dialog {
 
 impl RenderOnce for Dialog {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // Closed, it draws nothing and reads nothing but its state, which follows the close
+        // (focus goes back where it was); the children it was given are dropped. A caller
+        // that builds them only while open spares their building too.
+        if !self.inline && !self.open {
+            let state = super::modal::modal_state(&self.id, window, cx);
+            super::modal::sync_open(&state, false, window, cx);
+            // A close during the entrance ends its hold.
+            rustryx_primitives::gestures::input_hold::release_input_hold(window, &self.id, cx);
+            return div()
+                .id(self.id.clone())
+                .display_contents()
+                .into_any_element();
+        }
         let theme = current(window, cx);
         let t = theme.tokens();
         let rem = window.rem_size();
@@ -343,15 +356,7 @@ impl RenderOnce for Dialog {
         }
 
         let state = super::modal::modal_state(&self.id, window, cx);
-        super::modal::sync_open(&state, self.open, window, cx);
-        if !self.open {
-            // A close during the entrance ends its hold.
-            rustryx_primitives::gestures::input_hold::release_input_hold(window, &self.id, cx);
-            return div()
-                .id(self.id.clone())
-                .display_contents()
-                .into_any_element();
-        }
+        super::modal::sync_open(&state, true, window, cx);
 
         let viewport = window.viewport_size();
         let now = cx.background_executor().now();
