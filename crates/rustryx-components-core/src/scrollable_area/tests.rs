@@ -265,3 +265,104 @@ fn fr6_a_fitting_area_lets_sticky_content_reach_the_outer_scroller(cx: &mut Test
         "bounded by the area, which starts 20 px above the page's top"
     );
 }
+
+/// A view that reads its area's edge state (and shows it), beside a kept view that does not.
+struct EdgeReader {
+    sibling: gpui::Entity<Counted>,
+}
+
+/// A kept view that counts how often it is drawn.
+struct Counted(Rc<Cell<usize>>);
+
+impl gpui::Render for Counted {
+    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        self.0.set(self.0.get() + 1);
+        div().h(px(10.)).w(px(10.))
+    }
+}
+
+impl gpui::Render for EdgeReader {
+    fn render(
+        &mut self,
+        window: &mut gpui::Window,
+        cx: &mut gpui::Context<Self>,
+    ) -> impl IntoElement {
+        let area = use_scrollable_area(
+            &gpui::ElementId::Name("edge-area".into()),
+            UseScrollableAreaOptions::new(ScrollAxis::Block, ScrollKeyboardAccess::Content),
+            window,
+            cx,
+        );
+        let block = area.state.block;
+        let shown = format!("edge-{}-{}", block.at_start, block.at_end);
+        div()
+            .flex()
+            .flex_col()
+            .child(self.sibling.clone().kept())
+            .child(
+                div()
+                    .debug_selector(move || shown.clone())
+                    .h(px(1.))
+                    .w(px(1.)),
+            )
+            .child(
+                area.viewport(div().h(px(100.)).w(px(200.)))
+                    .child(area.content(div().flex().flex_col().children(rows(20)))),
+            )
+    }
+}
+
+/// AST-025 FR5 with the window's kept views: a scroll that leaves or reaches an edge draws
+/// the view that reads the area's state again, with the new state, and no other view (a
+/// window refresh here drew every kept view again, the long frame of LAM ASM's fling).
+#[gpui::test]
+fn fr5_an_edge_change_draws_again_only_the_view_that_reads_the_state(cx: &mut TestAppContext) {
+    use gpui::AppContext as _;
+    cx.update(|cx| {
+        rustryx_theme::init(cx);
+        rustryx_primitives::focus::init(cx);
+    });
+    let builds = Rc::new(Cell::new(0));
+    let (_, cx) = cx.add_window_view({
+        let builds = builds.clone();
+        move |_, cx| EdgeReader {
+            sibling: cx.new(|_| Counted(builds)),
+        }
+    });
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("edge-true-false").is_some(),
+        "at the start, with more below"
+    );
+    let before = builds.get();
+    let wheel = |cx: &mut VisualTestContext, dy: f32| {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(50.), px(60.)),
+            delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
+            modifiers: Modifiers::default(),
+            touch_phase: TouchPhase::Moved,
+            ..Default::default()
+        });
+        cx.run_until_parked();
+    };
+    wheel(cx, -40.);
+    assert!(
+        cx.debug_bounds("edge-false-false").is_some(),
+        "left the start: the reader drew the new state"
+    );
+    wheel(cx, -1000.);
+    assert!(
+        cx.debug_bounds("edge-false-true").is_some(),
+        "reached the end: the reader drew the new state"
+    );
+    wheel(cx, 40.);
+    assert!(
+        cx.debug_bounds("edge-false-false").is_some(),
+        "left the end: the reader drew the new state"
+    );
+    assert_eq!(
+        builds.get(),
+        before,
+        "the kept view beside it was not drawn again"
+    );
+}
