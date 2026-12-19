@@ -211,6 +211,145 @@ fn a_wheel_scrolls_the_scroller_under_the_pointer() {
     );
 }
 
+/// A scroller far taller than its window, its offset read through a handle.
+struct Tall {
+    handle: gpui::ScrollHandle,
+}
+
+impl Render for Tall {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().bg(rgb(0xffffff)).child(
+            div()
+                .id("tall")
+                .flex()
+                .flex_col()
+                .size_full()
+                .overflow_y_scroll()
+                .track_scroll(&self.handle)
+                .child(div().flex_shrink_0().w_full().h(px(20_000.))),
+        )
+    }
+}
+
+/// The tall scroller in a 400 by 300 window, with reduced motion on or off.
+fn tall(reduce_motion: bool) -> (Headless, gpui::ScrollHandle) {
+    let handle = gpui::ScrollHandle::new();
+    let mut h = Headless::new(());
+    h.update(|cx| cx.set_reduce_motion(reduce_motion));
+    let view = handle.clone();
+    h.open(size(px(400.), px(300.)), 1.0, move |_, cx| {
+        cx.new(|_| Tall { handle: view })
+    })
+    .unwrap();
+    h.frame(0.);
+    (h, handle)
+}
+
+/// How far the tall scroller has scrolled, in pixels.
+fn scrolled(handle: &gpui::ScrollHandle) -> f32 {
+    -f32::from(handle.offset().y)
+}
+
+/// One notch's distance: under reduced motion a notch jumps at once.
+fn notch_distance() -> f32 {
+    let (mut h, handle) = tall(true);
+    h.notch(gpui::point(px(200.), px(150.)), 1.).unwrap();
+    h.frame(0.005);
+    let jump = scrolled(&handle);
+    h.advance(0.2, 200.);
+    assert_eq!(scrolled(&handle), jump, "a jump does not move on");
+    jump
+}
+
+// Fork patch R79 natively (LAM ASM's scroll-smooth goal, 2026-12-19): a mouse wheel's notch
+// (Windows' WM_MOUSEWHEEL, three lines a notch) glides on the virtual clock, frames at 200 Hz,
+// over about 150 ms, eased out, never more than a quarter of a notch in one frame, and ends
+// exactly where reduced motion's jump lands.
+#[test]
+fn a_notch_glides_to_where_its_jump_lands() {
+    let _turn = turn();
+    let jump = notch_distance();
+    assert!(jump > 30., "three lines a notch: {jump}");
+    let (mut h, handle) = tall(false);
+    h.notch(gpui::point(px(200.), px(150.)), 1.).unwrap();
+    let mut path = vec![0.];
+    for _ in 0..80 {
+        h.frame(0.005);
+        path.push(scrolled(&handle));
+    }
+    assert_eq!(*path.last().unwrap(), jump, "{path:?}");
+    let steps: Vec<f32> = path.windows(2).map(|w| w[1] - w[0]).collect();
+    assert!(
+        steps
+            .iter()
+            .all(|&step| (0. ..=jump / 4. + 0.001).contains(&step)),
+        "a quarter of a notch a frame at most: {steps:?}"
+    );
+    let arrived = path.iter().position(|&p| p == jump).unwrap();
+    let ms = arrived as f32 * 5.;
+    eprintln!(
+        "a notch natively: {jump} px, arrived after {ms} ms, half the time {}",
+        path[arrived / 2]
+    );
+    assert!(
+        (120. ..=200.).contains(&ms),
+        "it glides about 150 ms: {ms} ms, {path:?}"
+    );
+    // Eased out: the first half of the time covers more than half of the way.
+    assert!(path[arrived / 2] > jump * 0.6, "{path:?}");
+    // It moves on every frame until it arrives.
+    assert!(steps[..arrived].iter().all(|&step| step > 0.), "{steps:?}");
+}
+
+// A person's wheel natively: a notch every 60 ms (twelve frames at 200 Hz), ten down then ten
+// up. The page moves on at least nine frames in ten while the wheel turns (the scroll-smooth
+// goal), never more than a quarter of a notch in a frame, never past where the jumps would
+// have taken it, and ends where it started.
+#[test]
+fn a_persons_wheel_moves_the_page_on_nine_frames_in_ten() {
+    let _turn = turn();
+    let notch = notch_distance();
+    let (mut h, handle) = tall(false);
+    let at = gpui::point(px(200.), px(150.));
+    let mut path = vec![0.];
+    for i in 0..20 {
+        h.notch(at, if i < 10 { 1. } else { -1. }).unwrap();
+        for _ in 0..12 {
+            h.frame(0.005);
+            path.push(scrolled(&handle));
+        }
+    }
+    h.advance(0.5, 200.);
+    assert_eq!(
+        scrolled(&handle),
+        0.,
+        "ten down and ten up end where it started"
+    );
+    // While the wheel turns: from the first notch to the last.
+    let turning: Vec<f32> = path[..=19 * 12].windows(2).map(|w| w[1] - w[0]).collect();
+    let moved = turning.iter().filter(|step| step.abs() >= 0.5).count();
+    assert!(
+        moved * 10 >= turning.len() * 9,
+        "moved on {moved} of {} frames: {path:?}",
+        turning.len()
+    );
+    let largest = turning.iter().fold(0f32, |m, step| m.max(step.abs()));
+    assert!(
+        largest <= notch / 4. + 0.001,
+        "largest step {largest} of a notch of {notch}"
+    );
+    eprintln!(
+        "a person's wheel natively: moved on {moved} of {} frames, largest step {largest} px of a notch of {notch} px",
+        turning.len()
+    );
+    let peak = path.iter().fold(0f32, |m, &p| m.max(p));
+    assert!(
+        peak <= notch * 10. + 0.001,
+        "never past the jumps: {peak} against {}",
+        notch * 10.
+    );
+}
+
 /// Markdown's paragraphs paint their text themselves (an inline flow of runs and links), not
 /// through GPUI's text element, yet the element tree reads it as it reads any text.
 struct MarkdownView;

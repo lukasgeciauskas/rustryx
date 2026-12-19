@@ -66,6 +66,8 @@ $G --scene Inputs --script s.json --snap keys.png --at 2.4 --keys top-right --ke
 - **Events.** `move`, `down`, `up`, `click` (`tap`; `hold` seconds between press and
   release), `double-click` (`gap`), `right-click`, `drag` (`dx`/`dy`, or `to`/`to_x`/
   `to_y`, over `dur`), `wheel` (`dx`, `dy`; positive `dy` scrolls towards the content's end),
+  `notch` (`n` notches of a mouse wheel that clicks, 1 by default, negative up: Windows'
+  `WM_MOUSEWHEEL`, three lines a notch, which a scroller glides over on the virtual clock),
   `key` (`keys` in GPUI's notation, where `secondary` is Command on macOS and Control
   elsewhere, or rune's `name` with `cmd`/`ctrl`/`alt`/`shift`, where `cmd` is
   `secondary`),
@@ -180,7 +182,8 @@ h.open(size(px(800.), px(600.)), 1.0, |_, cx| cx.new(|_| MyView::default()))?;
 h.click("Save")?;                      // by accessible name or debug selector
 h.keys("secondary-s");                 // GPUI keystrokes (Ctrl, or Cmd on macOS)
 h.type_text("hello");
-h.wheel((400.0, 300.0), 0.0, 200.0)?;
+h.wheel((400.0, 300.0), 0.0, 200.0)?;  // a trackpad's pixels, at once
+h.notch((400.0, 300.0), 1.0)?;         // a mouse wheel's notch: it glides
 h.frame(1.0 / 60.0);                   // move the clock on a frame and draw
 h.advance(0.5, 60.0);                  // half a second of frames
 let tree = h.tree();                   // accessibility tree + selectors

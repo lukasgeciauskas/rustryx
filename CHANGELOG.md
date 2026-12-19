@@ -13,6 +13,20 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Added
+
+- **A headless run turns a mouse wheel that clicks**: `Headless::notch(target, n)` and a script's `notch` event (`n`
+  notches, 1 by default, negative up) send what Windows reports for a `WM_MOUSEWHEEL` of whole notches (three lines a
+  notch, `ScrollSource::Wheel`), so a scroller's glide (fork patch R79) is seen frame by frame on the virtual clock
+  (`wheel` stays a trackpad's precise pixels). Its scenes, frames at 200 Hz: a notch (78 px) glides 150 ms, eased out,
+  to where reduced motion's jump lands; a notch every 60 ms moves the page on 228 of 228 frames, 6.8 px at most.
+
+### Fixed
+
+- **The touch wheel turns one row for a browser's pixel notch**: under a finger, Chromium's notch (100 px, which fork
+  patch R79 marks a wheel's) took the trackpad's pan; it now turns one row as Windows' notch in lines does (TimeInput,
+  DateInput's month and year).
+
 ## [0.8.0] - 2026-12-18
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `cc60303e2b75f31e88360a3780d04edd7389fbcf` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

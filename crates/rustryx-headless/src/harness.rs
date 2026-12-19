@@ -8,7 +8,8 @@ use anyhow::{Context as _, Result, anyhow};
 use gpui::{
     AnyWindowHandle, App, AppContext as _, AssetSource, Bounds, Entity, HeadlessAppContext,
     Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
-    PlatformInput, Point, Render, ScrollDelta, ScrollEvent, Size, TouchPhase, Window, point, px,
+    PlatformInput, Point, Render, ScrollDelta, ScrollEvent, ScrollSource, Size, TouchPhase, Window,
+    point, px,
 };
 use image::RgbaImage;
 
@@ -536,6 +537,23 @@ impl Headless {
             modifiers: self.modifiers,
             touch_phase: TouchPhase::Moved,
             ..Default::default()
+        }));
+        Ok(())
+    }
+
+    /// Turns a mouse wheel that clicks by `notches` at `target` (positive towards the
+    /// content's end), as Windows reports a `WM_MOUSEWHEEL` of whole notches with its default
+    /// three lines a notch: [`ScrollDelta::Lines`] from [`ScrollSource::Wheel`], which a
+    /// scroller glides over (fork patch R79), where [`Self::wheel`] is a trackpad's precise
+    /// pixels, applied at once. Run frames on the virtual clock to see the glide.
+    pub fn notch(&mut self, target: impl Into<Target>, notches: f32) -> Result<()> {
+        self.move_to(target)?;
+        self.send(PlatformInput::Scroll(ScrollEvent {
+            position: self.pointer,
+            delta: ScrollDelta::Lines(point(0., -3. * notches)),
+            modifiers: self.modifiers,
+            touch_phase: TouchPhase::Moved,
+            source: ScrollSource::Wheel,
         }));
         Ok(())
     }

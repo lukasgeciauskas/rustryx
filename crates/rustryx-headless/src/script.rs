@@ -19,6 +19,8 @@
 //! `tap`, with `hold` seconds between press and release, 0.06 by default), `double-click`
 //! (`gap`, 0.12 s), `right-click`, `drag` (`dx`, `dy` or `to`/`to_x`/`to_y`, over
 //! `dur` seconds), `wheel` (`dx`, `dy`; positive `dy` scrolls towards the content's end),
+//! `notch` (`n` notches of a mouse wheel that clicks, 1 by default, negative up: Windows'
+//! `WM_MOUSEWHEEL`, three lines a notch, which a scroller glides over),
 //! `key` (`keys` in GPUI's notation, `"secondary-s enter"`, or rune's `name` with `cmd`
 //! (GPUI's `secondary`: Command on macOS, Control elsewhere), `ctrl`, `alt`, `shift`), `type` (`text`), `hold` (`keys`: modifiers held for the
 //! pointer events after it; empty lets go), `resize` (`w`, `h`, or `dw`, `dh`),
@@ -53,6 +55,9 @@ pub enum ScriptEvent {
     Up(ScriptTarget, MouseButton),
     /// A wheel or trackpad scroll at the target, in pixels.
     Wheel(ScriptTarget, f32, f32),
+    /// A mouse wheel's notches at the target (positive towards the content's end), as
+    /// Windows reports a wheel that clicks: a scroller glides over them.
+    Notch(ScriptTarget, f32),
     /// Keystrokes in GPUI's notation, separated by spaces.
     Keys(String),
     /// Typed text.
@@ -285,6 +290,10 @@ fn parse_event(event: &Value, script: &mut Script) -> Result<()> {
                 number(event, "dy").unwrap_or(0.0) as f32,
             ),
         ),
+        "notch" => push(
+            t,
+            ScriptEvent::Notch(target(event, "")?, number(event, "n").unwrap_or(1.0) as f32),
+        ),
         "key" => {
             let keys = if let Some(keys) = event.get("keys").and_then(Value::as_str) {
                 keys.to_string()
@@ -424,6 +433,22 @@ mod tests {
         assert_eq!(
             script.steps[0].event,
             ScriptEvent::Keys("shift-down".into())
+        );
+    }
+
+    #[test]
+    fn a_notch_is_one_by_default_and_names_its_count() {
+        let script = Script::parse(
+            r#"[{"t": 0, "type": "notch", "x": 400, "y": 300}, {"t": 0.06, "type": "notch", "target": "list", "n": -2}]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            script.steps[0].event,
+            ScriptEvent::Notch(ScriptTarget::Point(400., 300.), 1.)
+        );
+        assert_eq!(
+            script.steps[1].event,
+            ScriptEvent::Notch(ScriptTarget::Element("list".into()), -2.)
         );
     }
 
