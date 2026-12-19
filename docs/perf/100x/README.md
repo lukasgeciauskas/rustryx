@@ -20,6 +20,18 @@ R68), and a kept view replayed moved (fork patch R75, `Window::set_moved_view_re
 cargo test -p rustryx-components-core --lib app_shell::scroll_bench -- --ignored --nocapture --test-threads 1
 ```
 
+**The push bench** (the same file, `push_bench` and `push_bench_sections`, LAM ASM's Overview): the bench's page
+as a kept view inside AppShell, drawn again on every push (a push moves one stat card's figure and notifies the
+page, as a live frame moves LAM ASM's equity), its cards and table drawn in its render, or as kept sections
+the page hands what they show (the cards called stale when their figure moved). 60 pushes are timed after 5,
+and the table's builds counted. On fork patch R84 a push draws the cards and replays the table: frame p50
+13.9-14.8 → 1.22-1.25 ms (the debug build, other builds running, three runs each; on the pinned fork the kept
+sections cost what the whole page does, 12.8-13.4 ms, the table built on every push; 2026-12-19):
+
+```
+cargo test -p rustryx-components-core --lib app_shell::scroll_bench::push_bench -- --ignored --nocapture --test-threads 1
+```
+
 It runs on GPUI's test platform: CPU work per frame (build, layout, prepaint, paint, the scene), not the GPU.
 The browser and native numbers of the real example (`tools/browser-check.mjs`, `tools/measure-native.ps1`,
 the `profiler` feature's frame times) are not taken yet.
