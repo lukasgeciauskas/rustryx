@@ -1,6 +1,6 @@
 //! CommandPalette tests, numbered by the upstream spec's FR items.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -310,4 +310,111 @@ fn the_field_names_the_results_list_while_it_shows_one(cx: &mut TestAppContext) 
         tree.only(Role::ComboBox).1.controls().is_empty(),
         "no results, no listbox to name"
     );
+}
+
+/// A palette whose openness the test sets; `built` counts its builders' calls (a row, the
+/// field's end content and the empty bootstrap).
+fn counted(open: &Rc<Cell<bool>>, built: &Rc<Cell<usize>>) -> impl Fn() -> AnyElement + 'static {
+    let (open, built) = (open.clone(), built.clone());
+    move || {
+        let (b1, b2, b3, o) = (built.clone(), built.clone(), built.clone(), open.clone());
+        CommandPalette::new("cp", open.get(), static_source(commands()))
+            .input(CommandPaletteInput::new().end_content(move |_, _| {
+                b1.set(b1.get() + 1);
+                div().into_any_element()
+            }))
+            .render_item(move |item, _, _, _| {
+                b2.set(b2.get() + 1);
+                div().child(item.label()).into_any_element()
+            })
+            .empty_bootstrap(move |_, _| {
+                b3.set(b3.get() + 1);
+                div().into_any_element()
+            })
+            .on_open_change(move |value, _, _| o.set(value))
+            .into_any_element()
+    }
+}
+
+/// LAM ASM's scroll frames drew two closed palettes, each building its whole query field: a
+/// closed palette builds nothing (none of its builders runs), and open it builds them again.
+#[gpui::test]
+fn a_closed_palette_builds_nothing(cx: &mut TestAppContext) {
+    let (open, built) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
+    let cx = host(cx, counted(&open, &built));
+    settle(cx);
+    assert_eq!(built.get(), 0, "closed from the start: nothing built");
+    assert!(!shown(cx, "new"));
+    open.set(true);
+    assert!(shown(cx, "new"), "open: the bootstrap's rows");
+    assert!(built.get() > 0, "open: its builders run");
+    open.set(false);
+    settle(cx);
+    let closed = built.get();
+    settle(cx);
+    settle(cx);
+    assert_eq!(built.get(), closed, "closed again: nothing built");
+    assert!(!shown(cx, "new"));
+}
+
+/// The equivalence test of a closed palette that builds nothing: it draws what a closed
+/// Dialog of its id draws (it was always that Dialog, given children it dropped), the same
+/// accessibility tree and nothing painted of its own.
+#[gpui::test]
+fn a_closed_palette_draws_what_a_closed_dialog_draws(cx: &mut TestAppContext) {
+    let (open, built) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
+    let as_dialog = Rc::new(Cell::new(false));
+    let cx = host(cx, {
+        let (palette, as_dialog) = (counted(&open, &built), as_dialog.clone());
+        move || {
+            if as_dialog.get() {
+                Dialog::new("cp", false)
+                    .child(div().child("hidden"))
+                    .into_any_element()
+            } else {
+                palette()
+            }
+        }
+    });
+    let palette = a11y_tree_nodes(cx);
+    as_dialog.set(true);
+    settle(cx);
+    let dialog = a11y_tree_nodes(cx);
+    assert_eq!(palette, dialog);
+    assert!(
+        palette
+            .iter()
+            .all(|(_, node)| node.role() != gpui::accesskit::Role::ComboBox),
+        "no query field"
+    );
+}
+
+fn a11y_tree_nodes(
+    cx: &mut VisualTestContext,
+) -> Vec<(gpui::accesskit::NodeId, gpui::accesskit::Node)> {
+    crate::a11y_support::a11y_tree(cx).0.nodes
+}
+
+/// A palette closed and opened again starts as it did the first time: an empty query and the
+/// bootstrap's rows, the query typed before gone and a search typed now on its own.
+#[gpui::test]
+fn a_palette_opened_again_starts_from_an_empty_query(cx: &mut TestAppContext) {
+    let (open, built) = (Rc::new(Cell::new(true)), Rc::new(Cell::new(0)));
+    let cx = host(cx, counted(&open, &built));
+    typed(cx, "file");
+    assert!(!shown(cx, "theme"), "filtered");
+    press(cx, "escape");
+    assert!(!open.get(), "closed through the dialog");
+    settle(cx);
+    open.set(true);
+    assert!(
+        shown(cx, "new") && shown(cx, "open") && shown(cx, "theme") && shown(cx, "help"),
+        "the bootstrap again"
+    );
+    typed(cx, "help");
+    assert!(shown(cx, "help"));
+    assert!(!shown(cx, "new"), "the query is \"help\", not \"filehelp\"");
+    press(cx, "down");
+    press(cx, "enter");
+    assert!(!open.get(), "a pick closes it");
 }

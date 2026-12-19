@@ -844,10 +844,6 @@ fn commit<T: Searchable>(
 
 impl<T: Searchable> RenderOnce for CommandPalette<T> {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = current(window, cx);
-        let t = theme.tokens();
-        let rem = window.rem_size();
-        let t18 = i18n(cx);
         let open = self.open || self.inline;
         let source_key = self.source_identity;
         let state = window.use_keyed_state(
@@ -873,6 +869,31 @@ impl<T: Searchable> RenderOnce for CommandPalette<T> {
             cx,
             |window, cx| TextEditState::reporting(String::new(), false, window, cx),
         );
+
+        // A closed palette builds nothing: its Dialog draws nothing while closed, so the query
+        // field, the rows and the footer it would be given are not built (LAM ASM drew two
+        // closed palettes on every frame of a scroll, each building its whole field). A close
+        // still ends the search and clears the query, as before; the two states above are
+        // kept, so a palette that opens again finds them as it left them.
+        if !open {
+            if state.read(cx).was_open {
+                self.source.cancel();
+                state.update(cx, |s, _| {
+                    s.was_open = false;
+                    s.version += 1;
+                    s.task = None;
+                    s.query.clear();
+                    s.results.clear();
+                    s.pending = false;
+                });
+            }
+            return Dialog::new(self.id.clone(), false);
+        }
+
+        let theme = current(window, cx);
+        let t = theme.tokens();
+        let rem = window.rem_size();
+        let t18 = i18n(cx);
         let empty_search_text = self
             .empty_search_text
             .clone()
@@ -884,7 +905,7 @@ impl<T: Searchable> RenderOnce for CommandPalette<T> {
             let s = state.read(cx);
             (s.was_open, s.source)
         };
-        if open && !was_open {
+        if !was_open {
             let query = self
                 .input
                 .value
@@ -907,7 +928,7 @@ impl<T: Searchable> RenderOnce for CommandPalette<T> {
                 window,
                 cx,
             );
-        } else if open && source_key.is_some() && last_source != source_key {
+        } else if source_key.is_some() && last_source != source_key {
             state.update(cx, |s, _| s.source = source_key);
             let query = state.read(cx).query.clone();
             run_search(
@@ -918,20 +939,9 @@ impl<T: Searchable> RenderOnce for CommandPalette<T> {
                 window,
                 cx,
             );
-        } else if !open && was_open {
-            self.source.cancel();
-            state.update(cx, |s, _| {
-                s.was_open = false;
-                s.version += 1;
-                s.task = None;
-                s.query.clear();
-                s.results.clear();
-                s.pending = false;
-            });
         }
         // A controlled query.
         if let Some(value) = &self.input.value
-            && open
             && state.read(cx).query != value.as_ref()
         {
             editor.update(cx, |e, cx| e.set_text(value, cx));
