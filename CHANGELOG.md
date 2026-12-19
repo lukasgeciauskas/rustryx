@@ -13,6 +13,12 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Added
+- **`AppShell::top_nav_drawer(build)`** (Rustryx's own): the top nav as the phone's drawer shows it, built apart from
+  the bar. Below the mobile breakpoint AppShell draws the top nav twice, as the bar and in the drawer, and built
+  `top_nav`'s builder for both; with its own builder for the drawer, an app can keep its bar as a view between frames
+  (`Entity::kept`, which a frame draws once) and build it only when it changes. Without it nothing changes.
+
 ### Changed
 - MobileNav takes `child_when_shown`: a child built only in a frame that shows the drawer. TopNav's drawer hands
   it AppShell's side nav, so a phone, which draws its shell every frame, no longer builds the whole side nav for a
