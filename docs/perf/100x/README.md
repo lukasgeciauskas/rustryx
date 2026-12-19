@@ -53,10 +53,10 @@ kept page's replay inside it), and a closed CommandPalette at 3.6% (Home). Two c
 | Change | Where | Measured (three interleaved takes, medians; other agents building) |
 |---|---|---|
 | A closed CommandPalette builds nothing (its field, rows, footer and editor wiring were built every frame for a closed Dialog that dropped them); a closed Dialog returns before it reads the theme | `overlay/command_palette.rs`, `dialog.rs` | the scroll bench with LAM ASM's closed overlays (`scroll_bench_kept_moved_overlays`, release): frame p50 0.86 → 0.57 ms (0.68-0.90 → 0.56-0.62), p95 0.99 → 0.93 ms |
-| The mirror asks the DOM only where a node may move, hashes with FxHash, copies nothing per node, skips the reach pass while the tree keeps its shape, looks for the focus's owner among the nodes that claim one; a release build keeps no per-frame copy of the tree for the debug dump | fork patch R81 (`gpui_web/src/a11y.rs`, `a11y_map.rs`, `gpui/src/window/a11y/debug.rs`) | the example's release build, MT5 Stats at 1280×600, Chrome headless on the GPU, three flings of 2,400 px down and back: `A11yMirror` 7.1% → 2.0% of the busy time (268 → 65 ms, V8 profile); frame work p95 2.9 → 2.7 ms (within the noise on this page's 201 nodes) |
+| The mirror asks the DOM only where a node may move, hashes with FxHash, copies nothing per node, skips the reach pass while the tree keeps its shape, looks for the focus's owner among the nodes that claim one; a release build keeps no per-frame copy of the tree for the debug dump | fork patch R82 (`gpui_web/src/a11y.rs`, `a11y_map.rs`, `gpui/src/window/a11y/debug.rs`) | the example's release build, MT5 Stats at 1280×600, Chrome headless on the GPU, three flings of 2,400 px down and back: `A11yMirror` 7.1% → 2.0% of the busy time (268 → 65 ms, V8 profile); frame work p95 2.9 → 2.7 ms (within the noise on this page's 201 nodes) |
 
 The mirror's DOM is the same: the example's `#gpui-a11y` dumped after loads, route changes and wheel scrolls is
-byte-identical on the pinned fork and on R81 (20 states, two runs each). What is left: the frame view's layout and
+byte-identical on the pinned fork and on R82 (20 states, two runs each). What is left: the frame view's layout and
 paint on every scroll frame (the navs are kept views in LAM ASM already; the shell around them is built and laid out
 again because the scroll notifies the view that draws it).
 

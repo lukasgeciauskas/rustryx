@@ -21,8 +21,29 @@ and commits its `Cargo.lock`, moving it only with a new release.
   (`wheel` stays a trackpad's precise pixels). Its scenes, frames at 200 Hz: a notch (78 px) glides 150 ms, eased out,
   to where reduced motion's jump lands; a notch every 60 ms moves the page on 228 of 228 frames, 6.8 px at most.
 
+### Changed
+
+- **Keys glide as a wheel's notch does** (fork patch R83, LAM ASM's `scroll-smooth` goal): an arrow, Page Up and Page
+  Down, Space, Home and End outside a snap container glide 150 ms, eased out, as one motion with the wheel's glide (a key
+  during a notch's glide, or a notch during a key's, goes on from where the first was going), instead of easing in and
+  out on their own; GPUI's `list` element glides a wheel's notch too, as the other scrollers have since R79. In a snap
+  container, with `Instant` and under reduced motion they move as before.
+- **The browser's accessibility mirror does less each frame** (fork patch R82, LAM ASM's `scroll-desktop` goal): it asks
+  the DOM only where a node may move, and works out what the root reaches only when the tree's shape may have changed;
+  the DOM it writes is the same. Its share of a scroll's busy time on the LAM ASM example 7.1% → 2.0%. A release build
+  keeps no per-frame copy of the accessibility tree for the debug dump: there `Window::debug_a11y_tree_json` says no tree
+  was kept (a debug build as before).
+- **A closed CommandPalette builds nothing, a closed Dialog reads nothing** (LAM ASM's `scroll-desktop` goal): closed, the
+  palette builds neither its input field nor its items, and a Dialog returns before it reads the theme; the scroll
+  bench's `scroll_bench_kept_moved_overlays` (LAM ASM's closed overlays) frame p50 0.86 → 0.57 ms. Its accessibility
+  tree is the same.
+
 ### Fixed
 
+- **The canvas's size under Chrome's device emulation** (fork patch R81): with DevTools' device mode or the DevTools
+  protocol's `Emulation.setDeviceMetricsOverride`, Chrome reports the canvas's device-pixel box in CSS pixels, so an
+  emulated 390 x 844 phone at 3x was laid out a third as wide and drawn three times too large; it now gets the phone's
+  own layout. A real phone and a desktop browser take the path they took.
 - **The touch wheel turns one row for a browser's pixel notch**: under a finger, Chromium's notch (100 px, which fork
   patch R79 marks a wheel's) took the trackpad's pan; it now turns one row as Windows' notch in lines does (TimeInput,
   DateInput's month and year).
