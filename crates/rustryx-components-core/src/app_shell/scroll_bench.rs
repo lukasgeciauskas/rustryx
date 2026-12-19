@@ -8,6 +8,10 @@
 //! view (fork patch R68) inside AppShell's scroll area. `cargo test -p rustryx-components --lib
 //! app_shell::scroll_bench -- --ignored --nocapture` prints the numbers; the test that is not
 //! ignored holds what the bench relies on.
+//!
+//! The push bench (LAM ASM's Overview, fork patch R84): the page kept and drawn again on every
+//! push, a push moving one stat card's figure, its cards and table drawn in its render or as kept
+//! sections (`push_bench`, `push_bench_sections`); it counts how often the table was built.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -336,4 +340,241 @@ fn a_kept_page_moved_by_a_scroll_is_replayed_with_moved_reuse(cx: &mut TestAppCo
         matches!((top, moved), (Some(a), Some(b)) if b < a),
         "the page moved up: {top:?} -> {moved:?}"
     );
+}
+
+// ------------------------------------------------------------------------------------------------
+// The push bench (LAM ASM's Overview, fork patch R84).
+
+/// The stat cards of the push bench's page, the first showing `first`, the figure a push moves.
+fn cards(first: usize) -> AnyElement {
+    div()
+        .flex()
+        .flex_row()
+        .gap(px(12.))
+        .children((1..=6).map(|i| {
+            let figure = if i == 1 { first } else { i };
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .p(px(12.))
+                .w(px(180.))
+                .rounded(px(8.))
+                .border_1()
+                .border_color(rgb(0x3a3a3a))
+                .bg(rgb(0x1e1e1e))
+                .child(format!("Metric {i}"))
+                .child(format!("{:.2}", 1234.5678 * figure as f64))
+                .child(format!("+{:.1}% this month", 0.7 * i as f64))
+        }))
+        .into_any_element()
+}
+
+/// The push bench's table (the scroll bench's), counting its builds.
+fn table(builds: &Cell<usize>) -> AnyElement {
+    builds.set(builds.get() + 1);
+    let row = |r: usize| {
+        div()
+            .id(("push-row", r))
+            .flex()
+            .flex_row()
+            .h(px(32.))
+            .items_center()
+            .border_b_1()
+            .border_color(rgb(0x2a2a2a))
+            .when(r % 2 == 1, |el| el.bg(rgb(0x181818)))
+            .hover(|s| s.bg(rgb(0x262626)))
+            .on_click(|_, _, _| {})
+            .children((0..8).map(move |c| {
+                div().w(px(120.)).px(px(8.)).child(match c {
+                    0 => format!("2026-12-{:02} 10:{:02}", r % 28 + 1, r % 60),
+                    1 => format!("EURUSD #{r}"),
+                    2 => (if r.is_multiple_of(3) { "Sell" } else { "Buy" }).to_string(),
+                    _ => format!("{:.2}", (r * 31 + c * 7) as f64 / 3.0),
+                })
+            }))
+    };
+    div()
+        .flex()
+        .flex_col()
+        .children((0..160).map(row))
+        .into_any_element()
+}
+
+/// The cards as a kept section: handed the figure it shows.
+struct CardsSection {
+    first: usize,
+}
+
+impl Render for CardsSection {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        cards(self.first)
+    }
+}
+
+/// The table as a kept section: a push hands it nothing new.
+struct TableSection {
+    builds: Rc<Cell<usize>>,
+}
+
+impl Render for TableSection {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        table(&self.builds)
+    }
+}
+
+/// The push bench's page, a kept view drawn again on every push, as LAM ASM's page is when a live
+/// frame moves a figure it shows: its cards and table drawn in its render, or as kept sections it
+/// hands what they show (the cards called stale when their figure moved).
+struct PushPage {
+    first: usize,
+    builds: Rc<Cell<usize>>,
+    sections: Option<(Entity<CardsSection>, Entity<TableSection>)>,
+}
+
+impl Render for PushPage {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let page = div()
+            .flex()
+            .flex_col()
+            .gap(px(16.))
+            .p(px(16.))
+            .text_color(rgb(0xe0e0e0));
+        match &self.sections {
+            Some((cards, table)) => {
+                let first = self.first;
+                let stale = cards.update(cx, |cards, _| {
+                    let stale = cards.first != first;
+                    cards.first = first;
+                    stale
+                });
+                page.child(cards.clone().kept().stale(stale))
+                    .child(table.clone().kept())
+            }
+            None => page.child(cards(self.first)).child(table(&self.builds)),
+        }
+    }
+}
+
+/// The push bench's root: AppShell and its navs around the page, kept, as LAM ASM's frame.
+struct PushBench {
+    page: Entity<PushPage>,
+}
+
+impl Render for PushBench {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(
+            AppShell::new("push-bench")
+                .top_nav_beside_side_nav(true)
+                .top_nav(|| TopNav::new("top").start_content(TopNavItem::new("docs", "Docs")))
+                .side_nav(|| {
+                    SideNav::new("nav")
+                        .child(SideNavItem::new("home", "Home"))
+                        .child(SideNavItem::new("stats", "MT5 Stats"))
+                })
+                .child(div().id("push-page").child(self.page.clone().kept())),
+        )
+    }
+}
+
+fn open_push(
+    cx: &mut TestAppContext,
+    sections: bool,
+) -> (&mut VisualTestContext, Entity<PushPage>, Rc<Cell<usize>>) {
+    cx.update(|cx| {
+        rustryx_theme::init(cx);
+        rustryx_primitives::focus::init(cx);
+    });
+    let builds = Rc::new(Cell::new(0));
+    let page = cx.new(|cx| PushPage {
+        first: 1,
+        builds: builds.clone(),
+        sections: sections.then(|| {
+            (
+                cx.new(|_| CardsSection { first: 1 }),
+                cx.new(|_| TableSection {
+                    builds: builds.clone(),
+                }),
+            )
+        }),
+    });
+    let (_, cx) = cx.add_window_view({
+        let page = page.clone();
+        move |_, _| PushBench { page }
+    });
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.run_until_parked();
+    (cx, page, builds)
+}
+
+/// One push (the first card's figure moves, the page is notified) and the frame it draws: its
+/// time in ms.
+fn push(cx: &mut VisualTestContext, page: &Entity<PushPage>) -> f64 {
+    let start = Instant::now();
+    page.update(cx, |page, cx| {
+        page.first += 1;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    start.elapsed().as_secs_f64() * 1000.
+}
+
+/// 60 pushes after 5 to warm: each frame's time and the table's builds over them.
+fn pushes(
+    cx: &mut VisualTestContext,
+    page: &Entity<PushPage>,
+    builds: &Cell<usize>,
+) -> (Vec<f64>, usize) {
+    for _ in 0..5 {
+        push(cx, page);
+    }
+    let before = builds.get();
+    let frames = (0..60).map(|_| push(cx, page)).collect();
+    (frames, builds.get() - before)
+}
+
+fn report_push(name: &str, frames: &[f64], builds: usize) {
+    println!(
+        "push-bench {name}: {} frames, p50 {:.2} ms, p95 {:.2} ms, max {:.2} ms, table built {builds} times",
+        frames.len(),
+        quantile(frames, 0.5),
+        quantile(frames, 0.95),
+        quantile(frames, 1.0),
+    );
+}
+
+/// What the push bench relies on: a push draws the page again and shows the new figure, and a
+/// page that draws its table inline builds it on every push.
+#[gpui::test]
+fn a_push_draws_the_page_again_and_an_inline_table_with_it(cx: &mut TestAppContext) {
+    let (cx, page, builds) = open_push(cx, false);
+    let before = builds.get();
+    push(cx, &page);
+    push(cx, &page);
+    assert_eq!(
+        builds.get(),
+        before + 2,
+        "the inline table built on each push"
+    );
+    assert_eq!(page.read_with(cx, |page, _| page.first), 3);
+}
+
+/// The push bench, the page's parts drawn in its render: `--ignored --nocapture`.
+#[gpui::test]
+#[ignore]
+fn push_bench(cx: &mut TestAppContext) {
+    let (cx, page, builds) = open_push(cx, false);
+    let (frames, built) = pushes(cx, &page, &builds);
+    report_push("page drawn whole", &frames, built);
+}
+
+/// The push bench with the page's parts as kept sections: `--ignored --nocapture`. On a fork
+/// with patch R84 a push draws the cards again and replays the table; before it, a kept view
+/// inside a kept view drawn again was drawn again too.
+#[gpui::test]
+#[ignore]
+fn push_bench_sections(cx: &mut TestAppContext) {
+    let (cx, page, builds) = open_push(cx, true);
+    let (frames, built) = pushes(cx, &page, &builds);
+    report_push("kept sections", &frames, built);
 }
