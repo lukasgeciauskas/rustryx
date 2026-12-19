@@ -231,7 +231,12 @@ impl RenderOnce for TopNav {
                     .when(divider, |el| {
                         el.child(div().my(t.spacing.s2).child(Divider::new()))
                     })
-                    .children(mobile.map(|m| (m.0)(window, cx)))
+                    // AppShell's side nav is built only when the drawer shows (a closed
+                    // drawer draws nothing; a phone draws this every frame).
+                    .map(|drawer| match mobile {
+                        Some(m) => drawer.child_when_shown(move |window, cx| (m.0)(window, cx)),
+                        None => drawer,
+                    })
                     .into_any_element()
             }
             TopNavRenderMode::Default => {
