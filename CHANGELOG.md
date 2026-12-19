@@ -13,6 +13,10 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-19
+
+Built on: the GPUI fork (`lukasgeciauskas/zed`) at `ccf3192d82c02bd05c584a9f209046fac9fe6a4f` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.
+
 ### Added
 - **`AppShell::top_nav_drawer(build)`** (Rustryx's own): the top nav as the phone's drawer shows it, built apart from
   the bar. Below the mobile breakpoint AppShell draws the top nav twice, as the bar and in the drawer, and built
