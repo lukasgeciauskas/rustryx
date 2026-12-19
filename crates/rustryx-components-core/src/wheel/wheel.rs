@@ -949,6 +949,17 @@ fn scrolled(
             move_by(state, if lines.y < 0. { 1 } else { -1 }, window, cx);
             true
         }
+        // A browser's notch in pixels (Chromium's, which fork patch R79 marks
+        // `ScrollSource::Wheel`) turns one row too, as a notch in lines does, not
+        // the trackpad's pan.
+        ScrollDelta::Pixels(delta) if event.source == ScrollSource::Wheel => {
+            let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
+            if event.modifiers.shift || dy == 0. || dx.abs() > dy.abs() {
+                return false;
+            }
+            move_by(state, if dy < 0. { 1 } else { -1 }, window, cx);
+            true
+        }
         ScrollDelta::Pixels(delta) => {
             let dy = f64::from(delta.y);
             let source_touch = event.source == ScrollSource::Touch;

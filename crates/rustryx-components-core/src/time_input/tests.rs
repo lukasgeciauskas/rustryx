@@ -409,6 +409,37 @@ fn fr15_a_notch_turns_one_row_under_a_finger(cx: &mut TestAppContext) {
     assert_eq!(log.changes.borrow().last(), Some(&Some(t(6, 46))));
 }
 
+// Chromium's notch (100 px, which fork patch R79 marks a wheel's) turns one row
+// under a finger as Windows' notch in lines does, not the trackpad's pan.
+#[gpui::test]
+fn fr15_a_browsers_pixel_notch_turns_one_row_as_a_notch_in_lines_does(cx: &mut TestAppContext) {
+    let (cx, log) = sheet(cx, Some(t(6, 45)), |f| f);
+    touch_somewhere(cx);
+    press(cx, "tab");
+    press(cx, "shift-tab");
+    open(cx);
+    let minute = bounds_of(cx, "ti-wheels-minute").expect("the finger's wheels");
+    cx.simulate_event(ScrollEvent {
+        position: minute.center(),
+        delta: ScrollDelta::Pixels(point(px(0.), px(-100.))),
+        source: gpui::ScrollSource::Wheel,
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    assert_eq!(log.changes.borrow().last(), Some(&Some(t(6, 46))));
+    // And back up: one row.
+    cx.executor().advance_clock(Duration::from_secs(2));
+    cx.run_until_parked();
+    cx.simulate_event(ScrollEvent {
+        position: minute.center(),
+        delta: ScrollDelta::Pixels(point(px(0.), px(100.))),
+        source: gpui::ScrollSource::Wheel,
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    assert_eq!(log.changes.borrow().last(), Some(&Some(t(6, 45))));
+}
+
 #[gpui::test]
 fn fr13_a_fling_coasts_and_commits_the_row_it_rests_on(cx: &mut TestAppContext) {
     let (cx, log) = sheet(cx, Some(t(6, 45)), |f| f);

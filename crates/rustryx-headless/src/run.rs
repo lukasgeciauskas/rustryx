@@ -287,6 +287,7 @@ fn apply(h: &mut Headless, event: &ScriptEvent, t: f64) -> Result<()> {
         ScriptEvent::Down(at, button) => h.mouse_down(target(at), *button, 1)?,
         ScriptEvent::Up(at, button) => h.mouse_up(target(at), *button, 1)?,
         ScriptEvent::Wheel(at, dx, dy) => h.wheel(target(at), *dx, *dy)?,
+        ScriptEvent::Notch(at, n) => h.notch(target(at), *n)?,
         ScriptEvent::Keys(keys) => h.keys(keys),
         ScriptEvent::Type(text) => h.type_text(text),
         ScriptEvent::Hold(modifiers) => h.hold(modifiers),
