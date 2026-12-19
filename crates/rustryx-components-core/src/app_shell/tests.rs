@@ -332,6 +332,62 @@ fn fr9_a_closed_drawer_builds_no_side_nav(cx: &mut TestAppContext) {
     assert_eq!(built.get(), 0, "closed again, it builds none");
 }
 
+/// Rustryx's own `top_nav_drawer`: on a phone the bar and the drawer's top nav are built
+/// apart, each once a frame (without it the top nav's builder runs twice), so the bar can be
+/// a view kept between frames; the open drawer shows the drawer builder's items, and a wide
+/// window never builds it.
+#[gpui::test]
+fn fr9_the_drawer_can_build_its_top_nav_apart_from_the_bar(cx: &mut TestAppContext) {
+    use std::cell::Cell;
+    let log = Log::default();
+    let (bar, drawer) = (Rc::new(Cell::new(0usize)), Rc::new(Cell::new(0usize)));
+    let narrow = Rc::new(Cell::new(true));
+    let cx = host(cx, {
+        let (log, bar, drawer, narrow) = (log.clone(), bar.clone(), drawer.clone(), narrow.clone());
+        move || {
+            let (bar, drawer) = (bar.clone(), drawer.clone());
+            AppShell::new("shell")
+                .mobile_nav(if narrow.get() { mobile() } else { wide() })
+                .top_nav(move || {
+                    bar.set(bar.get() + 1);
+                    TopNav::new("top").start_content(TopNavItem::new("docs", "Docs"))
+                })
+                .top_nav_drawer(move || {
+                    drawer.set(drawer.get() + 1);
+                    TopNav::new("top").start_content(TopNavItem::new("drawer-docs", "Docs"))
+                })
+                .side_nav(side_nav(log.clone()))
+                .child(div().child("Content"))
+                .into_any_element()
+        }
+    });
+    phone(cx);
+    bar.set(0);
+    drawer.set(0);
+    settle(cx);
+    assert!(bar.get() > 0, "the bar is built");
+    assert_eq!(
+        drawer.get(),
+        bar.get(),
+        "and the drawer's top nav as often: each once a frame"
+    );
+    click(cx, "top-toggle");
+    wait(cx, 600);
+    assert!(shown(cx, "top-drawer-drawer"), "TopNav's drawer");
+    assert!(shown(cx, "drawer-docs"), "with the drawer builder's items");
+    assert!(!shown(cx, "docs"), "not the bar builder's");
+    assert!(shown(cx, "home"), "and the side nav's");
+    narrow.set(false);
+    settle(cx);
+    drawer.set(0);
+    settle(cx);
+    assert!(
+        shown(cx, "docs"),
+        "a wide window shows the top nav's own items"
+    );
+    assert_eq!(drawer.get(), 0, "and builds no drawer");
+}
+
 #[gpui::test]
 fn fr11_fr12_false_leaves_no_toggle_and_no_side_nav(cx: &mut TestAppContext) {
     let log = Log::default();

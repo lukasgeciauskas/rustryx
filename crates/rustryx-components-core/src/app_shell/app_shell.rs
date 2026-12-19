@@ -169,6 +169,8 @@ pub struct AppShell {
     content_padding: SpacingStep,
     height: LayoutHeight,
     top_nav: Option<SlotFn>,
+    /// The drawer's top nav, built apart from the bar's (`top_nav_drawer`).
+    top_nav_drawer: Option<SlotFn>,
     side_nav: Option<SlotFn>,
     mobile_nav: AppShellMobileNav,
     top_beside_side: bool,
@@ -186,6 +188,7 @@ impl AppShell {
             content_padding: SpacingStep::S0,
             height: LayoutHeight::Fill,
             top_nav: None,
+            top_nav_drawer: None,
             side_nav: None,
             mobile_nav: AppShellMobileNav::default(),
             top_beside_side: false,
@@ -220,6 +223,19 @@ impl AppShell {
     /// Upstream `topNav`: a TopNav, built each time AppShell draws it.
     pub fn top_nav<E: IntoElement>(mut self, build: impl Fn() -> E + 'static) -> Self {
         self.top_nav = Some(Rc::new(move || build().into_any_element()));
+        self
+    }
+
+    /// Rustryx's own (upstream has none): the top nav as the phone's drawer shows it, built
+    /// apart from the bar. Below the mobile breakpoint AppShell draws the top nav twice, as
+    /// the bar and in the drawer (TopNav's drawer mode: its heading, start and center
+    /// content, no end content), and without this it builds [`Self::top_nav`]'s builder for
+    /// both. An app that keeps its bar as a view between frames (`Entity::kept`) hands the
+    /// drawer a builder of its own, since a view is drawn once in a frame: the bar is then
+    /// built only when it changes. It applies with a top nav, to the drawer AppShell makes
+    /// itself (not a `MobileNavConfig` content or a node).
+    pub fn top_nav_drawer<E: IntoElement>(mut self, build: impl Fn() -> E + 'static) -> Self {
+        self.top_nav_drawer = Some(Rc::new(move || build().into_any_element()));
         self
     }
 
@@ -748,6 +764,8 @@ impl RenderOnce for AppShell {
                 Some(content) => Some(content()),
                 None => match (&self.top_nav, &self.side_nav) {
                     (Some(top), side) => {
+                        // `top_nav_drawer`'s builder, else the bar's again
+                        let top = self.top_nav_drawer.as_ref().unwrap_or(top);
                         let drawer = provide(TopNavRenderMode::Drawer, top());
                         Some(match side {
                             Some(side) => {
