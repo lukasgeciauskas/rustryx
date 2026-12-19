@@ -13,6 +13,11 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Changed
+- MobileNav takes `child_when_shown`: a child built only in a frame that shows the drawer. TopNav's drawer hands
+  it AppShell's side nav, so a phone, which draws its shell every frame, no longer builds the whole side nav for a
+  closed drawer (LAM ASM's phone frame: 2.5-2.9% of a scroll's work, headless at 4x; nothing drawn changes).
+
 ## [0.9.0] - 2026-12-19
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `90b47c5f05eaa0bc1859d6ad5fe6b95850d7ad86` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

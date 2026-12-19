@@ -56,8 +56,13 @@ pub struct MobileNav {
     side: MobileNavSide,
     label: Option<SharedString>,
     children: Vec<AnyElement>,
+    /// Children built only in a frame that shows the drawer ([`Self::child_when_shown`]).
+    when_shown: Vec<ShownChild>,
     style: StyleRefinement,
 }
+
+/// A child [`MobileNav`] builds only in a frame that shows the drawer.
+type ShownChild = Box<dyn FnOnce(&mut Window, &mut App) -> AnyElement>;
 
 impl MobileNav {
     /// An empty navigation drawer with this element id, 320 px wide.
@@ -72,6 +77,7 @@ impl MobileNav {
             side: MobileNavSide::Auto,
             label: None,
             children: Vec::new(),
+            when_shown: Vec::new(),
             style: StyleRefinement::default(),
         }
     }
@@ -115,6 +121,17 @@ impl MobileNav {
     /// Upstream `label`: else the header text, else "Navigation" (FR10).
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    /// A child after the others, built only in a frame that shows the drawer: a closed
+    /// drawer draws none of its content, so a navigation built every frame (AppShell's
+    /// side nav in TopNav's drawer, on a phone) is not built for nothing.
+    pub fn child_when_shown(
+        mut self,
+        build: impl FnOnce(&mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        self.when_shown.push(Box::new(build));
         self
     }
 }
@@ -368,6 +385,7 @@ impl RenderOnce for MobileNav {
                 (false, true),
             ))
             .children(self.children)
+            .children(self.when_shown.into_iter().map(|build| build(window, cx)))
             .child(crate::gestures::scroller::scroll_end());
         let drawer = drawer
             .children(if inert {
