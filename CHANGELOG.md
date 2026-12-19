@@ -13,6 +13,21 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Changed
+
+- **A scroll that leaves or reaches an edge no longer draws the whole window again** (LAM ASM's `scroll-desktop` goal):
+  `use_scrollable_area`'s viewport published its new edge state (`at_start`, `at_end`, `is_scrollable`) with a
+  window refresh, which drew every kept view again; it now draws again only the view that drew the viewport, the one
+  that reads the state in its render. What that view shows is the same. In LAM ASM's fling (down 2,400 px and back) the
+  four edge crossings were four of the 7-9 long frames (10-25 ms) on every page whose AppShell main region scrolls.
+
+### Fixed
+
+- **A Table fades its hidden edge from its first frames**: it drew its edge fades, tab stop and overscroll containment
+  from its scroll region's last layout, which its first render does not have, and waited for something else to draw
+  it again (the window refresh above came along). It now draws itself again when a frame's layout changes what it
+  drew from.
+
 ## [0.10.0] - 2026-12-19
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `ccf3192d82c02bd05c584a9f209046fac9fe6a4f` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

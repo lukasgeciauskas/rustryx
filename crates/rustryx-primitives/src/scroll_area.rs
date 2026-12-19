@@ -309,7 +309,12 @@ impl ScrollableArea {
             let now = measure(axis, &handle);
             if published.read(cx).state != now {
                 published.update(cx, |p, _| p.state = now);
-                window.defer(cx, |window, _| window.refresh());
+                // The view that drew this viewport read the state in its render (through
+                // `use_scrollable_area`): it is the one drawn again, not every view in the
+                // window. A window refresh here drew every kept view again each time a
+                // scroll left or reached an edge, the long frame of LAM ASM's fling.
+                let reader = window.current_view();
+                window.defer(cx, move |_, cx| cx.notify(reader));
             }
         });
         let mut el = el.id(self.id.clone()).track_scroll(&self.handle);

@@ -668,7 +668,23 @@ impl<T: TableRecord> Table<T> {
             .unwrap_or_else(|| i18n.t("@astryx.table.label"));
         let step = px(40.);
         let keys_scroll = scroll.clone();
+        let axis = if block {
+            rustryx_primitives::scroll_area::ScrollAxis::Both
+        } else {
+            rustryx_primitives::scroll_area::ScrollAxis::Inline
+        };
+        // What this render drew from the region's last layout (the edge fades, the tab stop,
+        // the containment): when a frame's layout changes it (the table's first frame, a
+        // resize, columns that came) the view that drew the table draws it again with it.
+        let drawn_from = overflow_of(axis, &scroll);
+        let measured = scroll.clone();
         let mut region_el = div()
+            .on_children_prepainted(move |_, window, cx| {
+                if overflow_of(axis, &measured) != drawn_from {
+                    let view = window.current_view();
+                    window.defer(cx, move |_, cx| cx.notify(view));
+                }
+            })
             .id(ElementId::Name(format!("{name}-scroll").into()))
             .track_focus(&focus.clone().tab_stop(scrollable))
             .track_scroll(&scroll)
@@ -703,12 +719,7 @@ impl<T: TableRecord> Table<T> {
             });
         // The ring and the edge fades sit over the visible area (AST-025 FR22).
         let focus_visible = rustryx_primitives::is_focus_visible(&focus, window);
-        let axis = if block {
-            rustryx_primitives::scroll_area::ScrollAxis::Both
-        } else {
-            rustryx_primitives::scroll_area::ScrollAxis::Inline
-        };
-        let scroll_state = rustryx_primitives::scroll_area::measure(axis, &scroll);
+        let scroll_state = drawn_from.0;
         let fades = rustryx_components_core::scrollable_area::fade::scroll_edge_fades(
             &format!("{name}-scroll"),
             scroll_state.inline,
@@ -2031,4 +2042,22 @@ fn body_row(
             });
     }
     row.relative().children(children)
+}
+
+/// What a table draws from its scroll region's layout: the edge state (its fades) and which
+/// axes overflow (its tab stop and its containment).
+fn overflow_of(
+    axis: rustryx_primitives::scroll_area::ScrollAxis,
+    scroll: &gpui::ScrollHandle,
+) -> (
+    rustryx_primitives::scroll_area::ScrollableAreaState,
+    bool,
+    bool,
+) {
+    let max = scroll.max_offset();
+    (
+        rustryx_primitives::scroll_area::measure(axis, scroll),
+        max.x > px(0.),
+        max.y > px(0.),
+    )
 }
