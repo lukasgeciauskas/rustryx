@@ -52,6 +52,53 @@ fn explicit_color_and_weight_win() {
 }
 
 #[test]
+fn status_colors_tone_a_heading_and_text_and_reach_the_theme_rules() {
+    let theme = neutral();
+    let t = theme.tokens();
+    for (color, token, name) in [
+        (TextColor::Error, t.color.text_error, "error"),
+        (TextColor::Warning, t.color.text_warning, "warning"),
+        (TextColor::Success, t.color.text_success, "success"),
+    ] {
+        let mut el = Heading::new(HeadingLevel::H2, "Danger zone")
+            .color(color)
+            .root(&theme);
+        assert_eq!(el.style().text.color, Some(token), "{name}");
+        // The level's size and weight stay: only the color changes.
+        assert_eq!(el.style().text.font_size, Some(t.text.heading_2.size));
+        assert_eq!(el.style().text.font_weight, Some(t.text.heading_2.weight));
+        let mut el = Text::new("x").color(color).root(&theme);
+        assert_eq!(el.style().text.color, Some(token), "{name}");
+        assert_eq!(color.as_str(), name);
+    }
+    // The error color is not the primary one, in this theme's light and dark.
+    assert_ne!(t.color.text_error, t.color.text_primary);
+    let mut el = Heading::new(HeadingLevel::H2, "x").root(&theme);
+    assert_eq!(el.style().text.color, Some(t.color.text_primary));
+
+    // A theme rule keyed on the color sees the status color's name.
+    let rule = ComponentRule {
+        target: Cow::Borrowed("heading"),
+        when: Cow::Borrowed(&[(Cow::Borrowed("color"), Cow::Borrowed("error"))]),
+        state: None,
+        light: Cow::Owned(vec![Declaration::Style(StyleProp::TextColor(red()))]),
+        dark: Cow::Owned(vec![]),
+    };
+    let ruled = ResolvedTheme::new(
+        Arc::new(Theme::default().with_rules([rule])),
+        Appearance::Light,
+        1280.0,
+        Pointer::Fine,
+    );
+    let mut el = Heading::new(HeadingLevel::H2, "x")
+        .color(TextColor::Error)
+        .root(&ruled);
+    assert_eq!(el.style().text.color, Some(red()));
+    let mut el = Heading::new(HeadingLevel::H2, "x").root(&ruled);
+    assert_ne!(el.style().text.color, Some(red()));
+}
+
+#[test]
 fn type_sets_size_and_leading_and_code_its_family() {
     let theme = neutral();
     let t = theme.tokens();

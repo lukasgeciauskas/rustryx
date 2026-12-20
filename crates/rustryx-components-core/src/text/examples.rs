@@ -32,6 +32,10 @@ pub fn examples() -> AnyElement {
                 .weight(TextWeight::Bold),
         )
         .child(Text::new("Disabled text.").color(TextColor::Disabled))
+        // Status colors (Rustryx's own): a danger zone's heading in the error color.
+        .child(Heading::new(HeadingLevel::H3, "Danger zone").color(TextColor::Error))
+        .child(Text::new("Saved.").color(TextColor::Success))
+        .child(Text::new("The licence ends in 3 days.").color(TextColor::Warning))
         .child(Text::new("Struck through.").strikethrough(true))
         // Truncation: one line, then two.
         .child(

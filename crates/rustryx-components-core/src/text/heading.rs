@@ -88,7 +88,9 @@ impl Heading {
         ?accessibility_level: HeadingLevel,
     }
 
-    /// Upstream `color` (default primary).
+    /// Upstream `color` (default primary). Rustryx's own status colors
+    /// (`TextColor::Error`, `Warning`, `Success`) tone a heading, such as a
+    /// danger zone's in the error color.
     pub fn color(mut self, color: TextColor) -> Self {
         self.common.color = Some(color);
         self

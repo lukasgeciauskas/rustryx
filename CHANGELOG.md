@@ -13,6 +13,13 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Added
+- **Status colors on `Text` and `Heading`** (Rustryx's own; upstream's `color` has none): `TextColor::Error`,
+  `TextColor::Warning` and `TextColor::Success` draw in the theme's `--color-text-error`, `-warning` and `-success`
+  tokens, so a heading can take a tone, such as a settings page's danger zone heading in the error color
+  (`Heading::new(HeadingLevel::H2, "Danger zone").color(TextColor::Error)`). A theme rule sees them as
+  `color: error | warning | success`. An app that matches `TextColor` exhaustively adds the three arms.
+
 ## [0.11.0] - 2026-12-19
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `ccf3192d82c02bd05c584a9f209046fac9fe6a4f` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

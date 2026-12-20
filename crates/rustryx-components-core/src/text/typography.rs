@@ -140,6 +140,13 @@ pub enum TextColor {
     Accent,
     /// The parent's color.
     Inherit,
+    /// Rustryx's own (upstream's `color` has none): the error status color
+    /// (`--color-text-error`), as for a settings page's danger zone heading.
+    Error,
+    /// Rustryx's own: the warning status color (`--color-text-warning`).
+    Warning,
+    /// Rustryx's own: the success status color (`--color-text-success`).
+    Success,
 }
 
 impl TextColor {
@@ -152,6 +159,9 @@ impl TextColor {
             TextColor::Placeholder => "placeholder",
             TextColor::Accent => "accent",
             TextColor::Inherit => "inherit",
+            TextColor::Error => "error",
+            TextColor::Warning => "warning",
+            TextColor::Success => "success",
         }
     }
 
@@ -162,6 +172,9 @@ impl TextColor {
             TextColor::Secondary | TextColor::Placeholder => t.color.text_secondary,
             TextColor::Disabled => t.color.text_disabled,
             TextColor::Accent => t.color.text_accent,
+            TextColor::Error => t.color.text_error,
+            TextColor::Warning => t.color.text_warning,
+            TextColor::Success => t.color.text_success,
             TextColor::Inherit => return None,
         })
     }
