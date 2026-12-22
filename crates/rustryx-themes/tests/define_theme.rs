@@ -53,6 +53,8 @@ fn style(prop: &StyleProp) -> String {
         StyleProp::Height(l) => format!("height {}", length(l)),
         StyleProp::Shadow(s) => format!("shadow {}", rustryx_theme::TokenValue::Shadow(s.clone())),
         StyleProp::Opacity(o) => format!("opacity {o}"),
+        // Rustryx's own, which no upstream theme writes.
+        own => format!("{own:?}"),
     }
 }
 
