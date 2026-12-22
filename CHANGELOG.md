@@ -13,6 +13,14 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A held `HoldButton` can be read in any theme:** while it is held its fill is its variant's own, so a theme that draws
+  a destructive button as an outline with red words got red words on red. The new theming target `hold-button-held`
+  (`variant`, `size`) draws the button while it is held, on top of `button`'s rules.
+- **A toast whose words wrap on a phone** no longer hangs below its place: under 400 px it is given its width outright, so
+  it is measured with the lines it shows.
+
 ## [0.13.0] - 2026-12-22
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `2840383144b4ba1bff6618c34197a98ac9d06d9c` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

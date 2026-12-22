@@ -127,6 +127,37 @@ fn a_pointer_hold_confirms_once_at_the_end(cx: &mut TestAppContext) {
     assert_eq!(count.get(), 1, "once per hold");
 }
 
+// A theme styles the held button apart from the one at rest (`hold-button-held`), and only then.
+#[gpui::test]
+fn a_theme_draws_the_held_button_apart(cx: &mut TestAppContext) {
+    use rustryx_theme::{ComponentRule, Declaration, StyleProp, Theme, material::rules};
+    let tall = [Declaration::Style(StyleProp::Height(px(60.).into()))];
+    let held = ComponentRule {
+        when: vec![("variant".into(), "destructive".into())].into(),
+        ..rules(&["hold-button-held"], &tall).remove(0)
+    };
+    let (_, cx) = host(cx, |b| b);
+    cx.update(|_, cx| rustryx_theme::set_theme(Theme::default().with_rules([held]), cx));
+    cx.run_until_parked();
+    let height = |cx: &mut VisualTestContext| {
+        cx.debug_bounds("close-all-progress")
+            .map(|b| f32::from(b.size.height))
+    };
+    assert_eq!(height(cx), None, "at rest");
+    down(cx);
+    advance(cx, 0.5);
+    assert_eq!(height(cx), Some(60.), "held: the rule's height");
+    // Under the 32 px button at rest, inside the held one's 60: let go, it is no longer there.
+    up(cx);
+    cx.simulate_mouse_down(
+        point(px(40.), px(70.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    advance(cx, 0.2);
+    assert_eq!(height(cx), None, "let go: as at rest");
+}
+
 // Letting go early cancels: nothing happens, then or later, and screen readers hear it.
 #[gpui::test]
 fn letting_go_early_does_nothing(cx: &mut TestAppContext) {

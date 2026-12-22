@@ -9,7 +9,8 @@
 //! letting go, leaving it or pressing Escape early cancels and does nothing. Screen readers
 //! are told what to do (its description) and hear when it was cancelled and when it was
 //! done (polite announcements). Under reduced motion the fill doesn't sweep: the button
-//! holds its pressed shade until the hold is done.
+//! holds its pressed shade until the hold is done. A theme styles the button while it is
+//! held through the `hold-button-held` target (`variant`, `size`), on top of `button`'s rules.
 
 #[cfg(test)]
 mod tests;
@@ -315,6 +316,9 @@ impl RenderOnce for HoldButton {
         if progress.is_some() {
             // Held, by any means: the pressed shade, as the pointer's press gives.
             el = el.bg(pressed);
+            // That is the variant's own fill, whatever the theme draws at rest: a theme says
+            // here how the words are read on it.
+            theme.refine(el.style(), "hold-button-held", &props, None);
         }
         // The sweep: from the start edge, a shade darker than the press.
         let sweep = progress.filter(|_| !reduced).map(|progress| {

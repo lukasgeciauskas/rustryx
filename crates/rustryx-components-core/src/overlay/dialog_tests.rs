@@ -618,3 +618,26 @@ fn a_toast_stays_between_the_sides_of_a_phone(cx: &mut TestAppContext) {
         assert!(bounds.right() < px(width - 16.), "at {width}: {bounds:?}");
     }
 }
+
+// Words that take more lines on a phone than at 400 px are given the room of those lines.
+#[gpui::test]
+fn a_toast_that_wraps_on_a_phone_stays_above_the_bottom(cx: &mut TestAppContext) {
+    let cx = toast_page(cx);
+    let long = "The terminal on this account has been closed since this morning. ".repeat(4);
+    cx.update(|window, cx| {
+        let content = ToastOptions::element("long", move |_, _| {
+            div()
+                .debug_selector(|| "toast-wraps".into())
+                .child(long.clone())
+                .into_any_element()
+        });
+        show_toast(content, window, cx);
+    });
+    for width in [1000., 390., 320.] {
+        cx.simulate_resize(gpui::size(px(width), px(844.)));
+        settle(cx);
+        let bounds = cx.debug_bounds("toast-wraps").unwrap();
+        // Its own padding and the window's gutter, 16 px each.
+        assert_eq!(bounds.bottom(), px(844. - 32.), "at {width}: {bounds:?}");
+    }
+}

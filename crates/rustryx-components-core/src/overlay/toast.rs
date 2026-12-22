@@ -676,7 +676,13 @@ impl RenderOnce for ToastViewport {
         let edge_bottom = edge_bottom.max(gutter + self.bottom_offset);
         // A narrow window's toast is as wide as it lies between the sides.
         let widest = (viewport.width - edge_start - edge_end).max(px(0.));
-        let toasts = toasts.into_iter().map(|toast| toast.max_w(widest));
+        // Narrower than its own 400 px it is given that width outright, so its words are measured
+        // as they wrap: with only a maximum, its height was that of the lines at 400 px.
+        let toasts = toasts.into_iter().map(|toast| {
+            toast
+                .max_w(widest)
+                .when(widest < px(400.), |toast| toast.w(widest))
+        });
         let mut column = div()
             .absolute()
             .flex()
