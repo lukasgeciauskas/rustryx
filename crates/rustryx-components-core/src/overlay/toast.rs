@@ -674,6 +674,9 @@ impl RenderOnce for ToastViewport {
             rustryx_primitives::modality::coarse_primary_pointer_now(window, cx),
         );
         let edge_bottom = edge_bottom.max(gutter + self.bottom_offset);
+        // A narrow window's toast is as wide as it lies between the sides.
+        let widest = (viewport.width - edge_start - edge_end).max(px(0.));
+        let toasts = toasts.into_iter().map(|toast| toast.max_w(widest));
         let mut column = div()
             .absolute()
             .flex()

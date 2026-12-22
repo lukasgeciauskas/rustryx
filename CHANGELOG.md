@@ -53,6 +53,7 @@ Every theme draws as before: all of this is asked for by a rule or a call.
 
 ### Fixed
 
+- A toast on a window narrower than 432 px (a phone) stays between the side gutters; its start was cut off.
 - The headless harness: a name that a table's cell or row takes from the control inside it is now that control, so
   `click("More for Demo 7")` presses the button; it pressed the middle of the cell, which missed a small button at the
   cell's start and ran the row's action. (The table was right: a press on the button never reached the row.)

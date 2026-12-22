@@ -595,3 +595,26 @@ fn toasts_stand_above_what_the_app_docks_at_the_bottom(cx: &mut TestAppContext) 
     let after = cx.debug_bounds("toast-a").unwrap();
     assert_eq!(before.bottom() - after.bottom(), px(56.));
 }
+
+#[gpui::test]
+fn a_toast_stays_between_the_sides_of_a_phone(cx: &mut TestAppContext) {
+    let cx = toast_page(cx);
+    let long = "The terminal on this account has been closed since this morning";
+    cx.update(|window, cx| {
+        let content = ToastOptions::element(long, move |_, _| {
+            div()
+                .debug_selector(|| "toast-long".into())
+                .child(long)
+                .into_any_element()
+        });
+        show_toast(content, window, cx);
+    });
+    for (width, left) in [(390., 16.), (1000., 1000. - 400. - 16.)] {
+        cx.simulate_resize(gpui::size(px(width), px(844.)));
+        settle(cx);
+        let bounds = cx.debug_bounds("toast-long").unwrap();
+        // The toast's own 16 px of padding inside its left edge.
+        assert_eq!(bounds.left(), px(left + 16.), "at {width}: {bounds:?}");
+        assert!(bounds.right() < px(width - 16.), "at {width}: {bounds:?}");
+    }
+}
