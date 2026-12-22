@@ -141,11 +141,14 @@ impl Tree {
     }
 
     /// The first node, in tree order, whose accessible name is `name` (exactly, then
-    /// ignoring case), else whose value is.
+    /// ignoring case), else whose value is. A table's row or cell that takes its name from
+    /// a control inside it gives way to that control: a click on the name is a click on
+    /// the button, not on the middle of the cell around it.
     pub fn find(&self, name: &str) -> Option<&Node> {
         self.nodes
             .iter()
-            .find(|node| node.name.as_deref() == Some(name))
+            .position(|node| node.name.as_deref() == Some(name))
+            .map(|at| self.named_inside(at))
             .or_else(|| {
                 self.nodes.iter().find(|node| {
                     node.name
@@ -158,6 +161,21 @@ impl Tree {
                     .iter()
                     .find(|node| node.value.as_deref() == Some(name))
             })
+    }
+
+    /// The node at `at`, or for a table's row or cell the first other element in it of the
+    /// same name. The nodes are in tree order, so what it holds follows it, deeper.
+    fn named_inside(&self, at: usize) -> &Node {
+        let holder = |node: &Node| matches!(node.role.as_str(), "Row" | "Cell" | "GridCell");
+        let outer = &self.nodes[at];
+        if !holder(outer) {
+            return outer;
+        }
+        self.nodes[at + 1..]
+            .iter()
+            .take_while(|node| node.depth > outer.depth)
+            .find(|node| node.name == outer.name && !holder(node))
+            .unwrap_or(outer)
     }
 
     /// The node with keyboard focus.

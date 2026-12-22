@@ -37,6 +37,9 @@ Every theme draws as before: all of this is asked for by a rule or a call.
   figure above the chart can read.
 - **`TabBar::docked(true)`** (lab): the bar across the whole bottom edge with square corners, instead of the floating
   capsule.
+- `ToastViewport::bottom_offset(px)`: the toasts stand above a bar the app docks to the bottom edge.
+- `DropdownMenu::menu_max_width(px)`: a menu's greatest width, within which descriptions wrap (`menu_width` is the
+  least).
 - The GPUI fork's patch R88: `linear_gradient_stops` (two to five stops), `Styled::border_gradient`, `Styled::glow`,
   `Styled::bevel` and `Background::grain`.
 
@@ -44,6 +47,15 @@ Every theme draws as before: all of this is asked for by a rule or a call.
 
 - A toast whose background a theme sets writes in the text color that background needs, not in the inverse of the
   page's.
+- A menu's surface (the fill, border, corners, shadow and backdrop of the `dropdown-menu` rules) is drawn once, by the box
+  around its rows, header and footer; a theme that styled both `popover` and `dropdown-menu` got one inside the other.
+  A context menu takes its surface from `context-menu` alone.
+
+### Fixed
+
+- The headless harness: a name that a table's cell or row takes from the control inside it is now that control, so
+  `click("More for Demo 7")` presses the button; it pressed the middle of the cell, which missed a small button at the
+  cell's start and ran the row's action. (The table was right: a press on the button never reached the row.)
 
 ## [0.12.0] - 2026-12-20
 

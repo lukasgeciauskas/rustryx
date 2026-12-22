@@ -221,15 +221,33 @@ fn toggling_a_value_adds_or_removes_it() {
 #[gpui::test]
 fn a_theme_squares_the_switch_and_its_focus_ring(cx: &mut TestAppContext) {
     use rustryx_theme::material::rules;
-    use rustryx_theme::{Declaration, StyleProp, Theme};
+    use rustryx_theme::{ComponentRule, Declaration, StyleProp, Theme};
     let square = [Declaration::Style(StyleProp::Radius(px(0.).into()))];
-    let theme = Theme::default().with_rules(rules(&["switch-track", "switch-thumb"], &square));
+    // A thumb that shows on the dark track when off, and on the white one when on.
+    let thumb = |checked: &'static str, color| ComponentRule {
+        when: vec![("checked".into(), checked.into())].into(),
+        ..rules(
+            &["switch-thumb"],
+            &[Declaration::Style(StyleProp::Background(color))],
+        )
+        .remove(0)
+    };
+    let theme = Theme::default()
+        .with_rules(rules(&["switch-track", "switch-thumb"], &square))
+        .with_rules([thumb("false", gpui::white()), thumb("true", gpui::black())]);
     let resolved = rustryx_theme::ResolvedTheme::new(
         std::sync::Arc::new(theme.clone()),
         rustryx_theme::Appearance::Dark,
         1280.,
         rustryx_theme::Pointer::Fine,
     );
+    for (checked, color) in [("false", gpui::white()), ("true", gpui::black())] {
+        let props = [("checked", checked)];
+        assert_eq!(
+            resolved.declared_background("switch-thumb", &props),
+            Some(color)
+        );
+    }
     let props = [("checked", "true")];
     for target in ["switch-track", "switch-thumb"] {
         assert_eq!(

@@ -25,15 +25,15 @@ use std::time::Duration;
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, DispatchPhase, ElementId, Entity, FocusHandle, HasPopup,
     IntoElement, KeyDownEvent, Length, MouseButton, MouseMoveEvent, ParentElement, Pixels, Point,
-    RenderOnce, Role, ScrollHandle, SharedString, Styled, Task, Window, div, point, prelude::*, px,
-    relative,
+    RenderOnce, Role, ScrollHandle, SharedString, StyleRefinement, Styled, Task, Window, div,
+    point, prelude::*, px, relative,
 };
 use rustryx_i18n::{Arg, LogicalStyled, current as i18n, use_direction};
 use rustryx_primitives::{
     ElementSize, FocusNext, FocusPrevious, LayerAlign, LayerOptions, ListFocus, ListKeys,
     Placement, Typeahead, anchored_layer, is_focus_visible, use_link_handler,
 };
-use rustryx_theme::{ThemeStyled, current};
+use rustryx_theme::{ResolvedTheme, ThemeStyled, current};
 use web_time::Instant;
 
 use crate::button::{ButtonVariant, IconButton};
@@ -2084,8 +2084,36 @@ impl RenderOnce for MenuList {
             .child(crate::gestures::scroller::scroll_end())
             .children(entry_probe);
         let props = [("size", tree.size.as_str())];
-        theme.refine(container.style(), "dropdown-menu", &props, None);
+        let mut rule = StyleRefinement::default();
+        theme.refine(&mut rule, "dropdown-menu", &props, None);
+        // The box around the rows, a header and a footer draws the surface, once.
+        take_surface(&mut rule);
+        container.style().refine(&rule);
         press.menu(container, first_level).into_any_element()
+    }
+}
+
+/// The surface a theme's `dropdown-menu` rules give a menu (fill, border, corners, shadow,
+/// backdrop), for the box that holds its rows and regions.
+pub(super) fn menu_surface(theme: &ResolvedTheme, size: MenuSize) -> StyleRefinement {
+    let mut rule = StyleRefinement::default();
+    theme.refine(&mut rule, "dropdown-menu", &[("size", size.as_str())], None);
+    take_surface(&mut rule)
+}
+
+/// Takes what draws a surface out of `style`, and returns it.
+fn take_surface(style: &mut StyleRefinement) -> StyleRefinement {
+    StyleRefinement {
+        background: style.background.take(),
+        border_color: style.border_color.take(),
+        border_gradient: style.border_gradient.take(),
+        border_widths: std::mem::take(&mut style.border_widths),
+        glow: style.glow.take(),
+        corner_radii: std::mem::take(&mut style.corner_radii),
+        box_shadow: style.box_shadow.take(),
+        backdrop_blur: style.backdrop_blur.take(),
+        backdrop_saturate: style.backdrop_saturate.take(),
+        ..StyleRefinement::default()
     }
 }
 
@@ -2281,6 +2309,7 @@ impl MenuList {
             Some(width) => surface.min_w(*width),
             None => surface.min_w(px(160.)),
         };
+        surface.style().refine(&menu_surface(&theme, tree.size));
         theme.refine(
             surface.style(),
             "submenu",

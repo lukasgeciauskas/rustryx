@@ -505,6 +505,7 @@ impl RenderOnce for Toast {
 pub struct ToastViewport {
     position: ToastPosition,
     max_visible: usize,
+    bottom_offset: gpui::Pixels,
 }
 
 impl ToastViewport {
@@ -513,12 +514,21 @@ impl ToastViewport {
         ToastViewport {
             position: ToastPosition::BottomEnd,
             max_visible: 5,
+            bottom_offset: px(0.),
         }
     }
 
     rustryx_primitives::setters! {
         /// Upstream `position`.
         position: ToastPosition,
+    }
+
+    /// The height of what the app docks to the window's bottom edge (a phone's tab bar, with
+    /// any safe area it covers): the toasts stand above it, with their usual gap (Rustryx's
+    /// own). The larger of it and the safe area counts, not both.
+    pub fn bottom_offset(mut self, offset: impl Into<gpui::Pixels>) -> Self {
+        self.bottom_offset = offset.into();
+        self
     }
 
     /// Upstream `maxVisible`: 0 shows every toast.
@@ -663,6 +673,7 @@ impl RenderOnce for ToastViewport {
             dir.is_rtl(),
             rustryx_primitives::modality::coarse_primary_pointer_now(window, cx),
         );
+        let edge_bottom = edge_bottom.max(gutter + self.bottom_offset);
         let mut column = div()
             .absolute()
             .flex()

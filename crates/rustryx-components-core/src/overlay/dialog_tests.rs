@@ -573,3 +573,25 @@ fn bottom_sheet_fr5_fr7_fr9_a_stack_dismisses_from_the_top(cx: &mut TestAppConte
     press(cx, "enter");
     assert!(inner.get());
 }
+
+#[gpui::test]
+fn toasts_stand_above_what_the_app_docks_at_the_bottom(cx: &mut TestAppContext) {
+    let offset = Rc::new(Cell::new(0.));
+    let (cx, _) = page(cx, {
+        let offset = offset.clone();
+        move |_| {
+            ToastViewport::new()
+                .bottom_offset(px(offset.get()))
+                .into_any_element()
+        }
+    });
+    cx.update(|window, cx| {
+        show_toast(saved("toast-a"), window, cx);
+    });
+    settle(cx);
+    let before = cx.debug_bounds("toast-a").unwrap();
+    offset.set(56.);
+    settle(cx);
+    let after = cx.debug_bounds("toast-a").unwrap();
+    assert_eq!(before.bottom() - after.bottom(), px(56.));
+}

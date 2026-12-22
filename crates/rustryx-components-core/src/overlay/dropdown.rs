@@ -147,6 +147,7 @@ pub struct DropdownMenu {
     open: Option<bool>,
     on_open_change: Option<OpenFn>,
     menu_width: Option<Length>,
+    menu_max_width: Option<Pixels>,
     menu_max_height: Option<Pixels>,
     header: Option<AnyElement>,
     footer: Option<AnyElement>,
@@ -176,6 +177,7 @@ impl DropdownMenu {
             open: None,
             on_open_change: None,
             menu_width: None,
+            menu_max_width: None,
             menu_max_height: None,
             header: None,
             footer: None,
@@ -276,6 +278,13 @@ impl DropdownMenu {
     /// without it the menu is at least as wide as its trigger.
     pub fn menu_width(mut self, width: impl Into<Length>) -> Self {
         self.menu_width = Some(width.into());
+        self
+    }
+
+    /// The greatest width of the anchored menu (Rustryx's own; `menu_width` is only the
+    /// least): longer labels and descriptions wrap or end in an ellipsis within it.
+    pub fn menu_max_width(mut self, width: impl Into<Pixels>) -> Self {
+        self.menu_max_width = Some(width.into());
         self
     }
 
@@ -455,6 +464,9 @@ impl RenderOnce for DropdownMenu {
             if let Some(width) = self.menu_width {
                 frame = frame.min_w(width);
             }
+            if let Some(width) = self.menu_max_width {
+                frame = frame.max_w(width);
+            }
             frame
         };
 
@@ -537,7 +549,8 @@ impl RenderOnce for DropdownMenu {
             // (upstream `surfaceMotion.present` with the touch open).
             .touch_motion(Some(!pointer_model && window.last_input_was_touch()))
             .content(content)
-            .child(trigger);
+            .child(trigger)
+            .surface_style(super::menu::menu_surface(&theme, self.size));
         if self.menu_width.is_some() {
             // An explicit width stops matching the trigger.
             popover = popover.width(Length::Auto);

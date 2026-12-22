@@ -665,3 +665,66 @@ fn a_row_that_takes_no_focus_still_sees_focus_inside_it(cx: &mut TestAppContext)
     assert!(within(cx).is_empty());
     assert!(cells_within(&cells).is_empty());
 }
+
+/// A row menu's button that starts its cell, in rows that activate: a press on it opens
+/// the menu and never reaches the row, whatever the theme's cell padding.
+#[gpui::test]
+fn fr6_a_button_at_its_cells_edge_never_activates_its_row(cx: &mut TestAppContext) {
+    use rustryx_components_core::overlay::{DropdownMenu, MenuItem};
+    use rustryx_theme::{Declaration, StyleProp, Theme, material};
+    for start in [0., 1., 8.] {
+        let log = Activations::default();
+        let seen = log.clone();
+        let cx = host(&mut *cx, 600., move |_, _| {
+            let log = log.clone();
+            Table::new("t")
+                .data(rows())
+                .id_key("id")
+                .hover(true)
+                .columns([
+                    TableColumn::new("name"),
+                    TableColumn::new("more")
+                        .header("")
+                        .width(pixel(48.))
+                        .fixed_height()
+                        .render_cell(|r: &Record, _, _| {
+                            DropdownMenu::new(gpui::ElementId::Name(
+                                format!("menu-{}", id_of(r)).into(),
+                            ))
+                            .button_label("More")
+                            .icon_only(true)
+                            .button_size(rustryx_primitives::ElementSize::Sm)
+                            .entry(MenuItem::new("open", "Open"))
+                            .into_any_element()
+                        }),
+                ])
+                .plugin(
+                    "activation",
+                    TableActivation::new(None::<&str>, move |_: &Record, key, _, _| {
+                        log.borrow_mut().push(key.clone())
+                    }),
+                )
+                .into_any_element()
+        });
+        let padding =
+            Declaration::Style(StyleProp::PaddingInline(px(start).into(), px(14.).into()));
+        cx.update(|window, cx| {
+            let rules = material::rules(&["table-cell", "table-header-cell"], &[padding]);
+            rustryx_theme::set_theme(Theme::default().with_rules(rules), cx);
+            window.refresh();
+        });
+        settle(cx);
+        let cell = bounds(cx, "t-cell-sa-more");
+        for x in [1., 5., 14., 26.] {
+            let at = gpui::point(cell.left() + px(start + x), cell.center().y);
+            cx.simulate_click(at, Modifiers::none());
+            settle(cx);
+            assert!(
+                seen.borrow().is_empty(),
+                "padding {start}, {x} px into the button"
+            );
+            cx.simulate_keystrokes("escape");
+            settle(cx);
+        }
+    }
+}

@@ -1335,3 +1335,74 @@ fn a_pointer_pick_and_escape_leave_the_space_under_the_menu_clickable(cx: &mut T
     cx.simulate_click(after, Modifiers::none());
     assert_eq!(logged(&log), ["oldest", "after", "after"]);
 }
+
+/// The painted boxes with this fill.
+fn filled(cx: &mut VisualTestContext, fill: gpui::Hsla) -> usize {
+    cx.update(|window, _| window.set_record_painted_elements(true));
+    settle(cx);
+    cx.update(|window, _| {
+        let boxes = window.painted_elements().iter();
+        let count = boxes.filter(|e| e.background == Some(fill)).count();
+        window.set_record_painted_elements(false);
+        count
+    })
+}
+
+#[gpui::test]
+fn a_themes_menu_surface_is_drawn_once_around_the_header(cx: &mut TestAppContext) {
+    use rustryx_theme::{Declaration, StyleProp, Theme, material::rules};
+    let fill = gpui::hsla(0.6, 1., 0.5, 0.5);
+    let log = Log::default();
+    let cx = host(cx, &log, {
+        let log = log.clone();
+        move || {
+            DropdownMenu::new("m")
+                .button_label("Sort")
+                .header(div().child("Sort by"))
+                .items(entries(&log))
+                .into_any_element()
+        }
+    });
+    let surface = [
+        Declaration::Style(StyleProp::Background(fill)),
+        Declaration::Style(StyleProp::BorderWidth(px(1.).into())),
+        Declaration::Style(StyleProp::BorderColor(fill)),
+    ];
+    cx.update(|_, cx| {
+        let theme = Theme::default().with_rules(rules(&["popover", "dropdown-menu"], &surface));
+        rustryx_theme::set_theme(theme, cx);
+    });
+    settle(cx);
+    assert_eq!(filled(cx, fill), 0);
+    keyboard_open(cx);
+    assert_eq!(
+        filled(cx, fill),
+        1,
+        "one pane, not the list's inside the popover's"
+    );
+}
+
+#[gpui::test]
+fn a_menu_max_width_wraps_its_descriptions(cx: &mut TestAppContext) {
+    let log = Log::default();
+    let cx = host(cx, &log, || {
+        DropdownMenu::new("m")
+            .button_label("Bell")
+            .menu_width(px(200.))
+            .menu_max_width(px(320.))
+            .entry(MenuItem::new("short", "Short").description("One line"))
+            .entry(MenuItem::new("long", "Long").description(
+                "The terminal on this account has been closed since this morning, so its \
+                 schedule did not run and its trades were not copied to the other accounts",
+            ))
+            .into_any_element()
+    });
+    keyboard_open(cx);
+    let list = cx.debug_bounds("m-list").expect("open");
+    assert!(
+        list.size.width > px(300.) && list.size.width <= px(320.),
+        "{list:?}"
+    );
+    // The long row is taller than the short one: its description took more lines.
+    assert!(list.size.height > px(120.), "{list:?}");
+}

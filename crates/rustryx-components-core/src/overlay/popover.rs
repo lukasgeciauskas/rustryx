@@ -313,6 +313,7 @@ pub struct Popover {
     controller: Option<PopoverController>,
     /// The painted surface's theme target.
     surface_target: &'static str,
+    surface_style: StyleRefinement,
     /// Where focus that would be lost returns on close.
     return_focus: Option<FocusHandle>,
 }
@@ -356,6 +357,7 @@ impl Popover {
             style: StyleRefinement::default(),
             controller: None,
             surface_target: "popover",
+            surface_style: StyleRefinement::default(),
             return_focus: None,
         }
     }
@@ -403,6 +405,13 @@ impl Popover {
     /// by default.
     pub(crate) fn surface_target(mut self, target: &'static str) -> Self {
         self.surface_target = target;
+        self
+    }
+
+    /// What the theme gives the surface beyond its target, for content that draws no
+    /// surface of its own (a menu's list).
+    pub(crate) fn surface_style(mut self, style: StyleRefinement) -> Self {
+        self.surface_style = style;
         self
     }
 
@@ -695,6 +704,7 @@ impl RenderOnce for Popover {
             }
         }
         theme.refine(surface.style(), self.surface_target, &[], None);
+        surface.style().refine(&self.surface_style);
         surface.style().refine(&self.style);
         let touch_frame = {
             let reduced = rustryx_primitives::prefers_reduced_motion(cx);

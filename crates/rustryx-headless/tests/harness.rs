@@ -701,3 +701,57 @@ fn gpuis_own_animations_follow_the_virtual_clock() {
     h.advance(0.6, 60.0);
     assert_eq!(opacity(&mut h), 1.0);
 }
+
+/// A row that opens on a press, and in it a cell named by the button that starts it.
+struct NamedCell {
+    pressed: Presses,
+}
+
+type Presses = std::rc::Rc<std::cell::RefCell<Vec<&'static str>>>;
+
+impl Render for NamedCell {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let (row, button) = (self.pressed.clone(), self.pressed.clone());
+        div()
+            .id("row")
+            .role(Role::Row)
+            .size_full()
+            .on_click(move |_, _, _| row.borrow_mut().push("row"))
+            .child(
+                div()
+                    .id("cell")
+                    .role(Role::Cell)
+                    .aria_label("More")
+                    .w(px(48.))
+                    .h(px(40.))
+                    .child(
+                        div()
+                            .id("more")
+                            .role(Role::Button)
+                            .aria_label("More")
+                            .size(px(24.))
+                            .on_click(move |_, _, cx| {
+                                cx.stop_propagation();
+                                button.borrow_mut().push("button");
+                            }),
+                    ),
+            )
+    }
+}
+
+// The middle of a 48 px cell is the edge of the 24 px button in it: a click by name went to
+// the row.
+#[test]
+fn a_name_a_cell_takes_from_its_button_is_the_button() {
+    let _turn = turn();
+    let mut h = Headless::new(());
+    let pressed = Presses::default();
+    let seen = pressed.clone();
+    h.open(size(px(100.), px(50.)), 1.0, |_, cx| {
+        cx.new(|_| NamedCell { pressed })
+    })
+    .unwrap();
+    assert_eq!(h.tree().find("More").unwrap().role, "Button");
+    h.click("More").unwrap();
+    assert_eq!(*seen.borrow(), ["button"]);
+}
