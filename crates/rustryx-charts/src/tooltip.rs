@@ -103,6 +103,9 @@ pub type TooltipRender = Rc<
     dyn Fn(Option<&ChartValue>, &[TooltipSeriesValue], &mut Window, &mut App) -> Option<AnyElement>,
 >;
 
+/// What [`ChartTooltip::on_hover`] calls.
+pub type HoverChange = Rc<dyn Fn(Option<usize>, &mut Window, &mut App)>;
+
 /// A chart's grouped tooltip (upstream `ChartTooltip`): through `Chart::tooltip`, or
 /// among a chart's children with the chart's own series for full control.
 #[must_use = "a component does nothing until it is rendered: return it or add it as a child"]
@@ -113,6 +116,9 @@ pub struct ChartTooltip {
     hover_indicator: bool,
     show_hover_dots: bool,
     placement: ChartTooltipPlacement,
+    crosshair: Option<Hsla>,
+    crosshair_dash: Vec<f64>,
+    on_hover: Option<HoverChange>,
 }
 
 impl Default for ChartTooltip {
@@ -123,6 +129,9 @@ impl Default for ChartTooltip {
             hover_indicator: true,
             show_hover_dots: true,
             placement: ChartTooltipPlacement::Auto,
+            crosshair: None,
+            crosshair_dash: Vec::new(),
+            on_hover: None,
         }
     }
 }
@@ -171,6 +180,29 @@ impl ChartTooltip {
     /// Upstream `placement`.
     pub fn placement(mut self, placement: ChartTooltipPlacement) -> Self {
         self.placement = placement;
+        self
+    }
+
+    /// Rustryx's own: the crosshair's color, the background a theme gives the
+    /// `chart-crosshair` target or the primary text's color by default.
+    pub fn crosshair_color(mut self, color: impl Into<Hsla>) -> Self {
+        self.crosshair = Some(color.into());
+        self
+    }
+
+    /// Rustryx's own: dashes the crosshair (SVG's `stroke-dasharray`, in pixels).
+    pub fn crosshair_dash(mut self, dash: impl Into<Vec<f64>>) -> Self {
+        self.crosshair_dash = dash.into();
+        self
+    }
+
+    /// Rustryx's own: calls `f` with the index of the row the pointer reaches, and with
+    /// `None` when it leaves the plot, so a figure above the chart can read the value under
+    /// the crosshair. The index counts the rows the chart draws. It runs once for each
+    /// change, not for each movement. With a `render` that returns `None` the crosshair and
+    /// its dots stay and the card goes.
+    pub fn on_hover(mut self, f: impl Fn(Option<usize>, &mut Window, &mut App) + 'static) -> Self {
+        self.on_hover = Some(Rc::new(f));
         self
     }
 }
@@ -435,17 +467,24 @@ impl RenderOnce for ChartTooltip {
         // Follow the pointer; redraw only when the hovered point changes.
         chart.on_pointer({
             let hover = hover.clone();
-            move |e, _, cx| {
+            let on_hover = self.on_hover.clone();
+            move |e, window, cx| {
                 let next = Hover {
                     index: e.nearest.as_ref().map(|n| n.point.data_index),
                     px: e.nearest.as_ref().map_or(0., |n| n.point.px),
                 };
+                let (index, previous) = (next.index, hover.read(cx).index);
                 hover.update(cx, |h, cx| {
                     if *h != next {
                         *h = next;
                         cx.notify();
                     }
                 });
+                if index != previous
+                    && let Some(f) = &on_hover
+                {
+                    f(index, window, cx);
+                }
             }
         });
         let Hover {
@@ -483,7 +522,11 @@ impl RenderOnce for ChartTooltip {
         let (indicator, dots) = self.hover_marks(&chart, index, t);
 
         let surface = t.color.background_surface;
-        let crosshair = t.color.text_primary;
+        let crosshair = self
+            .crosshair
+            .or_else(|| theme.declared_background("chart-crosshair", &[]))
+            .unwrap_or(t.color.text_primary);
+        let dash = self.crosshair_dash.clone();
         let height = chart.height;
         let highlight = t.color.text_primary.opacity(0.06);
         let marks = canvas(
@@ -499,7 +542,7 @@ impl RenderOnce for ChartTooltip {
                         window.paint_quad(gpui::fill(rect, highlight).corner_radii(px(4.)));
                     }
                     Some(Indicator::Crosshair(x)) => {
-                        stroke_segment(window, o, (x, 0.), (x, height), 1., crosshair, &[]);
+                        stroke_segment(window, o, (x, 0.), (x, height), 1., crosshair, &dash);
                     }
                     None => {}
                 }
@@ -560,6 +603,10 @@ impl RenderOnce for ChartTooltip {
                 .shadow_token(&t.shadow.med)
                 .whitespace_nowrap()
                 .font_stack(&t.font.family.body)
+                .map(|mut el| {
+                    theme.refine(el.style(), "chart-tooltip", &[], None);
+                    el
+                })
                 .child(content)
                 .child({
                     let marker = format!("{}-tooltip-card", chart.id);

@@ -11,7 +11,7 @@ use gpui::{
 use rustryx_i18n::{Direction, LogicalStyled as _};
 use rustryx_primitives::ElementSize;
 use rustryx_theme::color::mix_srgb;
-use rustryx_theme::{ResolvedTheme, Tokens};
+use rustryx_theme::{ResolvedTheme, StyleProp, Tokens};
 
 use super::group::{GroupPlace, join, raised_ring};
 use crate::button::element_height;
@@ -67,6 +67,34 @@ impl Chrome {
     }
 }
 
+/// Whether the theme gives a field only a bottom border: a field on a line, whose hover and
+/// focus show on the line.
+fn on_a_line(part: &ResolvedTheme, target: &str, props: &[(&str, &str)]) -> bool {
+    part.declared(target, props, |prop| match prop {
+        StyleProp::BorderWidth(_) => Some(false),
+        StyleProp::BorderWidths(edges) => Some(
+            edges.top.is_zero()
+                && edges.left.is_zero()
+                && edges.right.is_zero()
+                && !edges.bottom.is_zero(),
+        ),
+        _ => None,
+    })
+    .unwrap_or(false)
+}
+
+/// A field's bottom line drawn `thickness` thick, its border over the lower part of it: the
+/// hover and focus of a field on a line.
+fn line(color: Hsla, thickness: Pixels) -> BoxShadow {
+    BoxShadow {
+        color,
+        offset: point(px(0.), -thickness),
+        blur_radius: px(0.),
+        spread_radius: px(0.),
+        inset: true,
+    }
+}
+
 /// The 2px inset ring of a hovered or focused control.
 fn inset(color: Hsla) -> BoxShadow {
     BoxShadow {
@@ -97,6 +125,9 @@ pub(crate) fn row_height(size: ElementSize, t: &Tokens, rem: Pixels) -> Pixels {
 /// The control box: border, surface, padding and the status, focus, hover
 /// and disabled looks. `part` is the theme with the target's token
 /// re-definitions, which apply to the box itself as CSS custom properties do.
+///
+/// A rule that gives the target a bottom border alone
+/// ([`StyleProp::BorderWidths`]) makes it a field on a line.
 #[must_use]
 pub fn control_box(
     chrome: &Chrome,
@@ -131,6 +162,8 @@ pub fn control_box(
         None => t.color.accent,
     };
     let border = mix_srgb(rest, focused_border, eased);
+    let on_a_line = on_a_line(part, chrome.target, &chrome.props());
+    let thick = t.border.width.to_pixels(rem) + px(1.);
     let selector = chrome.id.to_string();
     let mut el = div()
         .id(chrome.id.clone())
@@ -159,7 +192,19 @@ pub fn control_box(
     } else {
         el = el.items_start();
     }
-    if eased > 0. {
+    if on_a_line {
+        // The line thickens by a pixel under the pointer and in focus, where it has taken
+        // the focus color too: no ring around a box that isn't there.
+        if eased > 0. {
+            el.style().box_shadow = Some(vec![line(border.opacity(eased), thick)]);
+        } else if !chrome.disabled {
+            let hover = vec![line(rest, thick)];
+            el = el.hover(move |mut s| {
+                s.box_shadow = Some(hover.clone());
+                s
+            });
+        }
+    } else if eased > 0. {
         let mut muted = t.color.accent_muted;
         muted.a *= eased;
         el.style().box_shadow = Some(vec![inset(muted)]);
@@ -191,7 +236,7 @@ pub fn control_box(
         let width = t.border.width.to_pixels(rem);
         el = join(el, place, radius, width, chrome.dir).flex_1();
         el.style().size.height = Some(gpui::relative(1.).into());
-        if eased > 0. {
+        if eased > 0. && !on_a_line {
             el = el.child(raised_ring(border, width, place, radius, chrome.dir));
         }
     }

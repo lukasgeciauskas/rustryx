@@ -395,6 +395,10 @@ impl TopNavMegaMenu {
             .shadow_token(&t.shadow.low)
             .font_stack(&t.font.family.body)
             .text_color(t.color.text_primary)
+            .map(|mut el| {
+                theme.refine(el.style(), "top-nav-mega-menu-panel", &[], None);
+                el
+            })
             .on_hover(move |over, window, cx| {
                 if *over {
                     enter.content_enter(cx)

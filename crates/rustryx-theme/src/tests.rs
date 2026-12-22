@@ -547,3 +547,102 @@ fn a_compact_density_lowers_controls_and_tightens_two_spacing_steps() {
         format!("{:?}", theme.dark.size)
     );
 }
+
+/// A surface as `theme`'s rules leave it, over a component's own border and shadow.
+fn surface(theme: &Arc<Theme>, target: &str) -> gpui::StyleRefinement {
+    let resolved = ResolvedTheme::new(theme.clone(), Appearance::Dark, 1280.0, Pointer::Fine);
+    let mut el = div()
+        .border_1()
+        .border_color(red())
+        .rounded(px(12.))
+        .shadow_token(&resolved.tokens().shadow.low);
+    resolved.refine(el.style(), target, &[], None);
+    el.style().clone()
+}
+
+#[test]
+fn a_glass_theme_frames_and_blurs_every_floating_surface() {
+    use crate::material::{FLOATING, Glass, Metal};
+    let theme = Arc::new(Theme::default().with_rules(Glass::obsidian().rules(FLOATING)));
+    for target in FLOATING {
+        let style = surface(&theme, target);
+        assert_eq!(style.backdrop_blur, Some(px(18.)), "{target}");
+        assert_eq!(style.backdrop_saturate, Some(1.4), "{target}");
+        assert_eq!(
+            style.border_gradient.as_deref(),
+            Some(&Metal::FRAME.background()),
+            "{target}"
+        );
+        assert_eq!(style.corner_radii.top_left, Some(px(0.).into()), "{target}");
+        let shadow = style.box_shadow.expect("a shadow and the bevel");
+        let inset = shadow.iter().filter(|layer| layer.inset).count();
+        assert_eq!((shadow.len(), inset), (3, 2), "{target}");
+    }
+    let plain = surface(&Arc::new(Theme::default()), "dialog");
+    assert_eq!(plain.border_gradient, None);
+    assert_eq!(plain.backdrop_blur, None);
+}
+
+#[test]
+fn a_bevel_is_drawn_once_however_many_targets_give_it() {
+    use crate::material::Glass;
+    let mut el = div();
+    for declaration in Glass::obsidian().declarations().iter().cycle().take(40) {
+        if let Declaration::Style(prop @ (StyleProp::Bevel(..) | StyleProp::BackdropBlur(_))) =
+            declaration
+        {
+            apply_style(el.style(), prop);
+        }
+    }
+    assert_eq!(el.style().box_shadow.as_ref().map(Vec::len), Some(2));
+}
+
+#[test]
+fn a_border_color_takes_an_earlier_metal_edge_away() {
+    use crate::material::Metal;
+    let mut el = div().metal(Metal::VERTICAL, px(2.));
+    assert!(el.style().border_gradient.is_some());
+    assert_eq!(el.style().border_widths.left, Some(px(2.).into()));
+    apply_style(el.style(), &StyleProp::BorderColor(red()));
+    assert_eq!(el.style().border_gradient, None);
+    assert_eq!(el.style().border_color, Some(red()));
+}
+
+#[test]
+fn metal_keeps_its_places_when_its_strength_changes() {
+    use crate::material::Metal;
+    let brighter = Metal::HORIZONTAL.strength(2.).lit(red());
+    assert_eq!(brighter.color, red());
+    for (before, after) in Metal::HORIZONTAL.stops.iter().zip(brighter.stops) {
+        assert_eq!(after.1, before.1);
+        assert!((after.0 - before.0 * 2.).abs() < 1e-6);
+    }
+    assert!(Metal::FRAME.strength(9.).stops.iter().all(|s| s.0 <= 1.));
+}
+
+#[test]
+fn a_field_on_a_line_declares_its_bottom_border_alone() {
+    use crate::material::{FIELDS, line_field};
+    let rules = line_field(FIELDS, gpui::black(), red(), gpui::white());
+    let theme = Arc::new(Theme::default().with_rules(rules));
+    let resolved = ResolvedTheme::new(theme, Appearance::Dark, 1280.0, Pointer::Fine);
+    for target in FIELDS {
+        let mut style = gpui::StyleRefinement::default();
+        resolved.refine(&mut style, target, &[], None);
+        assert_eq!(style.border_widths.top, Some(px(0.).into()), "{target}");
+        assert_eq!(style.border_widths.bottom, Some(px(1.).into()), "{target}");
+        assert_eq!(
+            resolved.declared_radius(target, &[], px(16.)),
+            Some(px(0.)),
+            "{target}"
+        );
+        assert_eq!(
+            resolved.declared_background(target, &[]),
+            Some(gpui::black()),
+            "{target}"
+        );
+        let part = resolved.for_part(target, &[]).expect("its own tokens");
+        assert_eq!(part.tokens().color.accent, gpui::white());
+        assert_eq!(part.tokens().color.border_emphasized, red());
+    }
+}

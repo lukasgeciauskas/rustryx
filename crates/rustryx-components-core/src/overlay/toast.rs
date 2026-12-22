@@ -428,10 +428,14 @@ impl RenderOnce for Toast {
         } else {
             t.color.background_inverted
         };
-        // The text draws in the inverted surface's media appearance.
-        let media = match theme.appearance {
-            Appearance::Light => Appearance::Dark,
-            Appearance::Dark => Appearance::Light,
+        // The text draws in the inverted surface's media appearance, or in that of the
+        // surface a theme gives the toast instead.
+        let props = [("type", if error { "error" } else { "info" })];
+        let media = match (theme.declared_background("toast", &props), theme.appearance) {
+            (Some(own), _) if own.l < 0.5 => Appearance::Dark,
+            (Some(_), _) => Appearance::Light,
+            (None, Appearance::Light) => Appearance::Dark,
+            (None, Appearance::Dark) => Appearance::Light,
         };
         let width = f32::from(window.viewport_size().width);
         let media_theme = theme.on_surface(media, width, Pointer::Fine);
@@ -488,12 +492,7 @@ impl RenderOnce for Toast {
                 }
             })
             .child(scope(media_theme, inner));
-        theme.refine(
-            el.style(),
-            "toast",
-            &[("type", if error { "error" } else { "info" })],
-            None,
-        );
+        theme.refine(el.style(), "toast", &props, None);
         el.style().refine(&self.style);
         el
     }

@@ -42,7 +42,7 @@ impl IndicatorState {
         self != IndicatorState::Unchecked
     }
 
-    fn as_theme_value(self) -> &'static str {
+    pub(crate) fn as_theme_value(self) -> &'static str {
         match self {
             IndicatorState::Unchecked => "",
             IndicatorState::Checked => "checked",

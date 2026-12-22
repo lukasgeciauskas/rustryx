@@ -21,5 +21,7 @@ pub use error_bar::{ErrorBarOptions, error_bar};
 pub use gl::*;
 pub use line::{CurveType, LineOptions, line, parse_dasharray};
 #[allow(unused_imports)]
-pub(crate) use paint::{clamp_js, clamp_opacity, fill_rect, non_negative, stroke_segment};
+pub(crate) use paint::{
+    clamp_js, clamp_opacity, fill_rect, non_negative, paint_shapes, stroke_segment,
+};
 pub use reference_line::{ReferenceLabelPosition, ReferenceLineOptions, reference_line};

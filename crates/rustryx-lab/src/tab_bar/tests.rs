@@ -153,6 +153,7 @@ struct Setup {
     /// Names the bar through `aria_labelled_by` with a heading drawn beside it.
     labelled_by: bool,
     follows: bool,
+    docked: bool,
     i18n: Option<I18n>,
 }
 
@@ -172,6 +173,7 @@ impl Render for Host {
             cx.entity(),
         );
         let mut bar = TabBar::new("bar", self.setup.value.clone())
+            .docked(self.setup.docked)
             .items(self.setup.items.clone())
             .on_change(move |value, _, cx| {
                 changes.borrow_mut().push(value.clone());
@@ -249,6 +251,7 @@ fn setup(value: &str) -> Setup {
         aria_label: None,
         labelled_by: false,
         follows: true,
+        docked: false,
         i18n: None,
     }
 }
@@ -806,4 +809,20 @@ fn more_again_while_it_holds_a_tab_is_a_reselect_back_to_its_list(cx: &mut TestA
     click(cx, "more");
     assert_eq!(*reselects.borrow(), [SharedString::from("more")]);
     assert!(changes.borrow().is_empty());
+}
+
+#[gpui::test]
+fn a_docked_bar_fills_the_bottom_edge_and_still_chooses(cx: &mut TestAppContext) {
+    let (_, cx, changes, _) = mount(
+        cx,
+        Setup {
+            docked: true,
+            ..setup("home")
+        },
+    );
+    let capsule = cx.debug_bounds("bar-capsule").expect("the bar is drawn");
+    assert_eq!(capsule.size, gpui::size(px(402.), px(BAR_HEIGHT as f32)));
+    assert_eq!(capsule.bottom(), px(874.));
+    click(cx, "profile");
+    assert_eq!(*changes.borrow(), ["profile"]);
 }

@@ -267,6 +267,17 @@ impl RenderOnce for CheckboxInput {
         .owns_box(true);
         let mouse_active = !feedback.paints_buttons(window, cx);
         let touch_overlay = feedback.overlay(overlay, window, cx);
+        let radius = theme
+            .declared_radius(
+                "checkbox-indicator",
+                &[
+                    ("size", self.size.as_str()),
+                    ("checked", shown.as_theme_value()),
+                    ("disabled", if self.disabled { "disabled" } else { "" }),
+                ],
+                rem,
+            )
+            .unwrap_or_else(|| t.radius.inner.to_pixels(rem));
         // Upstream `inputCoarse`: under a coarse pointer the box's target is at least
         // 24 px square, the indicator centered in it.
         let coarse = rustryx_primitives::coarse_primary_pointer(window, cx);
@@ -287,7 +298,7 @@ impl RenderOnce for CheckboxInput {
                     .top_0()
                     .left_0()
                     .size_full()
-                    .rounded(t.radius.inner);
+                    .rounded(radius);
                 if mouse_active {
                     press = press.group_active(group, move |s| s.bg(overlay));
                 }
@@ -302,7 +313,7 @@ impl RenderOnce for CheckboxInput {
         let row = ChoiceRow {
             id: self.id.clone(),
             control: control.into_any_element(),
-            ring_radius: t.radius.inner.to_pixels(rem),
+            ring_radius: radius,
             label: self.label.row(),
             disabled: self.disabled,
             inert: busy || self.read_only,
@@ -455,10 +466,15 @@ impl Styled for Switch {
 impl RenderOnce for Switch {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current(window, cx);
+        // Tokens a theme re-defines for the switch alone color its track and thumb.
+        let theme = theme
+            .for_part("switch", &[("size", self.size.as_str())])
+            .unwrap_or(theme);
         let t = theme.tokens();
         let dir = use_direction(cx);
         let optimistic = Optimistic::<bool>::new(&self.id, window, cx);
         let on = optimistic.shown(self.value, cx);
+        let part_props = [("checked", if on { "true" } else { "false" })];
         let busy = self.loading || optimistic.pending(cx);
         optimistic.announce_busy(busy, i18n(cx).t("@astryx.switch.loading"), window, cx);
 
@@ -478,11 +494,16 @@ impl RenderOnce for Switch {
             offset
         };
         let c = &t.color;
-        let track = mix_srgb(c.background_gray, c.accent, p);
+        let track = theme
+            .declared_background("switch-track", &part_props)
+            .unwrap_or_else(|| mix_srgb(c.background_gray, c.accent, p));
         let hover = mix_srgb(track, c.tint_hover, if on { 0.15 } else { 0.05 });
         let group = row_group(&self.id);
         let overlay = c.overlay_pressed;
-        let thumb_pressed = composite(c.background_surface, overlay);
+        let thumb_color = theme
+            .declared_background("switch-thumb", &part_props)
+            .unwrap_or(c.background_surface);
+        let thumb_pressed = composite(thumb_color, overlay);
         let inert = self.disabled || busy;
         // A finger's press paints the thumb and the track as UIKit tracks a control
         // (upstream `usePressFeedback`); a fine pointer keeps the active style.
@@ -495,7 +516,7 @@ impl RenderOnce for Switch {
         let mouse_active = !feedback.paints_buttons(window, cx);
         let touch_overlay = feedback.overlay(overlay, window, cx);
 
-        let thumb = div()
+        let mut thumb = div()
             .id("thumb")
             .absolute()
             .left(px(start))
@@ -505,7 +526,7 @@ impl RenderOnce for Switch {
             .items_center()
             .justify_center()
             .rounded_full()
-            .bg(c.background_surface)
+            .bg(thumb_color)
             // Forced colors: CanvasText off, HighlightText on the Highlight track
             // (upstream `thumbOff`, `thumbOn`).
             .forced_bg(if on {
@@ -518,7 +539,7 @@ impl RenderOnce for Switch {
                 el.group_active(group.clone(), move |s| s.bg(thumb_pressed))
             })
             .when_some(touch_overlay.filter(|_| !inert), |el, o| {
-                el.bg(composite(c.background_surface, o))
+                el.bg(composite(thumb_color, o))
             })
             .when(busy, |el| {
                 el.child(
@@ -527,6 +548,7 @@ impl RenderOnce for Switch {
                         .shade(SpinnerShade::Inherit),
                 )
             });
+        theme.refine(thumb.style(), "switch-thumb", &part_props, None);
         let mut control = div()
             .id("track")
             .relative()
@@ -563,18 +585,16 @@ impl RenderOnce for Switch {
                 control = control.bg(composite(track, o));
             }
         }
-        theme.refine(
-            control.style(),
-            "switch-track",
-            &[("checked", if on { "true" } else { "false" })],
-            None,
-        );
+        theme.refine(control.style(), "switch-track", &part_props, None);
+        let ring_radius = theme
+            .declared_radius("switch-track", &part_props, window.rem_size())
+            .unwrap_or(px(h / 2.));
 
         let change = optimistic.change(self.on_change, self.change_action);
         let row = ChoiceRow {
             id: self.id.clone(),
             control: control.into_any_element(),
-            ring_radius: px(h / 2.),
+            ring_radius,
             label: RowLabel {
                 tooltip: self.label_tooltip.clone(),
                 ..self.label.row()

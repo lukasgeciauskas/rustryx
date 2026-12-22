@@ -345,6 +345,7 @@ pub struct TabBar {
     aria_labelled_by: Vec<SharedString>,
     more_value: SharedString,
     items: Vec<TabBarItem>,
+    docked: bool,
     style: StyleRefinement,
 }
 
@@ -361,8 +362,18 @@ impl TabBar {
             aria_labelled_by: Vec::new(),
             more_value: "more".into(),
             items: Vec::new(),
+            docked: false,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// Rustryx's own: the bar fills the bottom edge from side to side with square corners
+    /// instead of floating as a capsule. The whole bar is then the surface, the bottom
+    /// padding given to it (a phone's safe area) included, and a theme styles it as the
+    /// `tab-bar` target with `docked: true`, and the selected tab's plate as `tab-bar-lens`.
+    pub fn docked(mut self, docked: bool) -> Self {
+        self.docked = docked;
+        self
     }
 
     /// Upstream `onChange`: a tab's value when a different tab is chosen (a finger lifted
@@ -904,6 +915,8 @@ impl RenderOnce for TabBar {
         let rem = window.rem_size();
         let rtl = use_direction(cx).is_rtl();
         let touch = coarse_primary_pointer(window, cx);
+        let docked = self.docked;
+        let corner = if docked { px(0.) } else { px(9999.) };
         let i18n = i18n(cx);
         let now = cx.background_executor().now();
         // The tab list always has a name: the labelling elements' text, else a label.
@@ -1204,7 +1217,7 @@ impl RenderOnce for TabBar {
                 .top(px(ITEM_INSET as f32))
                 .w(px(size as f32))
                 .h(px(ITEM_HEIGHT as f32))
-                .rounded_full()
+                .rounded(corner)
                 .text_color(if item.disabled {
                     t.color.text_disabled
                 } else if is_selected && !copy_shown {
@@ -1225,13 +1238,12 @@ impl RenderOnce for TabBar {
                     div()
                         .absolute()
                         .inset_0()
-                        .rounded_full()
+                        .rounded(corner)
                         .bg(t.color.overlay_pressed.opacity(alpha as f32)),
                 );
             }
             if is_focus_visible(&focus, window) {
-                item_box =
-                    item_box.child(rustryx_components::focus::focus_ring(&t, px(9999.), rem));
+                item_box = item_box.child(rustryx_components::focus::focus_ring(&t, corner, rem));
             }
             let name = badged_name(item, cx).unwrap_or_else(|| item.label.clone());
             let choose = choose.clone();
@@ -1286,13 +1298,17 @@ impl RenderOnce for TabBar {
                 .absolute()
                 .inset_0()
                 .overflow_hidden()
-                .rounded_full()
+                .rounded(corner)
                 .bg(clip_bg)
+                .map(|mut el| {
+                    theme.refine(el.style(), "tab-bar-lens", &[], None);
+                    el
+                })
                 .child(
                     div()
                         .absolute()
                         .inset_0()
-                        .rounded_full()
+                        .rounded(corner)
                         .bg(t.color.background_popover)
                         .border_1()
                         .border_color(t.color.text_primary.opacity(0.1))
@@ -1337,7 +1353,7 @@ impl RenderOnce for TabBar {
                     div()
                         .absolute()
                         .inset_0()
-                        .rounded_full()
+                        .rounded(corner)
                         .shadow_token(&t.shadow.med)
                         .opacity(shadow as f32),
                 )
@@ -1446,14 +1462,17 @@ impl RenderOnce for TabBar {
             .relative()
             .flex_1()
             .min_w_0()
-            .max_w(px(natural_width(count as f64) as f32))
             .h(px(BAR_HEIGHT as f32))
-            .rounded_full()
-            .bg(t.color.background_popover.opacity(0.78))
-            // Upstream's `backdrop-filter: blur(16px) saturate(180%)` (fork patches R2, R35).
-            .backdrop_blur(px(16.))
-            .backdrop_saturate(1.8)
-            .shadow_token(&t.shadow.med)
+            .when(!docked, |el| {
+                el.max_w(px(natural_width(count as f64) as f32))
+                    .rounded(corner)
+                    .bg(t.color.background_popover.opacity(0.78))
+                    // Upstream's `backdrop-filter: blur(16px) saturate(180%)` (fork patches
+                    // R2, R35).
+                    .backdrop_blur(px(16.))
+                    .backdrop_saturate(1.8)
+                    .shadow_token(&t.shadow.med)
+            })
             .role(Role::TabList)
             .when_some(list_label.clone(), |el, label| el.aria_label(label))
             .aria_labelled_by(self.aria_labelled_by.clone())
@@ -1476,10 +1495,18 @@ impl RenderOnce for TabBar {
             .right_0()
             .bottom_0()
             .flex()
-            .justify_center()
-            .px(px(BAR_INSET as f32))
-            .pb(px(BAR_INSET as f32));
-        theme.refine(root.style(), "tab-bar", &[], None);
+            .justify_center();
+        root = if docked {
+            root.bg(t.color.background_popover.opacity(0.78))
+                .backdrop_blur(px(16.))
+                .backdrop_saturate(1.8)
+                .border_t_1()
+                .border_color(t.color.border)
+        } else {
+            root.px(px(BAR_INSET as f32)).pb(px(BAR_INSET as f32))
+        };
+        let props = [("docked", if docked { "true" } else { "" })];
+        theme.refine(root.style(), "tab-bar", &props, None);
         root.style().refine(&self.style);
         root.child(gesture_area(&attachment, capsule))
     }

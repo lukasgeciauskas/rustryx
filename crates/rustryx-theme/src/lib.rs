@@ -9,6 +9,7 @@
 pub mod authoring;
 pub mod color;
 pub mod fonts;
+pub mod material;
 #[cfg(feature = "json")]
 pub mod spec;
 mod styled;

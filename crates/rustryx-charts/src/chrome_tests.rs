@@ -1116,3 +1116,21 @@ fn a_custom_render_closes_for_none_and_reopens_for_later_content(cx: &mut TestAp
     dispatch(cx, &handlers, hover_at(2));
     assert!(card_open(cx));
 }
+
+#[gpui::test]
+fn on_hover_reports_each_row_once_and_the_pointer_leaving(cx: &mut TestAppContext) {
+    let seen: Rc<RefCell<Vec<Option<usize>>>> = Rc::default();
+    let log = seen.clone();
+    let tooltip = ChartTooltip::new()
+        .series([sales_line()])
+        .on_hover(move |index, _, _| log.borrow_mut().push(index))
+        // The crosshair alone: the figure above the chart holds the value.
+        .render(|_, _, _, _| None);
+    let (cx, handlers) = tooltip_host(cx, tooltip);
+    for event in [hover_at(0), hover_at(0), hover_at(2), pointer_leave()] {
+        dispatch(cx, &handlers, event);
+        assert!(!card_open(cx));
+    }
+    dispatch(cx, &handlers, pointer_leave());
+    assert_eq!(*seen.borrow(), [Some(0), Some(2), None]);
+}

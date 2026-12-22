@@ -425,7 +425,13 @@ impl RenderOnce for SegmentedControl {
 
         let pad = t.spacing.s0_5.to_pixels(rem);
         let radius = t.radius.element.to_pixels(rem);
-        let inner_radius = (radius - pad).max(px(0.));
+        let inner_radius = theme
+            .declared_radius(
+                "segmented-control-item",
+                &[("size", size.as_str()), ("selected", "selected")],
+                rem,
+            )
+            .unwrap_or_else(|| (radius - pad).max(px(0.)));
         let height = element_height(size, t).to_pixels(rem) - px(4.);
         let (text, inline, icon_size) = match size {
             ElementSize::Sm => (&t.text.supporting, t.spacing.s2, px(14.)),

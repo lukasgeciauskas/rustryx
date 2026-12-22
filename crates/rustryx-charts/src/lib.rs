@@ -20,6 +20,7 @@ mod mark_color;
 pub mod marks;
 pub mod scale;
 pub mod shape;
+mod sparkline;
 mod swatch;
 pub mod sync;
 mod tooltip;
@@ -42,9 +43,10 @@ pub use grid::ChartGrid;
 pub use legend::{ChartLegend, LegendAlignment, LegendItem, LegendPosition, derive_legend_items};
 pub use mark_color::{point_fill, series_fill};
 pub use marks::*;
+pub use sparkline::Sparkline;
 pub use swatch::{ChartSwatch, ChartSwatchVariant, swatch_variant_for, swatch_variant_for_type};
 pub use tooltip::{
-    ChartTooltip, ChartTooltipPlacement, TooltipRender, TooltipSeriesValue,
+    ChartTooltip, ChartTooltipPlacement, HoverChange, TooltipRender, TooltipSeriesValue,
     derive_tooltip_series_values, has_multiple_primary_series, should_render_hover_dot,
 };
 pub use types::*;

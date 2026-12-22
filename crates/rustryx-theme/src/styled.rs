@@ -1,9 +1,10 @@
 //! Applying tokens to GPUI elements.
 
-use gpui::{DefiniteLength, Styled};
+use gpui::{DefiniteLength, Pixels, Styled};
 
+use crate::material::{Glass, Metal};
 use crate::theme::apply_style;
-use crate::types::{FontStack, Shadow, StyleProp, TextStyleTokens};
+use crate::types::{Declaration, FontStack, Shadow, StyleProp, TextStyleTokens};
 
 /// Token-aware styling for any GPUI element.
 pub trait ThemeStyled: Styled + Sized {
@@ -32,6 +33,27 @@ pub trait ThemeStyled: Styled + Sized {
         self.style().box_shadow = Some(shadow.layers());
         self
     }
+
+    /// Borders every side with metal, `width` wide.
+    #[must_use]
+    fn metal(self, metal: Metal, width: Pixels) -> Self {
+        declared(self, &metal.border(width))
+    }
+
+    /// Makes the element a pane of glass: its fill, blur, frame, bevel and shadow.
+    #[must_use]
+    fn glass(self, glass: &Glass) -> Self {
+        declared(self, &glass.declarations())
+    }
+}
+
+fn declared<T: Styled>(mut element: T, declarations: &[Declaration]) -> T {
+    for declaration in declarations {
+        if let Declaration::Style(prop) = declaration {
+            apply_style(element.style(), prop);
+        }
+    }
+    element
 }
 
 impl<T: Styled> ThemeStyled for T {}

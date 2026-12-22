@@ -507,6 +507,44 @@ impl ResolvedTheme {
         }
     }
 
+    /// What the last matching rule for `target` in resting state sets that `pick` takes: a
+    /// declared radius or background, for a component that draws more from it than its own
+    /// box (a focus ring's corners, a pressed shade).
+    pub fn declared<T>(
+        &self,
+        target: &str,
+        props: &[(&str, &str)],
+        pick: impl Fn(&StyleProp) -> Option<T>,
+    ) -> Option<T> {
+        self.declarations(target, props, None)
+            .filter_map(|declaration| match declaration {
+                Declaration::Style(prop) => pick(prop),
+                Declaration::Token(..) => None,
+            })
+            .last()
+    }
+
+    /// The corner radius a rule for `target` sets, in pixels.
+    pub fn declared_radius(
+        &self,
+        target: &str,
+        props: &[(&str, &str)],
+        rem: gpui::Pixels,
+    ) -> Option<gpui::Pixels> {
+        self.declared(target, props, |prop| match prop {
+            StyleProp::Radius(radius) => Some(radius.to_pixels(rem)),
+            _ => None,
+        })
+    }
+
+    /// The background color a rule for `target` sets.
+    pub fn declared_background(&self, target: &str, props: &[(&str, &str)]) -> Option<gpui::Hsla> {
+        self.declared(target, props, |prop| match prop {
+            StyleProp::Background(color) => Some(*color),
+            _ => None,
+        })
+    }
+
     /// True when some rule for `target` styles `state`, so the component
     /// knows whether to install a hover or active style.
     pub fn has_state(&self, target: &str, props: &[(&str, &str)], state: RuleState) -> bool {
@@ -531,13 +569,23 @@ pub fn apply_style(style: &mut StyleRefinement, prop: &StyleProp) {
     match prop {
         StyleProp::Background(color) => style.background = Some(Fill::from(*color)),
         StyleProp::TextColor(color) => style.text.color = Some(*color),
-        StyleProp::BorderColor(color) => style.border_color = Some(*color),
+        StyleProp::BorderColor(color) => {
+            style.border_color = Some(*color);
+            style.border_gradient = None;
+        }
         StyleProp::BorderWidth(width) => {
             let edges = &mut style.border_widths;
             edges.top = Some(*width);
             edges.right = Some(*width);
             edges.bottom = Some(*width);
             edges.left = Some(*width);
+        }
+        StyleProp::BorderWidths(widths) => {
+            let edges = &mut style.border_widths;
+            edges.top = Some(widths.top);
+            edges.right = Some(widths.right);
+            edges.bottom = Some(widths.bottom);
+            edges.left = Some(widths.left);
         }
         StyleProp::BorderStyle(keyword) => {
             style.border_style = Some(match keyword.0.as_ref() {
@@ -583,6 +631,30 @@ pub fn apply_style(style: &mut StyleRefinement, prop: &StyleProp) {
         }
         StyleProp::Height(height) => style.size.height = Some(definite(*height).into()),
         StyleProp::Shadow(shadow) => style.box_shadow = Some(shadow.layers()),
+        StyleProp::Bevel(light, dark) => {
+            let line = |color: Hsla, y: f32| {
+                gpui::BoxShadow::new(gpui::px(0.), gpui::px(y), color).inset()
+            };
+            let bevel = [line(*light, 1.), line(*dark, -1.)];
+            let layers = style.box_shadow.get_or_insert_default();
+            // Two targets on one surface draw it once.
+            layers.retain(|layer| !bevel.contains(layer));
+            layers.extend(bevel);
+        }
+        StyleProp::BackgroundGradient(gradient) => {
+            style.background = Some(Fill::from(*gradient));
+        }
+        StyleProp::BorderGradient(gradient) => {
+            style.border_gradient = Some(Box::new(*gradient));
+        }
+        StyleProp::BackdropBlur(radius) => style.backdrop_blur = Some(*radius),
+        StyleProp::BackdropSaturate(amount) => style.backdrop_saturate = Some(*amount),
+        StyleProp::Glow(radius, gradient) => {
+            style.glow = Some(Box::new(gpui::Glow {
+                gradient: *gradient,
+                radius: *radius,
+            }));
+        }
         StyleProp::Opacity(opacity) => style.opacity = Some(*opacity),
     }
 }

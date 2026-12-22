@@ -8,7 +8,9 @@ use std::borrow::Cow;
 use std::fmt;
 use std::time::Duration;
 
-pub use gpui::{AbsoluteLength, BoxShadow, Edges, FontWeight, Hsla, Point, hsla, px, rems};
+pub use gpui::{
+    AbsoluteLength, Background, BoxShadow, Edges, FontWeight, Hsla, Pixels, Point, hsla, px, rems,
+};
 pub use rustryx_primitives::system::ContrastPreference;
 
 /// A `cubic-bezier(x1, y1, x2, y2)` easing curve.
@@ -317,6 +319,9 @@ pub enum StyleProp {
     BorderColor(Hsla),
     /// `border-width`.
     BorderWidth(AbsoluteLength),
+    /// `border-width` per edge. A text field whose only border is the bottom one is a
+    /// field on a line: its hover and focus show on that line instead of around a box.
+    BorderWidths(Edges<AbsoluteLength>),
     /// `border-style`.
     BorderStyle(Keyword),
     /// `border-radius`.
@@ -339,6 +344,20 @@ pub enum StyleProp {
     Height(AbsoluteLength),
     /// `box-shadow`.
     Shadow(Shadow),
+    /// A light line inside the top edge and a dark one inside the bottom, over whatever
+    /// shadow the part has.
+    Bevel(Hsla, Hsla),
+    /// `background` with a gradient.
+    BackgroundGradient(Background),
+    /// A border drawn in a gradient, over the border's whole box (CSS `border-image`, but
+    /// following rounded corners). [`StyleProp::BorderColor`] after it takes it away.
+    BorderGradient(Background),
+    /// `backdrop-filter: blur()`.
+    BackdropBlur(Pixels),
+    /// `backdrop-filter: saturate()`, 1 leaving the color as it is.
+    BackdropSaturate(f32),
+    /// A still, soft light around the part, this far out, along this gradient.
+    Glow(Pixels, Background),
     /// `opacity`.
     Opacity(f32),
 }

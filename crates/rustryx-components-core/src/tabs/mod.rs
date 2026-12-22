@@ -392,7 +392,7 @@ impl RenderOnce for TabList {
                                 .font_weight(semibold)
                                 .child(shown.clone()),
                         );
-                    let indicator = div()
+                    let mut indicator = div()
                         .absolute()
                         .bottom(indicator_bottom)
                         .inset_start(dir, t.spacing.s3)
@@ -400,6 +400,14 @@ impl RenderOnce for TabList {
                         .h(px(2.))
                         .rounded_full()
                         .when(is_selected, |el| el.bg(t.color.accent));
+                    if is_selected {
+                        theme.refine(
+                            indicator.style(),
+                            "tab-indicator",
+                            &[("size", size.as_str())],
+                            None,
+                        );
+                    }
                     let content = move |open: bool| {
                         let chevron = Icon::new("chevronDown").size(IconSize::Sm);
                         // Open, the chevron turns over.
@@ -541,7 +549,7 @@ impl RenderOnce for TabList {
                 None,
             );
             el.style().refine(&tab.style);
-            let indicator = div()
+            let mut indicator = div()
                 .absolute()
                 .bottom(indicator_bottom)
                 .inset_start(dir, t.spacing.s3)
@@ -549,6 +557,14 @@ impl RenderOnce for TabList {
                 .h(px(2.))
                 .rounded_full()
                 .when(is_selected, |el| el.bg(t.color.accent));
+            if is_selected {
+                theme.refine(
+                    indicator.style(),
+                    "tab-indicator",
+                    &[("size", size.as_str())],
+                    None,
+                );
+            }
             let select = self.on_change.clone();
             let value = tab.value.clone();
             let navigation = tab

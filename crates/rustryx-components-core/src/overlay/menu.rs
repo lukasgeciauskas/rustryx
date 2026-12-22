@@ -2281,6 +2281,12 @@ impl MenuList {
             Some(width) => surface.min_w(*width),
             None => surface.min_w(px(160.)),
         };
+        theme.refine(
+            surface.style(),
+            "submenu",
+            &[("size", tree.size.as_str())],
+            None,
+        );
         if regions {
             // Tab cycles inside; it never reaches the menu, which would close.
             surface = surface

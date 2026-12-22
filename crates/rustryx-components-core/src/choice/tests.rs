@@ -217,3 +217,41 @@ fn toggling_a_value_adds_or_removes_it() {
     assert_eq!(lists::toggle_value(&v(&["b"]), &a), v(&["b", "a"]));
     assert_eq!(lists::toggle_value(&v(&["a", "b"]), &a), v(&["b"]));
 }
+
+#[gpui::test]
+fn a_theme_squares_the_switch_and_its_focus_ring(cx: &mut TestAppContext) {
+    use rustryx_theme::material::rules;
+    use rustryx_theme::{Declaration, StyleProp, Theme};
+    let square = [Declaration::Style(StyleProp::Radius(px(0.).into()))];
+    let theme = Theme::default().with_rules(rules(&["switch-track", "switch-thumb"], &square));
+    let resolved = rustryx_theme::ResolvedTheme::new(
+        std::sync::Arc::new(theme.clone()),
+        rustryx_theme::Appearance::Dark,
+        1280.,
+        rustryx_theme::Pointer::Fine,
+    );
+    let props = [("checked", "true")];
+    for target in ["switch-track", "switch-thumb"] {
+        assert_eq!(
+            resolved.declared_radius(target, &props, px(16.)),
+            Some(px(0.))
+        );
+    }
+    let next = Rc::new(Cell::new(None));
+    let cx = host(cx, {
+        let next = next.clone();
+        move || {
+            let next = next.clone();
+            Switch::new("s", "Copying", true)
+                .on_change(move |on, _, _| next.set(Some(on)))
+                .into_any_element()
+        }
+    });
+    cx.update(|window, cx| {
+        rustryx_theme::set_theme(theme, cx);
+        window.refresh();
+    });
+    cx.run_until_parked();
+    click(cx);
+    assert_eq!(next.get(), Some(false), "a square switch still switches");
+}

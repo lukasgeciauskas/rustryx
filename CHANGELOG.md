@@ -13,6 +13,38 @@ and commits its `Cargo.lock`, moving it only with a new release.
 
 ## [Unreleased]
 
+Every theme draws as before: all of this is asked for by a rule or a call.
+
+### Added
+
+- **Metal edges and glass surfaces** (`rustryx::theme::material`; Rustryx's own): `Metal` is one light at up to five
+  strengths along an edge (`Metal::VERTICAL`, `VERTICAL_LOW`, `HORIZONTAL`, `RULE`, `FRAME`, or `Metal::white(angle,
+  stops)`), and `Glass` a smoked pane with its fill, blur, saturation, metal frame, bevel, corners, shadow and text.
+  `Theme::with_rules(Glass::obsidian().rules(FLOATING))` makes every floating surface glass: dialogs, drawers, sheets,
+  popovers, menus, submenus, toasts, tooltips and the charts' tooltip. On an element of the app's own:
+  `div().metal(Metal::VERTICAL, px(2.))`, `div().glass(&Glass::obsidian())`, `div().bg(Metal::RULE)`.
+- **Fields on a line**: `line_field(FIELDS, fill, line, focus)` gives text fields and pickers a well with a bottom line
+  and no box; the line thickens under the pointer and takes the focus color, and there is no ring. Any rule that leaves
+  a field only a bottom border (`StyleProp::BorderWidths`) does it.
+- `StyleProp` takes `BorderWidths`, `Bevel`, `BackgroundGradient`, `BorderGradient`, `BackdropBlur`,
+  `BackdropSaturate` and `Glow`; an app that matches it exhaustively adds the arms. `ResolvedTheme::declared`,
+  `declared_radius` and `declared_background` read what a rule sets.
+- **Theming targets**: `switch-thumb` (and token re-definitions on `switch`), `tab-indicator`, `submenu`,
+  `top-nav-mega-menu-panel`, `chart-tooltip`, `chart-crosshair` and `tab-bar-lens`. The focus rings of the switch, the
+  checkbox and the segmented control follow a radius the theme sets, so they can be square.
+- **`Sparkline`** (charts): a series as one bare line for a list row, with an optional fill, baseline and end dot.
+- `ChartTooltip::on_hover(|index, window, cx| ..)`, `crosshair_color` and `crosshair_dash`: a crosshair whose value a
+  figure above the chart can read.
+- **`TabBar::docked(true)`** (lab): the bar across the whole bottom edge with square corners, instead of the floating
+  capsule.
+- The GPUI fork's patch R88: `linear_gradient_stops` (two to five stops), `Styled::border_gradient`, `Styled::glow`,
+  `Styled::bevel` and `Background::grain`.
+
+### Changed
+
+- A toast whose background a theme sets writes in the text color that background needs, not in the inverse of the
+  page's.
+
 ## [0.12.0] - 2026-12-20
 
 Built on: the GPUI fork (`lukasgeciauskas/zed`) at `ccf3192d82c02bd05c584a9f209046fac9fe6a4f` on Zed `c486b4e`; Rust 1.100.0; upstream Astryx `5d3a652`. Apps take GPUI through `rustryx::gpui` (one that names it pins this revision), copy `rust-toolchain.toml` and repeat README's `[patch.crates-io]` block.

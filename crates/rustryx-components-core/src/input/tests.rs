@@ -283,3 +283,44 @@ mod form;
 
 #[path = "file_tests.rs"]
 mod file;
+
+/// A theme whose text input is a field on a line: a dark well, a gray line, white in focus.
+fn line_theme() -> rustryx_theme::Theme {
+    use rustryx_theme::material::{FIELDS, line_field};
+    rustryx_theme::Theme::default().with_rules(line_field(
+        FIELDS,
+        gpui::rgb(0x0a0a0a).into(),
+        gpui::rgb(0x666666).into(),
+        gpui::white(),
+    ))
+}
+
+#[gpui::test]
+fn a_field_on_a_line_focuses_on_its_line_and_draws_no_ring(cx: &mut TestAppContext) {
+    let probe = Probe::new("");
+    let cx = host(cx, {
+        let probe = probe.clone();
+        move || TextInput::new("f", "Name", probe.value()).on_change(probe.store())
+    });
+    let ring = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            window
+                .painted_shadows()
+                .into_iter()
+                .filter(|shadow| shadow.inset == true.into())
+                .collect::<Vec<_>>()
+        })
+    };
+    // Core's field: the ring runs all around, 2 px of spread.
+    cx.simulate_click(point(px(40.), px(36.)), Modifiers::none());
+    cx.executor().advance_clock(Duration::from_secs(1));
+    cx.run_until_parked();
+    assert!(!ring(cx).is_empty(), "core's focused field has its ring");
+
+    cx.update(|window, cx| {
+        rustryx_theme::set_theme(line_theme(), cx);
+        window.refresh();
+    });
+    cx.run_until_parked();
+    assert_eq!(ring(cx).len(), 1, "one line and no ring");
+}
